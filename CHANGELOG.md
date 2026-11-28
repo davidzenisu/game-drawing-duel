@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.49.0] - 2026-11-28
+
+### Added
+- **King Slayer**, a new reward: beat a challenger of 10 stars or more in a
+  fight you picked the fighters for, extra stars included, for 5 ⭐. It has a
+  level for every star from 10 to 18, and one big win can reach several at
+  once: beating a 12 ☆ challenger reaches 10, 11 and 12. Not in speed mode.
+
 ## [0.48.0] - 2026-11-28
 
 ### Added

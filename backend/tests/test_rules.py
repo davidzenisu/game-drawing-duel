@@ -261,6 +261,7 @@ class SharedRulesTest(unittest.TestCase):
         self.assertEqual(
             list(rules.ACHIEVEMENT_CLOSE_CALLS), achievements["close_calls"]
         )
+        self.assertEqual(list(rules.ACHIEVEMENT_SLAYER), achievements["slayer"])
         self.assertEqual(rules.ACHIEVEMENT_FIGHT_STARS, achievements["fight_stars"])
         self.assertEqual(
             rules.ACHIEVEMENT_SPEED_MAX_GOAL, achievements["speed_max_goal"]

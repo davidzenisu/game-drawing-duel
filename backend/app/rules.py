@@ -620,6 +620,9 @@ ACHIEVEMENT_RARITY_STARS = {
 ACHIEVEMENT_WINS = (1, 3, 5, 10, 25, 50)
 ACHIEVEMENT_STREAKS = tuple(range(3, 26))
 ACHIEVEMENT_CLOSE_CALLS = (1, 3, 5, 10, 25, 50)
+# - beating a challenger of this many stars or more (King Slayer), extra
+#   stars included, in one of those fights: one fight can reach several.
+ACHIEVEMENT_SLAYER = tuple(range(10, 19))
 ACHIEVEMENT_FIGHT_STARS = 5
 # A speed mode session has no levels above this one: it has no more fights
 # of your own.

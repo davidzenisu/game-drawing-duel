@@ -1487,9 +1487,9 @@ class MockGameSession extends GameSession {
     players: server.players,
     pool: _pool,
     owned: _owned.keys.toSet(),
-    fightMargins: [
+    fights: [
       for (final day in _yourFights.keys.toList()..sort())
-        _yourFights[day]!.fighterTotal - _yourFights[day]!.challengerTotal,
+        (fighters: _yourFights[day]!.fighterTotal, challenger: _yourFights[day]!.challengerTotal),
     ],
     collected: _collectedAchievements,
     speed: server.isSpeed,

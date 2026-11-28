@@ -71,10 +71,11 @@ class AchievementTests(FightTestCase):
         fighter_stars: int | None = None,
         challenger_extra_stars: int = 0,
         first_day: int = 4,
+        challenger_stars: int = 3,
     ) -> None:
         """Alex's fights on days `first_day`, the day after, … with these
-        outcomes, against a 3 star challenger: won by 2 stars unless
-        `fighter_stars` says otherwise."""
+        outcomes, against a 3 star challenger unless `challenger_stars` says
+        otherwise: won by 2 stars unless `fighter_stars` says otherwise."""
         challenger = self.starters()[0]
         with self.session_factory() as session:
             seat = self.seat(session, 0)
@@ -85,9 +86,10 @@ class AchievementTests(FightTestCase):
                         day=day,
                         challenger_id=challenger.id,
                         by_chance=by_chance,
-                        boosts=0,
-                        fighter_stars=fighter_stars or (5 if won else 1),
-                        challenger_stars=3,
+                        boosts=challenger_stars - 3,
+                        fighter_stars=fighter_stars
+                        or (challenger_stars + 2 if won else 1),
+                        challenger_stars=challenger_stars,
                         challenger_extra_stars=challenger_extra_stars,
                         fighters_win=won,
                     )
@@ -110,7 +112,8 @@ class AchievementTests(FightTestCase):
             + ["rarity:basic", "rarity:adventurer", "rarity:legend"]
             + [f"wins:{n}" for n in (1, 3, 5, 10, 25, 50)]
             + [f"streak:{n}" for n in range(3, 26)]
-            + [f"close:{n}" for n in (1, 3, 5, 10, 25, 50)],
+            + [f"close:{n}" for n in (1, 3, 5, 10, 25, 50)]
+            + [f"slayer:{n}" for n in range(10, 19)],
             "your own drawings are yours from the start",
         )
         reward = rules.ACHIEVEMENT_PLAYER_STARS[min(max(players, 5), 10)]
@@ -127,6 +130,7 @@ class AchievementTests(FightTestCase):
         self.assertEqual(achievements["wins:10"]["stars"], 5)
         self.assertEqual(achievements["streak:25"]["stars"], 5)
         self.assertEqual(achievements["close:50"]["stars"], 5)
+        self.assertEqual(achievements["slayer:18"]["stars"], 5)
         self.assertFalse(any(a["collected"] for a in achievements.values()))
 
     def test_owning_an_artists_starter_heroes_earns_their_stars_once(self) -> None:
@@ -202,7 +206,9 @@ class AchievementTests(FightTestCase):
         self.fought([True] * 5)
         achievements = self.achievements()
         fights = [
-            k for k in achievements if k.split(":")[0] in ("wins", "streak", "close")
+            k
+            for k in achievements
+            if k.split(":")[0] in ("wins", "streak", "close", "slayer")
         ]
         self.assertEqual(
             fights,
@@ -210,3 +216,29 @@ class AchievementTests(FightTestCase):
             + ["close:1", "close:3"],
         )
         self.assertEqual(self.collect("wins:5").status_code, 409)
+        self.assertEqual(self.collect("slayer:10").status_code, 409, "hidden")
+
+    def test_king_slayer_counts_the_strongest_challenger_beaten(self) -> None:
+        self.fought([True], challenger_stars=9)
+        self.fought([False], challenger_stars=14, first_day=5)
+        achievements = self.achievements()
+        self.assertEqual(achievements["slayer:10"]["progress"], 9)
+        self.assertFalse(achievements["slayer:10"]["done"], "a loss doesn't count")
+
+        # 11 stars and 1 extra star: one fight reaches 10, 11 and 12.
+        self.fought([True], challenger_stars=11, challenger_extra_stars=1, first_day=6)
+        achievements = self.achievements()
+        for n in (10, 11, 12):
+            self.assertTrue(achievements[f"slayer:{n}"]["done"], n)
+        self.assertEqual(achievements["slayer:13"]["progress"], 12)
+        self.assertFalse(achievements["slayer:13"]["done"])
+
+        before = self.stars()
+        for key in ("slayer:10", "slayer:11", "slayer:12"):
+            self.assertEqual(self.collect(key).status_code, 200)
+        self.assertEqual(self.stars(), before + 3 * rules.ACHIEVEMENT_FIGHT_STARS)
+        self.assertEqual(self.collect("slayer:13").status_code, 409)
+
+    def test_king_slayer_by_chance_doesnt_count(self) -> None:
+        self.fought([True], by_chance=True, challenger_stars=15)
+        self.assertEqual(self.achievements()["slayer:10"]["progress"], 0)

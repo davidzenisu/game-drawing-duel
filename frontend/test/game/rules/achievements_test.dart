@@ -41,18 +41,20 @@ void main() {
   List<Achievement> of({
     Set<String> owned = const {'c'},
     List<int> margins = const [],
+    List<({int fighters, int challenger})>? fights,
     Set<String> collected = const {},
     bool speed = false,
   }) => AchievementRewards.of(
     players: _players,
     pool: pool,
     owned: owned,
-    fightMargins: margins,
+    // Against a 3 star challenger, by these margins.
+    fights: fights ?? [for (final m in margins) (fighters: 3 + m, challenger: 3)],
     collected: collected,
     speed: speed,
   );
 
-  test('the players with starter heroes, rarities, wins, streaks and close calls', () {
+  test('the players with starter heroes, rarities, wins, streaks, close calls and King Slayer', () {
     expect(of().map((a) => a.key), [
       'artist:1', 'artist:2', // not you, nor Jo and Ali who drew no starter
       'portrait:0', 'portrait:1', 'portrait:2',
@@ -60,6 +62,7 @@ void main() {
       for (final n in [1, 3, 5, 10, 25, 50]) 'wins:$n',
       for (var n = 3; n <= 25; n++) 'streak:$n',
       for (final n in [1, 3, 5, 10, 25, 50]) 'close:$n',
+      for (var n = 10; n <= 18; n++) 'slayer:$n',
     ]);
     expect(of().where((a) => a.kind.leveled).map((a) => a.stars).toSet(), {5});
     final sams = of().first;
@@ -95,6 +98,24 @@ void main() {
     expect(achievements['close:1']!.progress, 0);
   });
 
+  test('King Slayer counts the strongest challenger beaten', () {
+    final achievements = {
+      for (final a in of(
+        fights: [
+          (fighters: 10, challenger: 9),
+          (fighters: 14, challenger: 14), // lost: a tie
+          (fighters: 13, challenger: 12), // one fight reaches 10, 11 and 12
+          (fighters: 12, challenger: 11),
+        ],
+      ))
+        a.key: a,
+    };
+    for (final n in [10, 11, 12]) {
+      expect(achievements['slayer:$n']!.done, isTrue, reason: '$n');
+    }
+    expect((achievements['slayer:13']!.done, achievements['slayer:13']!.progress), (false, 12));
+  });
+
   test('speed mode lists no fight levels out of reach', () {
     expect(of(speed: true).where((a) => a.kind.leveled).map((a) => a.key), [
       'wins:1',
@@ -102,7 +123,7 @@ void main() {
       'streak:3',
       'close:1',
       'close:3',
-    ]);
+    ], reason: 'King Slayer is out of reach too');
   });
 
   test('only the next level of each kind shows', () {
@@ -110,14 +131,20 @@ void main() {
       for (final a in AchievementRewards.nextLevels(of(margins: margins, collected: collected)))
         if (a.kind.leveled) a.key,
     ];
-    expect(shown([], {}), ['wins:1', 'streak:3', 'close:1']);
+    expect(shown([], {}), ['wins:1', 'streak:3', 'close:1', 'slayer:10']);
     expect(shown([2, 2, 2], {'wins:1', 'streak:3', 'streak:5'}), [
       'wins:3',
       'streak:4',
       'close:1',
+      'slayer:10',
     ], reason: 'the lowest not collected, reached or not');
     final everyStreak = {for (var n = 3; n <= 25; n++) 'streak:$n'};
-    expect(shown([], everyStreak), ['wins:1', 'streak:25', 'close:1'], reason: 'the top one once all are collected');
+    expect(shown([], everyStreak), [
+      'wins:1',
+      'streak:25',
+      'close:1',
+      'slayer:10',
+    ], reason: 'the top one once all are collected');
     List<String> keys(Iterable<Achievement> list) => [
       for (final a in list)
         if (!a.kind.leveled) a.key,
