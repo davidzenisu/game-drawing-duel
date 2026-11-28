@@ -90,6 +90,7 @@ class AchievementTile extends StatelessWidget {
     AchievementKind.wins => Icons.emoji_events_rounded,
     AchievementKind.streak => Icons.local_fire_department_rounded,
     AchievementKind.close => Icons.balance_rounded,
+    AchievementKind.slayer => Icons.workspace_premium_rounded,
   };
 
   @override

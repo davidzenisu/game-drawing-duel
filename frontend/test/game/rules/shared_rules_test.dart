@@ -198,6 +198,7 @@ void main() {
     expect(AchievementRewards.wins, achievements['wins']);
     expect(AchievementRewards.streaks, achievements['streaks']);
     expect(AchievementRewards.closeCalls, achievements['close_calls']);
+    expect(AchievementRewards.slayer, achievements['slayer']);
     expect(AchievementRewards.fightStars, achievements['fight_stars']);
     expect(AchievementRewards.speedMaxGoal, achievements['speed_max_goal']);
   });

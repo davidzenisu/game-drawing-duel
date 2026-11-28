@@ -18,11 +18,15 @@ enum AchievementKind {
   streak,
 
   /// Win this many of those fights by exactly one star: a close call.
-  close;
+  close,
+
+  /// Win one of those fights against a challenger of this many stars or
+  /// more, extra stars included: King Slayer.
+  slayer;
 
   /// Has levels, of which the rewards screen shows the next one only
   /// ([AchievementRewards.nextLevels]).
-  bool get leveled => this == wins || this == streak || this == close;
+  bool get leveled => this == wins || this == streak || this == close || this == slayer;
 }
 
 /// A goal you reach on your own, rewarded once with [stars] you collect
@@ -67,6 +71,7 @@ class Achievement {
     AchievementKind.wins => goal == 1 ? 'First win' : '$goal wins',
     AchievementKind.streak => '$goal wins in a row',
     AchievementKind.close => goal == 1 ? 'Close Call' : '$goal Close Calls',
+    AchievementKind.slayer => 'King Slayer $goal ☆',
   };
 
   String get description => switch (kind) {
@@ -77,6 +82,8 @@ class Achievement {
     AchievementKind.streak => 'Win $goal of your fights in a row. A lost one starts over.',
     AchievementKind.close =>
       'Win ${goal == 1 ? 'a fight' : '$goal fights'} you picked the fighters for by exactly one star, like 9 against 8.',
+    AchievementKind.slayer =>
+      'Beat a challenger of $goal stars or more, extra stars included, in a fight you picked the fighters for.',
   };
 }
 
@@ -90,11 +97,13 @@ abstract final class AchievementRewards {
   /// For every starter hero of a rarity.
   static const rarityStars = {Rarity.basic: 10, Rarity.adventurer: 15, Rarity.legend: 20};
 
-  /// Fights won, won in a row and won by exactly one star, and the reward
-  /// of each level.
+  /// Fights won, won in a row, won by exactly one star and the stars of
+  /// the strongest challenger beaten (King Slayer), and the reward of each
+  /// level.
   static const wins = [1, 3, 5, 10, 25, 50];
   static final streaks = [for (var n = 3; n <= 25; n++) n];
   static const closeCalls = [1, 3, 5, 10, 25, 50];
+  static final slayer = [for (var n = 10; n <= 18; n++) n];
   static const fightStars = 5;
 
   /// A speed mode session has no fight levels above this one: it has no
@@ -108,16 +117,17 @@ abstract final class AchievementRewards {
 
   /// Your achievements, like the backend works them out: the players' first
   /// (the other artists, then the portraits), then the rarities, the wins,
-  /// the streaks and the close calls, each level from the lowest. [pool]'s
-  /// day 0 cards are the starter heroes; [fightMargins] are the fights you
-  /// picked, in order, each by the fighters' stars minus the challenger's
-  /// (extra stars included): won above 0, a close call at 1. A [speed] mode
-  /// session has no levels above [speedMaxGoal].
+  /// the streaks, the close calls and King Slayer, each level from the
+  /// lowest. [pool]'s day 0 cards are the starter heroes; [fights] are the
+  /// fights you picked, in order, each by the fighters' stars and the
+  /// challenger's (extra stars included): won when the fighters have more,
+  /// a close call by exactly one. A [speed] mode session has no levels
+  /// above [speedMaxGoal].
   static List<Achievement> of({
     required List<Player> players,
     required List<CharacterCard> pool,
     required Set<String> owned,
-    required List<int> fightMargins,
+    required List<({int fighters, int challenger})> fights,
     required Set<String> collected,
     bool speed = false,
   }) {
@@ -187,18 +197,20 @@ abstract final class AchievementRewards {
         rarity: rarity,
       );
     }
-    var won = 0, streak = 0, best = 0, close = 0;
-    for (final margin in fightMargins) {
-      final win = margin > 0;
+    var won = 0, streak = 0, best = 0, close = 0, strongest = 0;
+    for (final (:fighters, :challenger) in fights) {
+      final win = fighters > challenger;
       streak = win ? streak + 1 : 0;
       if (win) won++;
-      if (margin == 1) close++;
+      if (fighters == challenger + 1) close++;
       if (streak > best) best = streak;
+      if (win && challenger > strongest) strongest = challenger;
     }
     for (final (kind, goals, progress) in [
       (AchievementKind.wins, wins, won),
       (AchievementKind.streak, streaks, best),
       (AchievementKind.close, closeCalls, close),
+      (AchievementKind.slayer, slayer, strongest),
     ]) {
       for (final n in goals) {
         if (!speed || n <= speedMaxGoal) add('${kind.name}:$n', kind, n, progress, fightStars);
