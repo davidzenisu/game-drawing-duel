@@ -15,6 +15,12 @@ the game is in early development (0.x), versions stay below 1.0.
 - Most screens answer a little faster: whether a week's results are due is
   checked once a day instead of on every visit.
 
+## [0.50.5] - 2026-11-29
+
+### Fixed
+- Screens load faster on slow connections: the bigger answers, like
+  drawings, the pool and fights, come compressed.
+
 ## [0.50.4] - 2026-11-29
 
 ### Fixed
