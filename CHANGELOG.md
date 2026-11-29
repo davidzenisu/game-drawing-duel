@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.50.1] - 2026-11-29
+
+### Fixed
+- The day's screen loads faster, and so do your actions on it: the boosts
+  and fights chance completed for a past day aren't checked again on every
+  visit, which mattered most in speed mode, where it refreshes every few
+  seconds.
+
 ## [0.50.0] - 2026-11-29
 
 ### Added

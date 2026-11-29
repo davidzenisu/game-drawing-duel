@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import aliased, selectinload
 
-from app import gifts, speed
+from app import days, fights, gifts, speed
 from app.auth import Auth0Subject, require_server_admin
 from app.database import utc_now
 from app.days import calendar_date
@@ -22,6 +22,7 @@ from app.schemas import (
     CleanupResponse,
     GiftSend,
     GiftSent,
+    RecalculateResponse,
 )
 from app.storage import FileNotFound, Files, StorageUnavailable, delete_quietly
 
@@ -116,6 +117,32 @@ def send_gift(body: GiftSend, subject: Auth0Subject, session: DbSession) -> Gift
             status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
         ) from error
     return GiftSent(id=gift.id, recipients=count)
+
+
+@router.post("/servers/{code}/recalculate", response_model=RecalculateResponse)
+def recalculate(
+    code: str, session: DbSession, complete: bool = False
+) -> RecalculateResponse:
+    """Clears the server's stored markers (`Server.boosts_completed_through`,
+    `Server.fights_completed_through`), so the next request runs the full
+    completion passes again, e.g. after a rules fix or a data repair. With
+    `complete`, runs them right away for the days up to yesterday, like
+    `GET /servers/{code}/today` does, and sets the markers again. Either
+    way it only adds what's missing: boosts and fights already stored stay
+    as they are."""
+    server = load_server(session, code)
+    server.boosts_completed_through = None
+    server.fights_completed_through = None
+    session.commit()
+    if complete and server.launched_at is not None:
+        day = days.current_day(server)
+        fights.complete_boosts(session, server, day - 1)
+        fights.complete_fights(session, server, day - 1)
+        fights.decide_fights(session, server)
+    return RecalculateResponse(
+        boosts_completed_through=server.boosts_completed_through,
+        fights_completed_through=server.fights_completed_through,
+    )
 
 
 @router.get("/servers/{code}/drawings", response_model=list[AdminDrawing])

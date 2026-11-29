@@ -14,9 +14,10 @@ import random
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app import boost_balance, days, pulls, rules, speed, upgrades, win_rates
 from app.models import Boost, Character, Fight, Fighter, Server, ServerSeat
@@ -198,11 +199,32 @@ def set_boosts(
     session.commit()
 
 
+def _completed(marker: int | None, day: int) -> bool:
+    return marker is not None and day <= marker
+
+
+def _mark_completed(session: Session, server: Server, column: str, day: int) -> None:
+    """Moves the server's stored marker `column` (`Server.boosts_completed_through`
+    or `Server.fights_completed_through`) up to `day`, never down, in the
+    transaction that completes it."""
+    marker = getattr(Server, column)
+    session.execute(
+        update(Server)
+        .where(Server.id == server.id, or_(marker.is_(None), marker < day))
+        .values({column: day})
+    )
+    if not _completed(getattr(server, column), day):
+        set_committed_value(server, column, day)
+
+
 def complete_boosts(session: Session, server: Server, day: int) -> None:
     """Once `day` is over, spreads the boost stars everyone left that day
     across their challengers by chance; those who skipped the drawing the
-    day before have none. Commits."""
-    if day < FIRST_BOOST_DAY:
+    day before have none. Commits.
+
+    Returns at once for a day up to `Server.boosts_completed_through`,
+    which it sets."""
+    if day < FIRST_BOOST_DAY or _completed(server.boosts_completed_through, day):
         return
     if boost_balance.last_counted_day(server, day) == day - 1:
         # Sunday's stars are next week's, from the fights up to Saturday.
@@ -213,7 +235,8 @@ def complete_boosts(session: Session, server: Server, day: int) -> None:
         left = to_give - sum(given.values())
         if left <= 0:
             continue
-        targets = boost_targets(session, server, day, seat)
+        # Chance's boosts don't count as given: check whether it spread
+        # them already before looking for the challengers.
         spread = session.scalar(
             select(func.count())
             .select_from(Boost)
@@ -223,7 +246,10 @@ def complete_boosts(session: Session, server: Server, day: int) -> None:
                 Boost.by_chance.is_(True),
             )
         )
-        if not targets or spread:
+        if spread:
+            continue
+        targets = boost_targets(session, server, day, seat)
+        if not targets:
             continue
         rng = _rng(server.id, day, seat.id, "boosts")
         room = {c.id: to_give - given.get(c.id, 0) for c in targets}
@@ -249,6 +275,7 @@ def complete_boosts(session: Session, server: Server, day: int) -> None:
                 )
         except IntegrityError:
             pass  # Someone else spread them at the same time.
+    _mark_completed(session, server, "boosts_completed_through", day)
     session.commit()
 
 
@@ -353,14 +380,17 @@ def complete_fights(session: Session, server: Server, day: int) -> None:
     """Once `day` is over, picks fighters by chance for everyone who picked
     none, out of their characters that don't rest (`resting`). The week
     before's last day first: its fights give `day`'s win rates
-    (`app.win_rates`). Commits."""
+    (`app.win_rates`). Commits.
+
+    Returns at once for a day up to `Server.fights_completed_through`,
+    which it sets."""
     if not speed.is_speed(server):
         _complete_fights(session, server, days.week_start(server, day) - 1)
     _complete_fights(session, server, day)
 
 
 def _complete_fights(session: Session, server: Server, day: int) -> None:
-    if day < FIRST_FIGHT_DAY:
+    if day < FIRST_FIGHT_DAY or _completed(server.fights_completed_through, day):
         return
     complete_boosts(session, server, day - 1)
     for seat in days.active_seats(server):
@@ -380,6 +410,7 @@ def _complete_fights(session: Session, server: Server, day: int) -> None:
                 new_fight(session, seat, day, challenger, fighters, by_chance=True)
         except IntegrityError:
             pass  # Someone else completed it at the same time.
+    _mark_completed(session, server, "fights_completed_through", day)
     session.commit()
 
 

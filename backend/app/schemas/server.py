@@ -85,3 +85,12 @@ class CleanupResponse(BaseModel):
     """The codes of the servers that were deleted."""
 
     deleted: list[str]
+
+
+class RecalculateResponse(BaseModel):
+    """A server's stored markers after `POST /manage/servers/{code}/recalculate`
+    (`Server.boosts_completed_through`, `Server.fights_completed_through`):
+    null once cleared, the day completed through after `complete`."""
+
+    boosts_completed_through: int | None
+    fights_completed_through: int | None
