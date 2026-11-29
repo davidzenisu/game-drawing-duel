@@ -1,15 +1,10 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../theme/palette.dart';
 import '../rules/models.dart';
-
-/// TEMPORARY (#349): with ?pentest, tells web/pen_debug.js what the canvas
-/// does with a pen stroke; not to be merged.
-final _penLog = kIsWeb && Uri.base.query.contains('pentest');
 
 /// Width to height ratio of every character card.
 const cardAspectRatio = 4 / 5;
@@ -173,7 +168,6 @@ class SketchPadController extends ChangeNotifier {
   }
 
   void _begin(Offset point) {
-    if (_penLog) debugPrint('FLT stroke-begin${enabled ? '' : '-locked'}');
     if (!enabled) return;
     final stroke = Stroke(color: color, width: width, points: [point]);
     _strokes.add(stroke);
@@ -183,7 +177,6 @@ class SketchPadController extends ChangeNotifier {
   }
 
   void _extend(Offset point) {
-    if (_penLog) debugPrint('FLT stroke-point');
     if (!enabled || _strokes.isEmpty) return;
     _strokes.last.points.add(point);
     notifyListeners();
@@ -222,7 +215,7 @@ class SketchPad extends StatelessWidget {
         final size = constraints.biggest;
         Offset normalise(Offset local) =>
             Offset((local.dx / size.width).clamp(0.0, 1.0), (local.dy / size.height).clamp(0.0, 1.0));
-        final pad = GestureDetector(
+        return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onPanStart: (details) => controller._begin(normalise(details.localPosition)),
           onPanUpdate: (details) => controller._extend(normalise(details.localPosition)),
@@ -230,11 +223,6 @@ class SketchPad extends StatelessWidget {
             painter: SketchPainter(controller.strokes, repaint: controller),
             size: size,
           ),
-        );
-        if (!_penLog) return pad;
-        return Listener(
-          onPointerDown: (_) => debugPrint('FLT pad-hit${controller.enabled ? '' : '-locked'}'),
-          child: pad,
         );
       },
     );

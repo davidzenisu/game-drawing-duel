@@ -9,6 +9,12 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.52.1] - 2026-11-29
+
+### Fixed
+- Drawing with an Apple Pencil on iPad no longer loses strokes drawn quickly
+  one after another.
+
 ## [0.52.0] - 2026-11-29
 
 ### Changed
