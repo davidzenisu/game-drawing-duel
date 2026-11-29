@@ -170,13 +170,8 @@ def _hand_out(
         return {a.id: seats[(i + 1) % len(seats)] for i, a in enumerate(seats)}
     if written is None:
         written = {
-            p.author_seat_id: p.subject_seat_id
-            for p in session.scalars(
-                select(ChallengerPrompt).where(
-                    ChallengerPrompt.day == prompt_day,
-                    ChallengerPrompt.author_seat_id.in_([s.id for s in seats]),
-                )
-            )
+            author_id: p.subject_seat_id
+            for author_id, p in _prompts_of(session, server, prompt_day).items()
         }
     subjects = {
         a.id: written.get(a.id) or premade_subject(server, prompt_day, a).id
@@ -248,17 +243,45 @@ def _rng(server: Server, day: int, seat: ServerSeat, purpose: str) -> random.Ran
     return random.Random(f"{server.id}:{day}:{seat.id}:{purpose}")
 
 
+def _prompts_of(
+    session: Session, server: Server, prompt_day: int
+) -> dict[uuid.UUID, ChallengerPrompt]:
+    """The prompts the players wrote on `prompt_day`, by author seat. Kept
+    for the request (`app.request_cache`)."""
+
+    def load() -> dict[uuid.UUID, ChallengerPrompt]:
+        return {
+            p.author_seat_id: p
+            for p in session.scalars(
+                select(ChallengerPrompt).where(
+                    ChallengerPrompt.day == prompt_day,
+                    ChallengerPrompt.author_seat_id.in_(
+                        [s.id for s in active_seats(server)]
+                    ),
+                )
+            )
+        }
+
+    return dict(cached(session, ("prompts", server.id, prompt_day), load))
+
+
 def _hint_assignments(
     session: Session, server: Server, day: int
 ) -> dict[uuid.UUID, HintAssignment]:
-    return {
-        a.seat_id: a
-        for a in session.scalars(
-            select(HintAssignment)
-            .where(HintAssignment.server_id == server.id, HintAssignment.day == day)
-            .options(selectinload(HintAssignment.hint))
-        )
-    }
+    """The hints of `day` by seat. Kept for the request
+    (`app.request_cache`)."""
+
+    def load() -> dict[uuid.UUID, HintAssignment]:
+        return {
+            a.seat_id: a
+            for a in session.scalars(
+                select(HintAssignment)
+                .where(HintAssignment.server_id == server.id, HintAssignment.day == day)
+                .options(selectinload(HintAssignment.hint))
+            )
+        }
+
+    return dict(cached(session, ("hint_assignments", server.id, day), load))
 
 
 def _assign_hints(session: Session, server: Server, day: int) -> None:
@@ -419,12 +442,7 @@ def _prompt_to_draw(
     author = author_for(session, server, day - 1, drawer)
     if author is None:
         return None
-    written = session.scalar(
-        select(ChallengerPrompt).where(
-            ChallengerPrompt.author_seat_id == author.id,
-            ChallengerPrompt.day == day - 1,
-        )
-    )
+    written = _prompts_of(session, server, day - 1).get(author.id)
     seats = {s.id: s for s in server.seats}
     if written is not None:
         return PromptToDraw(
@@ -460,9 +478,14 @@ def prompt_author(
 
 
 def drawn_challenger(session: Session, seat: ServerSeat, day: int) -> Character | None:
-    """The challenger `seat` drew on `day`, if any."""
-    return session.scalar(
-        select(Character).where(
-            Character.artist_seat_id == seat.id, Character.day == day
-        )
+    """The challenger `seat` drew on `day`, if any. Kept for the request
+    (`app.request_cache`)."""
+    return cached(
+        session,
+        ("drawn_challenger", seat.id, day),
+        lambda: session.scalar(
+            select(Character).where(
+                Character.artist_seat_id == seat.id, Character.day == day
+            )
+        ),
     )
