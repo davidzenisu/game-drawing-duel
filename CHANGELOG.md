@@ -13,8 +13,8 @@ the game is in early development (0.x), versions stay below 1.0.
 
 ### Added
 - The weekly and Arena banners show how long their rate-up lasts: "6 days
-  left", and on the final day the hours, minutes and seconds until new
-  heroes take over.
+  left", and on the final day, in red, the hours, minutes and seconds until
+  new heroes take over.
 
 ## [0.50.6] - 2026-11-29
 

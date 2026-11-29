@@ -42,4 +42,26 @@ void main() {
     expect(Countdown.daysLeft(const Duration(hours: 13, minutes: 4, seconds: 59)), 'Ends in 13:04:59');
     expect(Countdown.daysLeft(Duration.zero), 'Ends in 00:00:00');
   });
+
+  testWidgets('turns red once less than urgentWithin is left', (tester) async {
+    Future<Color?> background(Duration left) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Countdown(
+              endsAt: DateTime.now().add(left),
+              format: Countdown.daysLeft,
+              urgentWithin: const Duration(days: 1),
+            ),
+          ),
+        ),
+      );
+      return tester.widget<Chip>(find.byType(Chip)).backgroundColor;
+    }
+
+    expect(await background(const Duration(days: 2)), isNull);
+    final red = await background(const Duration(hours: 5));
+    expect(red, Theme.of(tester.element(find.byType(Chip))).colorScheme.error);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

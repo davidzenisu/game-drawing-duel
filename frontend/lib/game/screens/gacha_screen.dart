@@ -213,19 +213,6 @@ class _GachaScreenState extends State<GachaScreen> {
                               ),
                             ),
                           ),
-                          if (canPull && banner != GachaBanner.standard)
-                            if (controller.rateUpEndsAt() case final endsAt?)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 10),
-                                child: Center(
-                                  child: Countdown(
-                                    endsAt: endsAt,
-                                    format: Countdown.daysLeft,
-                                    urgentWithin: const Duration(hours: 1),
-                                    onDone: _refreshQuietly,
-                                  ),
-                                ),
-                              ),
                           const SizedBox(height: 10),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -270,6 +257,22 @@ class _GachaScreenState extends State<GachaScreen> {
                             textAlign: TextAlign.center,
                             style: textTheme.bodySmall?.copyWith(color: onScenery),
                           ),
+                          // Below the banners, their dots and description, so
+                          // they stay put when swiping to a banner without it.
+                          if (canPull && banner != GachaBanner.standard)
+                            if (controller.rateUpEndsAt() case final endsAt?)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: Center(
+                                  child: Countdown(
+                                    endsAt: endsAt,
+                                    format: Countdown.daysLeft,
+                                    // The final day, with hours, minutes and seconds.
+                                    urgentWithin: const Duration(days: 1),
+                                    onDone: _refreshQuietly,
+                                  ),
+                                ),
+                              ),
                           const SizedBox(height: 16),
                           if (banner != GachaBanner.standard && canPull) ...[
                             _RateUpBanner(controller: controller, banner: banner),

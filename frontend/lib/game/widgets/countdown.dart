@@ -24,7 +24,7 @@ class Countdown extends StatefulWidget {
   /// The time left as shown, e.g. "1:05 left".
   final String Function(Duration left) format;
 
-  /// Shown in the error colour once less than this is left.
+  /// Shown in red, white on the error colour, once less than this is left.
   final Duration urgentWithin;
 
   /// "1:05 left".
@@ -81,12 +81,14 @@ class _CountdownState extends State<Countdown> {
     final urgent = left < widget.urgentWithin;
     final colors = Theme.of(context).colorScheme;
     return Chip(
-      avatar: Icon(Icons.timer_rounded, size: 18, color: urgent ? colors.error : null),
+      backgroundColor: urgent ? colors.error : null,
+      side: urgent ? BorderSide.none : null,
+      avatar: Icon(Icons.timer_rounded, size: 18, color: urgent ? colors.onError : null),
       label: Text(
         [?widget.label, widget.format(left)].join(' · '),
         style: TextStyle(
           fontFeatures: const [FontFeature.tabularFigures()],
-          color: urgent ? colors.error : null,
+          color: urgent ? colors.onError : null,
           fontWeight: FontWeight.w700,
         ),
       ),
