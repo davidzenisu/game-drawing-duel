@@ -77,6 +77,10 @@ class ArenaRanked(BaseModel):
     # Whether it took part in enough matchups to be ranked
     # (`app.rules.ARENA_MIN_MATCHUPS`); the others come last, unranked.
     qualified: bool = True
+    # Who wrote its prompt, by roster position (`app.days.prompt_author`);
+    # `default_prompt` when a premade title stood in for theirs.
+    prompt_author_position: int | None = None
+    default_prompt: bool = False
 
 
 class ArenaRankingResponse(BaseModel):

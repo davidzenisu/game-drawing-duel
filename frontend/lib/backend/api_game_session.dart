@@ -1635,6 +1635,11 @@ class ApiGameSession extends GameSession {
                   _ => null,
                 },
                 qualified: entry['qualified'] as bool? ?? true,
+                promptAuthor: switch (entry['prompt_author_position']) {
+                  final int position => _seat(server, position),
+                  _ => null,
+                },
+                defaultPrompt: entry['default_prompt'] == true,
               )
             else
               throw const FormatException('Unexpected Arena challenger.'),

@@ -9,6 +9,20 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.50.0] - 2026-11-29
+
+### Added
+- Tap a challenger in the Arena's week ranking for its details, like in
+  the challengers' ranking: who drew it, the day it was drawn, who wrote
+  its prompt, its rating, its matchups won ("Won 33 of 45") and how often
+  its opponents won ("won 59%").
+
+### Changed
+- The Arena's week ranking shows only how often each challenger would beat
+  an average drawing ("89.2%"), easier to read than the rating. Places
+  don't change: they follow it just as they followed the rating. The
+  rating and the record moved to the challenger's details.
+
 ## [0.49.0] - 2026-11-28
 
 ### Added

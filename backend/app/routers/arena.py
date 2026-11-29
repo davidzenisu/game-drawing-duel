@@ -115,23 +115,30 @@ def get_arena_ranking(
     if week is None:
         return None
     winners = {h.character_id: h for h in arena.winners_of(session, server, week)}
+
+    def ranked(place: int, s: arena.Standing) -> ArenaRanked:
+        author, premade = days.prompt_author(session, server, s.challenger)
+        return ArenaRanked(
+            character=character_response(s.challenger),
+            place=place,
+            hero_rarity=winners[s.challenger.id].rarity
+            if s.challenger.id in winners
+            else None,
+            rating=s.rating,
+            score=s.score,
+            matchups=s.matchups,
+            opponents=s.opponents,
+            qualified=s.qualified,
+            prompt_author_position=author,
+            default_prompt=premade,
+        )
+
     return ArenaRankingResponse(
         week=week,
         ends_on=arena.ends_on(week),
         min_matchups=rules.ARENA_MIN_MATCHUPS,
         challengers=[
-            ArenaRanked(
-                character=character_response(s.challenger),
-                place=place,
-                hero_rarity=winners[s.challenger.id].rarity
-                if s.challenger.id in winners
-                else None,
-                rating=s.rating,
-                score=s.score,
-                matchups=s.matchups,
-                opponents=s.opponents,
-                qualified=s.qualified,
-            )
+            ranked(place, s)
             for place, s in enumerate(arena.ranking(session, server, week), 1)
         ],
     )

@@ -1010,6 +1010,14 @@ class MockGameSession extends GameSession {
     null => card,
   };
 
+  /// Who wrote [c]'s prompt in the demo: the player before its artist, a
+  /// premade title now and then.
+  (Player, bool) _promptOf(CharacterCard c) {
+    final players = server.players;
+    final artist = players.indexWhere((p) => p.name == c.artist).clamp(0, players.length - 1);
+    return (players[(artist + players.length - 1) % players.length], (c.day + artist) % 4 == 0);
+  }
+
   /// A challenger in the ranking, with demo details: its prompt by the
   /// player before its artist (premade now and then), the friends' boost
   /// stars from two of them (the second's spread by chance), yours, and
@@ -1038,8 +1046,8 @@ class MockGameSession extends GameSession {
       stars: Stars.ofChallenger(_boostStars(c)),
       fights: 1,
       wins: won ? 1 : 0,
-      promptAuthor: at(players.length - 1),
-      defaultPrompt: (c.day + artist) % 4 == 0,
+      promptAuthor: _promptOf(c).$1,
+      defaultPrompt: _promptOf(c).$2,
       boosts: boosts,
       foughtBy: [ChallengerFight(player: at(1), challengerWon: won)],
     );
@@ -1241,6 +1249,9 @@ class MockGameSession extends GameSession {
       scores[b] = scores[b]! + (winner == null ? 0.5 : (winner == b ? 1 : 0));
     }
     double share(CharacterCard c) => scores[c.id]! / matchups[c.id]!;
+    // A made-up rating like the backend's, as if every matchup was against
+    // an average drawing (strength 1), with its one draw against it too.
+    double rating(CharacterCard c) => (scores[c.id]! + 0.5) / (matchups[c.id]! - scores[c.id]! + 0.5);
     // How strong its opponents were: made up like its own record (the
     // average share of the others, nudged by a hash), with your votes'
     // opponents counted in for real.
@@ -1252,8 +1263,8 @@ class MockGameSession extends GameSession {
     final order = [...entries.indexed]
       ..sort((x, y) {
         if (qualified(x.$2) != qualified(y.$2)) return qualified(x.$2) ? -1 : 1;
-        final byShare = share(y.$2).compareTo(share(x.$2));
-        return byShare != 0 ? byShare : x.$1.compareTo(y.$1);
+        final byRating = rating(y.$2).compareTo(rating(x.$2));
+        return byRating != 0 ? byRating : x.$1.compareTo(y.$1);
       });
     return ArenaRanking(
       week: week,
@@ -1265,10 +1276,12 @@ class MockGameSession extends GameSession {
             place: place + 1,
             score: scores[c.id]!,
             matchups: matchups[c.id]!,
-            rating: share(c),
+            rating: rating(c),
             opponents: opponents[c.id],
             winnerRarity: place < Arena.maxWinners && qualified(c) ? Arena.rarities[place] : null,
             qualified: qualified(c),
+            promptAuthor: _promptOf(c).$1,
+            defaultPrompt: _promptOf(c).$2,
           ),
       ],
     );
@@ -1294,6 +1307,8 @@ class MockGameSession extends GameSession {
             rating: c.rating,
             opponents: c.opponents,
             qualified: c.qualified,
+            promptAuthor: c.promptAuthor,
+            defaultPrompt: c.defaultPrompt,
           ),
       ],
     );
