@@ -63,6 +63,8 @@ def get_player_stats(
         # (`app.fights.complete_boosts`).
         balance = boost_balance.week_balance(session, server, today)
     values = player_stats.values(session, server, first, last)
+    # Keeps the busy streaks it worked out (`BusyStreakDay`).
+    session.commit()
     trophies = player_stats.trophies(session, server)
     portrayed = player_stats.portrayed(session, server, first + 6)
 
