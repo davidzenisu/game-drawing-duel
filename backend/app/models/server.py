@@ -79,6 +79,10 @@ class Server(Base):
     # markers").
     boosts_completed_through: Mapped[int | None] = mapped_column(Integer)
     fights_completed_through: Mapped[int | None] = mapped_column(Integer)
+    # Stored marker: every finale and Arena that was over by this day is
+    # decided (`app.finale.settle`), so settling returns at once until the
+    # next day. Null: not settled yet. Cleared like the markers above.
+    settled_through_day: Mapped[int | None] = mapped_column(Integer)
 
     seats: Mapped[list[ServerSeat]] = relationship(
         back_populates="server",

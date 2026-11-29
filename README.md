@@ -367,6 +367,7 @@ that only depend on days that are over are stored the same way:
 |---|---|---|---|
 | `server.boosts_completed_through` | The last day whose leftover boost stars were spread by chance | In the transaction that completes the day's boosts, once it's over. It only ever moves up | By the recalculate route, or by hand |
 | `server.fights_completed_through` | The last day whose fights chance picked the fighters for | In the transaction that completes the day's fights, once it's over. It only ever moves up | By the recalculate route, or by hand |
+| `server.settled_through_day` | Every finale and Arena over by that day is decided (`app.finale.settle`), so settling returns at once until the next day | After settling, to yesterday. It only ever moves up | By the recalculate route, or by hand |
 | `busy_streak_day` rows | A player's busy streak (Addict, `app.player_stats`) through a day that's over | For each day it's worked out through, the first time player stats or a week's trophies ask for it. The walk back from a day stops at the first stored one | By the recalculate route, or by deleting the server's seats' rows by hand |
 | `boost_balance_week` rows | A week's boost balance (`app.boost_balance`): its stars and the fights they come from | The first time it's asked for once the fights up to the week before's Saturday are all completed (`fights_completed_through`) and decided | By the recalculate route, or by deleting the server's rows by hand |
 
@@ -385,8 +386,9 @@ markers, stored balances and busy streaks with `POST /manage/servers/{code}/reca
 (the `manage:servers` permission). `?complete=true` also runs the full passes right away, for the
 days up to yesterday, and returns the markers as they're set again. By
 hand, `UPDATE game.server SET boosts_completed_through = NULL,
-fights_completed_through = NULL WHERE code = '…'`, plus deleting the
-server's `boost_balance_week` and `busy_streak_day` rows, does the same as the route without
+fights_completed_through = NULL, settled_through_day = NULL WHERE code =
+'…'`, plus deleting the server's `boost_balance_week` and `busy_streak_day`
+rows, does the same as the route without
 `complete`. Either way, only what's missing is added: boosts
 and fights already stored stay as they are. Player routes have no way to
 force the full passes.
