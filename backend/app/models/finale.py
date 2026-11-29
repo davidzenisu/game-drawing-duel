@@ -78,3 +78,23 @@ class Trophy(Base):
         default=utc_now,
         server_default=func.now(),
     )
+
+
+class BusyStreakDay(Base):
+    """A stored value: a seat's busy streak (Addict, `app.player_stats`)
+    through a day that's over, the run of days up to it on which they did
+    every daily step they could. Stored for each day the streak is worked
+    out through, so the next day only checks itself. Cleared by
+    `POST /manage/servers/{code}/recalculate` (or by deleting the rows by
+    hand), and worked out afresh the next time (README, "Stored markers")."""
+
+    __tablename__ = "busy_streak_day"
+    __table_args__ = (UniqueConstraint("seat_id", "day"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    seat_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
+    )
+    day: Mapped[int] = mapped_column(Integer, nullable=False)
+    # The streak in days through `day`: 0 if they missed a step that day.
+    streak: Mapped[int] = mapped_column(Integer, nullable=False)

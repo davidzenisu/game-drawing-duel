@@ -1,21 +1,21 @@
 import uuid
+from unittest.mock import patch
 
 from sqlalchemy import event, select
 
 from app import player_stats
-from app.models import Character, Fight, Server, ServerSeat, Trophy
+from app.models import BusyStreakDay, Character, Fight, Server, ServerSeat, Trophy
 from tests.helpers import bearer, make_token
+from tests.test_admin import SERVER_ADMIN
 from tests.test_drawing_uploads import SKETCH
 from tests.test_fights import ADMIN, PLAYERS
 from tests.test_finale import FinaleTestCase
 from tests.test_speed import SpeedTestCase
 
 
-class PlayerStatsTests(FinaleTestCase):
-    """The player stats of the week ranking and their trophies, see
-    `app/player_stats.py`. Day 1 is a Monday; on day 4, everyone drew a
-    challenger on days 2 and 3, and day 2's are fought. Nobody wrote a
-    title yet."""
+class PlayerStatsTestCase(FinaleTestCase):
+    """Day 1 is a Monday; on day 4, everyone drew a challenger on days 2 and
+    3, and day 2's are fought. Nobody wrote a title yet."""
 
     def stats(self, period: str | None = None, subject: str = ADMIN):
         query = "" if period is None else f"?period={period}"
@@ -71,6 +71,11 @@ class PlayerStatsTests(FinaleTestCase):
             free = [c for c in self.owned(subject) if c not in resting]
             if free:
                 self.assertEqual(self.pick(free[:1], subject).status_code, 200)
+
+
+class PlayerStatsTests(PlayerStatsTestCase):
+    """The player stats of the week ranking and their trophies, see
+    `app/player_stats.py`."""
 
     def test_every_category_ranks_every_player_and_boosts_are_secret(self) -> None:
         stats = self.stats()
@@ -256,6 +261,9 @@ class PlayerStatsTests(FinaleTestCase):
                 event.remove(self.engine, "before_cursor_execute", hook)
             return count
 
+        # The first time after a day is over also stores the busy streaks
+        # through it (`BusyStreakDay`): a savepoint and one insert.
+        early_first = queries()
         early = queries()
         with self.without_rest():
             for _ in range(4, 12):
@@ -263,9 +271,12 @@ class PlayerStatsTests(FinaleTestCase):
                     self.do_all(subject)
                 self.next_day()
             self.today()
+        later_first = queries()
         later = queries()
         self.assertLessEqual(early, 17)
+        self.assertLessEqual(early_first, early + 3)
         self.assertLessEqual(later, early + 2, "not more with the days played")
+        self.assertLessEqual(later_first, later + 3)
 
     def test_hurry_crew_counts_every_hurry_received_on_the_day_it_hits(
         self,
@@ -352,3 +363,65 @@ class SpeedPlayerStatsTests(SpeedTestCase):
         self.launch()
         response = self.get(f"/servers/{self.code}/player-stats")
         self.assertEqual(response.status_code, 404)
+
+
+class StoredBusyStreakTests(PlayerStatsTestCase):
+    """The busy streaks through the days that are over are stored
+    (`BusyStreakDay`)."""
+
+    def streak(self, stats: dict) -> list[int]:
+        return [value for _, value, _ in self.stat(stats, "busy-streak")]
+
+    def stored(self) -> dict[tuple[int, int], int]:
+        """The stored streaks, by (roster position, day)."""
+        with self.session_factory() as session:
+            return {
+                (position, day): streak
+                for position, day, streak in session.execute(
+                    select(ServerSeat.position, BusyStreakDay.day, BusyStreakDay.streak)
+                    .join(BusyStreakDay, BusyStreakDay.seat_id == ServerSeat.id)
+                )
+            }
+
+    def recalculate(self) -> None:
+        response = self.client.post(
+            f"/manage/servers/{self.code}/recalculate",
+            headers=bearer(make_token(ADMIN, permissions=SERVER_ADMIN)),
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+
+    def play(self, until: int) -> None:
+        """Alex does everything every day up to `until`, Sam every other
+        day."""
+        with self.without_rest():
+            while (day := self.today()["day"]) < until:
+                self.do_all()
+                if day % 2:
+                    self.do_all(PLAYERS[1])
+                self.next_day()
+
+    def test_the_stored_streak_matches_a_full_recomputation(self) -> None:
+        self.play(until=7)
+        stored_once = self.streak(self.stats())
+        self.assertTrue(self.stored(), "stored through the days that are over")
+        self.assertTrue(all(day < 7 for _, day in self.stored()))
+        self.assertEqual(self.streak(self.stats()), stored_once, "read back")
+
+        self.play(until=10)
+        extended = self.streak(self.stats())
+        last_week = self.streak(self.stats("last-week"))
+        self.recalculate()
+        self.assertEqual(self.stored(), {})
+        self.assertEqual(self.streak(self.stats()), extended, "worked out afresh")
+        self.assertEqual(self.streak(self.stats("last-week")), last_week)
+        self.assertGreater(extended[0], extended[1])
+
+    def test_a_stored_day_is_not_checked_again(self) -> None:
+        self.play(until=9)
+        self.stats()
+        with patch.object(
+            player_stats, "_did_all", wraps=player_stats._did_all
+        ) as did_all:
+            self.stats()
+        # Only today, once for each player: the days before are stored.
+        self.assertEqual({call.args[3] for call in did_all.call_args_list}, {9})

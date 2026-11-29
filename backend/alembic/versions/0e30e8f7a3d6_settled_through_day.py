@@ -4,7 +4,7 @@ A stored marker on the server: every finale and Arena over by that day is
 decided, so settling returns at once until the next day. Null at first.
 
 Revision ID: 0e30e8f7a3d6
-Revises: ed3e1ca4a704
+Revises: 08c3e488cf1f
 Create Date: 2026-11-29 10:30:46.671336
 
 """
@@ -16,7 +16,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = '0e30e8f7a3d6'
-down_revision: str | Sequence[str] | None = 'ed3e1ca4a704'
+down_revision: str | Sequence[str] | None = '08c3e488cf1f'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
