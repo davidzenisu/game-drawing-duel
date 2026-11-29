@@ -38,7 +38,8 @@ enum RankingView {
 /// - **Arena**: this week, which challengers are in the Arena, their
 ///   ratings kept secret; last week, the latest decided Arena: its winners
 ///   on big cards, then the others, each with how often it would beat an
-///   average drawing, its rating and its record.
+///   average drawing. Tapping one opens its details: who drew it, when,
+///   who wrote its prompt, its rating and its record.
 ///
 /// Answers are kept on the device: this week's for the day, last week's
 /// until the next week is over; the refresh button asks again.
@@ -335,12 +336,13 @@ extension on _RankingScreenState {
           ),
           const SizedBox(height: 12),
           for (final entry in arena.challengers)
-            if (entry.qualified) _ArenaTile(entry: entry),
+            if (entry.qualified) _ArenaTile(entry: entry, dayTheme: controller.themeOfDay(entry.card.day)),
           if (unranked.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text('Not enough matchups yet', style: textTheme.titleMedium),
             const SizedBox(height: 4),
-            for (final entry in unranked) _ArenaTile(entry: entry, minMatchups: arena.minMatchups),
+            for (final entry in unranked)
+              _ArenaTile(entry: entry, dayTheme: controller.themeOfDay(entry.card.day), minMatchups: arena.minMatchups),
           ],
         ],
       );
@@ -365,9 +367,13 @@ extension on _RankingScreenState {
               subtitle: Text('No challenger took part in ${arena.minMatchups} matchups.'),
             ),
           ),
-        for (final winner in arena.winners) ...[_ArenaWinnerCard(entry: winner), const SizedBox(height: 8)],
+        for (final winner in arena.winners) ...[
+          _ArenaWinnerCard(entry: winner, dayTheme: controller.themeOfDay(winner.card.day)),
+          const SizedBox(height: 8),
+        ],
         for (final entry in arena.challengers)
-          if (!entry.isWinner && entry.qualified) _ArenaTile(entry: entry),
+          if (!entry.isWinner && entry.qualified)
+            _ArenaTile(entry: entry, dayTheme: controller.themeOfDay(entry.card.day)),
         if (unranked.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text('Not enough matchups', style: textTheme.titleMedium),
@@ -376,25 +382,35 @@ extension on _RankingScreenState {
             style: textTheme.bodySmall,
           ),
           const SizedBox(height: 4),
-          for (final entry in unranked) _ArenaTile(entry: entry, minMatchups: arena.minMatchups),
+          for (final entry in unranked)
+            _ArenaTile(entry: entry, dayTheme: controller.themeOfDay(entry.card.day), minMatchups: arena.minMatchups),
         ],
       ],
     );
   }
 }
 
-/// Why a better record can rank lower, for the Arena's intro.
+/// What the Arena's percentages mean, for its intro.
 const _opponentsHint =
     'The percentage is how often a drawing would beat an average one, from all of the votes, where beating '
-    'strong drawings counts for more; places follow it. Below it: the rating it comes from, the matchups won, '
-    'and how often their opponents won.';
+    'strong drawings counts for more; places follow it. Tap a challenger for its rating, its matchups and how '
+    'often its opponents won.';
+
+void _openArenaDetails(BuildContext context, ArenaRanked entry, DailyTheme dayTheme) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => ArenaDetailScreen(entry: entry, dayTheme: dayTheme),
+  ),
+);
 
 /// An Arena winner, before and bigger than the other challengers, framed
-/// in the colour of the rarity it was crowned with.
+/// in the colour of the rarity it was crowned with; tap it for its details.
 class _ArenaWinnerCard extends StatelessWidget {
-  const _ArenaWinnerCard({required this.entry});
+  const _ArenaWinnerCard({required this.entry, required this.dayTheme});
 
   final ArenaRanked entry;
+
+  /// The theme of the day it was drawn, for its details.
+  final DailyTheme dayTheme;
 
   @override
   Widget build(BuildContext context) {
@@ -406,57 +422,54 @@ class _ArenaWinnerCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: rarity.color, width: 3),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.stadium_rounded, color: rarity.color),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    '#${entry.place} · Arena winner · ${'★' * rarity.stars}',
-                    style: text.titleMedium?.copyWith(color: rarity.color),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _openArenaDetails(context, entry, dayTheme),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.stadium_rounded, color: rarity.color),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      '#${entry.place} · Arena winner · ${'★' * rarity.stars}',
+                      style: text.titleMedium?.copyWith(color: rarity.color),
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            SizedBox(width: 160, child: CardboardCard(child: SketchView(card.sketch))),
-            const SizedBox(height: 12),
-            Nameplate(name: card.subject, title: card.title, rarity: card.rarity),
-            const SizedBox(height: 4),
-            Text('Drawn by ${card.artist}', style: text.bodySmall),
-            const SizedBox(height: 8),
-            Text(
-              'Beats an average drawing ${entry.beatsAverageText}',
-              style: text.titleLarge?.copyWith(color: rarity.color),
-              textAlign: TextAlign.center,
-            ),
-            Text('Rating ${entry.ratingText}', style: text.bodySmall),
-            Text(
-              [
-                'Won ${entry.record} matchups',
-                if (entry.opponentsPercent case final percent?) 'opponents won $percent%',
-              ].join(' · '),
-              style: text.bodySmall,
-              textAlign: TextAlign.center,
-            ),
-          ],
+                ],
+              ),
+              const SizedBox(height: 12),
+              SizedBox(width: 160, child: CardboardCard(child: SketchView(card.sketch))),
+              const SizedBox(height: 12),
+              Nameplate(name: card.subject, title: card.title, rarity: card.rarity),
+              const SizedBox(height: 8),
+              Text(
+                'Beats an average drawing ${entry.beatsAverageText}',
+                style: text.titleLarge?.copyWith(color: rarity.color),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// A challenger of a decided Arena in a row: its place and record, or,
-/// unranked without enough matchups, its matchups out of [minMatchups].
+/// A challenger of an Arena in a row: its place and how often it would
+/// beat an average drawing, or, unranked without enough matchups, its
+/// matchups out of [minMatchups]; tap it for its details.
 class _ArenaTile extends StatelessWidget {
-  const _ArenaTile({required this.entry, this.minMatchups});
+  const _ArenaTile({required this.entry, required this.dayTheme, this.minMatchups});
 
   final ArenaRanked entry;
+
+  /// The theme of the day it was drawn, for its details.
+  final DailyTheme dayTheme;
 
   /// The matchups it needed to be ranked; given for an unranked one.
   final int? minMatchups;
@@ -466,43 +479,34 @@ class _ArenaTile extends StatelessWidget {
     final card = entry.card;
     final textTheme = Theme.of(context).textTheme;
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 28,
-              child: Text(
-                entry.qualified ? '${entry.place}' : '–',
-                style: textTheme.titleMedium,
-                textAlign: TextAlign.center,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _openArenaDetails(context, entry, dayTheme),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 28,
+                child: Text(
+                  entry.qualified ? '${entry.place}' : '–',
+                  style: textTheme.titleMedium,
+                  textAlign: TextAlign.center,
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            SizedBox(width: 44, child: CardboardCard(child: SketchView(card.sketch))),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Nameplate(name: card.subject, title: card.title, compact: true),
-            ),
-            const SizedBox(width: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (entry.qualified) ...[
-                  Text(entry.beatsAverageText, style: textTheme.titleMedium),
-                  Text('Rating ${entry.ratingText}', style: textTheme.bodySmall),
-                  Text('${entry.record} won', style: textTheme.bodySmall),
-                  if (entry.opponentsPercent case final percent?)
-                    Text('opponents won $percent%', style: textTheme.bodySmall),
-                ] else
-                  Text(
-                    '${entry.matchups} of ${minMatchups ?? Arena.minMatchups} matchups',
-                    style: textTheme.titleSmall,
-                  ),
-              ],
-            ),
-          ],
+              const SizedBox(width: 8),
+              SizedBox(width: 44, child: CardboardCard(child: SketchView(card.sketch))),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Nameplate(name: card.subject, title: card.title, compact: true),
+              ),
+              const SizedBox(width: 12),
+              if (entry.qualified)
+                Text(entry.beatsAverageText, style: textTheme.titleMedium)
+              else
+                Text('${entry.matchups} of ${minMatchups ?? Arena.minMatchups} matchups', style: textTheme.titleSmall),
+            ],
+          ),
         ),
       ),
     );

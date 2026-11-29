@@ -1243,6 +1243,8 @@ void main() {
             'score': 3.5,
             'matchups': 4,
             'opponents': 0.584,
+            'prompt_author_position': 1,
+            'default_prompt': true,
           },
           {
             'character': left,
@@ -1272,6 +1274,9 @@ void main() {
       expect([for (final r in ranking.challengers) r.qualified], [true, false]);
       expect([for (final r in ranking.challengers) r.opponentsPercent], [58, null], reason: 'null when not sent');
       expect(ranking.minMatchups, Arena.minMatchups, reason: 'as the API sends it');
+      // Who wrote its prompt, by roster position; none when not sent.
+      expect([for (final r in ranking.challengers) r.promptAuthor?.name], [admin.server.players[1].name, null]);
+      expect([for (final r in ranking.challengers) r.defaultPrompt], [true, false]);
     });
 
     test('the week ranking is kept on the device until the next week is over', () async {

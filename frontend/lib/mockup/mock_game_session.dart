@@ -1010,6 +1010,14 @@ class MockGameSession extends GameSession {
     null => card,
   };
 
+  /// Who wrote [c]'s prompt in the demo: the player before its artist, a
+  /// premade title now and then.
+  (Player, bool) _promptOf(CharacterCard c) {
+    final players = server.players;
+    final artist = players.indexWhere((p) => p.name == c.artist).clamp(0, players.length - 1);
+    return (players[(artist + players.length - 1) % players.length], (c.day + artist) % 4 == 0);
+  }
+
   /// A challenger in the ranking, with demo details: its prompt by the
   /// player before its artist (premade now and then), the friends' boost
   /// stars from two of them (the second's spread by chance), yours, and
@@ -1038,8 +1046,8 @@ class MockGameSession extends GameSession {
       stars: Stars.ofChallenger(_boostStars(c)),
       fights: 1,
       wins: won ? 1 : 0,
-      promptAuthor: at(players.length - 1),
-      defaultPrompt: (c.day + artist) % 4 == 0,
+      promptAuthor: _promptOf(c).$1,
+      defaultPrompt: _promptOf(c).$2,
       boosts: boosts,
       foughtBy: [ChallengerFight(player: at(1), challengerWon: won)],
     );
@@ -1272,6 +1280,8 @@ class MockGameSession extends GameSession {
             opponents: opponents[c.id],
             winnerRarity: place < Arena.maxWinners && qualified(c) ? Arena.rarities[place] : null,
             qualified: qualified(c),
+            promptAuthor: _promptOf(c).$1,
+            defaultPrompt: _promptOf(c).$2,
           ),
       ],
     );
@@ -1297,6 +1307,8 @@ class MockGameSession extends GameSession {
             rating: c.rating,
             opponents: c.opponents,
             qualified: c.qualified,
+            promptAuthor: c.promptAuthor,
+            defaultPrompt: c.defaultPrompt,
           ),
       ],
     );

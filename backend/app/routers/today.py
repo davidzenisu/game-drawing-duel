@@ -669,15 +669,9 @@ def get_ranking(
     ):
         boosts[boost.challenger_id].append(boost)
 
-    def prompt_of(challenger: Character) -> tuple[int | None, bool]:
-        drawn = days.prompt_to_draw(session, server, challenger.day, challenger.artist)
-        if drawn is None:
-            return None, True
-        return drawn.author.position, drawn.premade
-
     entries = []
     for place, r in enumerate(ranked, 1):
-        author, premade = prompt_of(r.challenger)
+        author, premade = days.prompt_author(session, server, r.challenger)
         hero = heroes.get(r.challenger.id)
         entries.append(
             RankedChallenger(

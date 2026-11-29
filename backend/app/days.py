@@ -418,6 +418,18 @@ def prompt_to_draw(
     )
 
 
+def prompt_author(
+    session: Session, server: Server, challenger: Character
+) -> tuple[int | None, bool]:
+    """Who wrote the prompt `challenger` was drawn from, by roster position,
+    and whether a premade title stood in for theirs (`prompt_to_draw`);
+    (None, True) for one drawn without a prompt."""
+    drawn = prompt_to_draw(session, server, challenger.day, challenger.artist)
+    if drawn is None:
+        return None, True
+    return drawn.author.position, drawn.premade
+
+
 def drawn_challenger(session: Session, seat: ServerSeat, day: int) -> Character | None:
     """The challenger `seat` drew on `day`, if any."""
     return session.scalar(

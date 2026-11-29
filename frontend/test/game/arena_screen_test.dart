@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/daily_loop.dart';
 import 'package:frontend/game/screens/arena_screen.dart';
 import 'package:frontend/game/screens/ranking_screen.dart';
+import 'package:frontend/game/screens/ranking_detail_screen.dart';
 import 'package:frontend/game/widgets/sketch_canvas.dart';
 import 'package:frontend/mockup/mock_game_session.dart';
 
@@ -183,22 +184,43 @@ void main() {
     final ranking = (await game.arenaRanking())!;
     expect(ranking.winners.every((w) => w.qualified), isTrue);
     final unranked = ranking.challengers.where((c) => !c.qualified).toList();
-    // How often it would beat an average drawing first, what places
-    // follow, then the rating it comes from, the record and how strong
-    // their opponents were.
+    // Only how often each would beat an average drawing, what places
+    // follow; the rest is in its details.
     final top = ranking.winners.first;
     expect(find.text('Beats an average drawing ${top.beatsAverageText}'), findsOneWidget);
-    expect(find.text('Rating ${top.ratingText}'), findsOneWidget);
-    expect(find.text('Won ${top.record} matchups · opponents won ${top.opponentsPercent}%'), findsOneWidget);
+    expect(find.textContaining('Rating'), findsNothing);
+    expect(find.textContaining('opponents won ${top.opponentsPercent}%'), findsNothing);
     expect(find.textContaining('how often a drawing would beat an average one'), findsOneWidget);
-    final second = ranking.challengers.firstWhere((c) => c.qualified && !c.isWinner, orElse: () => top);
-    if (!second.isWinner) {
-      await tester.scrollUntilVisible(find.text('Rating ${second.ratingText}').first, 200);
-      expect(find.text(second.beatsAverageText), findsWidgets);
-      expect(find.text('${second.record} won'), findsWidgets);
-      expect(find.text('opponents won ${second.opponentsPercent}%'), findsWidgets);
-      expect(find.textContaining('vs. '), findsNothing);
-    }
+    final second = ranking.challengers.firstWhere((c) => c.qualified && !c.isWinner);
+    final row = find.text(second.beatsAverageText).first;
+    await tester.ensureVisible(row);
+    await _settle(tester);
+    expect(find.text(second.record), findsNothing);
+
+    // Tapping one shows who drew it, when, who wrote its prompt, its
+    // rating, its record and how often its opponents won.
+    await tester.tap(row);
+    await _settle(tester);
+    expect(find.byType(ArenaDetailScreen), findsOneWidget);
+    final shown = tester.widget<ArenaDetailScreen>(find.byType(ArenaDetailScreen)).entry;
+    final author = shown.promptAuthor!;
+    Finder details(Finder finder) => find.descendant(of: find.byType(ArenaDetailScreen), matching: finder);
+    expect(details(find.text(shown.card.artist)), findsWidgets);
+    expect(details(find.textContaining('Day ${shown.card.day} · ')), findsOneWidget);
+    expect(details(find.text(shown.defaultPrompt ? '${author.name} (default)' : author.name)), findsOneWidget);
+    expect(details(find.text(shown.beatsAverageText)), findsOneWidget);
+    await tester.scrollUntilVisible(
+      details(find.text('won ${shown.opponentsPercent}%')),
+      200,
+      scrollable: details(find.byType(Scrollable)).first,
+    );
+    expect(details(find.text(shown.ratingText)), findsOneWidget);
+    expect(details(find.text('Won ${shown.record}')), findsOneWidget);
+    await tester.pageBack();
+    await _settle(tester);
+    await _settle(tester);
+    expect(find.byType(ArenaDetailScreen), findsNothing);
+
     expect(unranked.first.opponentsPercent, isNotNull, reason: 'known, just not shown');
     expect(unranked, isNotEmpty, reason: 'the demo has a few without enough matchups');
     expect(ranking.challengers.skipWhile((c) => c.qualified).every((c) => !c.qualified), isTrue, reason: 'last');

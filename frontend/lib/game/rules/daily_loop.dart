@@ -762,9 +762,16 @@ class ArenaRanked {
     this.opponents,
     this.winnerRarity,
     this.qualified = true,
+    this.promptAuthor,
+    this.defaultPrompt = false,
   });
 
   final CharacterCard card;
+
+  /// Who wrote its prompt: the player before its artist. [defaultPrompt]
+  /// when they wrote none, so it was drawn from a premade title.
+  final Player? promptAuthor;
+  final bool defaultPrompt;
 
   /// Its place: the winners' first, by place, then the others'.
   final int place;

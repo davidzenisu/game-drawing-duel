@@ -112,6 +112,18 @@ class ArenaTests(ArenaTestCase):
         self.assertTrue(all(r["hero_rarity"] is None for r in ranked))
         self.assertEqual(ranked[0]["character"]["id"], matchup[1]["id"], "it won")
         self.assertEqual((ranked[0]["score"], ranked[0]["matchups"]), (1, 1))
+        # Who wrote each one's prompt, as the week ranking says.
+        week = {c["character"]["id"]: c for c in self.ranking()["challengers"]}
+        for r in ranked:
+            written = week[r["character"]["id"]]
+            self.assertEqual(
+                (r["prompt_author_position"], r["default_prompt"]),
+                (written["prompt_author_position"], written["default_prompt"]),
+            )
+        self.assertTrue(
+            any(r["prompt_author_position"] is not None for r in ranked),
+            "drawn from prompts",
+        )
 
     def test_votes_earn_the_pack_stars_once_and_stop_at_the_cap(self) -> None:
         self.go_to_day(8)
