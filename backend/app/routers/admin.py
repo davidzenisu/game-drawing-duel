@@ -124,17 +124,18 @@ def recalculate(
     code: str, session: DbSession, complete: bool = False
 ) -> RecalculateResponse:
     """Clears the server's stored markers (`Server.boosts_completed_through`,
-    `Server.fights_completed_through`) and stored weekly boost balances
-    (`BoostBalanceWeek`), so the next request runs the full completion
-    passes again and computes the balances afresh, e.g. after a rules fix
-    or a data repair. With
-    `complete`, runs them right away for the days up to yesterday, like
+    `Server.fights_completed_through`, `Server.settled_through_day`) and
+    stored weekly boost balances (`BoostBalanceWeek`), so the next request
+    runs the full completion passes again, checks what's left to settle and
+    computes the balances afresh, e.g. after a rules fix or a data repair.
+    With `complete`, runs them right away for the days up to yesterday, like
     `GET /servers/{code}/today` does, and sets the markers again. Either
     way it only adds what's missing: boosts and fights already stored stay
     as they are."""
     server = load_server(session, code)
     server.boosts_completed_through = None
     server.fights_completed_through = None
+    server.settled_through_day = None
     session.execute(
         delete(BoostBalanceWeek).where(BoostBalanceWeek.server_id == server.id)
     )

@@ -20,9 +20,10 @@ import uuid
 from collections import Counter, defaultdict
 from dataclasses import dataclass, replace
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app import days, fights, player_stats, rules, speed
 from app.models import Boost, Character, Fight, Fighter, Server, WeeklyHero
@@ -174,12 +175,36 @@ def _decide(session: Session, server: Server, day: int) -> list[WeeklyHero]:
 def settle(session: Session, server: Server) -> None:
     """Decides every finale that's over and isn't yet, with the trophies of
     its player stats (`app.player_stats`), then every Arena that's over
-    (`app.arena.settle`). Commits. Speed mode sessions have no weeks."""
+    (`app.arena.settle`). Commits. Speed mode sessions have no weeks.
+
+    Returns at once once a day, after the first time: what's over only
+    changes when the day does (`Server.settled_through_day`)."""
+    if speed.is_speed(server):
+        return
+    yesterday = days.current_day(server) - 1
+    settled = server.settled_through_day
+    if settled is not None and settled >= yesterday:
+        return
     _settle_finales(session, server)
     # The Arena of a week holds the challengers its finale didn't crown.
     from app import arena
 
     arena.settle(session, server)
+    # Everything over by yesterday is decided now, by this request or
+    # another at the same time. Only ever moves up.
+    session.execute(
+        update(Server)
+        .where(
+            Server.id == server.id,
+            or_(
+                Server.settled_through_day.is_(None),
+                Server.settled_through_day < yesterday,
+            ),
+        )
+        .values(settled_through_day=yesterday)
+    )
+    session.commit()
+    set_committed_value(server, "settled_through_day", yesterday)
 
 
 def _settle_finales(session: Session, server: Server) -> None:

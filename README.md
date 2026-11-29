@@ -366,6 +366,7 @@ day is over, the server stores markers so the next requests skip it:
 |---|---|---|---|
 | `server.boosts_completed_through` | The last day whose leftover boost stars were spread by chance | In the transaction that completes the day's boosts, once it's over. It only ever moves up | By the recalculate route, or by hand |
 | `server.fights_completed_through` | The last day whose fights chance picked the fighters for | In the transaction that completes the day's fights, once it's over. It only ever moves up | By the recalculate route, or by hand |
+| `server.settled_through_day` | Every finale and Arena over by that day is decided (`app.finale.settle`), so settling returns at once until the next day | After settling, to yesterday. It only ever moves up | By the recalculate route, or by hand |
 | `boost_balance_week` rows | A week's boost balance (`app.boost_balance`): its stars and the fights they come from | The first time it's asked for once the fights up to the week before's Saturday are all completed (`fights_completed_through`) and decided | By the recalculate route, or by deleting the server's rows by hand |
 
 Completing a day up to its marker returns at once. A null marker (every
@@ -383,7 +384,8 @@ markers and stored balances with `POST /manage/servers/{code}/recalculate`
 (the `manage:servers` permission). `?complete=true` also runs the full passes right away, for the
 days up to yesterday, and returns the markers as they're set again. By
 hand, `UPDATE game.server SET boosts_completed_through = NULL,
-fights_completed_through = NULL WHERE code = '…'`, plus deleting the
+fights_completed_through = NULL, settled_through_day = NULL WHERE code =
+'…'`, plus deleting the
 server's `boost_balance_week` rows, does the same as the route without
 `complete`. Either way, only what's missing is added: boosts
 and fights already stored stay as they are. Player routes have no way to

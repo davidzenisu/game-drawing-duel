@@ -54,4 +54,5 @@ def delete_game_data(session: Session, server: Server) -> list[uuid.UUID]:
     # The stored markers of what was completed go with it.
     server.boosts_completed_through = None
     server.fights_completed_through = None
+    server.settled_through_day = None
     return character_ids

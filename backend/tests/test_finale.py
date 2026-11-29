@@ -1,10 +1,11 @@
 import random
 import uuid
 from datetime import UTC, datetime
+from unittest.mock import patch
 
 from sqlalchemy import delete, select
 
-from app import pulls, rules
+from app import finale, pulls, rules
 from app.gacha import Banner
 from app.models import (
     Boost,
@@ -395,3 +396,28 @@ class FinaleTests(FinaleTestCase):
         ranking = self.ranking()
         self.assertEqual((ranking["day"], ranking["challengers"]), (14, []))
         self.assertNotIn("boost_balance", ranking, "this week's overview has it")
+
+
+class SettleMarkerTests(FinaleTestCase):
+    """Once settled through yesterday (`Server.settled_through_day`),
+    settling returns at once until the next day."""
+
+    def settled(self) -> int | None:
+        with self.session_factory() as session:
+            server = session.scalar(select(Server).where(Server.code == self.code))
+            return server.settled_through_day
+
+    def test_settling_runs_once_a_day(self) -> None:
+        self.today()
+        self.assertEqual(self.settled(), self.today()["day"] - 1)
+        with patch.object(
+            finale, "_settle_finales", wraps=finale._settle_finales
+        ) as settle:
+            self.today()
+            self.ranking()
+            self.assertEqual(settle.call_count, 0, "nothing new is over")
+            # Day 8: the first week is over, so its finale is decided.
+            self.go_to_day(8)
+            self.assertGreater(settle.call_count, 0)
+        self.assertEqual(self.settled(), 7)
+        self.assertEqual(self.ranking()["day"], 7)
