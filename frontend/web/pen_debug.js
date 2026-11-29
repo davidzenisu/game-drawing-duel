@@ -117,11 +117,13 @@
         var flags = [];
         if (cancelled) flags.push('**CANCEL**');
         if (s.others) flags.push('others=' + s.others);
+        var editables = document.querySelectorAll('input,textarea,[contenteditable]').length;
+        if (editables) flags.push('editables=' + editables);
         if (s.zero || s.cz) flags.push('zero=' + s.zero + ' cz=' + s.cz + ' fix=' + fix);
         if (n(c, 'pad-hit') && n(c, 'stroke-begin') === 0) flags.push('<<< ON CANVAS, NOT DRAWN');
         var extra = [];
         for (var k in c) {
-          if (!/^(down|move|up|hover|cancel) |^stroke-|^touch|^pad-hit/.test(k)) extra.push(k + '\u00d7' + c[k]);
+          if (!/^(down|move|up|hover|cancel) |^stroke-|^touch(start|end|cancel)$|^pad-hit/.test(k)) extra.push(k + '\u00d7' + c[k]);
         }
         function fl(change) {
           var total = 0;
@@ -142,7 +144,10 @@
   window.addEventListener('pointercancel', end(true), true);
 
   ['touchstart', 'touchend', 'touchcancel'].forEach(function (type) {
-    window.addEventListener(type, function () { add(current, type); }, true);
+    window.addEventListener(type, function (e) {
+      var t = e.changedTouches && e.changedTouches[0];
+      add(current, t && t.touchType !== 'stylus' ? type + '-finger' : type);
+    }, true);
   });
   ['dblclick', 'click', 'gesturestart', 'gesturechange', 'gestureend', 'contextmenu', 'selectstart', 'dragstart',
     'blur', 'visibilitychange', 'focusin', 'beforeinput', 'compositionstart'].forEach(function (type) {
@@ -151,5 +156,9 @@
     }, true);
   });
 
+  setTimeout(function () {
+    log('pencil fix ' + window.__pencilFix + ', editables=' +
+      document.querySelectorAll('input,textarea,[contenteditable]').length);
+  }, 3000);
   log('pentest: view ' + innerWidth + 'x' + innerHeight + ' ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90) + ' dpr=' + devicePixelRatio);
 })();
