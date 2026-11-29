@@ -526,6 +526,17 @@ abstract class GameSession extends ChangeNotifier {
   /// they have rate-up characters.
   bool bannerOpen(GachaBanner banner) => banner == GachaBanner.standard || rateUpOf(banner).isNotEmpty;
 
+  /// When the weekly and Arena banners' rate-up rotates: the next Monday at
+  /// midnight UTC, when the finale crowns new weekly heroes and the Arena
+  /// its winners (the banner closes if they crown nobody). Today's weekday
+  /// is the one of its [theme]. Null in speed mode, which has neither, and
+  /// in test sessions, whose days move on by hand.
+  DateTime? rateUpEndsAt([DateTime? now]) {
+    if (server.isSpeed || server.isTest) return null;
+    final utc = (now ?? DateTime.now()).toUtc();
+    return DateTime.utc(utc.year, utc.month, utc.day + DailyTheme.values.length - theme.index);
+  }
+
   /// Loads your Arena today, with the next matchup to vote on.
   Future<ArenaRound> arenaRound();
 

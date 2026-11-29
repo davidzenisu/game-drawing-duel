@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.51.0] - 2026-11-29
+
+### Added
+- The weekly and Arena banners show how long their rate-up lasts: "6 days
+  left", and on the final day, in red, the hours, minutes and seconds until
+  new heroes take over.
+
 ## [0.50.6] - 2026-11-29
 
 ### Fixed

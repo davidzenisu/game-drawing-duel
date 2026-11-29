@@ -9,6 +9,7 @@ import '../rules/models.dart';
 import '../../theme/palette.dart';
 import '../widgets/banner_art.dart';
 import '../widgets/card_art.dart';
+import '../widgets/countdown.dart';
 import '../widgets/game_action.dart';
 import '../widgets/key_controls.dart';
 import '../widgets/themed_background.dart';
@@ -95,6 +96,18 @@ class _GachaScreenState extends State<GachaScreen> {
         final winners => 'This week\'s ${winners.length} Arena winners',
       },
     };
+  }
+
+  /// Loads the new week's rate-up once the old one is over: new heroes, or
+  /// a banner closed until some are crowned.
+  Future<void> _refreshQuietly() async {
+    try {
+      await controller.refreshDay();
+    } catch (_) {
+      // The banner keeps showing until the next visit.
+    }
+    if (!mounted) return;
+    setState(() => _page = _page.clamp(0, _banners.length - 1));
   }
 
   /// Asks before every pull, with what it spends: your pulls, and the stars
@@ -244,6 +257,22 @@ class _GachaScreenState extends State<GachaScreen> {
                             textAlign: TextAlign.center,
                             style: textTheme.bodySmall?.copyWith(color: onScenery),
                           ),
+                          // Below the banners, their dots and description, so
+                          // they stay put when swiping to a banner without it.
+                          if (canPull && banner != GachaBanner.standard)
+                            if (controller.rateUpEndsAt() case final endsAt?)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: Center(
+                                  child: Countdown(
+                                    endsAt: endsAt,
+                                    format: Countdown.daysLeft,
+                                    // The final day, with hours, minutes and seconds.
+                                    urgentWithin: const Duration(days: 1),
+                                    onDone: _refreshQuietly,
+                                  ),
+                                ),
+                              ),
                           const SizedBox(height: 16),
                           if (banner != GachaBanner.standard && canPull) ...[
                             _RateUpBanner(controller: controller, banner: banner),
