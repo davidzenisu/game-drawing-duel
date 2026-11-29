@@ -52,3 +52,24 @@ class CorsTests(unittest.TestCase):
             frontend_url,
         )
         self.assertNotIn("access-control-allow-origin", disallowed_response.headers)
+
+
+class CompressionTests(unittest.TestCase):
+    """Answers of 1 KB or more go out gzipped to clients that accept it."""
+
+    def setUp(self) -> None:
+        self.client = TestClient(app)
+
+    def test_large_answers_are_gzipped(self) -> None:
+        response = self.client.get("/openapi.json", headers={"Accept-Encoding": "gzip"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["content-encoding"], "gzip")
+        self.assertIn("paths", response.json(), "decoded as before")
+
+    def test_small_answers_and_other_clients_are_not(self) -> None:
+        small = self.client.get("/servers/mine", headers={"Accept-Encoding": "gzip"})
+        self.assertNotIn("content-encoding", small.headers)
+        plain = self.client.get(
+            "/openapi.json", headers={"Accept-Encoding": "identity"}
+        )
+        self.assertNotIn("content-encoding", plain.headers)

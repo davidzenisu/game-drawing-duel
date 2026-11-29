@@ -5,6 +5,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
@@ -32,7 +33,7 @@ from app.routers import (
 )
 
 # The docs page is served by `configure_docs_page`, with the game's logo.
-app = FastAPI(title="Game Drawing Duel API", version="0.50.4", docs_url=None)
+app = FastAPI(title="Game Drawing Duel API", version="0.50.5", docs_url=None)
 
 # The backend deployment writes the commit it deploys into this file; local
 # runs and tests have none.
@@ -85,7 +86,12 @@ def configure_frontend_cors(application: FastAPI) -> None:
         )
 
 
-# Error handling first: middleware added later wraps it.
+# Innermost, next to the routes, where it sees each answer whole: compresses
+# the ones of 1 KB or more for clients that accept gzip (the app's browsers
+# do), e.g. sketches, the pool and fights. Outside the error handling, which
+# streams every answer on, it would compress the small ones too.
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+# Error handling next: middleware added later wraps it.
 configure_error_handling(app)
 configure_frontend_cors(app)
 
