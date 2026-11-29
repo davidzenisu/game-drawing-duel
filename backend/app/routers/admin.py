@@ -13,7 +13,6 @@ from app.auth import Auth0Subject, require_server_admin
 from app.database import utc_now
 from app.days import calendar_date
 from app.deps import DbSession, load_server
-from app.game_data import delete_game_data
 from app.models import (
     BoostBalanceWeek,
     BusyStreakDay,
@@ -31,7 +30,12 @@ from app.schemas import (
     GiftSent,
     RecalculateResponse,
 )
-from app.storage import FileNotFound, Files, StorageUnavailable, delete_quietly
+from app.storage import (
+    FileNotFound,
+    Files,
+    StorageUnavailable,
+    delete_many_quietly,
+)
 
 router = APIRouter(
     # Not /admin: the Azure Functions host keeps every path under /admin for
@@ -48,23 +52,24 @@ SHORT_LIVED_FOR = timedelta(days=1)
 @router.post("/servers/cleanup", response_model=CleanupResponse)
 def clean_up_servers(session: DbSession, files: Files) -> CleanupResponse:
     """Deletes every test session and speed mode session created more than
-    a day ago, with its seats, game data and drawings: they're one-offs."""
-    stale = session.scalars(
-        select(Server).where(
+    a day ago, with its seats, game data and drawings: they're one-offs.
+
+    One `DELETE` for all of them: the database's `ON DELETE CASCADE`s take
+    their seats and game data along. Then their drawings, in batches."""
+    stale = session.execute(
+        select(Server.id, Server.code).where(
             or_(Server.is_test.is_(True), Server.mode == speed.SPEED),
             Server.created_at < utc_now() - SHORT_LIVED_FOR,
         )
     ).all()
-    codes = []
-    character_ids = []
-    for server in stale:
-        character_ids += delete_game_data(session, server)
-        codes.append(server.code)
-        session.delete(server)
+    server_ids = [server_id for server_id, _ in stale]
+    character_ids = session.scalars(
+        select(Character.id).where(Character.server_id.in_(server_ids))
+    ).all()
+    session.execute(delete(Server).where(Server.id.in_(server_ids)))
     session.commit()
-    for character_id in character_ids:
-        delete_quietly(files, str(character_id))
-    return CleanupResponse(deleted=sorted(codes))
+    delete_many_quietly(files, [str(i) for i in character_ids])
+    return CleanupResponse(deleted=sorted(code for _, code in stale))
 
 
 @router.get("/servers", response_model=list[AdminServer])

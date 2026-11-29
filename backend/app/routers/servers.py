@@ -18,7 +18,7 @@ from app.responses import server_response
 from app.rules import MAX_SERVERS, SERVER_CODE_LENGTH
 from app.schemas import ServerCreate, ServerResponse
 from app.setup import assign_setup
-from app.storage import Files, delete_quietly
+from app.storage import Files, delete_many_quietly
 
 router = APIRouter(prefix="/servers", tags=["servers"])
 
@@ -202,8 +202,7 @@ def cancel_server(
     server.cancelled_by = seat.name
     seat.dismissed_at = now
     session.commit()
-    for character_id in character_ids:
-        delete_quietly(files, str(character_id))
+    delete_many_quietly(files, [str(i) for i in character_ids])
 
 
 @router.post("/{code}/dismiss", status_code=status.HTTP_204_NO_CONTENT)
