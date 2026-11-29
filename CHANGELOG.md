@@ -14,6 +14,11 @@ the game is in early development (0.x), versions stay below 1.0.
 ### Fixed
 - Screens load faster on slow connections: the bigger answers, like
   drawings, the pool and fights, come compressed.
+## [0.50.3] - 2026-11-29
+
+### Fixed
+- The challengers' ranking and the fights you replay open faster: they're
+  loaded together instead of one challenger or fighter at a time.
 
 ## [0.50.2] - 2026-11-29
 

@@ -375,8 +375,8 @@ passes once, then sets it. A missing week's balance is computed from the
 fights again.
 
 Within a request, values it asks for several times (who draws which
-prompt, the challengers of a day, which challenger a seat fights, a week's
-balance) are kept in the session (`app.request_cache`) until it writes or
+prompt, a day's prompts and hints, the challengers of a day, the one a seat
+drew, which challenger a seat fights, a week's balance) are kept in the session (`app.request_cache`) until it writes or
 ends its transaction. Nothing of it outlives the request.
 
 To recalculate, e.g. after a rules fix or a data repair, clear a server's
