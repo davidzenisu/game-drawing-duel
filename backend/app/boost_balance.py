@@ -18,11 +18,13 @@ from it.
 from collections import Counter
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import days, rules, speed
-from app.models import Character, Fight, Server
+from app.models import BoostBalanceWeek, Character, Fight, Server
+from app.request_cache import cached
 
 
 @dataclass(frozen=True)
@@ -82,13 +84,83 @@ def week_balance(session: Session, server: Server, day: int) -> Balance | None:
     challengers are boosted with. The counted fights of the weeks before
     must be decided (`app.fights.complete_fights`,
     `app.fights.decide_fights`). None in the first week and in speed mode,
-    and before `rules.BOOST_BALANCE_FROM`'s week."""
+    and before `rules.BOOST_BALANCE_FROM`'s week.
+
+    Stored once final (`BoostBalanceWeek`) and kept for the request
+    (`app.request_cache`)."""
     if speed.is_speed(server) or not _balanced(server, day):
         return None
     first_week = days.week_start(server, 1)
     week = days.week_start(server, day)
     if week <= first_week:
         return None
+    return cached(
+        session,
+        ("week_balance", server.id, week),
+        lambda: _stored_balance(session, server, week),
+    )
+
+
+def _final(session: Session, server: Server, week: int) -> bool:
+    """Whether the balance of the week starting on `week` can't change any
+    more: the fights up to the week before's Saturday are all completed
+    (`app.fights.complete_fights`) and decided (`app.fights.decide_fights`)."""
+    completed = server.fights_completed_through
+    if completed is None or completed < _counted(week)[1]:
+        return False
+    undecided = session.scalar(
+        select(func.count())
+        .select_from(Fight)
+        .join(Character, Character.id == Fight.challenger_id)
+        .where(
+            Character.server_id == server.id,
+            Fight.day < week,
+            Fight.fighters_win.is_(None),
+        )
+    )
+    return not undecided
+
+
+def _stored_balance(session: Session, server: Server, week: int) -> Balance:
+    """The week's stored balance, or the computed one, stored if final. It
+    goes in with the request's next commit."""
+    row = session.scalar(
+        select(BoostBalanceWeek).where(
+            BoostBalanceWeek.server_id == server.id, BoostBalanceWeek.week == week
+        )
+    )
+    if row is not None:
+        return Balance(
+            from_day=row.from_day,
+            to_day=row.to_day,
+            fights=row.fights,
+            hero_wins=row.hero_wins,
+            previous_stars=row.previous_stars,
+            step=row.step,
+        )
+    balance = _computed_balance(session, server, week)
+    if _final(session, server, week):
+        try:
+            with session.begin_nested():
+                session.add(
+                    BoostBalanceWeek(
+                        server_id=server.id,
+                        week=week,
+                        from_day=balance.from_day,
+                        to_day=balance.to_day,
+                        fights=balance.fights,
+                        hero_wins=balance.hero_wins,
+                        previous_stars=balance.previous_stars,
+                        step=balance.step,
+                    )
+                )
+        except IntegrityError:
+            pass  # Someone else stored it at the same time.
+    return balance
+
+
+def _computed_balance(session: Session, server: Server, week: int) -> Balance:
+    first_week = days.week_start(server, 1)
     results = session.execute(
         select(Fight.day, Fight.fighters_win)
         .join(Character, Character.id == Fight.challenger_id)

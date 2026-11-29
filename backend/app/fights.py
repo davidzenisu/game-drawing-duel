@@ -21,6 +21,7 @@ from sqlalchemy.orm.attributes import set_committed_value
 
 from app import boost_balance, days, pulls, rules, speed, upgrades, win_rates
 from app.models import Boost, Character, Fight, Fighter, Server, ServerSeat
+from app.request_cache import cached
 from app.rules import (
     BOOST_CHALLENGERS,
     MAX_FIGHTERS,
@@ -39,17 +40,22 @@ def _rng(*parts: object) -> random.Random:
 
 
 def _drawn(session: Session, server: Server, day: int) -> dict[uuid.UUID, Character]:
-    """The challengers drawn on `day`, by their artist's seat."""
-    return {
-        c.artist_seat_id: c
-        for c in session.scalars(
-            select(Character).where(
-                Character.server_id == server.id,
-                Character.day == day,
-                Character.assignment_id.is_(None),
+    """The challengers drawn on `day`, by their artist's seat. Kept for the
+    request (`app.request_cache`)."""
+
+    def load() -> dict[uuid.UUID, Character]:
+        return {
+            c.artist_seat_id: c
+            for c in session.scalars(
+                select(Character).where(
+                    Character.server_id == server.id,
+                    Character.day == day,
+                    Character.assignment_id.is_(None),
+                )
             )
-        )
-    }
+        }
+
+    return dict(cached(session, ("drawn", server.id, day), load))
 
 
 def _fight_offset(server: Server, day: int, players: int) -> int:
@@ -75,7 +81,17 @@ def fight_challenger(
     shuffled circle of players (`_circle`), `offset` being picked per server
     and day. So when everyone drew one, every challenger has exactly one
     fight and nobody fights their own. If that player drew none, the next
-    one on who did stands in."""
+    one on who did stands in. Kept for the request (`app.request_cache`)."""
+    return cached(
+        session,
+        ("fight_challenger", server.id, day, seat.id),
+        lambda: _fight_challenger(session, server, day, seat),
+    )
+
+
+def _fight_challenger(
+    session: Session, server: Server, day: int, seat: ServerSeat
+) -> Character | None:
     if day < FIRST_FIGHT_DAY:
         return None
     seats = _circle(server, day - 2)

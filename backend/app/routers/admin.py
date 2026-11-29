@@ -5,7 +5,7 @@ import uuid
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import aliased, selectinload
 
 from app import days, fights, gifts, speed
@@ -14,7 +14,7 @@ from app.database import utc_now
 from app.days import calendar_date
 from app.deps import DbSession, load_server
 from app.game_data import delete_game_data
-from app.models import Character, Player, Server, ServerSeat
+from app.models import BoostBalanceWeek, Character, Player, Server, ServerSeat
 from app.schemas import (
     AdminDrawing,
     AdminPlayer,
@@ -124,8 +124,10 @@ def recalculate(
     code: str, session: DbSession, complete: bool = False
 ) -> RecalculateResponse:
     """Clears the server's stored markers (`Server.boosts_completed_through`,
-    `Server.fights_completed_through`), so the next request runs the full
-    completion passes again, e.g. after a rules fix or a data repair. With
+    `Server.fights_completed_through`) and stored weekly boost balances
+    (`BoostBalanceWeek`), so the next request runs the full completion
+    passes again and computes the balances afresh, e.g. after a rules fix
+    or a data repair. With
     `complete`, runs them right away for the days up to yesterday, like
     `GET /servers/{code}/today` does, and sets the markers again. Either
     way it only adds what's missing: boosts and fights already stored stay
@@ -133,6 +135,9 @@ def recalculate(
     server = load_server(session, code)
     server.boosts_completed_through = None
     server.fights_completed_through = None
+    session.execute(
+        delete(BoostBalanceWeek).where(BoostBalanceWeek.server_id == server.id)
+    )
     session.commit()
     if complete and server.launched_at is not None:
         day = days.current_day(server)

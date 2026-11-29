@@ -25,6 +25,7 @@ from app.models import (
     ServerSeat,
     ThemeHint,
 )
+from app.request_cache import cached
 from app.rules import SPEED_LAST_PROMPT_DAY, Theme, least_picked, theme_of_date
 
 # Stands in if the author of a missing prompt got no hint ("NO PROMPT").
@@ -143,7 +144,25 @@ def _drawers(
     (`shuffled`), never their own prompt and, where possible, never one of
     themselves. Before, the next player in the roster drew it. The same
     every time it's asked, once the day's prompts are in. `written` is the
-    day's prompts (their subject by author), if already loaded."""
+    day's prompts (their subject by author), if already loaded. Kept for
+    the request (`app.request_cache`)."""
+    if written is None:
+        return dict(
+            cached(
+                session,
+                ("drawers", server.id, prompt_day),
+                lambda: _hand_out(session, server, prompt_day, None),
+            )
+        )
+    return _hand_out(session, server, prompt_day, written)
+
+
+def _hand_out(
+    session: Session,
+    server: Server,
+    prompt_day: int,
+    written: dict[uuid.UUID, uuid.UUID] | None,
+) -> dict[uuid.UUID, ServerSeat]:
     seats = active_seats(server)
     if len(seats) < 2:
         return {}
@@ -384,7 +403,17 @@ def prompt_to_draw(
     """The prompt `drawer` draws on `day`: the one a player handed to them
     at random wrote the day before (see `_drawers`), or a premade one if
     they didn't. In speed mode, only the prompts of the days that have them
-    are drawn."""
+    are drawn. Kept for the request (`app.request_cache`)."""
+    return cached(
+        session,
+        ("prompt_to_draw", server.id, day, drawer.id),
+        lambda: _prompt_to_draw(session, server, day, drawer),
+    )
+
+
+def _prompt_to_draw(
+    session: Session, server: Server, day: int, drawer: ServerSeat
+) -> PromptToDraw | None:
     if day <= 1 or not prompts_on(server, day - 1):
         return None
     author = author_for(session, server, day - 1, drawer)

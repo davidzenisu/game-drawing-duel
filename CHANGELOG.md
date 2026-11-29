@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.50.2] - 2026-11-29
+
+### Fixed
+- From the second week on, the day's screen and your boosts answer a bit
+  faster: the week's boost stars aren't worked out again from every fight
+  of the game each time.
+
 ## [0.50.1] - 2026-11-29
 
 ### Fixed

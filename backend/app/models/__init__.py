@@ -1,7 +1,7 @@
 from app.models.arena import ArenaHero, ArenaVote
 from app.models.character import Character
 from app.models.day import ChallengerPrompt, DayEnd, HintAssignment
-from app.models.fight import Boost, Fight, Fighter
+from app.models.fight import Boost, BoostBalanceWeek, Fight, Fighter
 from app.models.finale import Trophy, WeeklyHero
 from app.models.gacha import Pull, PullGrant, StarGrant
 from app.models.gift import Gift, GiftDelivery
@@ -17,6 +17,7 @@ __all__ = [
     "ArenaHero",
     "ArenaVote",
     "Boost",
+    "BoostBalanceWeek",
     "ChallengerPrompt",
     "Character",
     "DayEnd",
