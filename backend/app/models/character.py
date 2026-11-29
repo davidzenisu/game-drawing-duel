@@ -4,6 +4,7 @@ from datetime import datetime
 from sqlalchemy import (
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -30,6 +31,8 @@ class Character(Base):
         UniqueConstraint(
             "artist_seat_id", "day", name="character_artist_seat_id_day_key"
         ),
+        # A server's characters, or its challengers of some days.
+        Index("ix_character_server_id_day", "server_id", "day"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -40,7 +43,7 @@ class Character(Base):
         ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
     )
     subject_seat_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False, index=True
     )
     # The setup drawing this character was drawn for; redrawing replaces it.
     assignment_id: Mapped[uuid.UUID | None] = mapped_column(

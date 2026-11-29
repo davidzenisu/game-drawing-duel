@@ -5,6 +5,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     UniqueConstraint,
@@ -22,7 +23,11 @@ class Hurry(Base):
     time the day after it was sent (`day`), as a surprise while drawing."""
 
     __tablename__ = "hurry"
-    __table_args__ = (UniqueConstraint("sender_seat_id", "day"),)
+    __table_args__ = (
+        UniqueConstraint("sender_seat_id", "day"),
+        # The hurries that hit a seat on a day, on every `/today`.
+        Index("ix_hurry_target_seat_id_day", "target_seat_id", "day"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     sender_seat_id: Mapped[uuid.UUID] = mapped_column(

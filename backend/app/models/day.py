@@ -30,7 +30,7 @@ class ChallengerPrompt(Base):
     )
     day: Mapped[int] = mapped_column(Integer, nullable=False)
     subject_seat_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False, index=True
     )
     title: Mapped[str] = mapped_column(Text, nullable=False)
     # An `app.rules.Theme`.

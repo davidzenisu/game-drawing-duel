@@ -31,9 +31,9 @@ class Fight(Base):
         ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
     )
     # The day the fighters were picked.
-    day: Mapped[int] = mapped_column(Integer, nullable=False)
+    day: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     challenger_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("character.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("character.id", ondelete="CASCADE"), nullable=False, index=True
     )
     # The owner picked nobody, so the fighters were picked by chance.
     by_chance: Mapped[bool] = mapped_column(
@@ -79,7 +79,7 @@ class Fighter(Base):
     )
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     character_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("character.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("character.id", ondelete="CASCADE"), nullable=False, index=True
     )
     # Comma-separated `app.rules.UpgradeEffect`s, in path order.
     upgrades: Mapped[str] = mapped_column(String(100), nullable=False, default="")

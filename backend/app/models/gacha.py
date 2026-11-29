@@ -78,7 +78,7 @@ class Pull(Base):
         ForeignKey("pull_grant.id", ondelete="CASCADE"), nullable=False, unique=True
     )
     character_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("character.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("character.id", ondelete="CASCADE"), nullable=False, index=True
     )
     # The seat's pulls in order: 1, 2, 3, …
     number: Mapped[int] = mapped_column(Integer, nullable=False)

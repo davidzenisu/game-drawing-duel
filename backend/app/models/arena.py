@@ -5,6 +5,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     String,
     UniqueConstraint,
@@ -23,11 +24,15 @@ class ArenaVote(Base):
     decide"). A player votes on each pair once."""
 
     __tablename__ = "arena_vote"
-    __table_args__ = (UniqueConstraint("voter_seat_id", "first_id", "second_id"),)
+    __table_args__ = (
+        UniqueConstraint("voter_seat_id", "first_id", "second_id"),
+        # An Arena's votes (`arena._votes`).
+        Index("ix_arena_vote_server_id_week", "server_id", "week"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     server_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("server.id", ondelete="CASCADE"), nullable=False, index=True
+        ForeignKey("server.id", ondelete="CASCADE"), nullable=False
     )
     voter_seat_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
@@ -38,14 +43,14 @@ class ArenaVote(Base):
     day: Mapped[int] = mapped_column(Integer, nullable=False)
     # The pair, in a fixed order (by id), so each pair is one row.
     first_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("character.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("character.id", ondelete="CASCADE"), nullable=False, index=True
     )
     second_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("character.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("character.id", ondelete="CASCADE"), nullable=False, index=True
     )
     # The better one; null for a draw.
     winner_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("character.id", ondelete="CASCADE")
+        ForeignKey("character.id", ondelete="CASCADE"), index=True
     )
     voted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

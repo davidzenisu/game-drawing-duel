@@ -26,7 +26,7 @@ class Suggestion(Base):
         ForeignKey("server.id", ondelete="CASCADE"), nullable=False, index=True
     )
     author_seat_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False, index=True
     )
     # "idea" or "bug".
     kind: Mapped[str] = mapped_column(String(10), nullable=False)
@@ -60,7 +60,7 @@ class SuggestionVote(Base):
         ForeignKey("suggestion.id", ondelete="CASCADE"), nullable=False
     )
     seat_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False, index=True
     )
     voted_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

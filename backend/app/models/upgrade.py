@@ -28,7 +28,7 @@ class Upgrade(Base):
         ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
     )
     character_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("character.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("character.id", ondelete="CASCADE"), nullable=False, index=True
     )
     # An `app.rules.UpgradeEffect`.
     effect: Mapped[str] = mapped_column(String(20), nullable=False)
