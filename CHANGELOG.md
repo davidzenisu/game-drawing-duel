@@ -9,6 +9,17 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.50.0] - 2026-11-29
+
+### Changed
+- The Arena's week ranking shows how often each challenger would beat an
+  average drawing as its main number ("89.2%"), easier to read than the
+  rating alone. Places don't change: they follow it just as they followed
+  the rating. The rating stays below it, smaller ("Rating 8.29").
+- Below them, one per line: the matchups won ("33 of 45 won") and how
+  often the opponents won, now in full ("opponents won 59%" instead of
+  "vs. 59%").
+
 ## [0.49.0] - 2026-11-28
 
 ### Added

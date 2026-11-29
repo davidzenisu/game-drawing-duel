@@ -1267,6 +1267,8 @@ void main() {
       );
       expect(ranking.challengers.last.record, '0 of 2');
       expect([for (final r in ranking.challengers) r.ratingText], ['2.50', '0.50']);
+      // How often each would beat an average drawing: 2.5 / 3.5 and 0.5 / 1.5.
+      expect([for (final r in ranking.challengers) r.beatsAverageText], ['71.4%', '33.3%']);
       expect([for (final r in ranking.challengers) r.qualified], [true, false]);
       expect([for (final r in ranking.challengers) r.opponentsPercent], [58, null], reason: 'null when not sent');
       expect(ranking.minMatchups, Arena.minMatchups, reason: 'as the API sends it');

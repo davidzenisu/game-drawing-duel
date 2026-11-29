@@ -183,12 +183,22 @@ void main() {
     final ranking = (await game.arenaRanking())!;
     expect(ranking.winners.every((w) => w.qualified), isTrue);
     final unranked = ranking.challengers.where((c) => !c.qualified).toList();
-    // The rating first, what places follow, then the record and how
-    // strong their opponents were.
+    // How often it would beat an average drawing first, what places
+    // follow, then the rating it comes from, the record and how strong
+    // their opponents were.
     final top = ranking.winners.first;
+    expect(find.text('Beats an average drawing ${top.beatsAverageText}'), findsOneWidget);
     expect(find.text('Rating ${top.ratingText}'), findsOneWidget);
     expect(find.text('Won ${top.record} matchups · opponents won ${top.opponentsPercent}%'), findsOneWidget);
-    expect(find.textContaining('Places follow the rating'), findsOneWidget);
+    expect(find.textContaining('how often a drawing would beat an average one'), findsOneWidget);
+    final second = ranking.challengers.firstWhere((c) => c.qualified && !c.isWinner, orElse: () => top);
+    if (!second.isWinner) {
+      await tester.scrollUntilVisible(find.text('Rating ${second.ratingText}').first, 200);
+      expect(find.text(second.beatsAverageText), findsWidgets);
+      expect(find.text('${second.record} won'), findsWidgets);
+      expect(find.text('opponents won ${second.opponentsPercent}%'), findsWidgets);
+      expect(find.textContaining('vs. '), findsNothing);
+    }
     expect(unranked.first.opponentsPercent, isNotNull, reason: 'known, just not shown');
     expect(unranked, isNotEmpty, reason: 'the demo has a few without enough matchups');
     expect(ranking.challengers.skipWhile((c) => c.qualified).every((c) => !c.qualified), isTrue, reason: 'last');

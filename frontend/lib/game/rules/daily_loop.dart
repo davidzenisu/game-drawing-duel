@@ -779,6 +779,14 @@ class ArenaRanked {
   /// [rating] as shown, what places follow: "3.27".
   String get ratingText => rating.toStringAsFixed(2);
 
+  /// How often it would beat an average drawing (strength 1), from
+  /// [rating]: the Bradley–Terry chance rating / (rating + 1), 0.766 for
+  /// 3.27. It follows the rating, so places follow it too.
+  double get beatsAverage => rating / (rating + 1);
+
+  /// [beatsAverage] as shown, in percent with one decimal: "76.6%".
+  String get beatsAverageText => '${(beatsAverage * 100).toStringAsFixed(1)}%';
+
   /// How strong the challengers it met were: their average win share (a
   /// draw counts a half), once per matchup; null without matchups.
   final double? opponents;

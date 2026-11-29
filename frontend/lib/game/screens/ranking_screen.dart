@@ -37,7 +37,8 @@ enum RankingView {
 ///   details.
 /// - **Arena**: this week, which challengers are in the Arena, their
 ///   ratings kept secret; last week, the latest decided Arena: its winners
-///   on big cards, then the others with their records.
+///   on big cards, then the others, each with how often it would beat an
+///   average drawing, its rating and its record.
 ///
 /// Answers are kept on the device: this week's for the day, last week's
 /// until the next week is over; the refresh button asks again.
@@ -384,8 +385,9 @@ extension on _RankingScreenState {
 
 /// Why a better record can rank lower, for the Arena's intro.
 const _opponentsHint =
-    'Places follow the rating from all of the votes, where beating strong drawings counts for more. '
-    'Below it: the matchups won, and how often their opponents won ("vs.").';
+    'The percentage is how often a drawing would beat an average one, from all of the votes, where beating '
+    'strong drawings counts for more; places follow it. Below it: the rating it comes from, the matchups won, '
+    'and how often their opponents won.';
 
 /// An Arena winner, before and bigger than the other challengers, framed
 /// in the colour of the rarity it was crowned with.
@@ -428,7 +430,12 @@ class _ArenaWinnerCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text('Drawn by ${card.artist}', style: text.bodySmall),
             const SizedBox(height: 8),
-            Text('Rating ${entry.ratingText}', style: text.titleLarge?.copyWith(color: rarity.color)),
+            Text(
+              'Beats an average drawing ${entry.beatsAverageText}',
+              style: text.titleLarge?.copyWith(color: rarity.color),
+              textAlign: TextAlign.center,
+            ),
+            Text('Rating ${entry.ratingText}', style: text.bodySmall),
             Text(
               [
                 'Won ${entry.record} matchups',
@@ -483,11 +490,11 @@ class _ArenaTile extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (entry.qualified) ...[
-                  Text(entry.ratingText, style: textTheme.titleMedium),
-                  Text(
-                    [entry.record, if (entry.opponentsPercent case final percent?) 'vs. $percent%'].join(' · '),
-                    style: textTheme.bodySmall,
-                  ),
+                  Text(entry.beatsAverageText, style: textTheme.titleMedium),
+                  Text('Rating ${entry.ratingText}', style: textTheme.bodySmall),
+                  Text('${entry.record} won', style: textTheme.bodySmall),
+                  if (entry.opponentsPercent case final percent?)
+                    Text('opponents won $percent%', style: textTheme.bodySmall),
                 ] else
                   Text(
                     '${entry.matchups} of ${minMatchups ?? Arena.minMatchups} matchups',
