@@ -33,7 +33,7 @@ class Gift(Base):
     )
     # The server it went to; null when it went to every server.
     server_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("server.id", ondelete="CASCADE")
+        ForeignKey("server.id", ondelete="CASCADE"), index=True
     )
     sent_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

@@ -91,7 +91,9 @@ class ServerSeat(Base):
     )
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     name: Mapped[str] = mapped_column(Text, nullable=False)
-    player_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("player.id"))
+    player_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("player.id"), index=True
+    )
     joined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # When the player finished their setup drawings.
     setup_done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
