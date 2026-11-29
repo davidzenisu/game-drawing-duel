@@ -20,7 +20,7 @@ from app import (
     stars,
     win_rates,
 )
-from app.auth import CurrentPlayer
+from app.auth import CurrentPlayer, Reveal
 from app.deps import Code, DbSession, running_game
 from app.drawings import save_character
 from app.models import (
@@ -40,6 +40,7 @@ from app.rules import (
     BOOST_STARS,
     SPEED_DAYS,
     STARS_FOR_CHALLENGER,
+    STARS_FOR_LEAST_PICKED,
     STARS_FOR_PROMPT,
     WIN_RATE_EXTRA_STARS,
     WIN_RATE_MATCHUPS_PER_VOTER,
@@ -107,6 +108,15 @@ def _fight_response(session: Session, server: Server, fight: Fight) -> FightResp
     )
 
 
+def _least_picked_positions(
+    session: Session, server: Server, day: int, seat: ServerSeat
+) -> list[int]:
+    """Who of the players `seat` can choose today earns the least-picked
+    stars, by roster position."""
+    seats = days.least_picked_seats(session, server, day)
+    return sorted(s.position for s in server.seats if s.id in seats and s.id != seat.id)
+
+
 def _today(session: Session, server: Server, seat: ServerSeat) -> TodayResponse:
     day = days.current_day(server)
     # Yesterday's boosts and fights nobody finished are needed for today's
@@ -146,6 +156,7 @@ def _today(session: Session, server: Server, seat: ServerSeat) -> TodayResponse:
             if written
             else None,
             title=written.title if written else None,
+            least_picked=_least_picked_positions(session, server, day, seat),
         )
         if days.prompts_on(server, day)
         else None,
@@ -278,7 +289,9 @@ def write_prompt(
 ) -> TodayResponse:
     """Step 1: chooses the person who fits today's description best (anyone
     but yourself) and writes their challenger title; the next player draws
-    it tomorrow. Earns stars (`rules.STARS_FOR_PROMPT`). Once a day."""
+    it tomorrow. Earns stars (`rules.STARS_FOR_PROMPT`), and more for one of
+    the players the week picked least so far (`rules.STARS_FOR_LEAST_PICKED`,
+    see `days.least_picked_seats`). Once a day."""
     server, seat = running_game(session, code, player.id)
     day = days.current_day(server)
     if not days.prompts_on(server, day):
@@ -293,6 +306,8 @@ def write_prompt(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Choose another player of the server",
         )
+    # Before adding the prompt, so the query doesn't flush it.
+    least_picked = subject.id in days.least_picked_seats(session, server, day)
     session.add(
         ChallengerPrompt(
             author_seat_id=seat.id,
@@ -304,6 +319,12 @@ def write_prompt(
         )
     )
     session.add(stars.grant(seat.id, f"prompt:day-{day}", STARS_FOR_PROMPT))
+    if least_picked:
+        session.add(
+            stars.grant(
+                seat.id, f"prompt-least-picked:day-{day}", STARS_FOR_LEAST_PICKED
+            )
+        )
     try:
         session.commit()
     except IntegrityError as error:
@@ -605,21 +626,32 @@ def collect_challenger_stars(
 
 @router.get("/{code}/ranking", response_model=RankingResponse | None)
 def get_ranking(
-    code: Code, player: CurrentPlayer, session: DbSession
+    code: Code, player: CurrentPlayer, session: DbSession, reveal: Reveal
 ) -> RankingResponse | None:
     """The latest finished week's challengers, most stars first, and its
     weekly heroes (`app.finale`). Null before the first week is over.
 
-    In speed mode, all of the session's challengers once it's over."""
+    In speed mode, all of the session's challengers once it's over.
+
+    With `reveal`, for accounts with the admin permission, the ongoing
+    week's challengers instead (in speed mode, the ongoing session's), as
+    they rank so far, for debugging: their boosts and fights up to now,
+    nothing completed by chance; `day` is the week's last day."""
     server, _ = running_game(session, code, player.id)
     if speed.is_speed(server):
-        if not speed.clock(server).over:
-            return None
-        # The last day's boosts and fights nobody finished count too.
         last_day = SPEED_DAYS
-        fights.complete_boosts(session, server, last_day)
-        fights.complete_fights(session, server, last_day)
+        if speed.clock(server).over:
+            # The last day's boosts and fights nobody finished count too.
+            fights.complete_boosts(session, server, last_day)
+            fights.complete_fights(session, server, last_day)
+        elif not reveal:
+            return None
         ranked = finale.ranking(session, server, last_day + 1)
+        heroes = {}
+    elif reveal:
+        finale.settle(session, server)
+        last_day = finale.finale_day(server, days.current_day(server))
+        ranked = finale.ranking(session, server, last_day)
         heroes = {}
     else:
         finale.settle(session, server)
@@ -638,15 +670,9 @@ def get_ranking(
     ):
         boosts[boost.challenger_id].append(boost)
 
-    def prompt_of(challenger: Character) -> tuple[int | None, bool]:
-        drawn = days.prompt_to_draw(session, server, challenger.day, challenger.artist)
-        if drawn is None:
-            return None, True
-        return drawn.author.position, drawn.premade
-
     entries = []
     for place, r in enumerate(ranked, 1):
-        author, premade = prompt_of(r.challenger)
+        author, premade = days.prompt_author(session, server, r.challenger)
         hero = heroes.get(r.challenger.id)
         entries.append(
             RankedChallenger(
@@ -753,10 +779,9 @@ def get_fights_of_day(
         )
     fights.complete_fights(session, server, day)
     fights.decide_fights(session, server)
-    seats = sorted(server.seats, key=lambda s: s.position)
+    # In roster order of the fighters' players.
     return [
         _fight_response(session, server, fight)
-        for owner in seats
-        if (fight := fights.fight_of(session, owner, day)) is not None
-        and fights.your_fight(fight, seat)
+        for fight in fights.fights_on(session, server, day)
+        if fights.your_fight(fight, seat)
     ]

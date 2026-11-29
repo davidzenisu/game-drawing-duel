@@ -104,6 +104,9 @@ class Standing:
     # Its score in its matchups (a draw counts a half), and how many.
     score: float
     matchups: int
+    # The average win share of the challengers it met, once per matchup
+    # (`rules.arena_opponents`); None without matchups.
+    opponents: float | None = None
 
     @property
     def qualified(self) -> bool:
@@ -127,6 +130,7 @@ def standings(entries: list[Character], votes: list[ArenaVote]) -> list[Standing
         )
         matchups.append((i, j, score))
     ratings = rules.arena_ratings(len(entries), matchups)
+    opponents = rules.arena_opponents(len(entries), matchups)
     scores = [0.0] * len(entries)
     counts = [0] * len(entries)
     for i, j, score in matchups:
@@ -135,7 +139,7 @@ def standings(entries: list[Character], votes: list[ArenaVote]) -> list[Standing
         counts[i] += 1
         counts[j] += 1
     return [
-        Standing(entries[i], ratings[i], scores[i], counts[i])
+        Standing(entries[i], ratings[i], scores[i], counts[i], opponents[i])
         for i in rules.arena_order(len(entries), matchups, ratings)
     ]
 
@@ -273,7 +277,8 @@ def _state(
     """`seat`'s Arena of `week` on `day`, from its challengers and votes;
     whether today's pack earned its stars is looked up unless `rewarded`."""
     mine = _mine(votes, seat)
-    pairs = len(_pairs(entries, seat))
+    theirs = sum(c.artist_seat_id != seat.id for c in entries)
+    pairs = theirs * (theirs - 1) // 2  # As many as `_pairs` gives.
     cap = rules.arena_daily_cap(
         pairs - sum(v.day < day for v in mine), ends_on(week) - day + 1
     )
@@ -456,15 +461,25 @@ def latest_winners(session: Session, server: Server) -> list[ArenaHero]:
     return [] if week is None else winners_of(session, server, week)
 
 
-def ranking(session: Session, server: Server, week: int) -> list[Standing]:
+def ranking(
+    session: Session,
+    server: Server,
+    week: int,
+    winners: list[ArenaHero] | None = None,
+) -> list[Standing]:
     """The decided Arena of `week`, best first: its winners first, by place,
     then the others by their standing, the ones without enough matchups
-    last."""
+    last. `winners` is `winners_of`'s, if already loaded."""
     ranked = standings(
         challengers(session, server, week), _votes(session, server, week)
     )
-    places = {h.character_id: h.place for h in winners_of(session, server, week)}
+    if winners is None:
+        winners = winners_of(session, server, week)
+    places = {h.character_id: h.place for h in winners}
+    standing = {s.challenger.id: i for i, s in enumerate(ranked)}
     return sorted(
         ranked,
-        key=lambda s: places.get(s.challenger.id, len(places) + 1 + ranked.index(s)),
+        key=lambda s: places.get(
+            s.challenger.id, len(places) + 1 + standing[s.challenger.id]
+        ),
     )

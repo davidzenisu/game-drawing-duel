@@ -218,6 +218,105 @@ void main() {
       expect(again.server.code, '123456');
     });
 
+    group('several servers', () {
+      late FakeLocalCache cache;
+
+      Future<ApiGameSession> onDevice(String token) async {
+        final session = ApiGameSession(
+          api: ApiClient(
+            baseUrl: 'https://api.example',
+            auth: FakeAuthClient(token: token, profile: const AuthProfile()),
+            httpClient: backend.client,
+          ),
+          localCache: cache,
+        );
+        await session.start();
+        return session;
+      }
+
+      setUp(() => cache = FakeLocalCache());
+
+      test('you create another server and switch back and forth; the device opens the last one', () async {
+        final alex = await onDevice('alex');
+        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
+        expect(alex.myServers.map((s) => s.code), ['123456']);
+        expect(alex.returnServerCode, isNull);
+
+        await alex.addServer();
+        expect(alex.phase, GamePhase.server);
+        expect(alex.returnServerCode, '123456');
+        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo'], speed: true);
+        expect(alex.phase, GamePhase.lobby);
+        expect(alex.server.code, '123457');
+        expect(alex.returnServerCode, isNull);
+        await alex.refreshMyServers();
+        expect(alex.myServers.map((s) => s.code), ['123457', '123456']);
+        expect(alex.myServers.first.isSpeed, isTrue);
+
+        await alex.switchServer('123456');
+        expect(alex.phase, GamePhase.lobby);
+        expect(alex.server.code, '123456');
+        expect((await onDevice('alex')).server.code, '123456', reason: 'the last one, not the newest');
+
+        await alex.switchServer('123457');
+        expect((await onDevice('alex')).server.code, '123457');
+        // On another device, the newest one as before.
+        expect((await signedUpAgain('alex')).server.code, '123457');
+      });
+
+      test('the create or join screen leads back to the server you came from', () async {
+        final alex = await onDevice('alex');
+        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
+        await alex.addServer();
+        await alex.switchServer(alex.returnServerCode!);
+        expect(alex.phase, GamePhase.lobby);
+        expect(alex.server.code, '123456');
+        expect(alex.returnServerCode, isNull);
+      });
+
+      test('another server waiting on you shows', () async {
+        final alex = await onDevice('alex');
+        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
+        await alex.addServer();
+        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
+        backend.waitingOn.add(('123456', backend.players['alex']!['id'] as String));
+        await alex.refreshMyServers();
+        expect(alex.otherServerWaiting, isTrue);
+        expect(alex.myServers.last.waitingOnYou, isTrue);
+
+        await alex.switchServer('123456');
+        expect(alex.otherServerWaiting, isFalse, reason: "it's the one you're on");
+      });
+
+      test('three regular servers are the most; speed sessions and test sessions do not count', () async {
+        final alex = await onDevice('alex');
+        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
+        await alex.addServer();
+        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo'], speed: true);
+        await alex.addServer();
+        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
+        await alex.addServer();
+        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
+        await alex.refreshMyServers();
+        expect(alex.atServerLimit, isFalse);
+        await alex.addServer();
+        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
+        await alex.refreshMyServers();
+        expect(alex.atServerLimit, isTrue);
+      });
+
+      test('a cancelled server leads back to another one of yours', () async {
+        final alex = await onDevice('alex');
+        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
+        await alex.addServer();
+        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
+        await alex.cancelServer();
+        expect(alex.phase, GamePhase.server);
+        expect(alex.returnServerCode, '123456');
+        expect(alex.myServers.map((s) => s.code), ['123456']);
+      });
+    });
+
     test('unknown codes are reported', () async {
       await expectLater(admin.previewServer('999999'), throwsA(isA<ApiException>()));
     });
@@ -331,12 +430,12 @@ void main() {
       final path = '/characters/$id/sketch';
 
       backend.failures[path] = [503, 503, 503];
-      expect((await signedUpAgain('alex')).phase, GamePhase.signIn);
+      expect((await signedUpAgain('alex')).phase, GamePhase.loadFailed);
       expect(backend.requests.where((r) => r.url.path == path), hasLength(3));
 
       backend.requests.clear();
       backend.failures[path] = [404];
-      expect((await signedUpAgain('alex')).phase, GamePhase.signIn);
+      expect((await signedUpAgain('alex')).phase, GamePhase.loadFailed);
       expect(backend.requests.where((r) => r.url.path == path), hasLength(1));
     });
 
@@ -784,6 +883,12 @@ void main() {
       expect((sam.canEndDay, sam.canAdvanceDay), (true, false), reason: 'only the admin skips ahead');
 
       expect(admin.promptHint, 'a challenger on a snow day');
+      expect(admin.leastPicked, isEmpty);
+      backend.leastPicked['123456'] = [0, 3];
+      await admin.refreshDay();
+      expect(admin.leastPicked, {admin.server.players[3]}, reason: 'never yourself');
+      backend.leastPicked.remove('123456');
+      await admin.refreshDay();
       final starsBefore = admin.stars;
       await admin.submitPrompt('  The Owl King ', admin.server.players[2]);
       final prompt = backend.requests.lastWhere((r) => r.url.path == '/servers/123456/today/prompt');
@@ -1130,7 +1235,17 @@ void main() {
         'ends_on': 14,
         'min_matchups': 5,
         'challengers': [
-          {'character': other, 'place': 1, 'hero_rarity': 'legend', 'rating': 2.5, 'score': 3.5, 'matchups': 4},
+          {
+            'character': other,
+            'place': 1,
+            'hero_rarity': 'legend',
+            'rating': 2.5,
+            'score': 3.5,
+            'matchups': 4,
+            'opponents': 0.584,
+            'prompt_author_position': 1,
+            'default_prompt': true,
+          },
           {
             'character': left,
             'place': 2,
@@ -1153,8 +1268,15 @@ void main() {
         [(other['id'], Rarity.legend, '3½ of 4')],
       );
       expect(ranking.challengers.last.record, '0 of 2');
+      expect([for (final r in ranking.challengers) r.ratingText], ['2.50', '0.50']);
+      // How often each would beat an average drawing: 2.5 / 3.5 and 0.5 / 1.5.
+      expect([for (final r in ranking.challengers) r.beatsAverageText], ['71.4%', '33.3%']);
       expect([for (final r in ranking.challengers) r.qualified], [true, false]);
+      expect([for (final r in ranking.challengers) r.opponentsPercent], [58, null], reason: 'null when not sent');
       expect(ranking.minMatchups, Arena.minMatchups, reason: 'as the API sends it');
+      // Who wrote its prompt, by roster position; none when not sent.
+      expect([for (final r in ranking.challengers) r.promptAuthor?.name], [admin.server.players[1].name, null]);
+      expect([for (final r in ranking.challengers) r.defaultPrompt], [true, false]);
     });
 
     test('the week ranking is kept on the device until the next week is over', () async {
@@ -1177,7 +1299,7 @@ void main() {
       int rankingRequests() => backend.requests.where((r) => r.url.path.endsWith('/ranking')).length;
 
       expect(await alex.weekRanking(), isNull);
-      expect(cache.entries, isEmpty, reason: 'nothing to keep before the first week is over');
+      expect(cache.entries.keys, ['last-server'], reason: 'nothing to keep before the first week is over');
 
       final [card, ...] = [for (final d in backend.drawings.values) d.character];
       backend.rankings['123456'] = {
@@ -1285,7 +1407,7 @@ void main() {
       };
 
       expect(await alex.playerStats(StatPeriod.lastWeek), isNull, reason: 'before the first week is over');
-      expect(cache.entries, isEmpty);
+      expect(cache.entries.keys, ['last-server']);
       backend.playerStats[('123456', 'week')] = answer('week', 1, 1, 2, secret: true);
       final week = (await alex.playerStats(StatPeriod.week))!;
       expect(backend.requests.last.url.queryParameters['period'], 'week');
@@ -1329,6 +1451,16 @@ void main() {
       await alex.refreshDay();
       await alex.playerStats(StatPeriod.lastWeek);
       expect(statsRequests(), before + 5, reason: 'the next week is over');
+
+      // Revealed, for server admins: asked anew with reveal=true every time,
+      // never kept.
+      final asked = statsRequests();
+      await alex.playerStats(StatPeriod.week, reveal: true);
+      await alex.playerStats(StatPeriod.week, reveal: true);
+      expect(backend.requests.last.url.queryParameters, {'period': 'week', 'reveal': 'true'});
+      expect(statsRequests(), asked + 2);
+      await alex.playerStats(StatPeriod.week);
+      expect(backend.requests.last.url.queryParameters, {'period': 'week'}, reason: 'not the revealed one');
     });
 
     test("this week's win rates, from last week's Arena", () async {
@@ -1634,16 +1766,8 @@ void main() {
     expect(const AuthProfile().firstName, '');
   });
 
-  group('a rejected sign-in', () {
-    test('a first sign-in reuses the identity provider session', () async {
-      final auth = FakeAuthClient();
-      final session = sessionWith(auth, FakeBackend());
-      await session.start();
-      await session.signIn();
-      expect(auth.freshSignIns, [false]);
-    });
-
-    test('a token the API rejects leads to a fresh sign-in', () async {
+  group('errors never sign you out', () {
+    test('a token the API rejects on startup shows on the sign-in screen', () async {
       final auth = FakeAuthClient(profile: const AuthProfile(givenName: 'Pat'));
       final backend = FakeBackend()..rejectAll = (status: 401, detail: 'Invalid access token');
       final session = sessionWith(auth, backend);
@@ -1651,32 +1775,56 @@ void main() {
       await session.start();
       expect(session.phase, GamePhase.signIn);
       expect(session.signInProblem, contains('Invalid access token'));
+      expect(auth.signOuts, 0, reason: 'only the player signs out');
 
-      await session.signIn();
-      expect(auth.freshSignIns, [true], reason: 'retrying must not reuse the rejected session');
+      // Signing out from there starts over.
+      await session.signOut();
+      expect(auth.signOuts, 1);
+      expect(session.signInProblem, isNull);
     });
 
-    test('a missing permission leads to a fresh sign-in', () async {
-      final auth = FakeAuthClient(profile: const AuthProfile(givenName: 'Pat'));
-      final backend = FakeBackend()..rejectAll = (status: 403, detail: 'Missing permission read:api');
-      final session = sessionWith(auth, backend);
-      await session.start();
-      expect(session.signInProblem, contains('Missing permission read:api'));
-      await session.signIn();
-      expect(auth.freshSignIns, [true]);
-    });
-
-    test('a token that cannot be fetched leads to a fresh sign-in', () async {
+    test('a token that cannot be fetched shows on the sign-in screen', () async {
       final auth = FakeAuthClient(profile: const AuthProfile(), tokenError: Exception('login_required'));
       final session = sessionWith(auth, FakeBackend());
       await session.start();
       expect(session.phase, GamePhase.signIn);
       expect(session.signInProblem, contains('login_required'));
-      await session.signIn();
-      expect(auth.freshSignIns, [true]);
+      expect(auth.signOuts, 0);
     });
 
-    test('a token rejected mid-game returns to the sign-in', () async {
+    test('a missing permission is a normal error', () async {
+      final auth = FakeAuthClient(profile: const AuthProfile(givenName: 'Pat'));
+      final backend = FakeBackend()..rejectAll = (status: 403, detail: 'Missing permission read:api');
+      final session = sessionWith(auth, backend);
+      await session.start();
+      expect(session.phase, GamePhase.loadFailed);
+      expect(session.loadProblem, contains('Missing permission read:api'));
+      expect(session.signInProblem, isNull);
+    });
+
+    test('a server error on startup offers to try again, still signed in', () async {
+      final auth = FakeAuthClient(profile: const AuthProfile(givenName: 'Sam'));
+      final backend = FakeBackend()
+        ..players['test-token'] = {'id': 'player-uuid-3', 'first_name': 'Sam'}
+        ..rejectAll = (status: 500, detail: 'Down');
+      final session = ApiGameSession(
+        api: ApiClient(baseUrl: 'https://api.example/', auth: auth, httpClient: backend.client),
+        retryDelay: Duration.zero,
+      );
+
+      await session.start();
+      expect(session.phase, GamePhase.loadFailed);
+      expect(session.loadProblem, contains('Down'));
+      expect(auth.signOuts, 0);
+
+      backend.rejectAll = null;
+      await session.retryLoading();
+      expect(session.phase, GamePhase.server);
+      expect(session.loadProblem, isNull);
+      expect(session.you.name, 'Sam');
+    });
+
+    test('a token rejected mid-game keeps you where you are, offering to sign out', () async {
       final auth = FakeAuthClient(profile: const AuthProfile());
       final backend = FakeBackend();
       final session = sessionWith(auth, backend);
@@ -1685,11 +1833,22 @@ void main() {
       expect(session.phase, GamePhase.server);
 
       backend.rejectAll = (status: 401, detail: 'Invalid access token');
-      await expectLater(session.createServer(['Sam', 'Robin', 'Kim', 'Jo']), throwsA(isA<SignInRequired>()));
+      final error = await session
+          .createServer(['Sam', 'Robin', 'Kim', 'Jo'])
+          .then<Object?>((_) => null, onError: (Object error) => error);
+      expect(error, isA<SignInRejected>().having((e) => e.message, 'message', contains('Invalid access token')));
+      expect(session.phase, GamePhase.server);
+      expect(session.you.name, 'Pat');
+      expect(auth.signOuts, 0);
+
+      // Fine again: nothing was lost.
+      backend.rejectAll = null;
+      await session.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
+      expect(session.phase, GamePhase.lobby);
+
+      await (error! as SignInRejected).signOut();
+      expect(auth.signOuts, 1);
       expect(session.phase, GamePhase.signIn);
-      expect(() => session.you, throwsStateError);
-      await session.signIn();
-      expect(auth.freshSignIns, [true]);
     });
 
     test('other API errors keep you where you are', () async {

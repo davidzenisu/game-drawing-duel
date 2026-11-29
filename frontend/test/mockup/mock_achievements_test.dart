@@ -49,5 +49,10 @@ void main() {
     expect(closeCalls.title, '3 Close Calls');
     const streak = Achievement(key: 'streak:3', kind: AchievementKind.streak, goal: 3, progress: 0, stars: 5);
     expect(streak.title, '3 wins in a row');
+    const slayer = Achievement(key: 'slayer:12', kind: AchievementKind.slayer, goal: 12, progress: 9, stars: 5);
+    expect((slayer.title, slayer.description), (
+      'King Slayer 12 ☆',
+      'Beat a challenger of 12 stars or more, extra stars included, in a fight you picked the fighters for.',
+    ));
   });
 }

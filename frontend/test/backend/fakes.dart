@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:frontend/backend/auth_client.dart';
 import 'package:frontend/platform/local_cache.dart';
 import 'package:frontend/platform/sketch_store.dart';
+import 'package:frontend/game/rules/daily_loop.dart';
 import 'package:frontend/game/rules/models.dart';
 import 'package:frontend/game/rules/setup_plan.dart';
 import 'package:frontend/game/rules/upgrades.dart';
@@ -29,9 +30,6 @@ class FakeAuthClient implements AuthClient {
   final Object? restoreError;
   Object? tokenError;
   int signIns = 0;
-
-  /// Whether each sign-in asked for a fresh login.
-  final List<bool> freshSignIns = [];
   int signOuts = 0;
 
   @override
@@ -41,10 +39,7 @@ class FakeAuthClient implements AuthClient {
   }
 
   @override
-  Future<void> signIn({bool fresh = false}) async {
-    signIns++;
-    freshSignIns.add(fresh);
-  }
+  Future<void> signIn() async => signIns++;
 
   @override
   Future<void> signOut() async => signOuts++;
@@ -104,6 +99,10 @@ class FakeBackend {
   /// The codes of the speed mode servers. Their setup ends and today ends at
   /// [speedEndsAt]; prompts are written on the first three days only.
   final Set<String> speedServers = {};
+
+  /// The servers that wait on a player, by code and player id, as
+  /// `GET /servers/mine` says.
+  final Set<(String, String)> waitingOn = {};
   static const speedEndsAt = '2026-10-09T10:05:00Z';
 
   /// Codes of the servers whose setup started.
@@ -134,6 +133,13 @@ class FakeBackend {
 
   /// Written prompts by server code, author's seat and day.
   final Map<(String, int, int), ({String title, int subject})> prompts = {};
+
+  /// The players picked least this week by server code (roster positions),
+  /// whom a prompt earns [StarRewards.leastPicked] more for.
+  final Map<String, List<int>> leastPicked = {};
+
+  /// The written prompts that earned [StarRewards.leastPicked].
+  final Set<(String, int, int)> leastPickedPrompts = {};
 
   /// Fights by server code: owner seat, day, challenger and fighters.
   final Map<String, List<FakeFight>> fights = {};
@@ -455,7 +461,9 @@ class FakeBackend {
           .where((c) => servers[c]!.seats.any((s) => s['player'] == myId) && !dismissed.contains((c, myId)))
           .toList()
           .reversed;
-      return _json(200, [for (final code in mine) _server(code, myId)]);
+      return _json(200, [
+        for (final code in mine) {..._server(code, myId), 'waiting_on_you': waitingOn.contains((code, myId))},
+      ]);
     }
     if (path.length >= 2 && path[0] == 'servers' && servers.containsKey(path[1])) {
       final code = path[1];
@@ -930,7 +938,9 @@ class FakeBackend {
         if (a['collected'] == true) a['stars'] as int,
     ].fold(0, (a, b) => a + b);
     final arena = arenaStars[(code, playerId)] ?? 0;
+    final leastPickedBonus = leastPickedPrompts.where((k) => k.$1 == code && k.$2 == yours).length;
     return 3 * written +
+        StarRewards.leastPicked * leastPickedBonus +
         3 * drawn +
         won +
         collected +
@@ -1051,6 +1061,7 @@ class FakeBackend {
           return _json(422, {'detail': 'Choose another player of the server'});
         }
         prompts[(code, yours, day)] = (title: (body['title'] as String).trim(), subject: subject);
+        if (leastPicked[code]?.contains(subject) ?? false) leastPickedPrompts.add((code, yours, day));
       case ('PUT', ['today', 'challenger']):
         if (challenger() != null) return _json(409, {'detail': "You drew today's challenger already"});
         final written = prompts[(code, author, day - 1)];
@@ -1127,6 +1138,10 @@ class FakeBackend {
               'theme': theme(today + 3),
               'subject_position': prompts[(code, yours, today)]?.subject,
               'title': prompts[(code, yours, today)]?.title,
+              'least_picked': [
+                for (final p in leastPicked[code] ?? const <int>[])
+                  if (p != yours) p,
+              ],
             },
       'to_draw': today == 1
           ? null

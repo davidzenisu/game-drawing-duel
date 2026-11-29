@@ -23,6 +23,7 @@ class SharedRulesTest(unittest.TestCase):
         self.assertEqual(rules.MIN_PLAYERS, SHARED["players"]["min"])
         self.assertEqual(rules.MAX_PLAYERS, SHARED["players"]["max"])
         self.assertEqual(rules.SERVER_CODE_LENGTH, SHARED["server_code_length"])
+        self.assertEqual(rules.MAX_SERVERS, SHARED["max_servers"])
         self.assertEqual(rules.MAX_TITLE_LENGTH, SHARED["max_title_length"])
 
     def test_rarities(self):
@@ -225,12 +226,30 @@ class SharedRulesTest(unittest.TestCase):
         ):
             self.assertAlmostEqual(a, b, places=9)
 
+    def test_arena_opponents(self):
+        # 0 beat 1 twice and drew with 2; 1 beat 2; 3 met nobody.
+        votes = [(0, 1, 1), (1, 0, 0), (0, 2, 0.5), (1, 2, 1)]
+        shares = [2.5 / 3, 1 / 3, 0.25]
+        expected = [
+            (shares[1] * 2 + shares[2]) / 3,
+            (shares[0] * 2 + shares[2]) / 3,
+            (shares[0] + shares[1]) / 2,
+        ]
+        opponents = rules.arena_opponents(4, votes)
+        for got, want in zip(opponents, expected):
+            self.assertAlmostEqual(got, want, places=9)
+        self.assertIsNone(opponents[3], "no matchups")
+
     def test_stars(self):
         stars = SHARED["stars"]
         self.assertEqual(rules.STARS_FOR_PROMPT, stars["prompt"])
         self.assertEqual(rules.STARS_FOR_CHALLENGER, stars["challenger"])
         self.assertEqual(rules.STARS_PER_PULL, stars["pull_price"])
         self.assertEqual(rules.STARS_FOR_WEEK_STAT, stars["week_stat"])
+        self.assertEqual(rules.STARS_FOR_LEAST_PICKED, stars["least_picked"])
+        self.assertEqual(rules.LEAST_PICKED_MAX, stars["least_picked_max"])
+        for picks, expected in stars["least_picked_cases"]:
+            self.assertEqual(rules.least_picked(picks), expected, picks)
 
     def test_achievements(self):
         achievements = SHARED["achievements"]
@@ -247,6 +266,7 @@ class SharedRulesTest(unittest.TestCase):
         self.assertEqual(
             list(rules.ACHIEVEMENT_CLOSE_CALLS), achievements["close_calls"]
         )
+        self.assertEqual(list(rules.ACHIEVEMENT_SLAYER), achievements["slayer"])
         self.assertEqual(rules.ACHIEVEMENT_FIGHT_STARS, achievements["fight_stars"])
         self.assertEqual(
             rules.ACHIEVEMENT_SPEED_MAX_GOAL, achievements["speed_max_goal"]

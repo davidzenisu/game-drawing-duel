@@ -355,6 +355,44 @@ Every table's primary key is a UUID the API generates (`uuid4`), so ids in the
 API reveal nothing about how many players, servers or drawings exist. What
 players see and type are the 6-digit server codes and seat positions.
 
+### Stored markers
+
+The API completes a day's boosts and fights by chance lazily, on the first
+requests after the day is over (`app.fights.complete_boosts`,
+`app.fights.complete_fights`). Since that completion never changes once the
+day is over, the server stores markers so the next requests skip it. Values
+that only depend on days that are over are stored the same way:
+
+| Marker | What it means | Set | Cleared |
+|---|---|---|---|
+| `server.boosts_completed_through` | The last day whose leftover boost stars were spread by chance | In the transaction that completes the day's boosts, once it's over. It only ever moves up | By the recalculate route, or by hand |
+| `server.fights_completed_through` | The last day whose fights chance picked the fighters for | In the transaction that completes the day's fights, once it's over. It only ever moves up | By the recalculate route, or by hand |
+| `server.settled_through_day` | Every finale and Arena over by that day is decided (`app.finale.settle`), so settling returns at once until the next day | After settling, to yesterday. It only ever moves up | By the recalculate route, or by hand |
+| `busy_streak_day` rows | A player's busy streak (Addict, `app.player_stats`) through a day that's over | For each day it's worked out through, the first time player stats or a week's trophies ask for it. The walk back from a day stops at the first stored one | By the recalculate route, or by deleting the server's seats' rows by hand |
+| `boost_balance_week` rows | A week's boost balance (`app.boost_balance`): its stars and the fights they come from | The first time it's asked for once the fights up to the week before's Saturday are all completed (`fights_completed_through`) and decided | By the recalculate route, or by deleting the server's rows by hand |
+
+Completing a day up to its marker returns at once. A null marker (every
+server right after the migration) makes the next request run the full
+passes once, then sets it. A missing week's balance is computed from the
+fights again.
+
+Within a request, values it asks for several times (who draws which
+prompt, a day's prompts and hints, the challengers of a day, the one a seat
+drew, which challenger a seat fights, a week's balance) are kept in the session (`app.request_cache`) until it writes or
+ends its transaction. Nothing of it outlives the request.
+
+To recalculate, e.g. after a rules fix or a data repair, clear a server's
+markers, stored balances and busy streaks with `POST /manage/servers/{code}/recalculate`
+(the `manage:servers` permission). `?complete=true` also runs the full passes right away, for the
+days up to yesterday, and returns the markers as they're set again. By
+hand, `UPDATE game.server SET boosts_completed_through = NULL,
+fights_completed_through = NULL, settled_through_day = NULL WHERE code =
+'…'`, plus deleting the server's `boost_balance_week` and `busy_streak_day`
+rows, does the same as the route without
+`complete`. Either way, only what's missing is added: boosts
+and fights already stored stay as they are. Player routes have no way to
+force the full passes.
+
 ### Drawings
 
 Every drawing gets a new UUID: a `character` row in the database and a file of
@@ -364,7 +402,10 @@ The file's metadata labels it with the kind of drawing, server code, prompt,
 rarity and the artist's and subject's seats. Redrawing creates a new
 character and deletes the old file. The API reaches the container through
 `app/storage.py`'s `FileStore` interface; in Azure that is the blob container
-accessed with the Function App's managed identity, in tests an in-memory store.
+accessed with the Function App's managed identity, in tests an in-memory store. Deleting a
+server's drawings (cancelling it, or the cleanup below) sends them in batch
+requests of up to 256 blobs (`FileStore.delete_many`), ignoring ones that
+are already gone.
 
 #### Speed mode
 
@@ -404,7 +445,8 @@ retired were closed for their players like a cancelled server (migration
 
 `POST /manage/servers/cleanup` deletes every test session and speed mode
 session created more than a day ago, with its seats, game data and drawings,
-and returns the deleted codes. It needs the `manage:servers` permission of
+and returns the deleted codes. The servers go in one `DELETE`, which the
+database's `ON DELETE CASCADE`s carry to their seats and game data. It needs the `manage:servers` permission of
 the Auth0 API on top of the player permission; like `edit:content`, give it
 through a role in the infrastructure repository.
 

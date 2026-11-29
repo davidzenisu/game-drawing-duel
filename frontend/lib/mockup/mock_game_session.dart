@@ -101,6 +101,13 @@ class MockGameSession extends GameSession {
   @override
   String? get signInProblem => null;
 
+  @override
+  String? get loadProblem => null;
+
+  /// The mockup has nothing to load.
+  @override
+  Future<void> retryLoading() async {}
+
   /// The mockup's signup screen offers a pretend social login instead.
   @override
   String get suggestedFirstName => '';
@@ -212,6 +219,51 @@ class MockGameSession extends GameSession {
 
   // Server creation / join ----------------------------------------------------
 
+  /// The phase of the server you're on while you look at creating or joining
+  /// another one ([addServer]). The mockup plays one server at a time:
+  /// creating or joining another one throws the one you're on away.
+  GamePhase? _parkedPhase;
+
+  @override
+  List<ServerSummary> get myServers => [
+    if (_server case final server?)
+      ServerSummary(
+        code: server.code,
+        phase: switch (_parkedPhase ?? _phase) {
+          GamePhase.lobby => ServerPhase.lobby,
+          GamePhase.setup => ServerPhase.setup,
+          _ => sessionOver ? ServerPhase.finished : ServerPhase.running,
+        },
+        playerCount: server.players.length,
+        isSpeed: server.isSpeed,
+        isTest: server.isTest,
+      ),
+  ];
+
+  @override
+  String? get returnServerCode => _parkedPhase == null ? null : _server?.code;
+
+  @override
+  Future<void> addServer() async {
+    _parkedPhase = _phase;
+    _setPhase(GamePhase.server);
+  }
+
+  @override
+  Future<void> switchServer(String code) async {
+    final back = _parkedPhase;
+    if (back == null || code != _server?.code) throw UnsupportedError('The mockup plays one server at a time.');
+    _parkedPhase = null;
+    _setPhase(back);
+  }
+
+  /// Throws away the server you were on before creating or joining another.
+  Future<void> _dropParked() async {
+    if (_parkedPhase == null) return;
+    _parkedPhase = null;
+    await cancelServer();
+  }
+
   /// Creates a server with a prepopulated roster; the creator is the admin.
   @override
   Future<void> createServer(
@@ -220,6 +272,7 @@ class MockGameSession extends GameSession {
     bool isTest = false,
     bool speed = false,
   }) async {
+    await _dropParked();
     final name = yourName?.trim() ?? '';
     _you = Player(id: 'you', name: name.isEmpty ? accountName : name, isYou: true);
     final players = [you, for (final (i, name) in otherNames.indexed) Player(id: 'p$i', name: name.trim())];
@@ -253,6 +306,7 @@ class MockGameSession extends GameSession {
   @override
   Future<void> joinServer(ServerSession server, Player seat) async {
     if (server.joined.contains(seat.id)) throw StateError('This seat is taken');
+    await _dropParked();
     _you = seat.copyWith(isYou: true);
     final players = [for (final p in server.players) p.id == seat.id ? you : p];
     _server = ServerSession(code: server.code, players: players, isAdmin: false, joined: {...server.joined, you.id});
@@ -650,6 +704,33 @@ class MockGameSession extends GameSession {
   @override
   ChallengerPrompt? get yourPrompt => _yourPrompts[_day];
 
+  /// Like online, from the demo's prompts of the week's days before today:
+  /// the friends' ones drawn the day after (yours in slot 0 when you wrote
+  /// one) and the one you were given to draw.
+  @override
+  Set<Player> get leastPicked {
+    final first = max(_days.weekStart(_day), 1);
+    if (server.isSpeed || _day <= _days.weekStart(_day)) return {};
+    final players = server.players;
+    final picks = List.filled(players.length, 0);
+    void pick(String name) {
+      final i = players.indexWhere((p) => p.name == name);
+      if (i >= 0) picks[i]++;
+    }
+
+    for (var day = first; day < _day; day++) {
+      if (!_promptsOn(day)) continue;
+      for (var slot = 0; slot < DemoDays.slots; slot++) {
+        pick(_challenger(day + 1, slot).subject);
+      }
+      pick(_days.promptToDraw(day + 1).subject.name);
+    }
+    return {
+      for (final i in StarRewards.leastPickedOf(picks))
+        if (!players[i].isYou) players[i],
+    };
+  }
+
   bool _promptsOn(int day) => day >= 1 && (!server.isSpeed || day <= SpeedMode.lastPromptDay);
 
   /// Friends drew challengers on the days after one with prompts.
@@ -929,6 +1010,14 @@ class MockGameSession extends GameSession {
     null => card,
   };
 
+  /// Who wrote [c]'s prompt in the demo: the player before its artist, a
+  /// premade title now and then.
+  (Player, bool) _promptOf(CharacterCard c) {
+    final players = server.players;
+    final artist = players.indexWhere((p) => p.name == c.artist).clamp(0, players.length - 1);
+    return (players[(artist + players.length - 1) % players.length], (c.day + artist) % 4 == 0);
+  }
+
   /// A challenger in the ranking, with demo details: its prompt by the
   /// player before its artist (premade now and then), the friends' boost
   /// stars from two of them (the second's spread by chance), yours, and
@@ -957,8 +1046,8 @@ class MockGameSession extends GameSession {
       stars: Stars.ofChallenger(_boostStars(c)),
       fights: 1,
       wins: won ? 1 : 0,
-      promptAuthor: at(players.length - 1),
-      defaultPrompt: (c.day + artist) % 4 == 0,
+      promptAuthor: _promptOf(c).$1,
+      defaultPrompt: _promptOf(c).$2,
       boosts: boosts,
       foughtBy: [ChallengerFight(player: at(1), challengerWon: won)],
     );
@@ -997,11 +1086,16 @@ class MockGameSession extends GameSession {
   /// The latest finished week's ranking: the challengers fought that week,
   /// drawn two days before.
   /// A speed session ranks all of its challengers once it's over.
+  /// Revealed, this week's so far (a speed session's while it runs).
   @override
-  Future<WeekRanking?> weekRanking({bool refresh = false}) async {
+  Future<WeekRanking?> weekRanking({bool refresh = false, bool reveal = false}) async {
     if (server.isSpeed) {
       final lastDay = SpeedMode.days.length;
-      return sessionOver ? WeekRanking(day: lastDay, challengers: _ranked(1, lastDay)) : null;
+      return sessionOver || reveal ? WeekRanking(day: lastDay, challengers: _ranked(1, min(lastDay, _day))) : null;
+    }
+    if (reveal) {
+      final lastDay = _days.weekStart(_day) + 6;
+      return WeekRanking(day: lastDay, challengers: _ranked(lastDay - 8, min(lastDay - 2, _day)));
     }
     final lastDay = _days.weekStart(_day) - 1;
     if (lastDay < 7) return null;
@@ -1155,12 +1249,22 @@ class MockGameSession extends GameSession {
       scores[b] = scores[b]! + (winner == null ? 0.5 : (winner == b ? 1 : 0));
     }
     double share(CharacterCard c) => scores[c.id]! / matchups[c.id]!;
+    // A made-up rating like the backend's, as if every matchup was against
+    // an average drawing (strength 1), with its one draw against it too.
+    double rating(CharacterCard c) => (scores[c.id]! + 0.5) / (matchups[c.id]! - scores[c.id]! + 0.5);
+    // How strong its opponents were: made up like its own record (the
+    // average share of the others, nudged by a hash), with your votes'
+    // opponents counted in for real.
+    final average = entries.isEmpty ? 0.5 : entries.map(share).reduce((a, b) => a + b) / entries.length;
+    final opponents = {
+      for (final c in entries) c.id: (average + (c.id.hashCode.abs() % 21 - 10) / 100).clamp(0.0, 1.0),
+    };
     bool qualified(CharacterCard c) => matchups[c.id]! >= Arena.minMatchups;
     final order = [...entries.indexed]
       ..sort((x, y) {
         if (qualified(x.$2) != qualified(y.$2)) return qualified(x.$2) ? -1 : 1;
-        final byShare = share(y.$2).compareTo(share(x.$2));
-        return byShare != 0 ? byShare : x.$1.compareTo(y.$1);
+        final byRating = rating(y.$2).compareTo(rating(x.$2));
+        return byRating != 0 ? byRating : x.$1.compareTo(y.$1);
       });
     return ArenaRanking(
       week: week,
@@ -1172,25 +1276,54 @@ class MockGameSession extends GameSession {
             place: place + 1,
             score: scores[c.id]!,
             matchups: matchups[c.id]!,
-            rating: share(c),
+            rating: rating(c),
+            opponents: opponents[c.id],
             winnerRarity: place < Arena.maxWinners && qualified(c) ? Arena.rarities[place] : null,
             qualified: qualified(c),
+            promptAuthor: _promptOf(c).$1,
+            defaultPrompt: _promptOf(c).$2,
           ),
       ],
     );
   }
 
   @override
-  Future<ArenaRanking?> arenaRanking({bool refresh = false}) async => _latestArena;
+  Future<ArenaRanking?> arenaRanking({bool refresh = false, bool reveal = false}) async {
+    if (!reveal) return _latestArena;
+    // Revealed, the Arena open today, as if decided now, without winners.
+    final week = _days.weekStart(_day) - 1;
+    if (server.isSpeed || week < 7) return null;
+    final arena = _decideArena(week);
+    return ArenaRanking(
+      week: arena.week,
+      endsOn: arena.endsOn,
+      challengers: [
+        for (final c in arena.challengers)
+          ArenaRanked(
+            card: c.card,
+            place: c.place,
+            score: c.score,
+            matchups: c.matchups,
+            rating: c.rating,
+            opponents: c.opponents,
+            qualified: c.qualified,
+            promptAuthor: c.promptAuthor,
+            defaultPrompt: c.defaultPrompt,
+          ),
+      ],
+    );
+  }
 
   @override
-  Future<PlayerStats?> playerStats(StatPeriod period, {bool refresh = false}) async => _playerStats(period);
+  Future<PlayerStats?> playerStats(StatPeriod period, {bool refresh = false, bool reveal = false}) async =>
+      _playerStats(period, reveal: reveal);
 
   /// Made-up player stats: at random, but the same for a period and day.
   /// Last week's once the first week is over, as the week ranking; this
-  /// week's boosts (Grand Artist, Prompt Engineer) are secret. You lead the Addict streak, as if you never
-  /// missed a day, so every week over brings you its trophy to try.
-  PlayerStats? _playerStats(StatPeriod period) {
+  /// week's boosts (Grand Artist, Prompt Engineer) are secret, unless
+  /// [reveal]ed. You lead the Addict streak, as if you never missed a day,
+  /// so every week over brings you its trophy to try.
+  PlayerStats? _playerStats(StatPeriod period, {bool reveal = false}) {
     if (server.isSpeed) return null;
     final weekStart = _days.weekStart(_day);
     final (from, to) = switch (period) {
@@ -1221,7 +1354,7 @@ class MockGameSession extends GameSession {
       trophyStars: StarRewards.weekStat,
       stats: [
         for (final kind in PlayerStatKind.values)
-          if (period == StatPeriod.week && kind.secretThisWeek)
+          if (period == StatPeriod.week && kind.secretThisWeek && !reveal)
             PlayerStat(
               kind: kind,
               secret: true,
@@ -1369,9 +1502,9 @@ class MockGameSession extends GameSession {
     players: server.players,
     pool: _pool,
     owned: _owned.keys.toSet(),
-    fightMargins: [
+    fights: [
       for (final day in _yourFights.keys.toList()..sort())
-        _yourFights[day]!.fighterTotal - _yourFights[day]!.challengerTotal,
+        (fighters: _yourFights[day]!.fighterTotal, challenger: _yourFights[day]!.challengerTotal),
     ],
     collected: _collectedAchievements,
     speed: server.isSpeed,
@@ -1516,7 +1649,7 @@ class MockGameSession extends GameSession {
       day: _day,
       hint: promptHint,
     );
-    _stars += StarRewards.prompt;
+    _stars += StarRewards.prompt + (leastPicked.contains(subject) ? StarRewards.leastPicked : 0);
     notifyListeners();
   }
 

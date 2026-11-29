@@ -188,6 +188,69 @@ class TodayTests(TodayTestCase):
         self.assertEqual(response.status_code, 409)
 
 
+class LeastPickedTests(TodayTestCase):
+    """A prompt for one of the players the week picked least earns a star more."""
+
+    def stars(self, subject: str = ADMIN) -> int:
+        return self.get(f"/servers/{self.code}/gacha", subject).json()["stars"]
+
+    def prompt(self, subject_position: int, subject: str = ADMIN):
+        response = self.post(
+            "today/prompt",
+            subject,
+            json={"title": "Title", "subject_position": subject_position},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()
+
+    def next_day(self) -> None:
+        self.post("today/end")
+        self.post("today/end", SAM)
+
+    def picks(self) -> dict[int, int]:
+        with self.session_factory() as session:
+            server = session.scalar(select(Server).where(Server.code == self.code))
+            picks = days.week_picks(session, server, days.current_day(server))
+            return {s.position: picks[s.id] for s in server.seats}
+
+    def test_none_on_the_first_day_of_the_week(self) -> None:
+        # Monday: nobody was picked yet, but there's no bonus either.
+        self.assertEqual(self.today()["prompt"]["least_picked"], [])
+        self.prompt(2)
+        self.assertEqual(self.stars(), 3)
+
+    def test_the_least_picked_players_earn_a_star_more(self) -> None:
+        self.prompt(2)
+        self.prompt(3, SAM)
+        self.next_day()
+        # Tuesday: Alex (0), Sam (1) and seat 4 weren't picked; Alex can't
+        # choose themselves. Today's picks don't count until tomorrow.
+        self.assertEqual(self.picks(), {0: 0, 1: 0, 2: 1, 3: 1, 4: 0})
+        self.assertEqual(self.today()["prompt"]["least_picked"], [1, 4])
+        self.assertEqual(self.today(SAM)["prompt"]["least_picked"], [0, 4])
+        before = self.stars()
+        written = self.prompt(4)
+        self.assertEqual(written["prompt"]["least_picked"], [1, 4], "all day")
+        self.assertEqual(self.stars() - before, 3 + 1)
+        before = self.stars(SAM)
+        self.prompt(2, SAM)
+        self.assertEqual(self.stars(SAM) - before, 3, "seat 2 was picked already")
+        self.next_day()
+        # Wednesday: 0 and 1 weren't picked, and the three tied at one pick
+        # would make five: only those two.
+        self.assertEqual(self.picks(), {0: 0, 1: 0, 2: 2, 3: 1, 4: 1})
+        self.assertEqual(self.today()["prompt"]["least_picked"], [1])
+
+    def test_premade_prompts_standing_in_count_too(self) -> None:
+        self.prompt(2)
+        # Sam writes none: a premade one picks someone for them.
+        self.next_day()
+        picks = self.picks()
+        self.assertEqual(sum(picks.values()), 2)
+        self.assertEqual(picks[1], 0, "never the author of the premade one")
+        self.assertGreaterEqual(picks[2], 1)
+
+
 class RegularDayTests(LaunchTestCase):
     def test_days_change_at_midnight_utc(self) -> None:
         server = Server(
@@ -358,3 +421,51 @@ class ThemeTests(TodayTestCase):
         self.assertEqual(days.theme_of(sunday, 1).value, "castle")
         self.assertEqual(days.theme_of(sunday, 2).value, "forest")
         self.assertEqual(days.theme_of(sunday, 6).value, "jungle")
+
+
+class WaitingOnYouTests(TodayTestCase):
+    def waiting(self, subject: str = ADMIN) -> bool:
+        (server,) = [
+            s
+            for s in self.get("/servers/mine", subject).json()
+            if s["code"] == self.code
+        ]
+        return server["waiting_on_you"]
+
+    def prompt(self, title: str, subject_position: int, subject: str = ADMIN):
+        return self.post(
+            "today/prompt",
+            subject,
+            json={"title": title, "subject_position": subject_position},
+        )
+
+    def test_a_server_waits_for_your_title_and_drawing_of_the_day(self) -> None:
+        self.assertTrue(self.waiting(), "day 1: a title to write")
+        self.prompt("The Owl King", 2)
+        self.assertFalse(self.waiting())
+        self.assertTrue(self.waiting(SAM), "Sam hasn't written theirs")
+        self.post("days/next")
+        self.prompt("The Owl Queen", 3)
+        self.assertTrue(self.waiting(), "day 2: a challenger to draw")
+        self.draw()
+        self.assertFalse(self.waiting())
+
+    def test_ending_the_day_stops_the_wait(self) -> None:
+        self.post("today/end")
+        self.assertFalse(self.waiting())
+
+    def test_a_setup_waits_for_your_drawings(self) -> None:
+        code = self.create(is_test=True).json()["code"]
+        self.claim(code, 1, SAM)
+
+        def waiting(subject: str) -> bool:
+            mine = self.get("/servers/mine", subject).json()
+            return next(s for s in mine if s["code"] == code)["waiting_on_you"]
+
+        self.assertFalse(waiting(ADMIN), "nothing to do in the lobby")
+        self.start(code)
+        self.assertTrue(waiting(ADMIN))
+        self.draw_all(code, ADMIN)
+        self.finish(code, ADMIN)
+        self.assertFalse(waiting(ADMIN))
+        self.assertTrue(waiting(SAM))

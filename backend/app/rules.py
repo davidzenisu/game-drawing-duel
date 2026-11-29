@@ -13,6 +13,9 @@ from fractions import Fraction
 MIN_PLAYERS = 5
 MAX_PLAYERS = 10
 SERVER_CODE_LENGTH = 6
+# The most regular servers a player can be on at once; speed mode sessions
+# and test sessions don't count.
+MAX_SERVERS = 3
 
 
 class Rarity(StrEnum):
@@ -507,6 +510,26 @@ def arena_matchups(count: int, matchups: list[tuple[int, int, float]]) -> list[i
     return taken
 
 
+def arena_opponents(
+    count: int, matchups: list[tuple[int, int, float]]
+) -> list[float | None]:
+    """How strong each of `count` challengers' opponents were in `matchups`
+    (as in `arena_ratings`): the average win share of the ones it met (their
+    score per matchup, from all of theirs, a draw counting a half), once per
+    matchup, so one met twice counts twice. None without matchups."""
+    scores = [0.0] * count
+    taken = arena_matchups(count, matchups)
+    for i, j, score in matchups:
+        scores[i] += score
+        scores[j] += 1 - score
+    shares = [s / t if t else 0.0 for s, t in zip(scores, taken)]
+    met = [0.0] * count
+    for i, j, _ in matchups:
+        met[i] += shares[j]
+        met[j] += shares[i]
+    return [m / t if t else None for m, t in zip(met, taken)]
+
+
 def arena_qualified(matchups: int) -> bool:
     """Whether a challenger with that many matchups is ranked, and can be
     crowned."""
@@ -562,6 +585,27 @@ STARS_PER_PULL = 10
 # Once a week is over, the first place of each player stat (`app.player_stats`)
 # wins a trophy worth these stars, as a gift; tied first places each win one.
 STARS_FOR_WEEK_STAT = 3
+# Writing a challenger title for one of the players picked least this week
+# earns these stars on top of `STARS_FOR_PROMPT` (see `least_picked`).
+STARS_FOR_LEAST_PICKED = 1
+# How many of the least-picked players at most earn that bonus.
+LEAST_PICKED_MAX = 3
+
+
+def least_picked(picks: list[int]) -> list[int]:
+    """The players (by index in `picks`, each one's picks this week) that
+    earn `STARS_FOR_LEAST_PICKED`: the fewest picked first, a whole tie at a
+    time, as long as there are `LEAST_PICKED_MAX` of them at most. A tie that
+    would make more gets none, nor anyone after it, so it can be fewer, or
+    none."""
+    chosen: list[int] = []
+    for count in sorted(set(picks)):
+        tied = [i for i, c in enumerate(picks) if c == count]
+        if len(chosen) + len(tied) > LEAST_PICKED_MAX:
+            break
+        chosen += tied
+    return sorted(chosen)
+
 
 # Achievements (`app.achievements`), each rewarded once with stars:
 # - owning every starter hero of another player's, or portraying a player,
@@ -579,6 +623,9 @@ ACHIEVEMENT_RARITY_STARS = {
 ACHIEVEMENT_WINS = (1, 3, 5, 10, 25, 50)
 ACHIEVEMENT_STREAKS = tuple(range(3, 26))
 ACHIEVEMENT_CLOSE_CALLS = (1, 3, 5, 10, 25, 50)
+# - beating a challenger of this many stars or more (King Slayer), extra
+#   stars included, in one of those fights: one fight can reach several.
+ACHIEVEMENT_SLAYER = tuple(range(10, 19))
 ACHIEVEMENT_FIGHT_STARS = 5
 # A speed mode session has no levels above this one: it has no more fights
 # of your own.

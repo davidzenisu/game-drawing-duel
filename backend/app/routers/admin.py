@@ -5,16 +5,22 @@ import uuid
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import aliased, selectinload
 
-from app import gifts, speed
+from app import days, fights, gifts, speed
 from app.auth import Auth0Subject, require_server_admin
 from app.database import utc_now
 from app.days import calendar_date
 from app.deps import DbSession, load_server
-from app.game_data import delete_game_data
-from app.models import Character, Player, Server, ServerSeat
+from app.models import (
+    BoostBalanceWeek,
+    BusyStreakDay,
+    Character,
+    Player,
+    Server,
+    ServerSeat,
+)
 from app.schemas import (
     AdminDrawing,
     AdminPlayer,
@@ -22,8 +28,14 @@ from app.schemas import (
     CleanupResponse,
     GiftSend,
     GiftSent,
+    RecalculateResponse,
 )
-from app.storage import FileNotFound, Files, StorageUnavailable, delete_quietly
+from app.storage import (
+    FileNotFound,
+    Files,
+    StorageUnavailable,
+    delete_many_quietly,
+)
 
 router = APIRouter(
     # Not /admin: the Azure Functions host keeps every path under /admin for
@@ -40,23 +52,24 @@ SHORT_LIVED_FOR = timedelta(days=1)
 @router.post("/servers/cleanup", response_model=CleanupResponse)
 def clean_up_servers(session: DbSession, files: Files) -> CleanupResponse:
     """Deletes every test session and speed mode session created more than
-    a day ago, with its seats, game data and drawings: they're one-offs."""
-    stale = session.scalars(
-        select(Server).where(
+    a day ago, with its seats, game data and drawings: they're one-offs.
+
+    One `DELETE` for all of them: the database's `ON DELETE CASCADE`s take
+    their seats and game data along. Then their drawings, in batches."""
+    stale = session.execute(
+        select(Server.id, Server.code).where(
             or_(Server.is_test.is_(True), Server.mode == speed.SPEED),
             Server.created_at < utc_now() - SHORT_LIVED_FOR,
         )
     ).all()
-    codes = []
-    character_ids = []
-    for server in stale:
-        character_ids += delete_game_data(session, server)
-        codes.append(server.code)
-        session.delete(server)
+    server_ids = [server_id for server_id, _ in stale]
+    character_ids = session.scalars(
+        select(Character.id).where(Character.server_id.in_(server_ids))
+    ).all()
+    session.execute(delete(Server).where(Server.id.in_(server_ids)))
     session.commit()
-    for character_id in character_ids:
-        delete_quietly(files, str(character_id))
-    return CleanupResponse(deleted=sorted(codes))
+    delete_many_quietly(files, [str(i) for i in character_ids])
+    return CleanupResponse(deleted=sorted(code for _, code in stale))
 
 
 @router.get("/servers", response_model=list[AdminServer])
@@ -116,6 +129,44 @@ def send_gift(body: GiftSend, subject: Auth0Subject, session: DbSession) -> Gift
             status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(error)
         ) from error
     return GiftSent(id=gift.id, recipients=count)
+
+
+@router.post("/servers/{code}/recalculate", response_model=RecalculateResponse)
+def recalculate(
+    code: str, session: DbSession, complete: bool = False
+) -> RecalculateResponse:
+    """Clears the server's stored markers (`Server.boosts_completed_through`,
+    `Server.fights_completed_through`, `Server.settled_through_day`), stored
+    weekly boost balances (`BoostBalanceWeek`) and busy streaks
+    (`BusyStreakDay`), so the next request runs the full completion passes
+    again, checks what's left to settle and works the others out afresh,
+    e.g. after a rules fix or a data repair. With `complete`, runs them
+    right away for the days up to yesterday, like
+    `GET /servers/{code}/today` does, and sets the markers again. Either
+    way it only adds what's missing: boosts and fights already stored stay
+    as they are."""
+    server = load_server(session, code)
+    server.boosts_completed_through = None
+    server.fights_completed_through = None
+    server.settled_through_day = None
+    session.execute(
+        delete(BoostBalanceWeek).where(BoostBalanceWeek.server_id == server.id)
+    )
+    session.execute(
+        delete(BusyStreakDay).where(
+            BusyStreakDay.seat_id.in_([s.id for s in server.seats])
+        )
+    )
+    session.commit()
+    if complete and server.launched_at is not None:
+        day = days.current_day(server)
+        fights.complete_boosts(session, server, day - 1)
+        fights.complete_fights(session, server, day - 1)
+        fights.decide_fights(session, server)
+    return RecalculateResponse(
+        boosts_completed_through=server.boosts_completed_through,
+        fights_completed_through=server.fights_completed_through,
+    )
 
 
 @router.get("/servers/{code}/drawings", response_model=list[AdminDrawing])

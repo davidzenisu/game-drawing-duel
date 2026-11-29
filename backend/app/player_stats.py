@@ -15,7 +15,8 @@ places each win one. Speed mode sessions have none.
   on which they did every daily step they could themselves: their title,
   drawing, boosts and fight (`_did_all`). A step with nothing to do doesn't
   break it. In the ongoing week, today counts once it's done, and doesn't
-  break it before.
+  break it before. Stored through each day that's over (`BusyStreakDay`),
+  so working it out only checks the days since.
 - `most-hurried` (Hurry Crew): the hurries they received, in the week of the
   day each hits (the day after it was sent), whether or not they drew that
   day.
@@ -30,11 +31,13 @@ from collections import defaultdict
 from dataclasses import dataclass
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import days, fights, pulls, rules
 from app.models import (
     Boost,
+    BusyStreakDay,
     ChallengerPrompt,
     Character,
     Fight,
@@ -81,14 +84,16 @@ class _Done:
     fights: set[tuple[uuid.UUID, int]]
 
 
-def _done(session: Session, server: Server) -> _Done:
+def _done(session: Session, server: Server, first: int, last: int) -> _Done:
+    """What players did themselves from day `first` to day `last`."""
     seats = [s.id for s in server.seats]
     return _Done(
         prompts={
             tuple(row)
             for row in session.execute(
                 select(ChallengerPrompt.author_seat_id, ChallengerPrompt.day).where(
-                    ChallengerPrompt.author_seat_id.in_(seats)
+                    ChallengerPrompt.author_seat_id.in_(seats),
+                    ChallengerPrompt.day.between(first, last),
                 )
             )
         },
@@ -98,6 +103,7 @@ def _done(session: Session, server: Server) -> _Done:
                 select(Character.artist_seat_id, Character.day).where(
                     Character.server_id == server.id,
                     Character.assignment_id.is_(None),
+                    Character.day.between(first, last),
                 )
             )
         },
@@ -108,6 +114,7 @@ def _done(session: Session, server: Server) -> _Done:
                     Boost.booster_seat_id.in_(seats),
                     Boost.by_chance.is_(False),
                     Boost.stars > 0,
+                    Boost.day.between(first, last),
                 )
             )
         },
@@ -115,7 +122,9 @@ def _done(session: Session, server: Server) -> _Done:
             tuple(row)
             for row in session.execute(
                 select(Fight.owner_seat_id, Fight.day).where(
-                    Fight.owner_seat_id.in_(seats), Fight.by_chance.is_(False)
+                    Fight.owner_seat_id.in_(seats),
+                    Fight.by_chance.is_(False),
+                    Fight.day.between(first, last),
                 )
             )
         },
@@ -147,22 +156,74 @@ def _did_all(
     return True
 
 
-def _busy_streak(
+def _streak_through(
     session: Session,
     server: Server,
     seat: ServerSeat,
-    last: int,
+    day: int,
     done: _Done,
-    today: int,
-) -> int:
-    streak = 0
-    day = last
-    if day == today and not _did_all(session, server, seat, day, done):
-        day -= 1  # Today isn't over: it only counts once it's done.
-    while day >= 1 and _did_all(session, server, seat, day, done):
-        streak += 1
+    stored: dict[int, int],
+) -> dict[int, int]:
+    """The seat's streak through `day`, a day that's over, and through every
+    day it checked on the way, by day, to store: walks back from `day`
+    until a day they missed a step (0) or one whose streak is `stored`."""
+    kept_up: list[int] = []
+    base = 0
+    streaks: dict[int, int] = {}
+    while day >= 1:
+        if day in stored:
+            base = stored[day]
+            break
+        if not _did_all(session, server, seat, day, done):
+            streaks[day] = 0
+            break
+        kept_up.append(day)
         day -= 1
-    return streak
+    # Up from where the walk stopped, each day kept up adds one.
+    for added, kept_day in enumerate(reversed(kept_up), 1):
+        streaks[kept_day] = base + added
+    return streaks
+
+
+def _busy_streaks(
+    session: Session, server: Server, seats: list[ServerSeat], last: int
+) -> dict[uuid.UUID, int]:
+    """Every seat's busy streak up to `last`. Today isn't over: it only
+    counts once it's done. Adds the streaks it worked out through the days
+    that are over (`BusyStreakDay`), which go in with the request's next
+    commit."""
+    today = days.current_day(server)
+    over = min(last, today - 1)
+    stored: dict[uuid.UUID, dict[int, int]] = defaultdict(dict)
+    for seat_id, day, streak in session.execute(
+        select(BusyStreakDay.seat_id, BusyStreakDay.day, BusyStreakDay.streak).where(
+            BusyStreakDay.seat_id.in_([s.id for s in seats]),
+            BusyStreakDay.day <= over,
+        )
+    ):
+        stored[seat_id][day] = streak
+    # Only the days since the earliest seat's latest stored streak.
+    since = min((max(stored[s.id], default=0) for s in seats), default=0) + 1
+    done = _done(session, server, since, last)
+    streaks: dict[uuid.UUID, int] = {}
+    new: list[BusyStreakDay] = []
+    for seat in seats:
+        worked_out = _streak_through(session, server, seat, over, done, stored[seat.id])
+        new += [
+            BusyStreakDay(seat_id=seat.id, day=day, streak=streak)
+            for day, streak in worked_out.items()
+        ]
+        through = worked_out.get(over, stored[seat.id].get(over, 0))
+        if last == today and _did_all(session, server, seat, today, done):
+            through += 1
+        streaks[seat.id] = through
+    if new:
+        try:
+            with session.begin_nested():
+                session.add_all(new)
+        except IntegrityError:
+            pass  # Someone else stored them at the same time.
+    return streaks
 
 
 def values(
@@ -220,12 +281,7 @@ def values(
     ):
         stats["most-hurried"][seat_id] = hurried
 
-    done = _done(session, server)
-    today = days.current_day(server)
-    for seat in seats:
-        stats["busy-streak"][seat.id] = _busy_streak(
-            session, server, seat, last, done, today
-        )
+    stats["busy-streak"] = _busy_streaks(session, server, seats, last)
     return stats
 
 

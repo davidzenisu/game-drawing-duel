@@ -31,9 +31,9 @@ class Fight(Base):
         ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
     )
     # The day the fighters were picked.
-    day: Mapped[int] = mapped_column(Integer, nullable=False)
+    day: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     challenger_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("character.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("character.id", ondelete="CASCADE"), nullable=False, index=True
     )
     # The owner picked nobody, so the fighters were picked by chance.
     by_chance: Mapped[bool] = mapped_column(
@@ -79,7 +79,7 @@ class Fighter(Base):
     )
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     character_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("character.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("character.id", ondelete="CASCADE"), nullable=False, index=True
     )
     # Comma-separated `app.rules.UpgradeEffect`s, in path order.
     upgrades: Mapped[str] = mapped_column(String(100), nullable=False, default="")
@@ -121,6 +121,40 @@ class Boost(Base):
         Boolean, nullable=False, default=False, server_default=false()
     )
     boosted_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+        server_default=func.now(),
+    )
+
+
+class BoostBalanceWeek(Base):
+    """A stored value: a week's boost balance (`app.boost_balance`), the
+    stars its challengers are boosted with and why. It only depends on the
+    fights of the weeks before, so it's stored the first time it's asked
+    for once those are all completed and decided (up to the week before's
+    Saturday, `Server.fights_completed_through`), and read from here on.
+    Cleared with the server's markers by
+    `POST /manage/servers/{code}/recalculate` (or by deleting the rows by
+    hand), and computed afresh the next time (README, "Stored markers")."""
+
+    __tablename__ = "boost_balance_week"
+    __table_args__ = (UniqueConstraint("server_id", "week"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    server_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("server.id", ondelete="CASCADE"), nullable=False
+    )
+    # The week's first day (a Monday).
+    week: Mapped[int] = mapped_column(Integer, nullable=False)
+    # As in `app.boost_balance.Balance`.
+    from_day: Mapped[int] = mapped_column(Integer, nullable=False)
+    to_day: Mapped[int] = mapped_column(Integer, nullable=False)
+    fights: Mapped[int] = mapped_column(Integer, nullable=False)
+    hero_wins: Mapped[int] = mapped_column(Integer, nullable=False)
+    previous_stars: Mapped[int] = mapped_column(Integer, nullable=False)
+    step: Mapped[int] = mapped_column(Integer, nullable=False)
+    stored_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
         default=utc_now,

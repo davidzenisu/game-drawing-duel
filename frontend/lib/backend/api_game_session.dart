@@ -68,44 +68,42 @@ class ApiGameSession extends GameSession {
 
   String? _serverNotice;
 
-  /// After a failed sign-in, signing in again must not reuse the old session.
-  bool _freshSignInNeeded = false;
+  String? _loadProblem;
 
   AuthClient get _auth => _api!.auth;
 
   /// Restores a previous sign-in and loads the player.
+  ///
+  /// A missing or rejected token leads to the sign-in screen, any other
+  /// error to [GamePhase.loadFailed]. Either way the sign-in is kept: only
+  /// [signOut] ends it.
   Future<void> start() async {
     if (_api == null) return _setPhase(GamePhase.signIn);
+    _loadProblem = null;
+    final AuthProfile? profile;
     try {
-      final profile = await _auth.restore();
-      if (profile == null) return _setPhase(GamePhase.signIn);
-      _suggestedFirstName = profile.firstName;
-      await _loadPlayer();
-    } on SignInRequired catch (error) {
-      _requireSignIn(error.message);
+      profile = await _auth.restore();
     } catch (error) {
-      _requireSignIn('Signing in failed: $error');
+      _signInProblem = 'Signing in failed: $error';
+      return _setPhase(GamePhase.signIn);
+    }
+    if (profile == null) return _setPhase(GamePhase.signIn);
+    _suggestedFirstName = profile.firstName;
+    try {
+      await _loadPlayer();
+    } on SignInRejected catch (error) {
+      _signInProblem = error.message;
+      _setPhase(GamePhase.signIn);
+    } catch (error) {
+      _loadProblem = 'Loading the game failed: $error';
+      _setPhase(GamePhase.loadFailed);
     }
   }
 
-  /// Back to the sign-in with the reason; the next sign-in is a fresh one.
-  void _requireSignIn(String problem) {
-    _signInProblem = problem;
-    _freshSignInNeeded = true;
-    _account = null;
-    _canEditContent = false;
-    _canManageServers = false;
-    _tutorialsSeen = {};
-    _server = null;
-    _assignments = const [];
-    _setupDrawings = {};
-    _pool = const [];
-    _collection = const [];
-    _challengers = const [];
-    _achievements = const [];
-    _tickets = 0;
-    _gifts = const [];
-    _setPhase(GamePhase.signIn);
+  @override
+  Future<void> retryLoading() async {
+    _setPhase(GamePhase.loading);
+    await start();
   }
 
   Future<Object?> _get(String path) => _guard(() => _api!.get(path));
@@ -129,7 +127,7 @@ class ApiGameSession extends GameSession {
   /// A failure that may well pass on a second try: no response at all (the
   /// browser's "Failed to fetch"), a timeout, or the API being overloaded.
   static bool _isTransient(Object error) => switch (error) {
-    SignInRequired() => false,
+    SignInRejected() => false,
     ApiException(:final statusCode) => statusCode >= 500 || statusCode == 429,
     http.ClientException() || TimeoutException() => true,
     _ => false,
@@ -145,8 +143,8 @@ class ApiGameSession extends GameSession {
     try {
       return await request();
     } on SignInRequired catch (error) {
-      _requireSignIn(error.message);
-      rethrow;
+      // Shown like other errors, with a way to sign out: you stay where you are.
+      throw SignInRejected(error.message, signOut: signOut);
     } on ApiException catch (error) {
       // Someone cancelled the server while you were in it.
       if (error.statusCode == 410 && _server != null) await _enterServer(await _get('/servers/${_server!.code}'));
@@ -299,12 +297,87 @@ class ApiGameSession extends GameSession {
     await _delete('/content/setup-hints/${entry.id}');
   }
 
-  /// Back to your newest server, or to creating or joining one.
+  /// Back to the server this device was on last, else your newest one, or
+  /// to creating or joining one.
   Future<void> _loadServer() async {
     final servers = await _get('/servers/mine');
     if (servers is! List) throw const FormatException('Unexpected servers response.');
+    _myServers = [for (final json in servers) _parseSummary(json)];
     if (servers.isEmpty) return _setPhase(GamePhase.server);
-    await _enterServer(servers.first);
+    final last = _localCache.read(_lastServerKey);
+    await _enterServer(servers.firstWhere((json) => json is Map && json['code'] == last, orElse: () => servers.first));
+  }
+
+  /// Where the code of the server this device was on last is kept.
+  static const _lastServerKey = 'last-server';
+
+  List<ServerSummary> _myServers = const [];
+
+  @override
+  List<ServerSummary> get myServers => _myServers;
+
+  String? _returnServerCode;
+
+  @override
+  String? get returnServerCode => _returnServerCode;
+
+  static ServerSummary _parseSummary(Object? json) {
+    if (json case {'code': String code, 'phase': String phase, 'seats': List seats, 'is_test': bool isTest}) {
+      return ServerSummary(
+        code: code,
+        phase: ServerPhase.values.asNameMap()[phase] ?? (throw FormatException('Unknown server phase $phase.')),
+        playerCount: seats.length,
+        isSpeed: json['mode'] == 'speed',
+        isTest: isTest,
+        waitingOnYou: json['waiting_on_you'] == true,
+      );
+    }
+    throw const FormatException('Unexpected server response.');
+  }
+
+  @override
+  Future<void> refreshMyServers() async {
+    final servers = await _get('/servers/mine');
+    if (servers is! List) throw const FormatException('Unexpected servers response.');
+    _myServers = [for (final json in servers) _parseSummary(json)];
+    notifyListeners();
+  }
+
+  /// [refreshMyServers], quietly: the list only adds to what's shown.
+  Future<void> _refreshMyServersQuietly() async {
+    try {
+      await refreshMyServers();
+    } catch (_) {
+      // The list stays as it was; it's loaded again later.
+    }
+  }
+
+  @override
+  Future<void> switchServer(String code) async {
+    final json = await _get('/servers/$code');
+    _clearServer();
+    _localCache.write(_lastServerKey, code);
+    // Through loading, so the screens of the server you leave start afresh.
+    _setPhase(GamePhase.loading);
+    try {
+      await _enterServer(json);
+    } on SignInRejected catch (error) {
+      _signInProblem = error.message;
+      _setPhase(GamePhase.signIn);
+    } catch (error) {
+      _loadProblem = 'Loading the server failed: $error';
+      _setPhase(GamePhase.loadFailed);
+    }
+  }
+
+  @override
+  Future<void> addServer() async {
+    final from = _server?.code;
+    _clearServer();
+    _serverNotice = null;
+    _returnServerCode = from;
+    _setPhase(GamePhase.server);
+    await _refreshMyServersQuietly();
   }
 
   /// Shows the server's lobby, or your setup once the admin started it.
@@ -314,16 +387,19 @@ class ApiGameSession extends GameSession {
     switch ((json as Map)['phase']) {
       case 'lobby':
         _server = server;
+        _entered(ServerPhase.lobby);
         _setPhase(GamePhase.lobby);
       case 'setup':
         await _loadSetup(server);
         _server = server;
+        _entered(ServerPhase.setup);
         _setPhase(GamePhase.setup);
       // A finished speed mode session stays in the daily hub, see
       // [sessionOver].
       case 'running' || 'finished':
         await _loadPool(server);
         _server = server;
+        _entered(json['phase'] == 'finished' ? ServerPhase.finished : ServerPhase.running);
         _setPhase(GamePhase.daily);
       case 'cancelled':
         // Seen: from now on it's no longer one of your servers.
@@ -333,6 +409,29 @@ class ApiGameSession extends GameSession {
       default:
         throw const FormatException('Unexpected server phase.');
     }
+  }
+
+  /// On [server], in [phase]: this device opens it again next time, and
+  /// [myServers] catch up with a server just created or joined, or one that
+  /// moved on.
+  void _entered(ServerPhase phase) {
+    _returnServerCode = null;
+    _localCache.write(_lastServerKey, server.code);
+    final known = _myServers.where((s) => s.code == server.code).firstOrNull;
+    if (known?.phase == phase) return;
+    if (known == null) {
+      _myServers = [
+        ServerSummary(
+          code: server.code,
+          phase: phase,
+          playerCount: server.players.length,
+          isSpeed: server.isSpeed,
+          isTest: server.isTest,
+        ),
+        ..._myServers,
+      ];
+    }
+    unawaited(_refreshMyServersQuietly());
   }
 
   static String _seatId(int position) => 'seat-$position';
@@ -716,6 +815,11 @@ class ApiGameSession extends GameSession {
 
   @override
   String? get promptHint => _promptHint;
+
+  Set<Player> _leastPicked = {};
+
+  @override
+  Set<Player> get leastPicked => _leastPicked;
   ChallengerPrompt? _yourPrompt;
   ChallengerPrompt? _promptToDraw;
   CharacterCard? _yourChallenger;
@@ -840,6 +944,10 @@ class ApiGameSession extends GameSession {
       _promptsToday = prompt != null;
       _yourPrompt = null;
       _promptHint = null;
+      _leastPicked = {
+        if (prompt case {'least_picked': List positions})
+          for (final position in positions.cast<int>()) _seat(server, position),
+      };
       if (prompt case {
         'hint': String? hint,
         'theme': String promptTheme,
@@ -1081,6 +1189,9 @@ class ApiGameSession extends GameSession {
   String? get signInProblem => _signInProblem;
 
   @override
+  String? get loadProblem => _loadProblem;
+
+  @override
   String get suggestedFirstName => _suggestedFirstName;
 
   @override
@@ -1096,11 +1207,12 @@ class ApiGameSession extends GameSession {
   @override
   Future<void> signIn() async {
     if (_api == null) throw StateError(_signInProblem!);
-    await _auth.signIn(fresh: _freshSignInNeeded);
+    await _auth.signIn();
   }
 
   @override
   Future<void> signOut() async {
+    if (_api == null) throw StateError(_signInProblem!);
     // The next player on this device shouldn't find your drawings. Before
     // Auth0, which may leave the page.
     _sketches.clear();
@@ -1115,6 +1227,8 @@ class ApiGameSession extends GameSession {
     _canEditContent = false;
     _canManageServers = false;
     _server = null;
+    _myServers = const [];
+    _returnServerCode = null;
     _assignments = const [];
     _setupDrawings = {};
     _pool = const [];
@@ -1124,6 +1238,8 @@ class ApiGameSession extends GameSession {
     _tickets = 0;
     _gifts = const [];
     _suggestedFirstName = '';
+    _signInProblem = null;
+    _loadProblem = null;
     _setPhase(GamePhase.signIn);
   }
 
@@ -1182,8 +1298,23 @@ class ApiGameSession extends GameSession {
     _leaveServer(null);
   }
 
-  /// Back to creating or joining a server.
+  /// Back to creating or joining a server, with [notice] if given; with
+  /// other servers left, the screen offers to go back to the newest one.
   void _leaveServer(String? notice) {
+    final left = _server?.code;
+    _clearServer();
+    _myServers = [
+      for (final s in _myServers)
+        if (s.code != left && s.phase != ServerPhase.cancelled) s,
+    ];
+    _returnServerCode = _myServers.firstOrNull?.code;
+    _serverNotice = notice;
+    _setPhase(GamePhase.server);
+    unawaited(_refreshMyServersQuietly());
+  }
+
+  /// Forgets the server you're on and its game.
+  void _clearServer() {
     _server = null;
     _assignments = const [];
     _setupDrawings = {};
@@ -1193,8 +1324,6 @@ class ApiGameSession extends GameSession {
     _achievements = const [];
     _tickets = 0;
     _gifts = const [];
-    _serverNotice = notice;
-    _setPhase(GamePhase.server);
   }
 
   @override
@@ -1398,6 +1527,19 @@ class ApiGameSession extends GameSession {
     return json;
   }
 
+  /// [_kept], or with [reveal] the answer to GET [path] with `reveal=true`,
+  /// what the week ranking keeps secret, for server admins: always asked
+  /// anew, and never kept, so it doesn't show without [reveal].
+  Future<Object?> _ranking(
+    String key,
+    String path, {
+    required bool refresh,
+    required bool reveal,
+    required bool Function(Object? json, int askedOn) stillCurrent,
+  }) => reveal
+      ? _get('$path${path.contains('?') ? '&' : '?'}reveal=true')
+      : _kept(key, path, refresh: refresh, stillCurrent: stillCurrent);
+
   static ArenaStatus? _parseArenaStatus(Object? json) => switch (json) {
     null => null,
     {
@@ -1455,13 +1597,14 @@ class ApiGameSession extends GameSession {
       );
 
   @override
-  Future<ArenaRanking?> arenaRanking({bool refresh = false}) async {
+  Future<ArenaRanking?> arenaRanking({bool refresh = false, bool reveal = false}) async {
     final server = this.server;
     if (server.isSpeed) return null;
-    final json = await _kept(
+    final json = await _ranking(
       'arena-ranking:${server.code}',
       '/servers/${server.code}/arena/ranking',
       refresh: refresh,
+      reveal: reveal,
       // Until the next Arena is decided, the day after its week of votes.
       stillCurrent: (json, _) => json is Map && json['ends_on'] is int && day <= (json['ends_on'] as int) + 7,
     );
@@ -1486,11 +1629,17 @@ class ApiGameSession extends GameSession {
                 rating: rating.toDouble(),
                 score: score.toDouble(),
                 matchups: matchups,
+                opponents: (entry['opponents'] as num?)?.toDouble(),
                 winnerRarity: switch (entry['hero_rarity']) {
                   final String rarity => Rarity.values.byName(rarity),
                   _ => null,
                 },
                 qualified: entry['qualified'] as bool? ?? true,
+                promptAuthor: switch (entry['prompt_author_position']) {
+                  final int position => _seat(server, position),
+                  _ => null,
+                },
+                defaultPrompt: entry['default_prompt'] == true,
               )
             else
               throw const FormatException('Unexpected Arena challenger.'),
@@ -1501,12 +1650,13 @@ class ApiGameSession extends GameSession {
   }
 
   @override
-  Future<WeekRanking?> weekRanking({bool refresh = false}) async {
+  Future<WeekRanking?> weekRanking({bool refresh = false, bool reveal = false}) async {
     final server = this.server;
-    final json = await _kept(
+    final json = await _ranking(
       'ranking:${server.code}',
       '/servers/${server.code}/ranking',
       refresh: refresh,
+      reveal: reveal,
       stillCurrent: (json, _) => _stillCurrent(server, json),
     );
     return switch (json) {
@@ -1563,13 +1713,14 @@ class ApiGameSession extends GameSession {
       (server.isSpeed || day <= (json['day'] as int) + 7);
 
   @override
-  Future<PlayerStats?> playerStats(StatPeriod period, {bool refresh = false}) async {
+  Future<PlayerStats?> playerStats(StatPeriod period, {bool refresh = false, bool reveal = false}) async {
     final server = this.server;
     if (server.isSpeed) return null;
-    final json = await _kept(
+    final json = await _ranking(
       'player-stats:${period.key}:${server.code}',
       '/servers/${server.code}/player-stats?period=${period.key}',
       refresh: refresh,
+      reveal: reveal,
       stillCurrent: switch (period) {
         // This week's for the day it was asked on.
         StatPeriod.week => (_, askedOn) => askedOn == day,
@@ -1852,10 +2003,12 @@ class ApiGameSession extends GameSession {
     await refreshDay();
   }
 
-  /// A new day brings new challengers to the pool, so everything reloads.
+  /// A new day brings new challengers to the pool, so everything reloads,
+  /// and the other servers may be waiting on you too.
   @override
   Future<void> refreshDay() async {
     await _loadPool(server);
     notifyListeners();
+    unawaited(_refreshMyServersQuietly());
   }
 }

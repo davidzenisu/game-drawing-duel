@@ -51,13 +51,13 @@ class SetupAssignment(Base):
         ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
     )
     subject_seat_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False, index=True
     )
     # An `app.rules.SetupPrompt`.
     prompt: Mapped[str] = mapped_column(String(20), nullable=False)
     # The assignment this one builds on (the alter is based on the basic).
     based_on_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("setup_assignment.id", ondelete="CASCADE")
+        ForeignKey("setup_assignment.id", ondelete="CASCADE"), index=True
     )
     # The starter prompt to draw, if there was one for the prompt type.
     hint_id: Mapped[uuid.UUID | None] = mapped_column(

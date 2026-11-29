@@ -9,7 +9,7 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
-## [0.43.0] - 2026-11-26
+## [0.52.0] - 2026-11-29
 
 ### Changed
 - **Win rates** come from the **Arena** votes instead of the fights: a vote
@@ -21,6 +21,172 @@ the game is in early development (0.x), versions stay below 1.0.
 - Win rates start from scratch: the first ones come once the first Arena is
   over, in a server's third week. Past fights don't count.
 - The Arena's intro has a new page about the win rates its votes set.
+
+## [0.51.0] - 2026-11-29
+
+### Added
+- The weekly and Arena banners show how long their rate-up lasts: "6 days
+  left", and on the final day, in red, the hours, minutes and seconds until
+  new heroes take over.
+
+## [0.50.6] - 2026-11-29
+
+### Fixed
+- Most screens answer a little faster: whether a week's results are due is
+  checked once a day instead of on every visit.
+
+## [0.50.5] - 2026-11-29
+
+### Fixed
+- Screens load faster on slow connections: the bigger answers, like
+  drawings, the pool and fights, come compressed.
+
+## [0.50.4] - 2026-11-29
+
+### Fixed
+- Player stats open faster, more so the longer the game runs: the Addict
+  streak isn't worked out again from the first day each time.
+
+## [0.50.3] - 2026-11-29
+
+### Fixed
+- The challengers' ranking and the fights you replay open faster: they're
+  loaded together instead of one challenger or fighter at a time.
+
+## [0.50.2] - 2026-11-29
+
+### Fixed
+- From the second week on, the day's screen and your boosts answer a bit
+  faster: the week's boost stars aren't worked out again from every fight
+  of the game each time.
+
+## [0.50.1] - 2026-11-29
+
+### Fixed
+- The day's screen loads faster, and so do your actions on it: the boosts
+  and fights chance completed for a past day aren't checked again on every
+  visit, which mattered most in speed mode, where it refreshes every few
+  seconds.
+
+## [0.50.0] - 2026-11-29
+
+### Added
+- Tap a challenger in the Arena's week ranking for its details, like in
+  the challengers' ranking: who drew it, the day it was drawn, who wrote
+  its prompt, its rating, its matchups won ("Won 33 of 45") and how often
+  its opponents won ("won 59%").
+
+### Changed
+- The Arena's week ranking shows only how often each challenger would beat
+  an average drawing ("89.2%"), easier to read than the rating. Places
+  don't change: they follow it just as they followed the rating. The
+  rating and the record moved to the challenger's details.
+
+## [0.49.0] - 2026-11-28
+
+### Added
+- **King Slayer**, a new reward: beat a challenger of 10 stars or more in a
+  fight you picked the fighters for, extra stars included, for 5 ⭐. It has a
+  level for every star from 10 to 18, and one big win can reach several at
+  once: beating a 12 ☆ challenger reaches 10, 11 and 12. Not in speed mode.
+
+## [0.48.0] - 2026-11-28
+
+### Added
+- The Arena's week ranking shows each challenger's rating as its main
+  number ("3.27"), the one its place follows, so the order is clear at a
+  glance. Beating strong drawings counts for more, so a better record can
+  rank lower.
+- Below the rating: its record and how strong its opponents were, how
+  often the drawings it met won ("29 of 40 · vs. 58%").
+
+### Changed
+- The Arena's winner cards lead with the rating ("Rating 3.27"), with
+  "Won 6½ of 8 matchups · opponents won 58%" below it.
+
+## [0.47.0] - 2026-11-28
+
+### Added
+- Play on several servers at once: **Switch server** in the account menu
+  lists your servers and takes you to another one with a tap. Below the
+  list, **Create or join** opens the server screen without leaving the
+  ones you're on (the back arrow takes you back).
+- A server waiting on you, for your setup drawings or today's title or
+  drawing, shows **Your turn** in that list, and a dot on the account menu
+  tells you while another server is waiting.
+
+### Changed
+- You can be on up to 3 regular servers at once. Speed sessions don't
+  count, so you can always start or join one.
+- The game opens on the server you played last on this device, instead of
+  your newest one.
+
+## [0.46.0] - 2026-11-28
+
+### Added
+- Writing a challenger title for one of the players picked least this week
+  earns **1 star more**. Up to three players get the bonus, but if a tie
+  would make more than three, none of the tied players do. Their chips show
+  a **+1 ★** badge. There's no bonus on the first day of a week or in speed
+  mode.
+
+## [0.45.1] - 2026-11-28
+
+### Fixed
+- Drawing with a pen (stylus, S Pen) in Chrome on Android works again: a
+  stroke no longer stops at a dot or a short dash when the pen touches down
+  lightly.
+
+## [0.45.0] - 2026-11-27
+
+### Changed
+- In the **Arena**, an arrow beside each drawing shows which way to drag
+  the card to pick it: → for the one top right, ← for the one bottom left.
+  As you drag, the arrow of the side you're picking grows and the other
+  fades. The hints below the card now say it's the card you drag, from
+  anywhere on it.
+- The Arena card has to be dragged a bit further to either side before it
+  picks that side, and a quick flick only counts if it goes a fair way too,
+  so a short or accidental swipe springs back.
+
+## [0.44.1] - 2026-11-27
+
+### Fixed
+- Coming back to the game after it was in the background (another app, a
+  locked phone, another tab) no longer leaves a black screen: if the phone
+  dropped the game's display meanwhile, the game reloads by itself. A
+  drawing you hadn't finished is lost in that case.
+- While the game starts, it shows its icon and a loading circle on its
+  background instead of a blank screen.
+
+## [0.44.0] - 2026-11-27
+
+### Added
+- Server admins can reveal what the **Week ranking** keeps secret until the
+  week is over, to debug: a **Reveal secrets (admin)** chip under
+  **This week** shows Grand Artist and Prompt Engineer with their values,
+  this week's challengers ranked so far, and the open Arena ranked by its
+  votes so far. Other players don't see the chip and can't reveal anything.
+
+## [0.43.0] - 2026-11-27
+
+### Changed
+- Errors no longer sign you out: only the **Sign out** button does. When
+  something fails, even because the server rejected your sign-in, you stay
+  where you are and can try again; if your sign-in was rejected, the message
+  offers **Sign out** in case it keeps happening.
+- If the game can't load when you open it (no connection, the server is
+  down), it says so and offers **Try again** instead of sending you back to
+  the sign-in screen.
+- The sign-in screen has a **Sign out** button too, to start over with
+  another login when signing in keeps failing.
+
+## [0.42.1] - 2026-11-26
+
+### Fixed
+- The installed app's title bar and launch screen use the game's very dark
+  grey background (its light background in light mode) instead of blue.
+  An already installed app may only change once the browser refreshes it.
 
 ## [0.42.0] - 2026-11-26
 

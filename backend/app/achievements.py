@@ -14,8 +14,12 @@ reason is `achievement:<key>`.
   days without one of your own fights don't.
 - `close:<n>`: win n of those fights by exactly one star (a close call),
   win rate extra stars included, like 9 against 8.
+- `slayer:<n>` (King Slayer): win one of those fights against a challenger
+  of n stars or more, its boost and extra stars included; one fight can
+  reach several levels.
 
-A speed mode session lists no wins, streaks or close calls it can't reach
+A speed mode session lists no wins, streaks, close calls or King Slayer
+levels it can't reach
 (above `ACHIEVEMENT_SPEED_MAX_GOAL`), so they can't be collected there.
 """
 
@@ -32,6 +36,7 @@ from app.rules import (
     ACHIEVEMENT_FIGHT_STARS,
     ACHIEVEMENT_PLAYER_STARS,
     ACHIEVEMENT_RARITY_STARS,
+    ACHIEVEMENT_SLAYER,
     ACHIEVEMENT_SPEED_MAX_GOAL,
     ACHIEVEMENT_STREAKS,
     ACHIEVEMENT_WINS,
@@ -44,7 +49,7 @@ REASON_PREFIX = "achievement:"
 @dataclass(frozen=True)
 class Achievement:
     key: str
-    # "artist", "portrait", "rarity", "wins", "streak" or "close".
+    # "artist", "portrait", "rarity", "wins", "streak", "close" or "slayer".
     kind: str
     # The player of an artist or portrait achievement.
     position: int | None
@@ -76,6 +81,8 @@ class _FightTally:
     best_streak: int
     # The wins by exactly one star.
     close_calls: int
+    # The stars of the strongest challenger beaten, extra stars included.
+    strongest_beaten: int
 
 
 def _fight_tally(session: Session, seat: ServerSeat) -> _FightTally:
@@ -90,7 +97,7 @@ def _fight_tally(session: Session, seat: ServerSeat) -> _FightTally:
         .order_by(Fight.day)
         .options(selectinload(Fight.fighters))
     ).all()
-    wins = best = streak = close = 0
+    wins = best = streak = close = strongest = 0
     for fight in fights:
         won = bool(fight.fighters_win)
         streak = streak + 1 if won else 0
@@ -99,13 +106,15 @@ def _fight_tally(session: Session, seat: ServerSeat) -> _FightTally:
         fighters = fight.fighter_stars + sum(f.extra_stars for f in fight.fighters)
         challenger = fight.challenger_stars + fight.challenger_extra_stars
         close += won and fighters == challenger + 1
-    return _FightTally(wins, best, close)
+        if won:
+            strongest = max(strongest, challenger)
+    return _FightTally(wins, best, close, strongest)
 
 
 def of(session: Session, server: Server, seat: ServerSeat) -> list[Achievement]:
     """`seat`'s achievements: the players' first (artists, then portraits),
-    then the rarities, the wins, the streaks and the close calls, each
-    level from the lowest."""
+    then the rarities, the wins, the streaks, the close calls and King
+    Slayer, each level from the lowest."""
     owned = set(pulls.copies(session, seat))
     starters = session.scalars(
         select(Character).where(
@@ -177,6 +186,7 @@ def of(session: Session, server: Server, seat: ServerSeat) -> list[Achievement]:
         ("wins", ACHIEVEMENT_WINS, tally.wins),
         ("streak", ACHIEVEMENT_STREAKS, tally.best_streak),
         ("close", ACHIEVEMENT_CLOSE_CALLS, tally.close_calls),
+        ("slayer", ACHIEVEMENT_SLAYER, tally.strongest_beaten),
     ):
         for n in goals:
             if max_goal is None or n <= max_goal:

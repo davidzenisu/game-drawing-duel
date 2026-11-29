@@ -25,6 +25,7 @@ void main() {
   test('limits', () {
     expect(SetupPlan.minPlayers, rules['players']['min']);
     expect(SetupPlan.maxPlayers, rules['players']['max']);
+    expect(SetupPlan.maxServers, rules['max_servers']);
     expect(CharacterCard.maxTitleLength, rules['max_title_length']);
   });
 
@@ -181,6 +182,10 @@ void main() {
     expect((StarRewards.prompt, StarRewards.challenger), (stars['prompt'], stars['challenger']));
     expect(StarRewards.pullPrice, stars['pull_price']);
     expect(StarRewards.weekStat, stars['week_stat']);
+    expect((StarRewards.leastPicked, StarRewards.leastPickedMax), (stars['least_picked'], stars['least_picked_max']));
+    for (final [List picks, List expected] in (stars['least_picked_cases'] as List).cast<List>()) {
+      expect(StarRewards.leastPickedOf(picks.cast<int>()), expected, reason: '$picks');
+    }
   });
 
   test('achievements', () {
@@ -194,6 +199,7 @@ void main() {
     expect(AchievementRewards.wins, achievements['wins']);
     expect(AchievementRewards.streaks, achievements['streaks']);
     expect(AchievementRewards.closeCalls, achievements['close_calls']);
+    expect(AchievementRewards.slayer, achievements['slayer']);
     expect(AchievementRewards.fightStars, achievements['fight_stars']);
     expect(AchievementRewards.speedMaxGoal, achievements['speed_max_goal']);
   });

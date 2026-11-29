@@ -59,6 +59,9 @@ class ServerResponse(BaseModel):
     # Your seat, or null if you haven't joined (yet).
     your_position: int | None
     seats: list[SeatResponse]
+    # Only in `GET /servers/mine`: whether the server waits on you, i.e. your
+    # setup drawings or today's challenger title or drawing aren't done yet.
+    waiting_on_you: bool = False
 
 
 class AssignmentResponse(BaseModel):
@@ -82,3 +85,12 @@ class CleanupResponse(BaseModel):
     """The codes of the servers that were deleted."""
 
     deleted: list[str]
+
+
+class RecalculateResponse(BaseModel):
+    """A server's stored markers after `POST /manage/servers/{code}/recalculate`
+    (`Server.boosts_completed_through`, `Server.fights_completed_through`):
+    null once cleared, the day completed through after `complete`."""
+
+    boosts_completed_through: int | None
+    fights_completed_through: int | None

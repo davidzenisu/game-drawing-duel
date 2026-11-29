@@ -13,6 +13,9 @@ import 'rules/upgrades.dart';
 enum GamePhase {
   /// Restoring a previous sign-in.
   loading,
+
+  /// Loading the player failed, e.g. offline: see [GameSession.loadProblem].
+  loadFailed,
   signIn,
   signup,
   server,
@@ -67,6 +70,45 @@ class ServerSession {
             if (joined.contains(p.id)) p,
         ]
       : players;
+}
+
+/// Where one of [GameSession.myServers] stands.
+enum ServerPhase {
+  lobby(label: 'Lobby'),
+  setup(label: 'Setup'),
+  running(label: 'Running'),
+  finished(label: 'Finished'),
+  cancelled(label: 'Cancelled');
+
+  const ServerPhase({required this.label});
+
+  final String label;
+}
+
+/// One of the servers you're on, to switch to ([GameSession.switchServer]).
+class ServerSummary {
+  const ServerSummary({
+    required this.code,
+    required this.phase,
+    required this.playerCount,
+    this.isSpeed = false,
+    this.isTest = false,
+    this.waitingOnYou = false,
+  });
+
+  final String code;
+  final ServerPhase phase;
+  final int playerCount;
+  final bool isSpeed;
+  final bool isTest;
+
+  /// Whether the server waits on you: your setup drawings, or today's
+  /// challenger title or drawing.
+  final bool waitingOnYou;
+
+  /// Whether it counts towards [SetupPlan.maxServers]: speed mode sessions
+  /// and test sessions don't, nor cancelled servers.
+  bool get counts => !isSpeed && !isTest && phase != ServerPhase.cancelled;
 }
 
 /// Another player secretly sent a hurry against your next challenger
@@ -228,6 +270,20 @@ class PullOutcome {
   final int copies;
 }
 
+/// An action failed because the server rejected your sign-in. You stay
+/// where you are; if it keeps happening, [signOut] and sign in again.
+class SignInRejected implements Exception {
+  const SignInRejected(this.message, {required this.signOut});
+
+  final String message;
+
+  /// Signs out, see [GameSession.signOut].
+  final Future<void> Function() signOut;
+
+  @override
+  String toString() => message;
+}
+
 /// Everything the game screens need from a game, wherever it is played.
 ///
 /// State is read synchronously and kept up to date through [notifyListeners].
@@ -240,6 +296,10 @@ abstract class GameSession extends ChangeNotifier {
 
   /// Why signing in doesn't work right now, e.g. a missing configuration.
   String? get signInProblem;
+
+  /// Why loading the player failed in [GamePhase.loadFailed], e.g. no
+  /// connection. The sign-in itself is kept: [retryLoading] tries again.
+  String? get loadProblem;
 
   /// First name to prefill on signup, e.g. from the social login.
   String get suggestedFirstName;
@@ -258,6 +318,27 @@ abstract class GameSession extends ChangeNotifier {
   /// Why you are back at creating or joining a server, e.g. because another
   /// player cancelled the server.
   String? get serverNotice;
+
+  /// Every server you're on, newest first, the one you're on included; see
+  /// [refreshMyServers].
+  List<ServerSummary> get myServers => const [];
+
+  /// Whether another of [myServers] than the one you're on waits on you.
+  bool get otherServerWaiting => myServers.any((s) => s.waitingOnYou && s.code != _currentServerCode);
+
+  String? get _currentServerCode => switch (phase) {
+    GamePhase.lobby || GamePhase.setup || GamePhase.daily => server.code,
+    _ => null,
+  };
+
+  /// Whether you're on [SetupPlan.maxServers] regular servers already: you
+  /// can only create or join speed mode sessions until one is cancelled.
+  bool get atServerLimit => myServers.where((s) => s.counts).length >= SetupPlan.maxServers;
+
+  /// The server you came from while creating or joining another one
+  /// ([addServer]), or the one to go back to after one was cancelled: the
+  /// create or join screen offers to go back to it ([switchServer]).
+  String? get returnServerCode => null;
 
   /// Names to prefill when creating a server.
   List<String> get suggestedPlayerNames;
@@ -314,6 +395,12 @@ abstract class GameSession extends ChangeNotifier {
     for (final player in server.players)
       if (!player.isYou) player,
   ];
+
+  /// The players of [promptCandidates] picked least this week so far, whom
+  /// today's prompt earns [StarRewards.leastPicked] more for: up to
+  /// [StarRewards.leastPickedMax] of them, see [StarRewards.leastPickedOf].
+  /// None on a week's first day or in speed mode.
+  Set<Player> get leastPicked;
 
   ChallengerPrompt? get yourPrompt;
 
@@ -409,7 +496,11 @@ abstract class GameSession extends ChangeNotifier {
   /// Loads the latest finished week's ranking, see [Finale]; null before the
   /// first week is over. Kept on the device until the next week is over,
   /// unless [refresh].
-  Future<WeekRanking?> weekRanking({bool refresh = false});
+  ///
+  /// With [reveal], for server admins ([canManageServers]) to debug: this
+  /// week's ranking so far instead (a speed session's while it runs),
+  /// without weekly heroes yet; always asked anew, never kept.
+  Future<WeekRanking?> weekRanking({bool refresh = false, bool reveal = false});
 
   /// The Arena open today, with your votes ([Arena]); null in the first
   /// week and in speed mode. Loaded with the day.
@@ -435,6 +526,17 @@ abstract class GameSession extends ChangeNotifier {
   /// they have rate-up characters.
   bool bannerOpen(GachaBanner banner) => banner == GachaBanner.standard || rateUpOf(banner).isNotEmpty;
 
+  /// When the weekly and Arena banners' rate-up rotates: the next Monday at
+  /// midnight UTC, when the finale crowns new weekly heroes and the Arena
+  /// its winners (the banner closes if they crown nobody). Today's weekday
+  /// is the one of its [theme]. Null in speed mode, which has neither, and
+  /// in test sessions, whose days move on by hand.
+  DateTime? rateUpEndsAt([DateTime? now]) {
+    if (server.isSpeed || server.isTest) return null;
+    final utc = (now ?? DateTime.now()).toUtc();
+    return DateTime.utc(utc.year, utc.month, utc.day + DailyTheme.values.length - theme.index);
+  }
+
   /// Loads your Arena today, with the next matchup to vote on.
   Future<ArenaRound> arenaRound();
 
@@ -446,14 +548,22 @@ abstract class GameSession extends ChangeNotifier {
   /// Loads the latest decided Arena, best first; null before the first one
   /// is decided and in speed mode. Kept on the device until the next one is
   /// decided, unless [refresh].
-  Future<ArenaRanking?> arenaRanking({bool refresh = false});
+  ///
+  /// With [reveal], for server admins ([canManageServers]) to debug: the
+  /// Arena open today instead, ranked by its votes so far, without winners
+  /// yet; null in the first week. Always asked anew, never kept.
+  Future<ArenaRanking?> arenaRanking({bool refresh = false, bool reveal = false});
 
   /// Loads every player's stats and trophies for [period], and who its
   /// challengers portray, see [PlayerStats]; null in speed mode, which has
   /// none, and for last week before the first week is over. Kept on the
   /// device unless [refresh]: this week's for the day, last week's until the
   /// next week is over.
-  Future<PlayerStats?> playerStats(StatPeriod period, {bool refresh = false});
+  ///
+  /// With [reveal], for server admins ([canManageServers]) to debug, this
+  /// week's secret stats show like the others; always asked anew, never
+  /// kept.
+  Future<PlayerStats?> playerStats(StatPeriod period, {bool refresh = false, bool reveal = false});
 
   /// Loads this week's win rates, from last week's Arena (see [WinRates]);
   /// null in speed mode, which has none. Kept on the device for the week,
@@ -566,7 +676,12 @@ abstract class GameSession extends ChangeNotifier {
   Future<void> signIn();
 
   /// Signs out of the account. Not available in the mockup, see [isMockup].
+  ///
+  /// The only way the sign-in ends: errors never sign you out.
   Future<void> signOut();
+
+  /// Loads the player again after [GamePhase.loadFailed].
+  Future<void> retryLoading();
 
   /// Finishes the account by picking a first name.
   Future<void> signUp(String firstName);
@@ -600,6 +715,16 @@ abstract class GameSession extends ChangeNotifier {
   /// Updates the server: who joined the lobby, whether the admin started the
   /// setup, or whether someone cancelled it.
   Future<void> refreshServer();
+
+  /// Loads [myServers] again.
+  Future<void> refreshMyServers() async {}
+
+  /// Goes to another of [myServers]. This device opens it again next time.
+  Future<void> switchServer(String code) => Future.error(UnsupportedError('There are no other servers.'));
+
+  /// To creating or joining another server, staying on the ones you're on:
+  /// [returnServerCode] leads back to the one you're on.
+  Future<void> addServer() => Future.error(UnsupportedError("Can't create or join another server here."));
 
   /// Cancels the server for everyone and deletes its drawings and everything
   /// played so far, at any point of the game; anyone who joined can, e.g.

@@ -14,12 +14,14 @@ import random
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app import boost_balance, days, pulls, rules, speed, upgrades, win_rates
 from app.models import Boost, Character, Fight, Fighter, Server, ServerSeat
+from app.request_cache import cached
 from app.rules import (
     BOOST_CHALLENGERS,
     MAX_FIGHTERS,
@@ -38,17 +40,22 @@ def _rng(*parts: object) -> random.Random:
 
 
 def _drawn(session: Session, server: Server, day: int) -> dict[uuid.UUID, Character]:
-    """The challengers drawn on `day`, by their artist's seat."""
-    return {
-        c.artist_seat_id: c
-        for c in session.scalars(
-            select(Character).where(
-                Character.server_id == server.id,
-                Character.day == day,
-                Character.assignment_id.is_(None),
+    """The challengers drawn on `day`, by their artist's seat. Kept for the
+    request (`app.request_cache`)."""
+
+    def load() -> dict[uuid.UUID, Character]:
+        return {
+            c.artist_seat_id: c
+            for c in session.scalars(
+                select(Character).where(
+                    Character.server_id == server.id,
+                    Character.day == day,
+                    Character.assignment_id.is_(None),
+                )
             )
-        )
-    }
+        }
+
+    return dict(cached(session, ("drawn", server.id, day), load))
 
 
 def _fight_offset(server: Server, day: int, players: int) -> int:
@@ -74,7 +81,17 @@ def fight_challenger(
     shuffled circle of players (`_circle`), `offset` being picked per server
     and day. So when everyone drew one, every challenger has exactly one
     fight and nobody fights their own. If that player drew none, the next
-    one on who did stands in."""
+    one on who did stands in. Kept for the request (`app.request_cache`)."""
+    return cached(
+        session,
+        ("fight_challenger", server.id, day, seat.id),
+        lambda: _fight_challenger(session, server, day, seat),
+    )
+
+
+def _fight_challenger(
+    session: Session, server: Server, day: int, seat: ServerSeat
+) -> Character | None:
     if day < FIRST_FIGHT_DAY:
         return None
     seats = _circle(server, day - 2)
@@ -198,11 +215,32 @@ def set_boosts(
     session.commit()
 
 
+def _completed(marker: int | None, day: int) -> bool:
+    return marker is not None and day <= marker
+
+
+def _mark_completed(session: Session, server: Server, column: str, day: int) -> None:
+    """Moves the server's stored marker `column` (`Server.boosts_completed_through`
+    or `Server.fights_completed_through`) up to `day`, never down, in the
+    transaction that completes it."""
+    marker = getattr(Server, column)
+    session.execute(
+        update(Server)
+        .where(Server.id == server.id, or_(marker.is_(None), marker < day))
+        .values({column: day})
+    )
+    if not _completed(getattr(server, column), day):
+        set_committed_value(server, column, day)
+
+
 def complete_boosts(session: Session, server: Server, day: int) -> None:
     """Once `day` is over, spreads the boost stars everyone left that day
     across their challengers by chance; those who skipped the drawing the
-    day before have none. Commits."""
-    if day < FIRST_BOOST_DAY:
+    day before have none. Commits.
+
+    Returns at once for a day up to `Server.boosts_completed_through`,
+    which it sets."""
+    if day < FIRST_BOOST_DAY or _completed(server.boosts_completed_through, day):
         return
     if boost_balance.last_counted_day(server, day) == day - 1:
         # Sunday's stars are next week's, from the fights up to Saturday.
@@ -213,7 +251,8 @@ def complete_boosts(session: Session, server: Server, day: int) -> None:
         left = to_give - sum(given.values())
         if left <= 0:
             continue
-        targets = boost_targets(session, server, day, seat)
+        # Chance's boosts don't count as given: check whether it spread
+        # them already before looking for the challengers.
         spread = session.scalar(
             select(func.count())
             .select_from(Boost)
@@ -223,7 +262,10 @@ def complete_boosts(session: Session, server: Server, day: int) -> None:
                 Boost.by_chance.is_(True),
             )
         )
-        if not targets or spread:
+        if spread:
+            continue
+        targets = boost_targets(session, server, day, seat)
+        if not targets:
             continue
         rng = _rng(server.id, day, seat.id, "boosts")
         room = {c.id: to_give - given.get(c.id, 0) for c in targets}
@@ -249,6 +291,7 @@ def complete_boosts(session: Session, server: Server, day: int) -> None:
                 )
         except IntegrityError:
             pass  # Someone else spread them at the same time.
+    _mark_completed(session, server, "boosts_completed_through", day)
     session.commit()
 
 
@@ -261,11 +304,26 @@ def boost_stars(session: Session, challenger_id: uuid.UUID) -> int:
     )
 
 
+# What a fight's response shows, loaded with it rather than one by one.
+_FIGHT_RESPONSE = (
+    selectinload(Fight.challenger),
+    selectinload(Fight.fighters).selectinload(Fighter.character),
+)
+
+
+def characters(session: Session, ids: list[uuid.UUID]) -> list[Character]:
+    """The characters with `ids`, in that order, in one query."""
+    loaded = {
+        c.id: c for c in session.scalars(select(Character).where(Character.id.in_(ids)))
+    }
+    return [loaded[i] for i in ids]
+
+
 def fight_of(session: Session, seat: ServerSeat, day: int) -> Fight | None:
     return session.scalar(
         select(Fight)
         .where(Fight.owner_seat_id == seat.id, Fight.day == day)
-        .options(selectinload(Fight.fighters))
+        .options(*_FIGHT_RESPONSE)
     )
 
 
@@ -352,14 +410,17 @@ def complete_fights(session: Session, server: Server, day: int) -> None:
     """Once `day` is over, picks fighters by chance for everyone who picked
     none, out of their characters that don't rest (`resting`). The week
     before's last day first: its fights count for the week before's results
-    (`app.boost_balance`, `app.finale`). Commits."""
+    (`app.boost_balance`, `app.finale`). Commits.
+
+    Returns at once for a day up to `Server.fights_completed_through`,
+    which it sets."""
     if not speed.is_speed(server):
         _complete_fights(session, server, days.week_start(server, day) - 1)
     _complete_fights(session, server, day)
 
 
 def _complete_fights(session: Session, server: Server, day: int) -> None:
-    if day < FIRST_FIGHT_DAY:
+    if day < FIRST_FIGHT_DAY or _completed(server.fights_completed_through, day):
         return
     complete_boosts(session, server, day - 1)
     for seat in days.active_seats(server):
@@ -373,12 +434,13 @@ def _complete_fights(session: Session, server: Server, day: int) -> None:
             continue
         rng = _rng(server.id, day, seat.id, "fighters")
         picks = rng.sample(owned, rng.randint(1, min(MAX_FIGHTERS, len(owned))))
-        fighters = [session.get(Character, character_id) for character_id in picks]
+        fighters = characters(session, picks)
         try:
             with session.begin_nested():
                 new_fight(session, seat, day, challenger, fighters, by_chance=True)
         except IntegrityError:
             pass  # Someone else completed it at the same time.
+    _mark_completed(session, server, "fights_completed_through", day)
     session.commit()
 
 
@@ -388,7 +450,7 @@ def fights_on(session: Session, server: Server, day: int) -> list[Fight]:
             select(Fight)
             .join(ServerSeat, ServerSeat.id == Fight.owner_seat_id)
             .where(ServerSeat.server_id == server.id, Fight.day == day)
-            .options(selectinload(Fight.fighters), selectinload(Fight.challenger))
+            .options(*_FIGHT_RESPONSE)
             .order_by(ServerSeat.position)
         )
     )
@@ -465,7 +527,7 @@ def owned_characters(
     owned = pulls.copies(session, seat)
     if any(i not in owned for i in ids):
         return None
-    return [session.get(Character, i) for i in ids]
+    return characters(session, ids)
 
 
 @dataclass(frozen=True)

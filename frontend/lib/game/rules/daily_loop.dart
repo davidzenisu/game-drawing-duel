@@ -187,6 +187,30 @@ abstract final class StarRewards {
   /// Once a week is over, the first place of each player stat wins a
   /// trophy worth these stars, as a gift; tied first places each win one.
   static const weekStat = 3;
+
+  /// Writing a title for one of the players picked least this week earns
+  /// these stars more, see [leastPickedOf].
+  static const leastPicked = 1;
+
+  /// How many of the least-picked players at most earn [leastPicked].
+  static const leastPickedMax = 3;
+
+  /// The players (by index in [picks], each one's picks this week) that earn
+  /// [leastPicked]: the fewest picked first, a whole tie at a time, as long
+  /// as there are [leastPickedMax] of them at most. A tie that would make
+  /// more gets none, nor anyone after it, so it can be fewer, or none.
+  static List<int> leastPickedOf(List<int> picks) {
+    final chosen = <int>[];
+    for (final count in picks.toSet().toList()..sort()) {
+      final tied = [
+        for (final (i, c) in picks.indexed)
+          if (c == count) i,
+      ];
+      if (chosen.length + tied.length > leastPickedMax) break;
+      chosen.addAll(tied);
+    }
+    return chosen..sort();
+  }
 }
 
 abstract final class Hurries {
@@ -741,11 +765,19 @@ class ArenaRanked {
     required this.score,
     required this.matchups,
     this.rating = 1,
+    this.opponents,
     this.winnerRarity,
     this.qualified = true,
+    this.promptAuthor,
+    this.defaultPrompt = false,
   });
 
   final CharacterCard card;
+
+  /// Who wrote its prompt: the player before its artist. [defaultPrompt]
+  /// when they wrote none, so it was drawn from a premade title.
+  final Player? promptAuthor;
+  final bool defaultPrompt;
 
   /// Its place: the winners' first, by place, then the others'.
   final int place;
@@ -756,6 +788,27 @@ class ArenaRanked {
 
   /// Its strength from all of the Arena's votes.
   final double rating;
+
+  /// [rating] as shown, what places follow: "3.27".
+  String get ratingText => rating.toStringAsFixed(2);
+
+  /// How often it would beat an average drawing (strength 1), from
+  /// [rating]: the Bradley–Terry chance rating / (rating + 1), 0.766 for
+  /// 3.27. It follows the rating, so places follow it too.
+  double get beatsAverage => rating / (rating + 1);
+
+  /// [beatsAverage] as shown, in percent with one decimal: "76.6%".
+  String get beatsAverageText => '${(beatsAverage * 100).toStringAsFixed(1)}%';
+
+  /// How strong the challengers it met were: their average win share (a
+  /// draw counts a half), once per matchup; null without matchups.
+  final double? opponents;
+
+  /// [opponents] in whole percent: 58; null without matchups.
+  int? get opponentsPercent => switch (opponents) {
+    final share? => (share * 100).round(),
+    null => null,
+  };
 
   /// The rarity it was crowned with as an Arena winner; null if it wasn't.
   final Rarity? winnerRarity;
