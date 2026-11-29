@@ -14,11 +14,13 @@ the game is in early development (0.x), versions stay below 1.0.
 ### Fixed
 - Screens load faster on slow connections: the bigger answers, like
   drawings, the pool and fights, come compressed.
+
 ## [0.50.4] - 2026-11-29
 
 ### Fixed
 - Player stats open faster, more so the longer the game runs: the Addict
   streak isn't worked out again from the first day each time.
+
 ## [0.50.3] - 2026-11-29
 
 ### Fixed
