@@ -780,10 +780,9 @@ def get_fights_of_day(
         )
     fights.complete_fights(session, server, day)
     fights.decide_fights(session, server)
-    seats = sorted(server.seats, key=lambda s: s.position)
+    # In roster order of the fighters' players.
     return [
         _fight_response(session, server, fight)
-        for owner in seats
-        if (fight := fights.fight_of(session, owner, day)) is not None
-        and fights.your_fight(fight, seat)
+        for fight in fights.fights_on(session, server, day)
+        if fights.your_fight(fight, seat)
     ]
