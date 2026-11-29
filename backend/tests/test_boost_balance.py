@@ -3,15 +3,16 @@ from unittest.mock import patch
 
 from sqlalchemy import delete, func, select, update
 
-from app import rules
-from app.models import Boost, Fight, Server
+from app import boost_balance, rules
+from app.models import Boost, BoostBalanceWeek, Fight, Server
 from tests.helpers import bearer, make_token
+from tests.test_admin import SERVER_ADMIN
 from tests.test_drawing_uploads import SKETCH
 from tests.test_fights import ADMIN, PLAYERS, FightTestCase
 
 
-class BoostBalanceTests(FightTestCase):
-    """The week before's fights change the week's boost stars."""
+class BoostBalanceTestCase(FightTestCase):
+    """A test session whose first week starts on a Monday."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -43,9 +44,18 @@ class BoostBalanceTests(FightTestCase):
             while self.today()["day"] < day:
                 self.next_day()
 
+    def recalculate(self) -> None:
+        """After a data repair, clears the stored balances (and markers), as
+        the README says."""
+        response = self.client.post(
+            f"/manage/servers/{self.code}/recalculate",
+            headers=bearer(make_token(ADMIN, permissions=SERVER_ADMIN)),
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+
     def set_results(self, first: int, last: int, fighters_win: bool) -> int:
-        """Decides every fight from `first` to `last` for one side; returns
-        how many there are."""
+        """Decides every fight from `first` to `last` for one side, a data
+        repair; returns how many there are."""
         with self.session_factory() as session:
             session.execute(
                 update(Fight)
@@ -53,14 +63,20 @@ class BoostBalanceTests(FightTestCase):
                 .values(fighters_win=fighters_win)
             )
             session.commit()
-            return session.scalar(
+            count = session.scalar(
                 select(func.count())
                 .select_from(Fight)
                 .where(Fight.day >= first, Fight.day <= last)
             )
+        self.recalculate()
+        return count
 
     def week_stats(self) -> dict:
         return self.get(f"/servers/{self.code}/player-stats").json()
+
+
+class BoostBalanceTests(BoostBalanceTestCase):
+    """The week before's fights change the week's boost stars."""
 
     def test_the_first_week_gives_the_base_stars(self) -> None:
         step = self.today()["boost"]
@@ -133,6 +149,7 @@ class BoostBalanceTests(FightTestCase):
         with self.session_factory() as session:
             session.execute(delete(Fight).where(Fight.day < 6))
             session.commit()
+        self.recalculate()
         balance = self.today()["boost"]["balance"]
         self.assertLess(balance["fights"], rules.BOOST_BALANCE_MIN_FIGHTS)
         self.assertEqual((balance["step"], balance["stars"]), (0, 3))
@@ -170,3 +187,59 @@ class BoostBalanceTests(FightTestCase):
             (3, 2, 5),
             "the first week on starts from the base stars",
         )
+
+
+class StoredBoostBalanceTests(BoostBalanceTestCase):
+    """Once final, a week's balance is stored (`BoostBalanceWeek`)."""
+
+    def stored(self) -> dict[int, BoostBalanceWeek]:
+        with self.session_factory() as session:
+            return {
+                row.week: row for row in session.scalars(select(BoostBalanceWeek))
+            }
+
+    def test_the_stored_balance_matches_a_fresh_computation(self) -> None:
+        self.to_day(8)
+        self.set_results(1, 6, True)
+        balance = self.today()["boost"]["balance"]
+        stored = self.stored()
+        self.assertEqual(list(stored), [8])
+        with self.session_factory() as session:
+            server = session.scalar(select(Server).where(Server.code == self.code))
+            fresh = boost_balance._computed_balance(session, server, 8)
+        row = stored[8]
+        self.assertEqual(
+            (row.from_day, row.to_day, row.fights, row.hero_wins),
+            (fresh.from_day, fresh.to_day, fresh.fights, fresh.hero_wins),
+        )
+        self.assertEqual((row.previous_stars, row.step), (3, 2))
+        self.assertEqual(balance["stars"], fresh.stars)
+
+        # Read from here on, even if the fights changed without a repair.
+        with self.session_factory() as session:
+            session.execute(update(Fight).values(fighters_win=False))
+            session.commit()
+        self.assertEqual(self.today()["boost"]["balance"], balance)
+
+    def test_recalculating_rebuilds_it(self) -> None:
+        self.to_day(8)
+        self.today()
+        self.assertEqual(list(self.stored()), [8])
+        with self.session_factory() as session:
+            session.execute(update(Fight).values(fighters_win=True))
+            session.commit()
+        self.recalculate()
+        self.assertEqual(self.stored(), {})
+        balance = self.today()["boost"]["balance"]
+        self.assertEqual(balance["hero_wins"], balance["fights"])
+        self.assertEqual(self.stored()[8].hero_wins, balance["fights"])
+
+    def test_not_stored_before_the_weeks_fights_are_completed(self) -> None:
+        self.to_day(8)
+        with self.session_factory() as session:
+            server = session.scalar(select(Server).where(Server.code == self.code))
+            self.assertTrue(boost_balance._final(session, server, 8))
+            server.fights_completed_through = 5
+            self.assertFalse(boost_balance._final(session, server, 8), "Saturday's")
+            server.fights_completed_through = None
+            self.assertFalse(boost_balance._final(session, server, 8))

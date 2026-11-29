@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models import (
     Boost,
+    BoostBalanceWeek,
     ChallengerPrompt,
     Character,
     DayEnd,
@@ -47,6 +48,10 @@ def delete_game_data(session: Session, server: Server) -> list[uuid.UUID]:
         delete(ChallengerPrompt).where(ChallengerPrompt.author_seat_id.in_(seat_ids)),
         delete(Character).where(Character.server_id == server.id),
         delete(SetupAssignment).where(SetupAssignment.artist_seat_id.in_(seat_ids)),
+        delete(BoostBalanceWeek).where(BoostBalanceWeek.server_id == server.id),
     ):
         session.execute(statement)
+    # The stored markers of what was completed go with it.
+    server.boosts_completed_through = None
+    server.fights_completed_through = None
     return character_ids
