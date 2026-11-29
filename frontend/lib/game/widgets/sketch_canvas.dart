@@ -222,7 +222,7 @@ class SketchPad extends StatelessWidget {
         final size = constraints.biggest;
         Offset normalise(Offset local) =>
             Offset((local.dx / size.width).clamp(0.0, 1.0), (local.dy / size.height).clamp(0.0, 1.0));
-        return GestureDetector(
+        final pad = GestureDetector(
           behavior: HitTestBehavior.opaque,
           onPanStart: (details) => controller._begin(normalise(details.localPosition)),
           onPanUpdate: (details) => controller._extend(normalise(details.localPosition)),
@@ -230,6 +230,11 @@ class SketchPad extends StatelessWidget {
             painter: SketchPainter(controller.strokes, repaint: controller),
             size: size,
           ),
+        );
+        if (!_penLog) return pad;
+        return Listener(
+          onPointerDown: (_) => debugPrint('FLT pad-hit${controller.enabled ? '' : '-locked'}'),
+          child: pad,
         );
       },
     );

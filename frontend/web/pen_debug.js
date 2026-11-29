@@ -3,11 +3,13 @@
 // pen stroke, numbered, newest first, in an overlay that lets every touch
 // through:
 //
-//   #4 +305ms 20mv 60px 179ms | fl d1 m21 u1 h2 | pad s1 p21 | t s1 e1
+//   #4 @120,480 +305ms 20mv 60px 179ms | fl d1 m21 u1 h2 | pad hit s1 p21 | t s1 e1
 //
 // - +gap since the previous stroke ended, moves, farthest distance, length
 // - fl: what Flutter received (down, move, up, hover, cancel; main.dart)
-// - pad: what the canvas did (strokes begun, points added; sketch_canvas.dart)
+// - @x,y: where the stroke started, in CSS pixels from the top left
+// - pad: whether the pen landed on the canvas (hit, hit-LOCKED before Ready,
+//   or MISSED), then strokes begun and points added (sketch_canvas.dart)
 // - t: Safari's touchstart / touchend / touchcancel during the stroke
 // - flags: CANCEL, buttons-0 moves (zero/cz) and what pen_fix changed (fix)
 // Other events (click, dblclick, gesture…, Flutter between strokes) get a
@@ -81,7 +83,7 @@
     count++;
     var s = active[e.pointerId] = {
       no: count, gap: lastUp === null ? '-' : '+' + (ms() - lastUp) + 'ms', at: ms(),
-      x: e.clientX, y: e.clientY, moves: 0, far: 0, zero: 0, cz: 0,
+      x: e.clientX, y: e.clientY, at0: '@' + Math.round(e.clientX) + ',' + Math.round(e.clientY), moves: 0, far: 0, zero: 0, cz: 0,
       fix0: window.__penFixPatched, counts: {}, others: Object.keys(active).length,
     };
     current = s.counts;
@@ -116,20 +118,21 @@
         if (cancelled) flags.push('**CANCEL**');
         if (s.others) flags.push('others=' + s.others);
         if (s.zero || s.cz) flags.push('zero=' + s.zero + ' cz=' + s.cz + ' fix=' + fix);
-        if (n(c, 'stroke-begin') === 0) flags.push('<<< NOT DRAWN');
+        if (n(c, 'pad-hit') && n(c, 'stroke-begin') === 0) flags.push('<<< ON CANVAS, NOT DRAWN');
         var extra = [];
         for (var k in c) {
-          if (!/^(down|move|up|hover|cancel) |^stroke-|^touch/.test(k)) extra.push(k + '\u00d7' + c[k]);
+          if (!/^(down|move|up|hover|cancel) |^stroke-|^touch|^pad-hit/.test(k)) extra.push(k + '\u00d7' + c[k]);
         }
         function fl(change) {
           var total = 0;
           for (var k in c) if (k.indexOf(change + ' ') === 0) total += c[k];
           return total;
         }
-        log('#' + s.no + ' ' + s.gap + ' ' + s.moves + 'mv ' + Math.round(s.far) + 'px ' + length + 'ms' +
+        log('#' + s.no + ' ' + s.at0 + ' ' + s.gap + ' ' + s.moves + 'mv ' + Math.round(s.far) + 'px ' + length + 'ms' +
           ' | fl d' + fl('down') + ' m' + fl('move') + ' u' + fl('up') + ' h' + fl('hover') +
           (fl('cancel') ? ' c' + fl('cancel') : '') +
-          ' | pad s' + n(c, 'stroke-begin') + ' p' + n(c, 'stroke-point') +
+          ' | pad ' + (n(c, 'pad-hit') ? 'hit ' : n(c, 'pad-hit-locked') ? 'hit-LOCKED ' : 'MISSED ') +
+          's' + n(c, 'stroke-begin') + ' p' + n(c, 'stroke-point') +
           ' | t s' + n(c, 'touchstart') + ' e' + n(c, 'touchend') + (n(c, 'touchcancel') ? ' c' + n(c, 'touchcancel') : '') +
           (flags.length ? ' ' + flags.join(' ') : '') + (extra.length ? ' [' + extra.join(' ') + ']' : ''));
       }, 60);
@@ -148,5 +151,5 @@
     }, true);
   });
 
-  log('pentest: ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90) + ' dpr=' + devicePixelRatio);
+  log('pentest: view ' + innerWidth + 'x' + innerHeight + ' ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90) + ' dpr=' + devicePixelRatio);
 })();
