@@ -68,6 +68,17 @@ class Server(Base):
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # The seat name of the player who cancelled it.
     cancelled_by: Mapped[str | None] = mapped_column(Text)
+    # Stored markers: the last day whose boosts, and whose fights, were
+    # completed by chance (`app.fights.complete_boosts`,
+    # `app.fights.complete_fights`). Set in the transaction that completes
+    # that day, once it's over; completing a day up to the marker returns
+    # at once, since an over day's completion doesn't change. Null: nothing
+    # completed yet, so the next request runs the full passes. Cleared by
+    # `POST /manage/servers/{code}/recalculate` (or by setting them to null
+    # by hand), e.g. after a rules fix or a data repair (README, "Stored
+    # markers").
+    boosts_completed_through: Mapped[int | None] = mapped_column(Integer)
+    fights_completed_through: Mapped[int | None] = mapped_column(Integer)
 
     seats: Mapped[list[ServerSeat]] = relationship(
         back_populates="server",

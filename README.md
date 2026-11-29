@@ -355,6 +355,32 @@ Every table's primary key is a UUID the API generates (`uuid4`), so ids in the
 API reveal nothing about how many players, servers or drawings exist. What
 players see and type are the 6-digit server codes and seat positions.
 
+### Stored markers
+
+The API completes a day's boosts and fights by chance lazily, on the first
+requests after the day is over (`app.fights.complete_boosts`,
+`app.fights.complete_fights`). Since that completion never changes once the
+day is over, the server stores markers so the next requests skip it:
+
+| Marker | What it means | Set | Cleared |
+|---|---|---|---|
+| `server.boosts_completed_through` | The last day whose leftover boost stars were spread by chance | In the transaction that completes the day's boosts, once it's over. It only ever moves up | By the recalculate route, or by hand |
+| `server.fights_completed_through` | The last day whose fights chance picked the fighters for | In the transaction that completes the day's fights, once it's over. It only ever moves up | By the recalculate route, or by hand |
+
+Completing a day up to its marker returns at once. A null marker (every
+server right after the migration) makes the next request run the full
+passes once, then sets it.
+
+To recalculate, e.g. after a rules fix or a data repair, clear a server's
+markers with `POST /manage/servers/{code}/recalculate` (the `manage:servers`
+permission). `?complete=true` also runs the full passes right away, for the
+days up to yesterday, and returns the markers as they're set again. By
+hand, `UPDATE game.server SET boosts_completed_through = NULL,
+fights_completed_through = NULL WHERE code = '…'` does the same as the
+route without `complete`. Either way, only what's missing is added: boosts
+and fights already stored stay as they are. Player routes have no way to
+force the full passes.
+
 ### Drawings
 
 Every drawing gets a new UUID: a `character` row in the database and a file of

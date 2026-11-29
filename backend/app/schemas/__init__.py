@@ -78,6 +78,7 @@ from app.schemas.progress import ProgressResponse, RarityProgressResponse
 from app.schemas.server import (
     AssignmentResponse,
     CleanupResponse,
+    RecalculateResponse,
     SeatResponse,
     ServerCreate,
     ServerResponse,
@@ -147,6 +148,7 @@ __all__ = [
     "RankedFight",
     "RankingResponse",
     "RarityProgressResponse",
+    "RecalculateResponse",
     "SeatResponse",
     "ServerCreate",
     "ServerResponse",
