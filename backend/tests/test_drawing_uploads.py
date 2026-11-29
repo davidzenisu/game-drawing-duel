@@ -24,6 +24,9 @@ class FailingFileStore:
     def delete(self, name: str) -> None:
         raise StorageUnavailable("down")
 
+    def delete_many(self, names) -> None:
+        raise StorageUnavailable("down")
+
 
 class DrawingUploadTests(SetupTestCase):
     def setUp(self) -> None:
