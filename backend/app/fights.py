@@ -304,11 +304,26 @@ def boost_stars(session: Session, challenger_id: uuid.UUID) -> int:
     )
 
 
+# What a fight's response shows, loaded with it rather than one by one.
+_FIGHT_RESPONSE = (
+    selectinload(Fight.challenger),
+    selectinload(Fight.fighters).selectinload(Fighter.character),
+)
+
+
+def characters(session: Session, ids: list[uuid.UUID]) -> list[Character]:
+    """The characters with `ids`, in that order, in one query."""
+    loaded = {
+        c.id: c for c in session.scalars(select(Character).where(Character.id.in_(ids)))
+    }
+    return [loaded[i] for i in ids]
+
+
 def fight_of(session: Session, seat: ServerSeat, day: int) -> Fight | None:
     return session.scalar(
         select(Fight)
         .where(Fight.owner_seat_id == seat.id, Fight.day == day)
-        .options(selectinload(Fight.fighters))
+        .options(*_FIGHT_RESPONSE)
     )
 
 
@@ -420,7 +435,7 @@ def _complete_fights(session: Session, server: Server, day: int) -> None:
             continue
         rng = _rng(server.id, day, seat.id, "fighters")
         picks = rng.sample(owned, rng.randint(1, min(MAX_FIGHTERS, len(owned))))
-        fighters = [session.get(Character, character_id) for character_id in picks]
+        fighters = characters(session, picks)
         try:
             with session.begin_nested():
                 new_fight(session, seat, day, challenger, fighters, by_chance=True)
@@ -436,7 +451,7 @@ def fights_on(session: Session, server: Server, day: int) -> list[Fight]:
             select(Fight)
             .join(ServerSeat, ServerSeat.id == Fight.owner_seat_id)
             .where(ServerSeat.server_id == server.id, Fight.day == day)
-            .options(selectinload(Fight.fighters), selectinload(Fight.challenger))
+            .options(*_FIGHT_RESPONSE)
             .order_by(ServerSeat.position)
         )
     )
@@ -513,7 +528,7 @@ def owned_characters(
     owned = pulls.copies(session, seat)
     if any(i not in owned for i in ids):
         return None
-    return [session.get(Character, i) for i in ids]
+    return characters(session, ids)
 
 
 @dataclass(frozen=True)
