@@ -33,4 +33,13 @@ void main() {
     expect(done, 1, reason: 'once');
     await tester.pumpWidget(const SizedBox());
   });
+
+  test('days left, then hours, minutes and seconds on the final day', () {
+    expect(Countdown.daysLeft(const Duration(days: 6, hours: 12)), '6 days left');
+    expect(Countdown.daysLeft(const Duration(days: 2)), '2 days left');
+    expect(Countdown.daysLeft(const Duration(days: 1, minutes: 1)), '1 day left');
+    expect(Countdown.daysLeft(const Duration(hours: 23, minutes: 59, seconds: 59)), 'Ends in 23:59:59');
+    expect(Countdown.daysLeft(const Duration(hours: 13, minutes: 4, seconds: 59)), 'Ends in 13:04:59');
+    expect(Countdown.daysLeft(Duration.zero), 'Ends in 00:00:00');
+  });
 }

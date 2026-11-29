@@ -157,6 +157,28 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('the weekly banner shows how long its rate-up lasts, the standard one not', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = await _afterTheFinale();
+    // Day 8 is a Monday: the rate-up lasts until next Monday, midnight UTC.
+    expect(controller.rateUpEndsAt(DateTime.utc(2026, 11, 30, 0, 30)), DateTime.utc(2026, 12, 7));
+    expect(controller.rateUpEndsAt(DateTime.utc(2026, 11, 30, 23, 59)), DateTime.utc(2026, 12, 7));
+
+    await tester.pumpWidget(MaterialApp(home: GachaScreen(controller: controller)));
+    await tester.pump();
+    final now = DateTime.now().toUtc();
+    final left = DateTime.utc(now.year, now.month, now.day + 7).difference(now);
+    expect(find.text('${left.inDays} days left'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Standard banner'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('days left'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test("pulls from the mockup's pool favour its rate-up", () async {
     final controller = await _afterTheFinale();
     // The 3 star of the week's heroes.

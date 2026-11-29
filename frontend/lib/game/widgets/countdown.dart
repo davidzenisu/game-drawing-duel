@@ -2,16 +2,42 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-/// The time left until [endsAt] as m:ss, ticking every second; calls
-/// [onDone] once when it runs out, e.g. to load what comes next.
+/// The time left until [endsAt], ticking every second: "m:ss left" unless
+/// [format] says otherwise. Calls [onDone] once when it runs out, e.g. to
+/// load what comes next.
 class Countdown extends StatefulWidget {
-  const Countdown({super.key, required this.endsAt, this.label, this.onDone});
+  const Countdown({
+    super.key,
+    required this.endsAt,
+    this.label,
+    this.onDone,
+    this.format = minutesLeft,
+    this.urgentWithin = const Duration(seconds: 15),
+  });
 
   final DateTime endsAt;
 
   /// Shown before the time, e.g. "Day 2".
   final String? label;
   final VoidCallback? onDone;
+
+  /// The time left as shown, e.g. "1:05 left".
+  final String Function(Duration left) format;
+
+  /// Shown in the error colour once less than this is left.
+  final Duration urgentWithin;
+
+  /// "1:05 left".
+  static String minutesLeft(Duration left) => '${left.inMinutes}:${_twoDigits(left.inSeconds % 60)} left';
+
+  /// "6 days left" while more than a day is left (whole days, rounded down),
+  /// then "Ends in 13:04:59".
+  static String daysLeft(Duration left) {
+    if (left.inDays >= 1) return left.inDays == 1 ? '1 day left' : '${left.inDays} days left';
+    return 'Ends in ${_twoDigits(left.inHours)}:${_twoDigits(left.inMinutes % 60)}:${_twoDigits(left.inSeconds % 60)}';
+  }
+
+  static String _twoDigits(int n) => n.toString().padLeft(2, '0');
 
   @override
   State<Countdown> createState() => _CountdownState();
@@ -52,13 +78,12 @@ class _CountdownState extends State<Countdown> {
   @override
   Widget build(BuildContext context) {
     final left = _left.isNegative ? Duration.zero : _left;
-    final time = '${left.inMinutes}:${(left.inSeconds % 60).toString().padLeft(2, '0')}';
-    final urgent = left < const Duration(seconds: 15);
+    final urgent = left < widget.urgentWithin;
     final colors = Theme.of(context).colorScheme;
     return Chip(
       avatar: Icon(Icons.timer_rounded, size: 18, color: urgent ? colors.error : null),
       label: Text(
-        [?widget.label, '$time left'].join(' · '),
+        [?widget.label, widget.format(left)].join(' · '),
         style: TextStyle(
           fontFeatures: const [FontFeature.tabularFigures()],
           color: urgent ? colors.error : null,
