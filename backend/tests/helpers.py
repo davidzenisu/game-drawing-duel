@@ -5,7 +5,7 @@ from typing import Any
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -59,6 +59,12 @@ class ApiTestCase(unittest.TestCase):
             poolclass=StaticPool,
             # SQLite has no schemas: the game's tables go in the main one.
             execution_options={"schema_translate_map": {SCHEMA: None}},
+        )
+        # Foreign keys as in PostgreSQL, cascades included.
+        event.listen(
+            self.engine,
+            "connect",
+            lambda connection, _record: connection.execute("PRAGMA foreign_keys=ON"),
         )
         Base.metadata.create_all(self.engine)
         self.session_factory = sessionmaker(bind=self.engine, expire_on_commit=False)

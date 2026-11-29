@@ -6,7 +6,7 @@ Function App reaches with its managed identity; tests use `MemoryFileStore`.
 
 import logging
 import os
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from functools import lru_cache
 from typing import Annotated, Protocol
 
@@ -48,6 +48,15 @@ class FileStore(Protocol):
     def delete(self, name: str) -> None:
         """Deletes `name` if it exists."""
         ...
+
+    def delete_many(self, names: Sequence[str]) -> None:
+        """Deletes the files `names` that exist, in as few requests as the
+        storage allows."""
+        ...
+
+
+# The most blobs one batch request deletes.
+BATCH_SIZE = 256
 
 
 class AzureBlobFileStore:
@@ -99,6 +108,26 @@ class AzureBlobFileStore:
         except AzureError as error:
             raise StorageUnavailable(str(error)) from error
 
+    def delete_many(self, names: Sequence[str]) -> None:
+        """One batch request per `BATCH_SIZE` blobs; missing ones don't
+        count as failures."""
+        failed = []
+        for start in range(0, len(names), BATCH_SIZE):
+            chunk = names[start : start + BATCH_SIZE]
+            try:
+                responses = self._container.delete_blobs(
+                    *chunk, raise_on_any_failure=False
+                )
+                failed += [
+                    name
+                    for name, response in zip(chunk, responses, strict=True)
+                    if response.status_code not in (202, 404)
+                ]
+            except AzureError as error:
+                raise StorageUnavailable(str(error)) from error
+        if failed:
+            raise StorageUnavailable(f"Couldn't delete {len(failed)} files: {failed}")
+
 
 class MemoryFileStore:
     """Keeps the files in memory, e.g. for tests."""
@@ -123,6 +152,10 @@ class MemoryFileStore:
 
     def delete(self, name: str) -> None:
         self.files.pop(name, None)
+
+    def delete_many(self, names: Sequence[str]) -> None:
+        for name in names:
+            self.delete(name)
 
 
 @lru_cache
@@ -152,3 +185,13 @@ def delete_quietly(files: FileStore, name: str) -> None:
         files.delete(name)
     except StorageUnavailable:
         logger.exception("Deleting the file %s failed", name)
+
+
+def delete_many_quietly(files: FileStore, names: Sequence[str]) -> None:
+    """Best effort, in batches (`FileStore.delete_many`)."""
+    if not names:
+        return
+    try:
+        files.delete_many(names)
+    except StorageUnavailable:
+        logger.exception("Deleting %d files failed", len(names))

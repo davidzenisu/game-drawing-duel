@@ -400,7 +400,10 @@ The file's metadata labels it with the kind of drawing, server code, prompt,
 rarity and the artist's and subject's seats. Redrawing creates a new
 character and deletes the old file. The API reaches the container through
 `app/storage.py`'s `FileStore` interface; in Azure that is the blob container
-accessed with the Function App's managed identity, in tests an in-memory store.
+accessed with the Function App's managed identity, in tests an in-memory store. Deleting a
+server's drawings (cancelling it, or the cleanup below) sends them in batch
+requests of up to 256 blobs (`FileStore.delete_many`), ignoring ones that
+are already gone.
 
 #### Speed mode
 
@@ -440,7 +443,8 @@ retired were closed for their players like a cancelled server (migration
 
 `POST /manage/servers/cleanup` deletes every test session and speed mode
 session created more than a day ago, with its seats, game data and drawings,
-and returns the deleted codes. It needs the `manage:servers` permission of
+and returns the deleted codes. The servers go in one `DELETE`, which the
+database's `ON DELETE CASCADE`s carry to their seats and game data. It needs the `manage:servers` permission of
 the Auth0 API on top of the player permission; like `edit:content`, give it
 through a role in the infrastructure repository.
 
