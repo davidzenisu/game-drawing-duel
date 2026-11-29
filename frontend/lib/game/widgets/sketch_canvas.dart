@@ -1,10 +1,15 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../theme/palette.dart';
 import '../rules/models.dart';
+
+/// TEMPORARY (#349): with ?pentest, tells web/pen_debug.js what the canvas
+/// does with a pen stroke; not to be merged.
+final _penLog = kIsWeb && Uri.base.query.contains('pentest');
 
 /// Width to height ratio of every character card.
 const cardAspectRatio = 4 / 5;
@@ -168,6 +173,7 @@ class SketchPadController extends ChangeNotifier {
   }
 
   void _begin(Offset point) {
+    if (_penLog) debugPrint('FLT stroke-begin${enabled ? '' : '-locked'}');
     if (!enabled) return;
     final stroke = Stroke(color: color, width: width, points: [point]);
     _strokes.add(stroke);
@@ -177,6 +183,7 @@ class SketchPadController extends ChangeNotifier {
   }
 
   void _extend(Offset point) {
+    if (_penLog) debugPrint('FLT stroke-point');
     if (!enabled || _strokes.isEmpty) return;
     _strokes.last.points.add(point);
     notifyListeners();

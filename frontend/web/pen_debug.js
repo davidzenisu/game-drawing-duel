@@ -1,11 +1,19 @@
-// TEMPORARY diagnostic for issue #349 (pen strokes cut short); remove before
-// merging. Only runs with ?pentest in the address. Logs, for each pointer,
-// how its stroke ended (up or cancel), after how many moves and how far,
-// what it landed on, and the browser events around it, in an overlay that
-// lets every touch through (newest line first).
+// TEMPORARY diagnostic for issue #349 (pen strokes lost); not to be merged.
+// Only runs with ?pentest in the address (kept for the tab). One line per
+// pen stroke, numbered, newest first, in an overlay that lets every touch
+// through:
+//
+//   #4 +305ms 20mv 60px 179ms | fl d1 m21 u1 h2 | pad s1 p21 | t s1 e1
+//
+// - +gap since the previous stroke ended, moves, farthest distance, length
+// - fl: what Flutter received (down, move, up, hover, cancel; main.dart)
+// - pad: what the canvas did (strokes begun, points added; sketch_canvas.dart)
+// - t: Safari's touchstart / touchend / touchcancel during the stroke
+// - flags: CANCEL, buttons-0 moves (zero/cz) and what pen_fix changed (fix)
+// Other events (click, dblclick, gesture…, Flutter between strokes) get a
+// line of their own.
 (function () {
   'use strict';
-  // Kept for the tab, so it survives the sign-in's redirects.
   var KEY = 'drawing-duel:pentest';
   try {
     if (location.search.indexOf('pentest') >= 0) sessionStorage.setItem(KEY, '1');
@@ -15,126 +23,130 @@
   }
 
   var lines = [];
-  var active = {};
   var box = null;
   var t0 = performance.now();
-  // What Flutter reports getting (main.dart's _PenLog), per stroke.
-  var flt = {};
-  var consoleLog = console.log;
-  console.log = function () {
-    var text = String(arguments[0]);
-    if (text.indexOf('FLT ') === 0) {
-      flt[text.slice(4)] = (flt[text.slice(4)] || 0) + 1;
-      return;
-    }
-    return consoleLog.apply(console, arguments);
-  };
+  var count = 0;
+  var active = {};
+  var lastUp = null;
 
   function ms() { return Math.round(performance.now() - t0); }
 
   function show() {
     if (!box) {
       box = document.createElement('div');
-      box.style.cssText = 'position:fixed;left:0;right:0;top:0;max-height:33%;overflow:hidden;' +
-        'background:rgba(0,0,0,.78);color:#0f0;font:11px/1.3 monospace;white-space:pre-wrap;' +
+      box.style.cssText = 'position:fixed;left:0;right:0;top:0;max-height:40%;overflow:hidden;' +
+        'background:rgba(0,0,0,.8);color:#0f0;font:12px/1.35 monospace;white-space:pre;' +
         'padding:4px;z-index:2147483647;pointer-events:none';
       document.documentElement.appendChild(box);
     }
-    box.textContent = lines.slice(-14).reverse().join('\n');
+    box.textContent = lines.slice(-24).reverse().join('\n');
   }
 
   function log(text) {
-    lines.push(ms() + ' ' + text);
+    lines.push(text);
     show();
   }
 
-  function describe(el) {
-    if (!el || !el.tagName) return String(el);
-    var ta = '';
-    try { ta = getComputedStyle(el).touchAction; } catch (_) {}
-    return el.tagName.toLowerCase() + '[ta=' + ta + ']';
-  }
+  // Counts per stroke: what Flutter and the canvas report (console lines
+  // starting with "FLT "), and Safari's touch events. Events outside a
+  // stroke go to `idle`.
+  var idle = {};
+  var current = idle;
 
-  function path(el) {
-    var parts = [];
-    for (var n = el; n && n.tagName && parts.length < 6; n = n.parentElement) parts.push(describe(n));
-    return parts.join('<');
-  }
+  function add(counts, key) { counts[key] = (counts[key] || 0) + 1; }
 
-  var lastUp = null;
-  var reporting = null;
+  var consoleLog = console.log;
+  console.log = function () {
+    var text = String(arguments[0]);
+    if (text.indexOf('FLT ') === 0) {
+      add(current, text.slice(4));
+      return;
+    }
+    return consoleLog.apply(console, arguments);
+  };
+
+  function n(counts, key) { return counts[key] || 0; }
 
   function summary(counts) {
     var parts = [];
-    for (var k in counts) parts.push(k + '\u00d7' + counts[k]);
+    for (var k in counts) parts.push(k + '×' + counts[k]);
     return parts.join(' ');
   }
+
   window.addEventListener('pointerdown', function (e) {
-    var gap = lastUp === null ? '-' : (ms() - lastUp) + 'ms';
-    // Flutter's events since the last stroke's report (unless that report
-    // is still to come: the strokes follow each other within 50 ms).
-    if (flt !== reporting) {
-      var between = summary(flt);
-      if (between) log('  flutter between strokes: ' + between);
-    }
-    active[e.pointerId] = { type: e.pointerType, x: e.clientX, y: e.clientY, moves: 0, far: 0, at: ms(),
-      zero: 0, coal: 0, coalZero: 0, fix0: window.__penFixPatched };
-    flt = {};
-    var others = Object.keys(active).length - 1;
-    log('DOWN ' + e.pointerType + '#' + e.pointerId + ' btn=' + e.buttons + ' p=' + e.pressure.toFixed(2) +
-      ' others=' + others + ' gap=' + gap + ' on ' + path(e.target));
+    if (e.pointerType !== 'pen') return;
+    var between = summary(idle);
+    if (between) log('   between strokes: ' + between);
+    idle = {};
+    count++;
+    var s = active[e.pointerId] = {
+      no: count, gap: lastUp === null ? '-' : '+' + (ms() - lastUp) + 'ms', at: ms(),
+      x: e.clientX, y: e.clientY, moves: 0, far: 0, zero: 0, cz: 0,
+      fix0: window.__penFixPatched, counts: {}, others: Object.keys(active).length,
+    };
+    current = s.counts;
+    if (e.buttons !== 1) add(s.counts, 'downButtons' + e.buttons);
   }, true);
 
   window.addEventListener('pointermove', function (e) {
-    var a = active[e.pointerId];
-    if (!a) return;
-    a.moves++;
-    if (e.buttons === 0) a.zero++;
+    var s = active[e.pointerId];
+    if (!s) return;
+    s.moves++;
+    if (e.buttons === 0) s.zero++;
     if (typeof e.getCoalescedEvents === 'function') {
-      e.getCoalescedEvents().forEach(function (c) { a.coal++; if (c.buttons === 0) a.coalZero++; });
+      e.getCoalescedEvents().forEach(function (c) { if (c.buttons === 0) s.cz++; });
     }
-    var d = Math.hypot(e.clientX - a.x, e.clientY - a.y);
-    if (d > a.far) a.far = d;
-    if (e.buttons !== a.buttons && a.buttons !== undefined) log('  buttons ' + a.buttons + '->' + e.buttons + ' #' + e.pointerId);
-    a.buttons = e.buttons;
+    var d = Math.hypot(e.clientX - s.x, e.clientY - s.y);
+    if (d > s.far) s.far = d;
   }, true);
 
-  function end(kind) {
+  function end(cancelled) {
     return function (e) {
-      var a = active[e.pointerId];
-      if (!a) return;
+      var s = active[e.pointerId];
+      if (!s) return;
       delete active[e.pointerId];
       lastUp = ms();
-      var fix = window.__penFixPatched === undefined ? 'NOT LOADED' : (window.__penFixPatched - a.fix0);
-      log((kind === 'pointercancel' ? '**CANCEL** ' : 'UP ') + a.type + '#' + e.pointerId + ' moves=' + a.moves +
-        ' far=' + Math.round(a.far) + 'px ' + (ms() - a.at) + 'ms zero=' + a.zero + ' coal=' + a.coal +
-        ' coalZero=' + a.coalZero + ' fixed=' + fix);
-      // What Flutter got, once it has handled this event too.
-      // This stroke's own counts, even when the next stroke starts first.
-      var stroke = reporting = flt;
+      var length = ms() - s.at;
+      // Report once Flutter and the canvas have handled the up too.
       setTimeout(function () {
-        log('  flutter: ' + (summary(stroke) || 'nothing'));
-        if (flt === stroke) flt = {};
-        if (reporting === stroke) reporting = null;
-      }, 50);
+        if (current === s.counts) current = idle;
+        var c = s.counts;
+        var fix = window.__penFixPatched === undefined ? 'NOFIX' : window.__penFixPatched - s.fix0;
+        var flags = [];
+        if (cancelled) flags.push('**CANCEL**');
+        if (s.others) flags.push('others=' + s.others);
+        if (s.zero || s.cz) flags.push('zero=' + s.zero + ' cz=' + s.cz + ' fix=' + fix);
+        if (n(c, 'stroke-begin') === 0) flags.push('<<< NOT DRAWN');
+        var extra = [];
+        for (var k in c) {
+          if (!/^(down|move|up|hover|cancel) |^stroke-|^touch/.test(k)) extra.push(k + '\u00d7' + c[k]);
+        }
+        function fl(change) {
+          var total = 0;
+          for (var k in c) if (k.indexOf(change + ' ') === 0) total += c[k];
+          return total;
+        }
+        log('#' + s.no + ' ' + s.gap + ' ' + s.moves + 'mv ' + Math.round(s.far) + 'px ' + length + 'ms' +
+          ' | fl d' + fl('down') + ' m' + fl('move') + ' u' + fl('up') + ' h' + fl('hover') +
+          (fl('cancel') ? ' c' + fl('cancel') : '') +
+          ' | pad s' + n(c, 'stroke-begin') + ' p' + n(c, 'stroke-point') +
+          ' | t s' + n(c, 'touchstart') + ' e' + n(c, 'touchend') + (n(c, 'touchcancel') ? ' c' + n(c, 'touchcancel') : '') +
+          (flags.length ? ' ' + flags.join(' ') : '') + (extra.length ? ' [' + extra.join(' ') + ']' : ''));
+      }, 60);
     };
   }
-  window.addEventListener('pointerup', end('pointerup'), true);
-  window.addEventListener('pointercancel', end('pointercancel'), true);
+  window.addEventListener('pointerup', end(false), true);
+  window.addEventListener('pointercancel', end(true), true);
 
-  ['touchstart', 'touchend', 'touchcancel', 'dblclick', 'click', 'gesturestart', 'lostpointercapture', 'contextmenu', 'selectstart', 'dragstart', 'blur', 'visibilitychange',
-    'focusin', 'beforeinput', 'compositionstart'].forEach(function (type) {
+  ['touchstart', 'touchend', 'touchcancel'].forEach(function (type) {
+    window.addEventListener(type, function () { add(current, type); }, true);
+  });
+  ['dblclick', 'click', 'gesturestart', 'gesturechange', 'gestureend', 'contextmenu', 'selectstart', 'dragstart',
+    'blur', 'visibilitychange', 'focusin', 'beforeinput', 'compositionstart'].forEach(function (type) {
     window.addEventListener(type, function (e) {
-      if (type === 'lostpointercapture' && !active[e.pointerId]) return;
-      log('  ' + type + ' on ' + describe(e.target));
+      log('   ' + type + (e.target && e.target.tagName ? ' on ' + e.target.tagName.toLowerCase() : ''));
     }, true);
   });
 
-  log('pentest on: ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, '') + ' dpr=' + devicePixelRatio);
-  setTimeout(function () {
-    var sem = document.querySelector('flt-semantics-host');
-    var inputs = document.querySelectorAll('input,textarea,[contenteditable]').length;
-    log('semantics=' + (sem ? sem.childElementCount : 'none') + ' editables=' + inputs +
-      ' body.ta=' + getComputedStyle(document.body).touchAction);
-  }, 4000);
+  log('pentest: ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90) + ' dpr=' + devicePixelRatio);
 })();
