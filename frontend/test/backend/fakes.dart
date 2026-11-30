@@ -603,7 +603,7 @@ class FakeBackend {
         return _json(
           200,
           winRates[code] ??
-              {'from_day': -6, 'to_day': 0, 'min_matchups': 10, 'matchups_per_voter': 10, 'win_rates': const []},
+              {'from_day': -6, 'to_day': 0, 'matchups_per_voter': 3, 'min_voters': 3, 'win_rates': const []},
         );
       }
       if (path.length >= 3 && path[2] == 'arena') {

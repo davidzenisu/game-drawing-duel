@@ -118,13 +118,18 @@ void main() {
 
   test('win rates', () {
     final winRates = rules['win_rates'] as Map<String, dynamic>;
-    expect(WinRates.minMatchups, winRates['min_matchups']);
     expect(WinRates.matchupsPerVoter, winRates['matchups_per_voter']);
-    expect([
-      for (final (share, stars) in WinRates.extraStarsByShare) [share, stars],
-    ], winRates['extra_stars']);
-    for (final [int wins, int matchups, int extraStars] in (winRates['cases'] as List).cast<List>()) {
-      expect(WinRates.extraStars(wins, matchups), extraStars, reason: '$wins of $matchups');
+    expect(WinRates.minVoters, winRates['min_voters']);
+    expect(WinRates.confidence, winRates['confidence']);
+    expect(WinRates.stars, winRates['extra_stars']);
+    expect(WinRates.closeWins, winRates['close_wins']);
+    for (final (matchups, needed) in (winRates['wins_needed'] as List).indexed) {
+      expect(WinRates.winsNeeded(matchups), needed, reason: '$matchups matchups');
+    }
+    for (final [int wins, int matchups, int voters, int extraStars, bool close]
+        in (winRates['cases'] as List).cast<List>()) {
+      expect(WinRates.extraStars(wins, matchups, voters), extraStars, reason: '$wins of $matchups from $voters');
+      expect(WinRates.close(wins, matchups, voters), close, reason: '$wins of $matchups from $voters');
     }
     expect(Stars.fightersWin(4, 1, fighterExtraStars: 1), isTrue, reason: "the fighters' extra stars count");
     expect(Stars.fightersWin(5, 1, challengerExtraStars: 1), isFalse);

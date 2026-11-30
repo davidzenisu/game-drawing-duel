@@ -1813,30 +1813,18 @@ class ApiGameSession extends GameSession {
     final server = this.server;
     if (server.isSpeed) return null;
     final json = await _kept(
-      // v4: from the Arena's matchups (0.43.0); the ones kept before are
-      // asked again.
-      'win-rates:v4:${server.code}',
+      // v5: with their voters (0.54.0); the ones kept before are asked
+      // again.
+      'win-rates:v5:${server.code}',
       '/servers/${server.code}/win-rates',
       refresh: refresh,
       // They hold for the week after the one they count.
       stillCurrent: (json, _) => json is Map && json['to_day'] is int && day <= (json['to_day'] as int) + 7,
     );
-    // The bands the server counts this week by.
-    final bands = switch (json) {
-      {'extra_stars': List bands} => [
-        for (final band in bands)
-          if (band case [num share, int stars])
-            (share.toDouble(), stars)
-          else
-            throw const FormatException('Unexpected win rate band.'),
-      ],
-      _ => WinRates.extraStarsByShare,
-    };
     return switch (json) {
       {'from_day': int fromDay, 'to_day': int toDay, 'win_rates': List rates} => WeekWinRates(
         fromDay: fromDay,
         toDay: toDay,
-        bands: bands,
         rates: [
           for (final rate in rates)
             if (rate case {
@@ -1844,13 +1832,14 @@ class ApiGameSession extends GameSession {
               'against_position': int against,
               'matchups': int matchups,
               'wins': int wins,
+              'voters': int voters,
             })
               WinRate(
                 player: _seat(server, player),
                 against: _seat(server, against),
                 matchups: matchups,
                 wins: wins,
-                bands: bands,
+                voters: voters,
               )
             else
               throw const FormatException('Unexpected win rate.'),

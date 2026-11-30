@@ -42,9 +42,11 @@ from app.rules import (
     STARS_FOR_CHALLENGER,
     STARS_FOR_LEAST_PICKED,
     STARS_FOR_PROMPT,
+    WIN_RATE_CLOSE_WINS,
+    WIN_RATE_CONFIDENCE,
     WIN_RATE_EXTRA_STARS,
     WIN_RATE_MATCHUPS_PER_VOTER,
-    WIN_RATE_MIN_MATCHUPS,
+    WIN_RATE_MIN_VOTERS,
     Rarity,
     hurry_hits,
 )
@@ -712,7 +714,7 @@ def get_win_rates(
 ) -> WinRatesResponse:
     """This week's win rates, from the Arena voted on last week: a player's
     characters get extra stars against another player's after their
-    portraits won most of their matchups. Speed mode sessions have none."""
+    portraits clearly won their matchups. Speed mode sessions have none."""
     server, _ = running_game(session, code, player.id)
     if speed.is_speed(server):
         raise HTTPException(
@@ -724,15 +726,19 @@ def get_win_rates(
     return WinRatesResponse(
         from_day=first,
         to_day=last,
-        min_matchups=WIN_RATE_MIN_MATCHUPS,
         matchups_per_voter=WIN_RATE_MATCHUPS_PER_VOTER,
-        extra_stars=list(WIN_RATE_EXTRA_STARS),
+        min_voters=WIN_RATE_MIN_VOTERS,
+        confidence=WIN_RATE_CONFIDENCE,
+        extra_stars=WIN_RATE_EXTRA_STARS,
+        close_wins=WIN_RATE_CLOSE_WINS,
         win_rates=[
             WinRate(
                 player_position=positions[r.player],
                 against_position=positions[r.against],
                 matchups=r.matchups,
                 wins=r.wins,
+                voters=r.voters,
+                wins_needed=r.wins_needed,
                 extra_stars=r.extra_stars,
             )
             for r in win_rates.records(session, server, day)

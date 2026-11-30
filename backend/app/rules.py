@@ -4,6 +4,7 @@ The frontend implements the same rules (`frontend/lib/game/rules`); both are
 checked against `shared/rules.json`.
 """
 
+import math
 import random
 from dataclasses import dataclass
 from datetime import date
@@ -537,30 +538,55 @@ def arena_qualified(matchups: int) -> bool:
 
 
 # A player's characters get extra stars against another player's after
-# their portraits won at least a share (in whole percent) of their meetings
-# in last week's Arena (`app.win_rates`): the most extra stars of every share
-# they reach. It takes this many meetings to count, and each voter's first
-# few votes on a pair of players count. From a simulation of Arena weeks
+# their portraits clearly won their meetings in last week's Arena
+# (`app.win_rates`): each voter's first few votes on a pair of players
+# count, it takes votes from a few voters, and enough wins for the meetings
+# counted (`win_rate_wins_needed`). From a simulation of Arena weeks
 # (`simulations.win_rates`).
-WIN_RATE_MIN_MATCHUPS = 10
-WIN_RATE_MATCHUPS_PER_VOTER = 10
-WIN_RATE_EXTRA_STARS = ((0.75, 1),)
+WIN_RATE_MATCHUPS_PER_VOTER = 3
+WIN_RATE_MIN_VOTERS = 3
+# How sure, in percent, the wins must make it that a player's portraits are
+# picked more often than not: from a uniform prior on their share.
+WIN_RATE_CONFIDENCE = 95
+WIN_RATE_EXTRA_STARS = 1
+# A win rate that misses its extra stars by at most this many wins, or by
+# its voters alone, is close.
+WIN_RATE_CLOSE_WINS = 2
 
 
-def win_rate_extra_stars(wins: int, matchups: int) -> int:
-    """The extra stars for winning `wins` of `matchups` in last week's Arena,
-    by `WIN_RATE_EXTRA_STARS` of [share, extra stars]: the most of every
-    share reached. Shares count in whole percent, so 15 of 20 reaches 75%."""
-    if matchups < WIN_RATE_MIN_MATCHUPS:
+def win_rate_wins_needed(matchups: int) -> int | None:
+    """The fewest wins of `matchups` that make it at least
+    `WIN_RATE_CONFIDENCE` percent sure a player's portraits are picked more
+    often than not, from a uniform prior on their share; None if even all of
+    them don't. That chance is P(Bin(matchups + 1, 1/2) <= wins)."""
+    total = 2 ** (matchups + 1)
+    below = 0
+    for wins in range(matchups + 1):
+        below += math.comb(matchups + 1, wins)
+        if below * 100 >= WIN_RATE_CONFIDENCE * total:
+            return wins
+    return None
+
+
+def win_rate_extra_stars(wins: int, matchups: int, voters: int) -> int:
+    """The extra stars for winning `wins` of `matchups`, from `voters`
+    different voters, in last week's Arena."""
+    needed = win_rate_wins_needed(matchups)
+    if voters < WIN_RATE_MIN_VOTERS or needed is None or wins < needed:
         return 0
-    return max(
-        (
-            stars
-            for share, stars in WIN_RATE_EXTRA_STARS
-            if wins * 100 >= round(share * 100) * matchups
-        ),
-        default=0,
-    )
+    return WIN_RATE_EXTRA_STARS
+
+
+def win_rate_close(wins: int, matchups: int, voters: int) -> bool:
+    """Whether a win rate without extra stars came close: at most
+    `WIN_RATE_CLOSE_WINS` wins short of the ones needed, or with enough wins
+    but too few voters."""
+    if win_rate_extra_stars(wins, matchups, voters):
+        return False
+    needed = win_rate_wins_needed(matchups)
+    if needed is None or wins == 0:
+        return False
+    return needed - wins <= WIN_RATE_CLOSE_WINS
 
 
 # The time limit for drawing a challenger.
