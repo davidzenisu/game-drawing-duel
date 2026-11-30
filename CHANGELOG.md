@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.53.0] - 2026-11-30
+
+### Changed
+- **Win rates** take a clearer lead now: a player's portraits have to win at
+  least 75% of at least 10 **Arena** matchups against another player's
+  (instead of 60%) for +1 ★ against them the next week.
+
 ## [0.52.2] - 2026-11-30
 
 ### Fixed

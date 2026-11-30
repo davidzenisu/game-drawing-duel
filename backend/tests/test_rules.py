@@ -162,8 +162,8 @@ class SharedRulesTest(unittest.TestCase):
                 extra_stars,
                 (wins, matchups),
             )
-        # 7 of 12 doesn't reach 60%.
-        self.assertEqual(rules.win_rate_extra_stars(7, 12), 0)
+        # 11 of 15 doesn't reach 75%.
+        self.assertEqual(rules.win_rate_extra_stars(11, 15), 0)
         self.assertTrue(
             rules.fighters_win(4, 1, fighter_extra_stars=1),
             "the fighters' extra stars count",

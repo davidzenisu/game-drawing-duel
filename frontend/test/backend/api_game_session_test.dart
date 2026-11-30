@@ -1503,7 +1503,7 @@ void main() {
       };
       final before = (await admin.winRates(refresh: true))!;
       expect(before.bands, [(0.5, 1), (0.75, 2)]);
-      expect(before.rates.single.extraStars, 1, reason: 'not 60%, but 50%');
+      expect(before.rates.single.extraStars, 1, reason: 'not 75%, but 50%');
       expect((rates.extraStars('Sam', 'Robin'), rates.extraStars('Robin', 'Sam')), (1, 0));
     });
 

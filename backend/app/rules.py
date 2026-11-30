@@ -544,13 +544,13 @@ def arena_qualified(matchups: int) -> bool:
 # (`simulations.win_rates`).
 WIN_RATE_MIN_MATCHUPS = 10
 WIN_RATE_MATCHUPS_PER_VOTER = 10
-WIN_RATE_EXTRA_STARS = ((0.6, 1),)
+WIN_RATE_EXTRA_STARS = ((0.75, 1),)
 
 
 def win_rate_extra_stars(wins: int, matchups: int) -> int:
     """The extra stars for winning `wins` of `matchups` in last week's Arena,
     by `WIN_RATE_EXTRA_STARS` of [share, extra stars]: the most of every
-    share reached. Shares count in whole percent, so 6 of 10 reaches 60%."""
+    share reached. Shares count in whole percent, so 15 of 20 reaches 75%."""
     if matchups < WIN_RATE_MIN_MATCHUPS:
         return 0
     return max(

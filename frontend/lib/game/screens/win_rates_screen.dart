@@ -309,7 +309,7 @@ class _MatchupSide extends StatelessWidget {
   }
 }
 
-/// How [bands] give extra stars, e.g. "Win at least 60% of at least 10 Arena
+/// How [bands] give extra stars, e.g. "Win at least 75% of at least 10 Arena
 /// matchups against a player's portraits for +1 ★ against them the next
 /// week. Draws don't count, and each voter's first 10 votes on a pair of
 /// players do."
