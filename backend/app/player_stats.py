@@ -19,7 +19,12 @@ places each win one. Speed mode sessions have none.
   so working it out only checks the days since.
 - `most-hurried` (Hurry Crew): the hurries they received, in the week of the
   day each hits (the day after it was sent), whether or not they drew that
-  day.
+  day. Today's count once they drew today's challenger, as they hit while
+  drawing; until then, or if they don't draw, from tomorrow on, so the
+  ranking never gives away a hurry before it hits.
+
+A stat of the ongoing week only counts what the player it ranks has already
+seen: one that would tell more is secret until the week is over.
 - `most-prompted` (Prompt Engineer): the boost stars the challengers drawn
   from prompts they wrote got, counted in the week of their fight like
   Grand Artist. A challenger drawn from a premade title counts for nobody.
@@ -226,6 +231,23 @@ def _busy_streaks(
     return streaks
 
 
+def _hurry_hit(server: Server):
+    """Whether a hurry hit its target already: on a day that's over, or
+    today once they drew today's challenger."""
+    today = days.current_day(server)
+    drew_today = (
+        select(Character.id)
+        .where(
+            Character.server_id == server.id,
+            Character.assignment_id.is_(None),
+            Character.artist_seat_id == Hurry.target_seat_id,
+            Character.day == today,
+        )
+        .exists()
+    )
+    return (Hurry.day < today) | ((Hurry.day == today) & drew_today)
+
+
 def values(
     session: Session, server: Server, first: int, last: int
 ) -> dict[str, dict[uuid.UUID, int]]:
@@ -276,6 +298,7 @@ def values(
             Hurry.target_seat_id.in_(ids),
             Hurry.day >= first,
             Hurry.day <= last,
+            _hurry_hit(server),
         )
         .group_by(Hurry.target_seat_id)
     ):

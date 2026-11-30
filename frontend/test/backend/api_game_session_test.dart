@@ -1437,20 +1437,24 @@ void main() {
       await alex.refreshDay();
       await alex.playerStats(StatPeriod.week);
       expect(statsRequests(), before + 2, reason: 'asked again the next day');
+      await alex.playerStats(StatPeriod.week);
+      await alex.submitChallenger(doodle);
+      await alex.playerStats(StatPeriod.week);
+      expect(statsRequests(), before + 3, reason: "today's hurries count once you drew");
 
       backend.playerStats[('123456', 'last-week')] = answer('last-week', 1, 7, 3);
       backend.days['123456'] = 8;
       await alex.refreshDay();
       expect((await alex.playerStats(StatPeriod.lastWeek))!.stats[1].players.single.value, 4);
-      expect(statsRequests(), before + 3);
+      expect(statsRequests(), before + 4);
       backend.playerStats[('123456', 'last-week')] = answer('last-week', 1, 7, 5);
       expect((await alex.playerStats(StatPeriod.lastWeek))!.stats.first.players.first.value, 3, reason: 'kept');
-      expect(statsRequests(), before + 3);
+      expect(statsRequests(), before + 4);
       expect((await alex.playerStats(StatPeriod.lastWeek, refresh: true))!.stats.first.players.first.value, 5);
       backend.days['123456'] = 15;
       await alex.refreshDay();
       await alex.playerStats(StatPeriod.lastWeek);
-      expect(statsRequests(), before + 5, reason: 'the next week is over');
+      expect(statsRequests(), before + 6, reason: 'the next week is over');
 
       // Revealed, for server admins: asked anew with reveal=true every time,
       // never kept.

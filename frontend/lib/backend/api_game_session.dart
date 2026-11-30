@@ -1464,9 +1464,11 @@ class ApiGameSession extends GameSession {
   }
 
   @override
-  /// The challenger joins the pool and earns a pull.
+  /// The challenger joins the pool and earns a pull. Today's hurries count
+  /// in your Hurry Crew now: this week's player stats are asked anew.
   Future<void> submitChallenger(Sketch sketch) async {
     final json = await _put('/servers/${server.code}/today/challenger', {'sketch': SketchJson.encode(sketch)});
+    _localCache.remove(_playerStatsKey(StatPeriod.week, server));
     await _setToday(server, json, known: sketch);
     await _reloadChallengers(server);
     _setGacha(await _get('/servers/${server.code}/gacha'));
@@ -1712,12 +1714,14 @@ class ApiGameSession extends GameSession {
       (json['challengers'] as List).every((c) => c is Map && c.containsKey('artist_boost_stars')) &&
       (server.isSpeed || day <= (json['day'] as int) + 7);
 
+  static String _playerStatsKey(StatPeriod period, ServerSession server) => 'player-stats:${period.key}:${server.code}';
+
   @override
   Future<PlayerStats?> playerStats(StatPeriod period, {bool refresh = false, bool reveal = false}) async {
     final server = this.server;
     if (server.isSpeed) return null;
     final json = await _ranking(
-      'player-stats:${period.key}:${server.code}',
+      _playerStatsKey(period, server),
       '/servers/${server.code}/player-stats?period=${period.key}',
       refresh: refresh,
       reveal: reveal,

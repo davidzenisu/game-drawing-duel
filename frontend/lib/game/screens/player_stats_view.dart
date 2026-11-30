@@ -61,7 +61,7 @@ class _PlayerStatsViewState extends State<PlayerStatsView> {
 /// first places wear a trophy, filled once the week is [over] and they won
 /// it, an outline while it's still to win. Your row stands out, and every
 /// player shows the trophies they won in it so far. A secret stat shows only
-/// those.
+/// those. This week's Hurry Crew says its hurries count once they hit.
 class StatLeaderboard extends StatelessWidget {
   const StatLeaderboard({super.key, required this.stat, this.over = false});
 
@@ -86,6 +86,21 @@ class StatLeaderboard extends StatelessWidget {
                 children: [
                   Text(kind.label, style: text.titleMedium),
                   Text(kind.description, style: text.bodySmall),
+                  if (stat.kind == PlayerStatKind.mostHurried && !over) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Icon(Icons.timer_outlined, size: 18),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            "Hurries count once they hit: today's once their target drew, or tomorrow.",
+                            style: text.bodyMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   if (stat.secret) ...[
                     const SizedBox(height: 8),
                     Row(

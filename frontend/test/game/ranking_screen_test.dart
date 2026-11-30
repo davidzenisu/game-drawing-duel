@@ -121,6 +121,7 @@ void main() {
     expect(find.text(PlayerStatKind.mostHurried.description), findsOneWidget);
     final hurried = week.stats.firstWhere((s) => s.kind == PlayerStatKind.mostHurried);
     expect(find.text('${hurried.players.first.value} hurries'), findsWidgets);
+    expect(find.textContaining('Hurries count once they hit'), findsOneWidget);
     await tester.tap(find.text('Prompt Engineer'));
     await tester.pumpAndSettle();
     expect(find.text(PlayerStatKind.mostPrompted.description), findsOneWidget);

@@ -278,7 +278,15 @@ class PlayerStatsTests(PlayerStatsTestCase):
         self.assertLessEqual(later, early + 2, "not more with the days played")
         self.assertLessEqual(later_first, later + 3)
 
-    def test_hurry_crew_counts_every_hurry_received_on_the_day_it_hits(
+    def draw_today(self, subject: str) -> None:
+        drawn = self.client.put(
+            f"/servers/{self.code}/today/challenger",
+            json={"sketch": SKETCH},
+            headers=bearer(make_token(subject)),
+        )
+        self.assertEqual(drawn.status_code, 200, drawn.text)
+
+    def test_hurry_crew_counts_every_hurry_received_once_it_hits(
         self,
     ) -> None:
         for sender in (ADMIN, PLAYERS[1]):
@@ -292,11 +300,23 @@ class PlayerStatsTests(PlayerStatsTestCase):
         )
         with self.without_rest():
             self.next_day()
-            stats = self.stats()
+            # Day 5: they hit while drawing, so they don't count before.
+            stats = self.stats(subject=PLAYERS[2])
             hurried = next(s for s in stats["stats"] if s["key"] == "most-hurried")
             self.assertFalse(hurried["secret"])
             self.assertEqual(
-                self.stat(stats, "most-hurried"), [(2, 2, 1), (0, 1, 2), (1, 0, 3)]
+                self.stat(stats, "most-hurried"), [(0, 0, 1), (1, 0, 1), (2, 0, 1)]
+            )
+            self.draw_today(PLAYERS[2])
+            self.assertEqual(
+                self.stat(self.stats(), "most-hurried"),
+                [(2, 2, 1), (0, 0, 2), (1, 0, 2)],
+            )
+            # The admin doesn't draw today: theirs counts from tomorrow.
+            self.next_day()
+            self.assertEqual(
+                self.stat(self.stats(), "most-hurried"),
+                [(2, 2, 1), (0, 1, 2), (1, 0, 3)],
             )
             self.go_to_day(8)
         self.assertEqual(
