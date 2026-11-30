@@ -149,21 +149,23 @@ class SharedRulesTest(unittest.TestCase):
 
     def test_win_rates(self):
         win_rates = SHARED["win_rates"]
-        self.assertEqual(rules.WIN_RATE_MIN_MATCHUPS, win_rates["min_matchups"])
         self.assertEqual(
             rules.WIN_RATE_MATCHUPS_PER_VOTER, win_rates["matchups_per_voter"]
         )
-        self.assertEqual(
-            [list(t) for t in rules.WIN_RATE_EXTRA_STARS], win_rates["extra_stars"]
-        )
-        for wins, matchups, extra_stars in win_rates["cases"]:
+        self.assertEqual(rules.WIN_RATE_MIN_VOTERS, win_rates["min_voters"])
+        self.assertEqual(rules.WIN_RATE_CONFIDENCE, win_rates["confidence"])
+        self.assertEqual(rules.WIN_RATE_EXTRA_STARS, win_rates["extra_stars"])
+        for matchups, needed in enumerate(win_rates["wins_needed"]):
+            self.assertEqual(rules.win_rate_wins_needed(matchups), needed, matchups)
+        for wins, matchups, voters, extra_stars in win_rates["cases"]:
             self.assertEqual(
-                rules.win_rate_extra_stars(wins, matchups),
+                rules.win_rate_extra_stars(wins, matchups, voters),
                 extra_stars,
-                (wins, matchups),
+                (wins, matchups, voters),
             )
-        # 11 of 15 doesn't reach 75%.
-        self.assertEqual(rules.win_rate_extra_stars(11, 15), 0)
+        # 3 of 4 leaves it 81% sure, 4 of 4 97%.
+        self.assertEqual(rules.win_rate_extra_stars(3, 4, 3), 0)
+        self.assertEqual(rules.win_rate_extra_stars(4, 4, 3), 1)
         self.assertTrue(
             rules.fighters_win(4, 1, fighter_extra_stars=1),
             "the fighters' extra stars count",

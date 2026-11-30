@@ -9,6 +9,22 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.54.0] - 2026-11-30
+
+### Changed
+- **Win rates** count each player's votes the same: only your first 3 votes
+  on a pair of players count, and an extra ☆ takes votes from at least 3
+  players, so no single player can decide one, however much they vote.
+- Instead of 75% of at least 10 matchups, an extra ☆ takes enough wins for
+  the number of matchups: the fewer there are, the clearer the win has to
+  be (4 of 4, 6 of 7, 8 of 10, 11 of 15, 14 of 20).
+- The **Win rates** screen shows how many wins each pair needed and how many
+  players voted, and explains the rule under **How it works**.
+
+### Fixed
+- When picking fighters, a hero with many stars and a win rate badge no
+  longer spills out of its tile in the roster.
+
 ## [0.53.0] - 2026-11-30
 
 ### Changed

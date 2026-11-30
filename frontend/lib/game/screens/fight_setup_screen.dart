@@ -149,15 +149,19 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                                   ],
                                 ),
                                 const SizedBox(height: 4),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    StarRow(rarity: owned.card.rarity, size: 12),
-                                    if (_starChange(owned.card) case final change when change != 0) ...[
-                                      const SizedBox(width: 4),
-                                      StarChangeBadge(change: change),
+                                // Many stars and a badge shrink to fit the tile.
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      StarRow(rarity: owned.card.rarity, size: 12),
+                                      if (_starChange(owned.card) case final change when change != 0) ...[
+                                        const SizedBox(width: 4),
+                                        StarChangeBadge(change: change),
+                                      ],
                                     ],
-                                  ],
+                                  ),
                                 ),
                                 Text(owned.card.subject, overflow: TextOverflow.ellipsis),
                                 Text(

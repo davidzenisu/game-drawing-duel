@@ -227,9 +227,8 @@ enum Tutorial {
         title: 'Win rates',
         text:
             'The votes also set the next week\'s win rates: a vote for a challenger showing Sam over one showing '
-            'Alex is a matchup Sam won against Alex. Win at least ${_percent(WinRates.extraStarsByShare.first.$1)} '
-            'of at least ${WinRates.minMatchups} matchups against a player for '
-            '+${WinRates.extraStarsByShare.first.$2} ★ in fights against them.',
+            'Alex is a matchup Sam won against Alex. Clearly win your matchups against a player, with votes from '
+            'at least ${WinRates.minVoters} players, for +${WinRates.stars} ★ in fights against them.',
       ),
     ],
     gacha => [

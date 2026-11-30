@@ -308,10 +308,14 @@ class WinRate(BaseModel):
 
     player_position: int
     against_position: int
-    # The Arena matchups of both that counted, and how many of those
-    # `player_position` won.
+    # The Arena matchups of both that counted, how many of those
+    # `player_position` won, and how many voters they came from.
     matchups: int
     wins: int
+    voters: int
+    # The wins those matchups take for extra stars; None if even all of them
+    # don't.
+    wins_needed: int | None
     extra_stars: int
 
 
@@ -324,12 +328,14 @@ class WinRatesResponse(BaseModel):
     # its challengers are the ones of the week before that.
     from_day: int
     to_day: int
-    # The matchups it takes for a win rate to give extra stars, how many of
-    # each voter's on a pair of players count, and the extra stars for
-    # winning more than a share of them: [share, stars].
-    min_matchups: int
+    # How many of each voter's matchups on a pair of players count, the
+    # voters a win rate takes, how sure in percent its wins must make it
+    # that a player's portraits are picked more often than not, and the
+    # extra stars it gives.
     matchups_per_voter: int
-    extra_stars: list[tuple[float, int]]
+    min_voters: int
+    confidence: int
+    extra_stars: int
     # Every pair of players whose portraits met, both ways.
     win_rates: list[WinRate]
 

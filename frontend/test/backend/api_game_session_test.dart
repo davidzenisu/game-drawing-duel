@@ -1473,38 +1473,58 @@ void main() {
       backend.winRates['123456'] = {
         'from_day': 8,
         'to_day': 14,
-        'min_matchups': 10,
-        'matchups_per_voter': 10,
+        'matchups_per_voter': 3,
+        'min_voters': 3,
         'win_rates': [
-          {'player_position': 1, 'against_position': 2, 'matchups': 12, 'wins': 9, 'extra_stars': 1},
-          {'player_position': 2, 'against_position': 1, 'matchups': 12, 'wins': 3, 'extra_stars': 0},
+          {
+            'player_position': 1,
+            'against_position': 2,
+            'matchups': 12,
+            'wins': 9,
+            'voters': 4,
+            'wins_needed': 9,
+            'extra_stars': 1,
+          },
+          {
+            'player_position': 2,
+            'against_position': 1,
+            'matchups': 12,
+            'wins': 3,
+            'voters': 4,
+            'wins_needed': 9,
+            'extra_stars': 0,
+          },
         ],
       };
       final rates = (await admin.winRates())!;
       expect(backend.requests.last.url.path, '/servers/123456/win-rates');
       expect((rates.fromDay, rates.toDay), (8, 14));
       expect(
-        [for (final r in rates.rates) (r.player.name, r.against.name, r.matchups, r.wins, r.extraStars)],
-        [('Sam', 'Robin', 12, 9, 1), ('Robin', 'Sam', 12, 3, 0)],
+        [
+          for (final r in rates.rates)
+            (r.player.name, r.against.name, r.matchups, r.wins, r.voters, r.winsNeeded, r.extraStars),
+        ],
+        [('Sam', 'Robin', 12, 9, 4, 9, 1), ('Robin', 'Sam', 12, 3, 4, 9, 0)],
       );
-      expect(rates.bands, WinRates.extraStarsByShare, reason: 'the rules\' without bands from the server');
+      expect((rates.extraStars('Sam', 'Robin'), rates.extraStars('Robin', 'Sam')), (1, 0));
 
-      // The bands the server sends count: 6 of 12 reaches 50%, and gives
-      // +1 there.
+      // 6 of 6 is enough wins, but not from 2 voters.
       backend.winRates['123456'] = {
         ...backend.winRates['123456']!,
-        'extra_stars': [
-          [0.5, 1],
-          [0.75, 2],
-        ],
         'win_rates': [
-          {'player_position': 1, 'against_position': 2, 'matchups': 12, 'wins': 6, 'extra_stars': 1},
+          {
+            'player_position': 1,
+            'against_position': 2,
+            'matchups': 6,
+            'wins': 6,
+            'voters': 2,
+            'wins_needed': 6,
+            'extra_stars': 0,
+          },
         ],
       };
-      final before = (await admin.winRates(refresh: true))!;
-      expect(before.bands, [(0.5, 1), (0.75, 2)]);
-      expect(before.rates.single.extraStars, 1, reason: 'not 75%, but 50%');
-      expect((rates.extraStars('Sam', 'Robin'), rates.extraStars('Robin', 'Sam')), (1, 0));
+      final few = (await admin.winRates(refresh: true))!.rates.single;
+      expect((few.winsNeeded, few.extraStars), (6, 0));
     });
 
     test('win rates are kept for the week, fight days for the day and past fights for good', () async {
@@ -1529,7 +1549,7 @@ void main() {
       expect((await alex.winRates())!.rates, isEmpty);
       expect((await alex.winRates())!.rates, isEmpty);
       expect(requests('/win-rates'), 1, reason: 'from the device');
-      expect(cache.entries.keys, contains('win-rates:v4:123456'), reason: 'not the ones kept from the fights');
+      expect(cache.entries.keys, contains('win-rates:v5:123456'), reason: 'not the ones kept from the fights');
       backend.days['123456'] = 7;
       await alex.refreshDay();
       expect((await alex.winRates())!.rates, isEmpty, reason: 'the week of days 1 to 7 is not over');
@@ -1539,9 +1559,16 @@ void main() {
       backend.winRates['123456'] = {
         'from_day': 1,
         'to_day': 7,
-        'min_matchups': 10,
         'win_rates': [
-          {'player_position': 1, 'against_position': 2, 'matchups': 12, 'wins': 12, 'extra_stars': 1},
+          {
+            'player_position': 1,
+            'against_position': 2,
+            'matchups': 12,
+            'wins': 12,
+            'voters': 4,
+            'wins_needed': 9,
+            'extra_stars': 1,
+          },
         ],
       };
       backend.days['123456'] = 8;

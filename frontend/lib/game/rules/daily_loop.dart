@@ -143,28 +143,48 @@ abstract final class Stars {
 }
 
 /// After each week, a player's characters get extra stars this week against
-/// the players whose portraits theirs beat most of the time in last week's
-/// Arena. A vote for a challenger portraying one player over one portraying
-/// another is a matchup the first player won; draws and matchups of two
-/// portraits of the same player don't count, and each voter's first
-/// [matchupsPerVoter] votes on a pair of players count. The server counts
-/// them. Speed mode sessions have none.
+/// the players whose portraits theirs clearly beat in last week's Arena. A
+/// vote for a challenger portraying one player over one portraying another
+/// is a matchup the first player won; draws and matchups of two portraits of
+/// the same player don't count, and each voter's first [matchupsPerVoter]
+/// votes on a pair of players count. It takes matchups from at least
+/// [minVoters] voters, and [winsNeeded] wins. The server counts them. Speed
+/// mode sessions have none.
 abstract final class WinRates {
-  /// The matchups it takes for a win rate to count.
-  static const minMatchups = 10;
-
   /// How many of each voter's votes on a pair of players count.
-  static const matchupsPerVoter = 10;
+  static const matchupsPerVoter = 3;
 
-  /// Winning at least a share (in whole percent) of the matchups gives
-  /// these extra stars: the most of every share reached.
-  static const extraStarsByShare = [(0.75, 1)];
+  /// The voters a win rate takes.
+  static const minVoters = 3;
 
-  /// The extra stars for winning [wins] of [matchups] last week, by
-  /// [bands]. Shares count in whole percent, so 15 of 20 reaches 75%.
-  static int extraStars(int wins, int matchups, [List<(double, int)> bands = extraStarsByShare]) {
-    if (matchups < minMatchups) return 0;
-    return bands.fold(0, (most, tier) => wins * 100 >= (tier.$1 * 100).round() * matchups ? max(most, tier.$2) : most);
+  /// How sure, in percent, the wins must make it that a player's portraits
+  /// are picked more often than not.
+  static const confidence = 95;
+
+  /// The extra stars a win rate gives.
+  static const stars = 1;
+
+  /// The fewest wins of [matchups] that make it at least [confidence]
+  /// percent sure a player's portraits are picked more often than not, from
+  /// a uniform prior on their share: P(Bin(matchups + 1, 1/2) <= wins). Null
+  /// if even all of them don't.
+  static int? winsNeeded(int matchups) {
+    final total = BigInt.two.pow(matchups + 1);
+    var below = BigInt.zero;
+    var ways = BigInt.one; // (matchups + 1) choose wins.
+    for (var wins = 0; wins <= matchups; wins++) {
+      if (wins > 0) ways = ways * BigInt.from(matchups + 2 - wins) ~/ BigInt.from(wins);
+      below += ways;
+      if (below * BigInt.from(100) >= BigInt.from(confidence) * total) return wins;
+    }
+    return null;
+  }
+
+  /// The extra stars for winning [wins] of [matchups] last week, from
+  /// [voters] different voters.
+  static int extraStars(int wins, int matchups, int voters) {
+    final needed = winsNeeded(matchups);
+    return voters >= minVoters && needed != null && wins >= needed ? stars : 0;
   }
 }
 
@@ -985,41 +1005,34 @@ class WinRate {
     required this.against,
     required this.matchups,
     required this.wins,
-    this.bands = WinRates.extraStarsByShare,
+    required this.voters,
   });
 
   final Player player;
   final Player against;
 
-  /// The Arena matchups of their portraits that counted, and how many
-  /// [player] won.
+  /// The Arena matchups of their portraits that counted, how many [player]
+  /// won, and how many voters they came from.
   final int matchups;
   final int wins;
+  final int voters;
 
-  /// The win rate bands of the week they count for (see [WeekWinRates.bands]).
-  final List<(double, int)> bands;
+  /// The wins [matchups] take for extra stars; null if even all of them
+  /// don't.
+  int? get winsNeeded => WinRates.winsNeeded(matchups);
 
-  int get extraStars => WinRates.extraStars(wins, matchups, bands);
+  int get extraStars => WinRates.extraStars(wins, matchups, voters);
 }
 
 /// This week's win rates, from the Arena voted on during the days [fromDay]
 /// to [toDay] (on the challengers of the week before them): every pair of
 /// players whose portraits met, both ways.
 class WeekWinRates {
-  const WeekWinRates({
-    required this.fromDay,
-    required this.toDay,
-    required this.rates,
-    this.bands = WinRates.extraStarsByShare,
-  });
+  const WeekWinRates({required this.fromDay, required this.toDay, required this.rates});
 
   final int fromDay;
   final int toDay;
   final List<WinRate> rates;
-
-  /// The extra stars for winning more than a share of the matchups, as the
-  /// server counts them this week.
-  final List<(double, int)> bands;
 
   /// The extra stars [player]'s characters get against [against]'s.
   int extraStars(String player, String against) =>

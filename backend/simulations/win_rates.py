@@ -1,4 +1,4 @@
-"""Simulates Arena weeks to choose the win rate thresholds (#299).
+"""Simulates Arena weeks to choose the win rate rules (#299, #377).
 
 Win rates come from the Arena's votes: a vote for a challenger portraying
 one player over one portraying another is a meeting the first player won.
@@ -10,7 +10,10 @@ deserve: how often, over every matchup of their drawings in the Arena, all
 the voters together would pick theirs, without the noise of a single vote,
 of which pairs got shown, or of voters favouring their own portraits. Extra
 stars should go to pairs that deserve them ("earned"), and seldom to the
-ones that clearly don't ("luck").
+ones that clearly don't ("luck"). Each setup is also played with a
+"grinder": one player who votes on every pair they can and favours their
+own portraits much more (`GRINDER_SELF`); they shouldn't get more than
+their share of the extra stars.
 
 Run from `backend/`:
 
@@ -27,7 +30,8 @@ Model, per simulated week:
   it's close, they can't decide half the time (a draw).
 - A voter likes the drawings portraying themselves a bit more (`SELF`).
 - Each voter votes the daily pack, some days more (`DAILY_VOTES`), up to
-  the daily cap.
+  the daily cap; the grinder (player 0, when there's one) always votes up to
+  the cap.
 """
 
 import argparse
@@ -45,23 +49,36 @@ WEEKLY_HEROES = 3
 TASTE = 0.5
 SHARPNESS = 2.0
 SELF = 0.5
+GRINDER_SELF = 1.5
 # Below this difference in what a voter sees, they can't decide half the
 # time.
 CLOSE = 0.15
 # How many votes a voter casts on a day, at random: the pack, some more.
 DAILY_VOTES = (10, 10, 10, 20, 40)
-# A pair "clearly doesn't deserve" a band below its share by this much.
-MARGIN = 0.1
+# A pair deserves an extra star with at least this share, and gets one by
+# luck below half.
+DESERVING = 0.65
 
+# (name, votes a voter's meetings count on a pair of players, extra stars
+# for (wins, meetings, voters)).
 RULES = (
-    # (votes a voter's meetings count on a pair of players, own portraits)
-    (None, True),
-    (10, True),
-    (5, True),
-    (None, False),
+    (
+        "75% of at least 10, 10 per voter (before #377)",
+        10,
+        lambda wins, n, voters: int(n >= 10 and wins * 100 >= 75 * n),
+    ),
+    ("the rule, 3 per voter", 3, rules.win_rate_extra_stars),
+    (
+        "the rule with 4 per voter",
+        4,
+        rules.win_rate_extra_stars,
+    ),
+    (
+        "the rule with 2 per voter",
+        2,
+        rules.win_rate_extra_stars,
+    ),
 )
-MINIMUMS = (10, 15, 20, 30)
-SHARES = (0.6, 0.65, 0.7, 0.75, 0.8)
 
 
 def _beats(diff: float) -> float:
@@ -78,7 +95,7 @@ class Week:
     deserved: dict[tuple[int, int], float]
 
 
-def simulate_week(players: int, rng: random.Random) -> Week:
+def simulate_week(players: int, rng: random.Random, grinder: bool = False) -> Week:
     seats = [
         SimpleNamespace(id=uuid.UUID(int=rng.getrandbits(128))) for _ in range(players)
     ]
@@ -127,10 +144,14 @@ def simulate_week(players: int, rng: random.Random) -> Week:
         for v in rng.sample(range(players), players):
             seat = seats[v]
             cap = rules.arena_daily_cap(pairs[v] - cast[v], arena.DAYS - day + 1)
-            count = min(cap, rng.choice(DAILY_VOTES))
+            grinds = grinder and v == 0
+            count = cap if grinds else min(cap, rng.choice(DAILY_VOTES))
+            self_bias = GRINDER_SELF if grinds else SELF
             for a, b in arena._matchups(server, seat, day, entries, votes, count):
                 diff = seen(v, a) - seen(v, b)
-                diff += SELF * ((subject_of[a.id] == v) - (subject_of[b.id] == v))
+                diff += self_bias * (
+                    (subject_of[a.id] == v) - (subject_of[b.id] == v)
+                )
                 first, second = arena._pair(a.id, b.id)
                 winner = None
                 if abs(diff) >= CLOSE or rng.random() < 0.5:
@@ -149,60 +170,40 @@ def simulate_week(players: int, rng: random.Random) -> Week:
     return Week(players, decisive, deserved)
 
 
-def counted(week: Week, per_voter: int | None, own: bool):
-    """Every ordered pair of players' (wins, meetings, deserved share)."""
-    records = win_rates.meetings(
-        [
-            (voter, winner, loser)
-            for voter, winner, loser in week.votes
-            if own or voter not in (winner, loser)
-        ],
-        per_voter,
-    )
-    return [(wins, n, week.deserved[pair]) for pair, (wins, n) in records.items()]
+def counted(week: Week, per_voter: int):
+    """Every ordered pair of players' (meetings, deserved share)."""
+    records = win_rates.meetings(week.votes, per_voter)
+    return [(pair, m, week.deserved[pair]) for pair, m in records.items()]
 
 
-def report(players: int, weeks: list[Week]) -> None:
+def report(players: int, weeks: list[Week], grinder: bool) -> None:
     pairs = players * (players - 1) * len(weeks)
-    print(f"\n## {players} players, {len(weeks)} weeks")
+    deserving = sum(d >= DESERVING for w in weeks for d in w.deserved.values())
+    print(
+        f"\n## {players} players, {len(weeks)} weeks"
+        + (", player 0 a grinder" if grinder else "")
+    )
     print(
         f"Decisive votes a week: {statistics.mean(len(w.votes) for w in weeks):.0f}; "
-        f"pairs of players deserving a share of at least "
-        + ", ".join(
-            f"{round(s * 100)}%: "
-            f"{sum(d >= s for w in weeks for d in w.deserved.values()) / pairs:.1%}"
-            for s in SHARES
-        )
+        f"pairs of players deserving at least {DESERVING:.0%}: "
+        f"{deserving / pairs:.1%}"
     )
-    for per_voter, own in RULES:
+    print("| rule | get it | earned | luck | player 0's share of them |")
+    print("|---|---|---|---|---|")
+    for name, per_voter, extra_stars in RULES:
+        reached = [
+            (pair, d)
+            for w in weeks
+            for pair, m, d in counted(w, per_voter)
+            if extra_stars(m.wins, m.matchups, m.voters)
+        ]
+        earned = sum(d >= DESERVING for _, d in reached) / max(1, deserving)
+        luck = sum(d < 0.5 for _, d in reached) / max(1, len(reached))
+        zero = sum(pair[0] == 0 for pair, _ in reached) / max(1, len(reached))
         print(
-            f"\n### Per voter and pair of players: {per_voter or 'all'}; "
-            f"own portraits {'count' if own else 'left out'}"
+            f"| {name} | {len(reached) / pairs:.0%} | {earned:.0%} | {luck:.0%} "
+            f"| {zero:.0%} (fair: {1 / players:.0%}) |"
         )
-        rows = [r for w in weeks for r in counted(w, per_voter, own)]
-        sizes = sorted(n for _, n, _ in rows)
-        print(
-            f"Meetings per pair: 10th percentile {sizes[len(sizes) // 10]}, "
-            f"median {statistics.median(sizes):.0f}, max {sizes[-1]}"
-        )
-        print("| min | " + " | ".join(f"{round(s * 100)}%" for s in SHARES) + " |")
-        print("|---" * (len(SHARES) + 1) + "|")
-        for minimum in MINIMUMS:
-            cells = []
-            for share in SHARES:
-                reached = [
-                    d
-                    for wins, n, d in rows
-                    if n >= minimum and wins * 100 >= round(share * 100) * n
-                ]
-                deserving = sum(d >= share for w in weeks for d in w.deserved.values())
-                earned = sum(d >= share for d in reached) / max(1, deserving)
-                luck = sum(d < share - MARGIN for d in reached) / max(1, len(reached))
-                cells.append(
-                    f"{len(reached) / pairs:.0%} get it, earned {earned:.0%}, "
-                    f"luck {luck:.0%}"
-                )
-            print(f"| {minimum} | " + " | ".join(cells) + " |")
 
 
 def main() -> None:
@@ -213,7 +214,9 @@ def main() -> None:
     args = parser.parse_args()
     rng = random.Random(args.seed)
     for players in args.players:
-        report(players, [simulate_week(players, rng) for _ in range(args.weeks)])
+        for grinder in (False, True):
+            weeks = [simulate_week(players, rng, grinder) for _ in range(args.weeks)]
+            report(players, weeks, grinder)
 
 
 if __name__ == "__main__":

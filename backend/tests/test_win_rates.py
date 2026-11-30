@@ -23,7 +23,10 @@ class MeetingTests(unittest.TestCase):
     def test_a_vote_is_a_meeting_its_winners_player_won(self) -> None:
         self.assertEqual(
             win_rates.meetings([("v", "sam", "alex"), ("w", "alex", "sam")], None),
-            {("sam", "alex"): (1, 2), ("alex", "sam"): (1, 2)},
+            {
+                ("sam", "alex"): win_rates.Meetings(1, 2, 2),
+                ("alex", "sam"): win_rates.Meetings(1, 2, 2),
+            },
         )
 
     def test_portraits_of_the_same_player_count_for_nothing(self) -> None:
@@ -36,8 +39,17 @@ class MeetingTests(unittest.TestCase):
         ]
         self.assertEqual(
             win_rates.meetings(votes, 2),
-            {("sam", "alex"): (2, 3), ("alex", "sam"): (1, 3)},
+            {
+                ("sam", "alex"): win_rates.Meetings(2, 3, 2),
+                ("alex", "sam"): win_rates.Meetings(1, 3, 2),
+            },
         )
+
+    def test_voters_count_once_per_pair_of_players(self) -> None:
+        votes = [("v", "sam", "alex"), ("v", "alex", "sam"), ("w", "sam", "robin")]
+        counted = win_rates.meetings(votes, None)
+        self.assertEqual(counted[("sam", "alex")].voters, 1)
+        self.assertEqual(counted[("robin", "sam")].voters, 1)
 
 
 class WinRateTests(FightTestCase):
@@ -160,14 +172,23 @@ class WinRateTests(FightTestCase):
     def test_the_first_weeks_have_no_win_rates(self) -> None:
         rates = self.win_rates()
         self.assertEqual((rates["from_day"], rates["to_day"]), (-6, 0))
-        self.assertEqual(rates["min_matchups"], rules.WIN_RATE_MIN_MATCHUPS)
-        self.assertEqual(rates["matchups_per_voter"], rules.WIN_RATE_MATCHUPS_PER_VOTER)
         self.assertEqual(rates["win_rates"], [])
 
-    def test_the_bands_come_with_the_win_rates(self) -> None:
+    def test_the_rule_comes_with_the_win_rates(self) -> None:
+        rates = self.win_rates()
         self.assertEqual(
-            self.win_rates()["extra_stars"],
-            [list(b) for b in rules.WIN_RATE_EXTRA_STARS],
+            (
+                rates["matchups_per_voter"],
+                rates["min_voters"],
+                rates["confidence"],
+                rates["extra_stars"],
+            ),
+            (
+                rules.WIN_RATE_MATCHUPS_PER_VOTER,
+                rules.WIN_RATE_MIN_VOTERS,
+                rules.WIN_RATE_CONFIDENCE,
+                rules.WIN_RATE_EXTRA_STARS,
+            ),
         )
 
     def test_the_fights_dont_count(self) -> None:
@@ -184,8 +205,10 @@ class WinRateTests(FightTestCase):
         challenger = self.today()["fight"]["challenger"]
         fighter = self.rival(challenger)
         player, against = fighter["subject_position"], challenger["subject_position"]
-        # 15 of 20, exactly 75%; draws don't count.
-        self.add_votes(player, against, [True] * 15 + [False] * 5 + [None] * 3)
+        # 8 of 9 from 3 voters, 3 each: 8 needed; draws don't count.
+        self.add_votes(
+            player, against, [True] * 8 + [False] + [None] * 3, voters=[0, 1, 2]
+        )
 
         rates = self.win_rates()
         self.assertEqual((rates["from_day"], rates["to_day"]), (8, 14))
@@ -195,15 +218,19 @@ class WinRateTests(FightTestCase):
                 {
                     "player_position": player,
                     "against_position": against,
-                    "matchups": 20,
-                    "wins": 15,
+                    "matchups": 9,
+                    "wins": 8,
+                    "voters": 3,
+                    "wins_needed": 8,
                     "extra_stars": 1,
                 },
                 {
                     "player_position": against,
                     "against_position": player,
-                    "matchups": 20,
-                    "wins": 5,
+                    "matchups": 9,
+                    "wins": 1,
+                    "voters": 3,
+                    "wins_needed": 8,
                     "extra_stars": 0,
                 },
             ],
@@ -232,7 +259,7 @@ class WinRateTests(FightTestCase):
         self.add_votes(
             challenger["subject_position"],
             fighter["subject_position"],
-            [True] * 8 + [False] * 2,
+            [True] * 6,
         )
 
         challenger_stars = 3 + self.boost_stars(challenger["id"])
@@ -245,16 +272,16 @@ class WinRateTests(FightTestCase):
         self.assertEqual([f["extra_stars"] for f in fight["fighters"]], [0])
         self.assertFalse(outcome["fighters_win"], "a tie goes to the challenger")
 
-    def test_less_than_75_percent_or_too_few_give_no_extra_stars(self) -> None:
+    def test_too_few_wins_or_voters_give_no_extra_stars(self) -> None:
         self.to_day(15)
         challenger = self.today()["fight"]["challenger"]
         fighter = self.rival(challenger)
         player, against = fighter["subject_position"], challenger["subject_position"]
-        # 11 of 15, 73%: not enough.
-        self.add_votes(player, against, [True] * 11 + [False] * 4)
+        # 7 of 9: 8 needed.
+        self.add_votes(player, against, [True] * 7 + [False] * 2)
         third = ({0, 1, 2} - {player, against}).pop()
-        # 9 of 9: too few.
-        self.add_votes(third, against, [True] * 9)
+        # 6 of 6, but from 2 voters only.
+        self.add_votes(third, against, [True] * 6, voters=[player, against])
         self.assertEqual({r["extra_stars"] for r in self.win_rates()["win_rates"]}, {0})
         fight = self.pick([fighter["id"]]).json()["fight"]["yours"]
         outcome = fight["outcome"]
@@ -265,12 +292,12 @@ class WinRateTests(FightTestCase):
     def test_only_each_voters_first_votes_on_a_pair_count(self) -> None:
         self.to_day(15)
         cap = rules.WIN_RATE_MATCHUPS_PER_VOTER
-        # One voter: 5 wins and 5 losses, then 5 more wins that don't count.
-        self.add_votes(0, 1, [True, False] * 5 + [True] * 5, voters=[2])
+        # One voter: a win, a loss and a win, then wins that don't count.
+        self.add_votes(0, 1, [True, False, True] + [True] * 5, voters=[2])
         (rate,) = [
             r for r in self.win_rates()["win_rates"] if r["player_position"] == 0
         ]
-        self.assertEqual((rate["matchups"], rate["wins"]), (cap, 5))
+        self.assertEqual((rate["matchups"], rate["wins"], rate["voters"]), (cap, 2, 1))
 
     def test_only_the_arena_voted_on_last_week_counts(self) -> None:
         self.to_day(15)

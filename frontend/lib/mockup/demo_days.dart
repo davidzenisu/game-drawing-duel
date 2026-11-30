@@ -122,22 +122,29 @@ class DemoDays {
   WeekWinRates winRates(int day, Player you) {
     final start = weekStart(day);
     final f = friends;
-    WinRate rate(Player a, Player b, int matchups, int wins) =>
-        WinRate(player: a, against: b, matchups: matchups, wins: wins);
+    WinRate rate(Player a, Player b, int matchups, int wins, int voters) =>
+        WinRate(player: a, against: b, matchups: matchups, wins: wins, voters: voters);
     return WeekWinRates(
       fromDay: start - 7,
       toDay: start - 1,
       rates: start < weekStart(1) + 14
           ? const []
           : [
-              rate(f[0], f[1], 24, 19),
-              rate(f[1], f[0], 24, 5),
-              rate(f[2], you, 18, 14),
-              rate(you, f[2], 18, 4),
-              rate(you, f[3], 15, 8),
-              rate(f[3], you, 15, 7),
-              rate(f[1], f[2], 9, 9),
-              rate(f[2], f[1], 9, 0),
+              // 13 of 15, 11 needed: extra stars.
+              rate(f[0], f[1], 15, 13, 5),
+              rate(f[1], f[0], 15, 2, 5),
+              // 10 of 12, 9 needed.
+              rate(f[2], you, 12, 10, 4),
+              rate(you, f[2], 12, 2, 4),
+              // 8 of 12, 9 needed: none.
+              rate(you, f[3], 12, 8, 4),
+              rate(f[3], you, 12, 4, 4),
+              // 6 of 6, but from 2 voters: none.
+              rate(f[1], f[2], 6, 6, 2),
+              rate(f[2], f[1], 6, 0, 2),
+              // 4 of 4 from 3 voters: just enough.
+              rate(f[3], f[0], 4, 4, 3),
+              rate(f[0], f[3], 4, 0, 3),
             ],
     );
   }

@@ -21,13 +21,19 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.textContaining(
-        "Win at least 75% of at least 10 Arena matchups against a player's portraits for +1 ★ against them the next "
-        "week. Draws don't count, and each voter's first 10 votes on a pair of players do.",
-      ),
+      find.textContaining("Clearly win the Arena matchups against a player's portraits for +1 ★ against them"),
       findsOneWidget,
-      reason: 'the band of the rules',
     );
+    // How it works, folded.
+    final howItWorks = howWinRatesWork();
+    expect(howItWorks, contains("Each player's first 3 votes on a pair of players count"));
+    expect(howItWorks, contains('from at least 3 players'));
+    expect(howItWorks, contains('4 of 4, 6 of 7, 8 of 10, 11 of 15, 14 of 20'), reason: 'the wins needed');
+    expect(find.text(howItWorks), findsNothing);
+    await tester.tap(find.text('How it works'));
+    await tester.pumpAndSettle();
+    expect(find.text(howItWorks), findsOneWidget);
+
     // Every player is a card with their basic drawing as the preview.
     final players = controller.server.players;
     expect(find.widgetWithText(FilledButton, 'Win rates'), findsNWidgets(players.length));
@@ -37,8 +43,7 @@ void main() {
     expect(find.byType(SketchView), findsNWidgets(players.length));
 
     // A player with extra stars: their matchups, theirs on the left.
-    final best = rates.rates.reduce((a, b) => b.extraStars > a.extraStars ? b : a);
-    expect(best.extraStars, greaterThan(0));
+    final best = rates.rates.firstWhere((r) => r.extraStars > 0 && r.matchups > 4);
     final index = players.indexWhere((p) => p.name == best.player.name);
     await tester.ensureVisible(find.widgetWithText(FilledButton, 'Win rates').at(index));
     await tester.tap(find.widgetWithText(FilledButton, 'Win rates').at(index));
@@ -46,7 +51,9 @@ void main() {
     expect(tester.takeException(), isNull, reason: 'fits a phone');
     expect(find.byType(PlayerWinRatesScreen), findsOneWidget);
     expect(find.text('+${best.extraStars} ★'), findsWidgets);
-    expect(find.text('won ${best.wins}/${best.matchups} matchups'), findsWidgets);
+    expect(find.text('won ${best.wins} of ${best.matchups}'), findsWidgets);
+    expect(find.text('${best.winsNeeded} needed'), findsWidgets);
+    expect(find.text('${best.matchups} matchups from ${best.voters} voters'), findsWidgets);
     expect(find.text('vs'), findsWidgets);
 
     // Only the matchups that change stars on either side.
