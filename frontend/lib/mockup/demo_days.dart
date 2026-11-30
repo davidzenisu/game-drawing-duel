@@ -130,10 +130,10 @@ class DemoDays {
       rates: start < weekStart(1) + 14
           ? const []
           : [
-              rate(f[0], f[1], 24, 16),
-              rate(f[1], f[0], 24, 8),
-              rate(f[2], you, 18, 11),
-              rate(you, f[2], 18, 7),
+              rate(f[0], f[1], 24, 19),
+              rate(f[1], f[0], 24, 5),
+              rate(f[2], you, 18, 14),
+              rate(you, f[2], 18, 4),
               rate(you, f[3], 15, 8),
               rate(f[3], you, 15, 7),
               rate(f[1], f[2], 9, 9),

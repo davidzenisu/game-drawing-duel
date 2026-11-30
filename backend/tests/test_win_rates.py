@@ -184,8 +184,8 @@ class WinRateTests(FightTestCase):
         challenger = self.today()["fight"]["challenger"]
         fighter = self.rival(challenger)
         player, against = fighter["subject_position"], challenger["subject_position"]
-        # 6 of 10, exactly 60%; draws don't count.
-        self.add_votes(player, against, [True] * 6 + [False] * 4 + [None] * 3)
+        # 15 of 20, exactly 75%; draws don't count.
+        self.add_votes(player, against, [True] * 15 + [False] * 5 + [None] * 3)
 
         rates = self.win_rates()
         self.assertEqual((rates["from_day"], rates["to_day"]), (8, 14))
@@ -195,15 +195,15 @@ class WinRateTests(FightTestCase):
                 {
                     "player_position": player,
                     "against_position": against,
-                    "matchups": 10,
-                    "wins": 6,
+                    "matchups": 20,
+                    "wins": 15,
                     "extra_stars": 1,
                 },
                 {
                     "player_position": against,
                     "against_position": player,
-                    "matchups": 10,
-                    "wins": 4,
+                    "matchups": 20,
+                    "wins": 5,
                     "extra_stars": 0,
                 },
             ],
@@ -232,7 +232,7 @@ class WinRateTests(FightTestCase):
         self.add_votes(
             challenger["subject_position"],
             fighter["subject_position"],
-            [True] * 7 + [False] * 3,
+            [True] * 8 + [False] * 2,
         )
 
         challenger_stars = 3 + self.boost_stars(challenger["id"])
@@ -245,13 +245,13 @@ class WinRateTests(FightTestCase):
         self.assertEqual([f["extra_stars"] for f in fight["fighters"]], [0])
         self.assertFalse(outcome["fighters_win"], "a tie goes to the challenger")
 
-    def test_less_than_60_percent_or_too_few_give_no_extra_stars(self) -> None:
+    def test_less_than_75_percent_or_too_few_give_no_extra_stars(self) -> None:
         self.to_day(15)
         challenger = self.today()["fight"]["challenger"]
         fighter = self.rival(challenger)
         player, against = fighter["subject_position"], challenger["subject_position"]
-        # 7 of 12, 58%: not enough.
-        self.add_votes(player, against, [True] * 7 + [False] * 5)
+        # 11 of 15, 73%: not enough.
+        self.add_votes(player, against, [True] * 11 + [False] * 4)
         third = ({0, 1, 2} - {player, against}).pop()
         # 9 of 9: too few.
         self.add_votes(third, against, [True] * 9)

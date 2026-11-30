@@ -158,10 +158,10 @@ abstract final class WinRates {
 
   /// Winning at least a share (in whole percent) of the matchups gives
   /// these extra stars: the most of every share reached.
-  static const extraStarsByShare = [(0.6, 1)];
+  static const extraStarsByShare = [(0.75, 1)];
 
   /// The extra stars for winning [wins] of [matchups] last week, by
-  /// [bands]. Shares count in whole percent, so 6 of 10 reaches 60%.
+  /// [bands]. Shares count in whole percent, so 15 of 20 reaches 75%.
   static int extraStars(int wins, int matchups, [List<(double, int)> bands = extraStarsByShare]) {
     if (matchups < minMatchups) return 0;
     return bands.fold(0, (most, tier) => wins * 100 >= (tier.$1 * 100).round() * matchups ? max(most, tier.$2) : most);

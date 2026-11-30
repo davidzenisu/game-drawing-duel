@@ -1476,8 +1476,8 @@ void main() {
         'min_matchups': 10,
         'matchups_per_voter': 10,
         'win_rates': [
-          {'player_position': 1, 'against_position': 2, 'matchups': 12, 'wins': 8, 'extra_stars': 1},
-          {'player_position': 2, 'against_position': 1, 'matchups': 12, 'wins': 4, 'extra_stars': 0},
+          {'player_position': 1, 'against_position': 2, 'matchups': 12, 'wins': 9, 'extra_stars': 1},
+          {'player_position': 2, 'against_position': 1, 'matchups': 12, 'wins': 3, 'extra_stars': 0},
         ],
       };
       final rates = (await admin.winRates())!;
@@ -1485,7 +1485,7 @@ void main() {
       expect((rates.fromDay, rates.toDay), (8, 14));
       expect(
         [for (final r in rates.rates) (r.player.name, r.against.name, r.matchups, r.wins, r.extraStars)],
-        [('Sam', 'Robin', 12, 8, 1), ('Robin', 'Sam', 12, 4, 0)],
+        [('Sam', 'Robin', 12, 9, 1), ('Robin', 'Sam', 12, 3, 0)],
       );
       expect(rates.bands, WinRates.extraStarsByShare, reason: 'the rules\' without bands from the server');
 
@@ -1503,7 +1503,7 @@ void main() {
       };
       final before = (await admin.winRates(refresh: true))!;
       expect(before.bands, [(0.5, 1), (0.75, 2)]);
-      expect(before.rates.single.extraStars, 1, reason: 'not 60%, but 50%');
+      expect(before.rates.single.extraStars, 1, reason: 'not 75%, but 50%');
       expect((rates.extraStars('Sam', 'Robin'), rates.extraStars('Robin', 'Sam')), (1, 0));
     });
 
