@@ -228,6 +228,27 @@ class SharedRulesTest(unittest.TestCase):
         ):
             self.assertAlmostEqual(a, b, places=9)
 
+    def test_arena_voter_weight(self):
+        cap = rules.ARENA_VOTER_WEIGHT_CAP
+        self.assertEqual(rules.arena_voter_weight(1), 1)
+        self.assertEqual(rules.arena_voter_weight(cap), 1)
+        self.assertAlmostEqual(rules.arena_voter_weight(cap * 10), 0.1)
+        self.assertAlmostEqual(rules.arena_voter_weight(700) * 700, cap)
+
+    def test_arena_weighted_votes_count_their_weight(self):
+        votes = [(0, 1, 1), (1, 2, 1), (2, 0, 0.5), (0, 3, 0), (3, 1, 1)]
+        # Every vote twice at half the weight rates as every vote once.
+        for a, b in zip(
+            rules.arena_ratings(4, votes),
+            rules.arena_ratings(4, votes * 2, weights=[0.5] * (len(votes) * 2)),
+        ):
+            self.assertAlmostEqual(a, b, places=9)
+        # Weights of 1 rate as without weights.
+        self.assertEqual(
+            rules.arena_ratings(4, votes),
+            rules.arena_ratings(4, votes, weights=[1.0] * len(votes)),
+        )
+
     def test_arena_opponents(self):
         # 0 beat 1 twice and drew with 2; 1 beat 2; 3 met nobody.
         votes = [(0, 1, 1), (1, 0, 0), (0, 2, 0.5), (1, 2, 1)]

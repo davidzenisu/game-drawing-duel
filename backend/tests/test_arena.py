@@ -1,4 +1,6 @@
+import unittest
 import uuid
+from types import SimpleNamespace
 
 from sqlalchemy import event, select
 
@@ -437,3 +439,36 @@ class ArenaUnitTests(ArenaTestCase):
                 all(session.get(Character, c).rarity == "hero" for c in entries),
                 "not crowned (yet)",
             )
+
+
+class StandingsTests(unittest.TestCase):
+    """`arena.standings` without a database."""
+
+    def test_a_voter_weighs_the_cap_at_most_in_the_ratings(self) -> None:
+        a, b = (SimpleNamespace(id=uuid.uuid4()) for _ in range(2))
+        grinder, voter = uuid.uuid4(), uuid.uuid4()
+        cap = rules.ARENA_VOTER_WEIGHT_CAP
+
+        def votes(seat, winner, count):
+            return [
+                SimpleNamespace(
+                    voter_seat_id=seat,
+                    first_id=a.id,
+                    second_id=b.id,
+                    winner_id=winner.id,
+                )
+                for _ in range(count)
+            ]
+
+        # 10 times as many votes for b as for a, but each voter weighs the cap.
+        ranked = arena.standings(
+            [a, b], votes(grinder, b, cap * 10) + votes(voter, a, cap)
+        )
+        ratings = {s.challenger.id: s.rating for s in ranked}
+        self.assertAlmostEqual(ratings[a.id], ratings[b.id], places=6)
+        # The record counts every vote.
+        scores = {s.challenger.id: (s.score, s.matchups) for s in ranked}
+        self.assertEqual(scores[b.id], (cap * 10, cap * 11))
+        # Below the cap, every vote weighs one.
+        ranked = arena.standings([a, b], votes(grinder, b, 2) + votes(voter, a, 1))
+        self.assertEqual(ranked[0].challenger, b)
