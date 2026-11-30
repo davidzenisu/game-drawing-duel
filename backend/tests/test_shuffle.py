@@ -215,5 +215,53 @@ class ShuffleTests(unittest.TestCase):
         self.assertGreater(len(alexs), 3, "Alex fights different players' challengers")
 
 
+    def test_challengers_are_boosted_evenly_when_some_players_drew_none(self) -> None:
+        """#373: the players who drew none used to send their boosters on to
+        the next challenger, which got a 4th booster."""
+        players = 8
+        server = self.server(players)
+        seats = days.active_seats(server)
+        for drawn_day in range(2, 22):
+            skipping = set(random.Random(drawn_day).sample(range(players), drawn_day % 3 + 1))
+            self.session.add_all(
+                Character(
+                    server_id=server.id,
+                    artist_seat_id=seat.id,
+                    subject_seat_id=seats[(i + 1) % players].id,
+                    title="Title",
+                    rarity="adventurer",
+                    prompt="Title",
+                    day=drawn_day,
+                )
+                for i, seat in enumerate(seats)
+                if i not in skipping
+            )
+            self.session.commit()
+            drawers = [s for i, s in enumerate(seats) if i not in skipping]
+            fought = {
+                s.id: fights.fight_challenger(self.session, server, drawn_day + 2, s)
+                for s in seats
+            }
+            self.assertEqual(
+                Counter(fought[s.id].artist_seat_id for s in drawers),
+                Counter(s.id for s in drawers),
+                "every challenger fought once by the drawers",
+            )
+            for seat in seats:
+                self.assertIsNotNone(fought[seat.id], "everyone fights")
+                self.assertNotEqual(fought[seat.id].artist_seat_id, seat.id)
+            boosts: Counter[uuid.UUID] = Counter()
+            for seat in drawers:
+                targets = fights.boost_targets(self.session, server, drawn_day + 1, seat)
+                self.assertEqual(len(targets), 3)
+                for challenger in targets:
+                    self.assertNotEqual(challenger.artist_seat_id, seat.id, "not your own")
+                    self.assertNotEqual(challenger.id, fought[seat.id].id, "not the one you fight")
+                boosts.update(c.artist_seat_id for c in targets)
+            self.assertEqual(
+                boosts, Counter({s.id: 3 for s in drawers}), "3 boosters each"
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

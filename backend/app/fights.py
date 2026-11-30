@@ -73,15 +73,32 @@ def _circle(server: Server, drawn_day: int) -> list[ServerSeat]:
     return seats
 
 
+def _circle_of(
+    session: Session, server: Server, drawn_day: int, seat: ServerSeat
+) -> list[ServerSeat]:
+    """The circle `seat` goes round for the challengers drawn on
+    `drawn_day`: the day's circle (`_circle`) without the players who drew
+    none, if `seat` drew one, so every challenger is fought by one drawer
+    and boosted by as many as each other one (#373); the whole circle if
+    they drew none."""
+    seats = _circle(server, drawn_day)
+    drawn = _drawn(session, server, drawn_day)
+    if seat.id not in drawn:
+        return seats
+    return [s for s in seats if s.id in drawn]
+
+
 def fight_challenger(
     session: Session, server: Server, day: int, seat: ServerSeat
 ) -> Character | None:
     """The challenger `seat` picks fighters against on `day`, one drawn two
-    days before: the one of the player `offset` seats on round the day's
-    shuffled circle of players (`_circle`), `offset` being picked per server
-    and day. So when everyone drew one, every challenger has exactly one
-    fight and nobody fights their own. If that player drew none, the next
-    one on who did stands in. Kept for the request (`app.request_cache`)."""
+    days before: the one of the player `offset` seats on round their circle
+    of players (`_circle_of`: the drawers' if they drew one), `offset` being
+    picked per server, day and circle size. So every challenger has exactly
+    one fight from the players who drew one, and nobody fights their own.
+    Those who drew none go round the whole circle, where the next player on
+    who drew one stands in for one who didn't. Kept for the request
+    (`app.request_cache`)."""
     return cached(
         session,
         ("fight_challenger", server.id, day, seat.id),
@@ -94,7 +111,7 @@ def _fight_challenger(
 ) -> Character | None:
     if day < FIRST_FIGHT_DAY:
         return None
-    seats = _circle(server, day - 2)
+    seats = _circle_of(session, server, day - 2, seat)
     if len(seats) < 2 or seat not in seats:
         return None
     drawn = _drawn(session, server, day - 2)
@@ -125,15 +142,17 @@ def boost_targets(
     """The challengers `seat` may boost on `day`, in the order they see them:
     up to `rules.BOOST_CHALLENGERS` of yesterday's, never the one they drew
     or the one they fight tomorrow. Everyone gets the challengers of the
-    players the same offsets on round the shuffled circle of players of
-    those challengers (`_circle`), offsets picked per server and day, so
-    when everyone drew one, every challenger is boosted by the same number
-    of players and comes first for one of them. Drawers who drew none are
-    made up for by the next offsets. A seat that skipped yesterday's drawing
-    boosts none (`missed_drawing`)."""
+    players the same offsets on round their circle of players
+    (`_circle_of`: the drawers' if they drew one), offsets picked per server
+    and day, so every challenger is boosted by the same number of the
+    players who drew one and comes first for one of them, also on days some
+    drew none (#373). A seat that skipped yesterday's drawing boosts none
+    (`missed_drawing`); one that had nothing to draw goes round the whole
+    circle, where players who drew none are made up for by the next
+    offsets."""
     if day < FIRST_BOOST_DAY:
         return []
-    seats = _circle(server, day - 1)
+    seats = _circle_of(session, server, day - 1, seat)
     if len(seats) < 2 or seat not in seats:
         return []
     if missed_drawing(session, server, day, seat):
