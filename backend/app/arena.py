@@ -17,7 +17,9 @@ after them, unrewarded, up to the day's cap (`rules.arena_daily_cap`): as
 many as they like, as long as a pack's pairs stay for every day left. Matchups are picked by the fewest
 votes first, then balancing the pairs of players the challengers portray,
 then by close ratings. The ratings (`rules.arena_ratings`) are computed from
-all of the Arena's votes at once and stay secret until it's decided. Speed
+all of the Arena's votes at once, each voter weighing
+`rules.ARENA_VOTER_WEIGHT_CAP` votes at most, and stay secret until it's
+decided. Speed
 mode sessions have no weeks, so no Arena.
 """
 
@@ -121,6 +123,7 @@ def standings(entries: list[Character], votes: list[ArenaVote]) -> list[Standing
     From `entries` in the order of their week's ranking."""
     index = {c.id: i for i, c in enumerate(entries)}
     matchups = []
+    voters = []
     for vote in votes:
         if vote.first_id not in index or vote.second_id not in index:
             continue
@@ -129,7 +132,12 @@ def standings(entries: list[Character], votes: list[ArenaVote]) -> list[Standing
             0.5 if vote.winner_id is None else float(vote.winner_id == vote.first_id)
         )
         matchups.append((i, j, score))
-    ratings = rules.arena_ratings(len(entries), matchups)
+        voters.append(vote.voter_seat_id)
+    # Each voter weighs `rules.ARENA_VOTER_WEIGHT_CAP` votes at most in the
+    # ratings; the matchups and scores count every vote.
+    cast = Counter(voters)
+    weights = [rules.arena_voter_weight(cast[v]) for v in voters]
+    ratings = rules.arena_ratings(len(entries), matchups, weights=weights)
     opponents = rules.arena_opponents(len(entries), matchups)
     scores = [0.0] * len(entries)
     counts = [0] * len(entries)

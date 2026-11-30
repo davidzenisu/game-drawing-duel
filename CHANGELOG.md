@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.55.0] - 2026-11-30
+
+### Changed
+- In the **Arena** ranking, every player's say counts the same: each player
+  weighs as much as a week of daily packs (70 votes) at most, so voting more
+  spreads your say over more matchups without adding to it. The matchups
+  and records shown still count every vote.
+
 ## [0.54.0] - 2026-11-30
 
 ### Changed
