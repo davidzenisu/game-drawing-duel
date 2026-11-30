@@ -16,12 +16,12 @@ If a player writes no challenger title, a premade one stands in: the premade tit
 The drawing has no stand-in. Its prompt can only be drawn on its own day; once the day is over, that challenger is never drawn.
 - The player misses the pull a drawing earns, and has no challenger in that week's ranking (or the race to become one of the weekly heroes).
 - The player can't boost the next day: the boost step is greyed out, saying why, and chance doesn't spread their stars either.
-- The next day, the boosts skip the missing challenger: everyone who would have seen it gets the next one's in that day's shuffled order instead, so some challengers are boosted by more players than others.
-- The day after, the player who would have fought it fights the next one's in that day's shuffled order instead, so that one gets two fights.
+- The next day, the boosts and fights of the challengers go round that day's shuffled order without the players who drew none, so every challenger that was drawn is still boosted by as many players as each other one and fought once by the players who drew one.
+- The day after, the player who drew none still fights: the next challenger in that day's shuffled order, so that one gets two fights.
 - Hurries sent against that drawing do nothing.
 - The other players aren't told; only the ranking shows that a challenger is missing.
 
-This makes the drawing the only step whose skipping costs the others something: the prompt someone wrote goes undrawn, and boosts and fights are spread unevenly.
+This makes the drawing the only step whose skipping costs the others something: the prompt someone wrote goes undrawn, and a challenger gets a second fight.
 
 # 3. Boosts
 Once the day is over, the boost stars a player didn't give are spread by chance across their challengers to boost. A player who skipped the drawing the day before has no boosts to give, by hand or by chance (see above). That's for balance: only the players who drew boost, so however many skip, there are as many boosters as challengers, and challengers get about the same boost stars as on a day everyone drew instead of a few challengers sharing everyone's stars.
