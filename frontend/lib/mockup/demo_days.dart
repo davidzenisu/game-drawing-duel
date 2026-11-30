@@ -136,10 +136,10 @@ class DemoDays {
               // 10 of 12, 9 needed.
               rate(f[2], you, 12, 10, 4),
               rate(you, f[2], 12, 2, 4),
-              // 8 of 12, one short: close.
+              // 8 of 12, 9 needed: none.
               rate(you, f[3], 12, 8, 4),
               rate(f[3], you, 12, 4, 4),
-              // 6 of 6, but from 2 voters: close.
+              // 6 of 6, but from 2 voters: none.
               rate(f[1], f[2], 6, 6, 2),
               rate(f[2], f[1], 6, 0, 2),
               // 4 of 4 from 3 voters: just enough.

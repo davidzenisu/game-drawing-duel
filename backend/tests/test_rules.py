@@ -155,18 +155,12 @@ class SharedRulesTest(unittest.TestCase):
         self.assertEqual(rules.WIN_RATE_MIN_VOTERS, win_rates["min_voters"])
         self.assertEqual(rules.WIN_RATE_CONFIDENCE, win_rates["confidence"])
         self.assertEqual(rules.WIN_RATE_EXTRA_STARS, win_rates["extra_stars"])
-        self.assertEqual(rules.WIN_RATE_CLOSE_WINS, win_rates["close_wins"])
         for matchups, needed in enumerate(win_rates["wins_needed"]):
             self.assertEqual(rules.win_rate_wins_needed(matchups), needed, matchups)
-        for wins, matchups, voters, extra_stars, close in win_rates["cases"]:
+        for wins, matchups, voters, extra_stars in win_rates["cases"]:
             self.assertEqual(
                 rules.win_rate_extra_stars(wins, matchups, voters),
                 extra_stars,
-                (wins, matchups, voters),
-            )
-            self.assertEqual(
-                rules.win_rate_close(wins, matchups, voters),
-                close,
                 (wins, matchups, voters),
             )
         # 3 of 4 leaves it 81% sure, 4 of 4 97%.

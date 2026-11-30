@@ -164,10 +164,6 @@ abstract final class WinRates {
   /// The extra stars a win rate gives.
   static const stars = 1;
 
-  /// A win rate without extra stars this many wins short of them, or with
-  /// enough wins but too few voters, is close.
-  static const closeWins = 2;
-
   /// The fewest wins of [matchups] that make it at least [confidence]
   /// percent sure a player's portraits are picked more often than not, from
   /// a uniform prior on their share: P(Bin(matchups + 1, 1/2) <= wins). Null
@@ -189,14 +185,6 @@ abstract final class WinRates {
   static int extraStars(int wins, int matchups, int voters) {
     final needed = winsNeeded(matchups);
     return voters >= minVoters && needed != null && wins >= needed ? stars : 0;
-  }
-
-  /// Whether a win rate without extra stars came close: at most [closeWins]
-  /// wins short of the ones needed, or with enough wins but too few voters.
-  static bool close(int wins, int matchups, int voters) {
-    if (extraStars(wins, matchups, voters) > 0 || wins == 0) return false;
-    final needed = winsNeeded(matchups);
-    return needed != null && needed - wins <= closeWins;
   }
 }
 
@@ -1034,9 +1022,6 @@ class WinRate {
   int? get winsNeeded => WinRates.winsNeeded(matchups);
 
   int get extraStars => WinRates.extraStars(wins, matchups, voters);
-
-  /// Whether it missed its extra stars by a little (see [WinRates.close]).
-  bool get close => WinRates.close(wins, matchups, voters);
 }
 
 /// This week's win rates, from the Arena voted on during the days [fromDay]

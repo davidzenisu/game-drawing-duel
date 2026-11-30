@@ -549,9 +549,6 @@ WIN_RATE_MIN_VOTERS = 3
 # picked more often than not: from a uniform prior on their share.
 WIN_RATE_CONFIDENCE = 95
 WIN_RATE_EXTRA_STARS = 1
-# A win rate that misses its extra stars by at most this many wins, or by
-# its voters alone, is close.
-WIN_RATE_CLOSE_WINS = 2
 
 
 def win_rate_wins_needed(matchups: int) -> int | None:
@@ -575,18 +572,6 @@ def win_rate_extra_stars(wins: int, matchups: int, voters: int) -> int:
     if voters < WIN_RATE_MIN_VOTERS or needed is None or wins < needed:
         return 0
     return WIN_RATE_EXTRA_STARS
-
-
-def win_rate_close(wins: int, matchups: int, voters: int) -> bool:
-    """Whether a win rate without extra stars came close: at most
-    `WIN_RATE_CLOSE_WINS` wins short of the ones needed, or with enough wins
-    but too few voters."""
-    if win_rate_extra_stars(wins, matchups, voters):
-        return False
-    needed = win_rate_wins_needed(matchups)
-    if needed is None or wins == 0:
-        return False
-    return needed - wins <= WIN_RATE_CLOSE_WINS
 
 
 # The time limit for drawing a challenger.

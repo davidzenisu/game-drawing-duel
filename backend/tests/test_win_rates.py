@@ -182,14 +182,12 @@ class WinRateTests(FightTestCase):
                 rates["min_voters"],
                 rates["confidence"],
                 rates["extra_stars"],
-                rates["close_wins"],
             ),
             (
                 rules.WIN_RATE_MATCHUPS_PER_VOTER,
                 rules.WIN_RATE_MIN_VOTERS,
                 rules.WIN_RATE_CONFIDENCE,
                 rules.WIN_RATE_EXTRA_STARS,
-                rules.WIN_RATE_CLOSE_WINS,
             ),
         )
 

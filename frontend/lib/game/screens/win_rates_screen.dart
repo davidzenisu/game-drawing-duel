@@ -194,8 +194,7 @@ class _PlayerCard extends StatelessWidget {
 }
 
 /// [player]'s pairs of players this week that change stars on either side:
-/// theirs against each other player, side by side; then, folded, the ones
-/// that came close.
+/// theirs against each other player, side by side.
 class PlayerWinRatesScreen extends StatelessWidget {
   const PlayerWinRatesScreen({super.key, required this.controller, required this.player, required this.rates});
 
@@ -217,47 +216,29 @@ class PlayerWinRatesScreen extends StatelessWidget {
       for (final m in pairs)
         if (stars(m.theirs) || stars(m.others)) m,
     ];
-    final close = [
-      for (final m in pairs)
-        if (!stars(m.theirs) && !stars(m.others) && ((m.theirs?.close ?? false) || (m.others?.close ?? false))) m,
-    ];
-    Widget pair(({Player other, WinRate? theirs, WinRate? others}) m) => _PairCard(
-      player: player,
-      drawing: basicDrawingOf(controller, player),
-      rate: m.theirs,
-      other: m.other,
-      otherDrawing: basicDrawingOf(controller, m.other),
-      otherRate: m.others,
-    );
     return Scaffold(
       appBar: AppBar(title: Text(_name(player))),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (changing.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text('No extra stars for or against ${player.name} this week.', textAlign: TextAlign.center),
-            ),
-          for (final m in changing) pair(m),
-          if (close.isNotEmpty)
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Card(
-                  margin: EdgeInsets.zero,
-                  clipBehavior: Clip.antiAlias,
-                  child: ExpansionTile(
-                    title: Text('Close (${close.length})'),
-                    subtitle: const Text('Just missed the extra star'),
-                    childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                    children: [for (final m in close) pair(m)],
-                  ),
-                ),
+      body: changing.isEmpty
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text('No extra stars for or against ${player.name} this week.', textAlign: TextAlign.center),
               ),
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              children: [
+                for (final m in changing)
+                  _PairCard(
+                    player: player,
+                    drawing: basicDrawingOf(controller, player),
+                    rate: m.theirs,
+                    other: m.other,
+                    otherDrawing: basicDrawingOf(controller, m.other),
+                    otherRate: m.others,
+                  ),
+              ],
             ),
-        ],
-      ),
     );
   }
 }
@@ -338,10 +319,8 @@ class _MatchupSide extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final rate = this.rate;
     final stars = rate?.extraStars ?? 0;
-    // Only the side that got the extra stars, or came close, shows what it
-    // takes.
+    // Only the side that got the extra stars shows the wins it took.
     final needed = rate?.winsNeeded;
-    final shown = rate != null && needed != null && (stars > 0 || rate.close);
     return Card(
       margin: EdgeInsets.zero,
       color: Theme.of(context).colorScheme.surfaceContainerHigh,
@@ -366,22 +345,14 @@ class _MatchupSide extends StatelessWidget {
               child: Text('won ${rate?.wins ?? 0} of ${rate?.matchups ?? 0}', style: textTheme.bodySmall),
             ),
             _Line(
-              visible: shown,
-              child: Text(shown ? _needed(rate, needed) : '', textAlign: TextAlign.center, style: textTheme.bodySmall),
+              visible: stars > 0,
+              child: Text('${needed ?? 0} needed', style: textTheme.bodySmall),
             ),
           ],
         ),
       ),
     );
   }
-}
-
-/// What [rate] needed for its extra stars, e.g. "11 needed", "10 needed ·
-/// 1 short" or "6 needed · 3 voters needed".
-String _needed(WinRate rate, int needed) {
-  if (rate.extraStars > 0) return '$needed needed';
-  if (rate.wins < needed) return '$needed needed · ${needed - rate.wins} short';
-  return '$needed needed · ${WinRates.minVoters} voters needed';
 }
 
 /// A line that keeps its room when hidden.

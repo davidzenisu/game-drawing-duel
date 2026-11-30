@@ -19,8 +19,7 @@ the game is in early development (0.x), versions stay below 1.0.
   the number of matchups: the fewer there are, the clearer the win has to
   be (4 of 4, 6 of 7, 8 of 10, 11 of 15, 14 of 20).
 - The **Win rates** screen shows how many wins each pair needed and how many
-  players voted, explains the rule under **How it works**, and lists the
-  pairs that just missed an extra ☆ under **Close**.
+  players voted, and explains the rule under **How it works**.
 
 ### Fixed
 - When picking fighters, a hero with many stars and a win rate badge no

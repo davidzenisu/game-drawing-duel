@@ -1508,7 +1508,7 @@ void main() {
       );
       expect((rates.extraStars('Sam', 'Robin'), rates.extraStars('Robin', 'Sam')), (1, 0));
 
-      // 6 of 6 is enough wins, but not from 2 voters: close.
+      // 6 of 6 is enough wins, but not from 2 voters.
       backend.winRates['123456'] = {
         ...backend.winRates['123456']!,
         'win_rates': [
@@ -1524,7 +1524,7 @@ void main() {
         ],
       };
       final few = (await admin.winRates(refresh: true))!.rates.single;
-      expect((few.extraStars, few.close), (0, true));
+      expect((few.winsNeeded, few.extraStars), (6, 0));
     });
 
     test('win rates are kept for the week, fight days for the day and past fights for good', () async {

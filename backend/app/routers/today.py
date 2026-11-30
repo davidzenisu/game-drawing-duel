@@ -42,7 +42,6 @@ from app.rules import (
     STARS_FOR_CHALLENGER,
     STARS_FOR_LEAST_PICKED,
     STARS_FOR_PROMPT,
-    WIN_RATE_CLOSE_WINS,
     WIN_RATE_CONFIDENCE,
     WIN_RATE_EXTRA_STARS,
     WIN_RATE_MATCHUPS_PER_VOTER,
@@ -730,7 +729,6 @@ def get_win_rates(
         min_voters=WIN_RATE_MIN_VOTERS,
         confidence=WIN_RATE_CONFIDENCE,
         extra_stars=WIN_RATE_EXTRA_STARS,
-        close_wins=WIN_RATE_CLOSE_WINS,
         win_rates=[
             WinRate(
                 player_position=positions[r.player],

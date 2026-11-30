@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/game/rules/daily_loop.dart';
 import 'package:frontend/game/screens/win_rates_screen.dart';
 import 'package:frontend/game/widgets/sketch_canvas.dart';
 
@@ -73,37 +72,6 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('the matchups that came close are folded', (tester) async {
-    tester.view.physicalSize = const Size(360, 1600);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final controller = await launchedGame(launchDate: firstMonday, day: 15);
-    final rates = (await controller.winRates())!;
-    // A win rate that's a few wins short, and one with too few voters.
-    final short = rates.rates.firstWhere((r) => r.close && r.wins < r.winsNeeded!);
-    final fewVoters = rates.rates.firstWhere((r) => r.close && r.wins >= r.winsNeeded!);
-    expect(fewVoters.voters, lessThan(WinRates.minVoters));
-
-    for (final (rate, line) in [
-      (short, '${short.winsNeeded} needed · ${short.winsNeeded! - short.wins} short'),
-      (fewVoters, '${fewVoters.winsNeeded} needed · ${WinRates.minVoters} voters needed'),
-    ]) {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: PlayerWinRatesScreen(controller: controller, player: rate.player, rates: rates),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text(line), findsNothing, reason: 'folded');
-      await tester.tap(find.textContaining('Close ('));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull, reason: 'fits a phone');
-      expect(find.text(line), findsOneWidget);
-      expect(find.text('won ${rate.wins} of ${rate.matchups}'), findsOneWidget);
-      await tester.pumpWidget(const SizedBox());
-    }
-  });
-
   testWidgets('a player without star changes has no matchups', (tester) async {
     final controller = await launchedGame(launchDate: firstMonday);
     final rates = (await controller.winRates())!;
@@ -114,7 +82,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('No extra stars for or against'), findsOneWidget);
-    expect(find.textContaining('Close ('), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 }

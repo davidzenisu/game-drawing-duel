@@ -330,13 +330,12 @@ class WinRatesResponse(BaseModel):
     to_day: int
     # How many of each voter's matchups on a pair of players count, the
     # voters a win rate takes, how sure in percent its wins must make it
-    # that a player's portraits are picked more often than not, the extra
-    # stars it gives, and how many wins short of them it's close.
+    # that a player's portraits are picked more often than not, and the
+    # extra stars it gives.
     matchups_per_voter: int
     min_voters: int
     confidence: int
     extra_stars: int
-    close_wins: int
     # Every pair of players whose portraits met, both ways.
     win_rates: list[WinRate]
 
