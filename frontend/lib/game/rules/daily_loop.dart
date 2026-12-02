@@ -330,7 +330,8 @@ class FightSetup {
     this.challengerExtraStars = 0,
     this.arenaStars = 0,
     this.companions = const [],
-    this.companionStars = 0,
+    this.companionStarList = const [],
+    this.campaign = false,
   }) : assert(fighters.isNotEmpty && fighters.length <= maxFighters);
 
   static const maxFighters = 4;
@@ -357,9 +358,19 @@ class FightSetup {
   /// on its own standee; none in the daily fights.
   final List<CharacterCard> companions;
 
-  /// The [companions]' stars, all together (their own, boost and Arena
-  /// stars), before win rates.
-  final int companionStars;
+  /// Each of the [companions]' stars (their own, boost and Arena stars),
+  /// before win rates, in the same order.
+  final List<int> companionStarList;
+
+  /// The [companions]' stars, all together.
+  int get companionStars => companionStarList.fold(0, (a, b) => a + b);
+
+  /// Whether it's a campaign fight, where the challengers' stars are known:
+  /// they show on their nameplates.
+  final bool campaign;
+
+  /// Every challenger's stars before win rates, [challenger] first.
+  List<int> get challengerStarList => [challengerStars + arenaStars, ...companionStarList];
 
   /// The fighters' rarities' stars, without their extra stars.
   int get fighterStars => Stars.ofTeam(fighters.map((f) => f.card.rarity));

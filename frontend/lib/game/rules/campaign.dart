@@ -285,7 +285,8 @@ abstract final class Campaign {
       ].fold(0, (a, b) => a + b),
       arenaStars: lead.arenaStars,
       companions: [for (final f in fight.foes.skip(1)) f.card],
-      companionStars: fight.foes.skip(1).fold(0, (sum, f) => sum + f.stars),
+      companionStarList: [for (final f in fight.foes.skip(1)) f.stars],
+      campaign: true,
     );
   }
 

@@ -874,27 +874,11 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
               theme: stage.theme,
               challenger: foe.lead.card,
               companions: [for (final f in foe.foes.skip(1)) f.card],
+              challengerStars: [for (final f in foe.foes) f.stars],
               fighters: fighters,
               showEmptySlots: true,
               onSlotTap: (_) => _openRoster(),
               starChanges: [for (final o in _picked) _starChange(o)],
-              wrapNameplate: (context, index, plate) => index != FightBeat.challenger
-                  ? plate
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        plate,
-                        const SizedBox(height: 6),
-                        Chip(
-                          avatar: const Icon(Icons.star_rounded, color: AppPalette.star),
-                          label: Text(
-                            '${foe.stars} ★${foe.foes.length > 1 ? ' in all' : ''}'
-                            '${foe.foes.any((f) => f.arenaStars > 0) ? ' · Arena stars included' : ''}',
-                          ),
-                        ),
-                      ],
-                    ),
             ),
           ),
           SafeArea(

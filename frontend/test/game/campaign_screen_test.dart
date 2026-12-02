@@ -10,6 +10,7 @@ import 'package:frontend/game/screens/fight_replay_screen.dart';
 import 'package:frontend/game/screens/heroes_menu_screen.dart';
 import 'package:frontend/game/tutorials.dart';
 import 'package:frontend/game/widgets/hub_tile.dart';
+import 'package:frontend/theme/palette.dart';
 
 import '../helpers.dart';
 import '../mockup/mock_campaign_test.dart' show RichGame;
@@ -121,8 +122,8 @@ void main() {
     }
   });
 
-  testWidgets('a fight with more challengers shows each on its own standee, no "×2"', (tester) async {
-    tester.view.physicalSize = const Size(420, 900);
+  testWidgets('a campaign fight shows each challenger with its own nameplate and red stars', (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     CharacterCard card(String id, String subject) => CharacterCard(
@@ -135,21 +136,39 @@ void main() {
       sketch: doodle,
     );
     final sam = card('s', 'Sam');
-    await tester.pumpWidget(
+    Future<void> pump({List<int>? stars}) => tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: FightStage(
             theme: DailyTheme.forest,
             challenger: sam,
-            companions: [card('k', 'Kim'), sam],
+            companions: stars == null ? const [] : [card('k', 'Kim'), sam],
+            challengerStars: stars,
             fighters: const [],
             showEmptySlots: true,
           ),
         ),
       ),
     );
+    Finder redStars() => find.byWidgetPredicate((w) => w is Icon && w.color == AppPalette.enemyStar);
+
+    await pump(stars: [5, 3, 5]);
     expect(find.byType(Standee), findsNWidgets(3));
-    expect(find.text('Kim'), findsOneWidget, reason: "a companion's name below it");
+    expect(find.byType(Nameplate), findsNWidgets(3), reason: 'one below each challenger');
+    expect(find.text('Kim'), findsOneWidget);
+    expect(find.text('Sam'), findsNWidgets(2));
+    expect(redStars(), findsNWidgets(13), reason: 'their stars on their nameplates, in red');
     expect(find.textContaining('×'), findsNothing);
+    // Each nameplate sits below its challenger.
+    expect(
+      tester.getTopLeft(find.byType(Nameplate).at(1)).dy,
+      greaterThan(tester.getBottomLeft(find.byType(Standee).at(1)).dy),
+    );
+
+    // A daily fight keeps its layout: one nameplate beside the challenger,
+    // its rarity's stars, no red ones.
+    await pump();
+    expect(find.byType(Nameplate), findsOneWidget);
+    expect(redStars(), findsNothing);
   });
 }
