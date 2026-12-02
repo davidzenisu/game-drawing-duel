@@ -32,13 +32,13 @@ class RichGame extends MockGameSession {
   List<OwnedCard> get collection => [...super.collection, ..._extra];
 
   /// A team of the extra heroes that wins the next fight of [stage] in
-  /// [world] (the [risky] way or not) under its rule, none of them used in
+  /// [world] under its rule, none of them used in
   /// this attempt: the strongest ones it may take, one at a time, until it
   /// wins. Empty if none does.
-  List<OwnedCard> team(CampaignWorld world, CampaignStage stage, {bool risky = false}) {
+  List<OwnedCard> team(CampaignWorld world, CampaignStage stage) {
     final progress = world.progressOf(stage);
     final index = progress.attempt.length;
-    final fight = stage.fightAt(index, risky: risky);
+    final fight = stage.fights[index];
     final rule = stage.rule;
     final subjects = [for (final f in fight.foes) f.card.subject];
     final most = rule == CampaignRule.narrowPass ? CampaignRule.narrowPassFighters : 4;
@@ -71,7 +71,6 @@ class RichGame extends MockGameSession {
         fight: fight,
         fighters: picked,
         rule: rule,
-        rallyStars: index == stage.fights.length - 1 ? progress.rallyStars : 0,
       );
       if (preview.fightersWin) return picked;
     }
@@ -203,35 +202,5 @@ void main() {
     expect(result.cleared, isTrue);
     expect(result.pulls, 0);
     expect(result.medals, isEmpty, reason: 'the same team earns no new medal');
-  });
-
-  test('the risky ways: their rewards count in the attempt and the boss fight', () async {
-    final game = await launchedGame(create: RichGame.new, day: 15, drawing: true) as RichGame;
-    var world = (await game.campaignWorlds()).single;
-    final stage = world.stages.first;
-    expect(stage.rule, isNotNull);
-    var rallies = 0;
-    for (var i = 0; i < stage.fights.length; i++) {
-      final risky = stage.riskyAt(i);
-      final team = game.team(world, stage, risky: risky != null);
-      expect(team, isNotEmpty);
-      final result = await game.campaignFight(world, stage, team, risky: risky != null);
-      expect(result.fight.fightersWin, isTrue);
-      expect(result.fight.companions.length, stage.fightAt(i, risky: risky != null).foes.length - 1);
-      if (i == stage.fights.length - 1) {
-        expect(result.fight.rallyStars, rallies * CampaignReward.rallyStars, reason: 'the boss fight is rallied');
-        expect(result.cleared, isTrue);
-        break;
-      }
-      world = result.world;
-      final progress = world.progressOf(stage);
-      expect(progress.rewards[i], risky?.reward);
-      if (risky?.reward == CampaignReward.rally) rallies++;
-      final freed = risky?.reward == CampaignReward.secondWind;
-      for (final hero in team) {
-        expect(progress.used.contains(hero.card.id), !freed, reason: freed ? 'a second wind' : 'used');
-      }
-      expect(progress.rallyStars, rallies * CampaignReward.rallyStars);
-    }
   });
 }

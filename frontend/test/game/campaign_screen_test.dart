@@ -81,15 +81,9 @@ void main() {
     expect(find.text(stage.twist.label), findsOneWidget);
     expect(find.text('Thrifty'), findsOneWidget);
 
-    // The rule card, and the way to the first fight: steady when there's
-    // a choice.
+    // The rule card.
     expect(find.text('Rule: ${stage.rule!.label}'), findsOneWidget);
-    if (stage.riskyAt(0) case final risky?) {
-      expect(find.textContaining('Risky: ${risky.names} · ${risky.stars} ★ · ${risky.reward!.label}'), findsOneWidget);
-      await tester.tap(find.textContaining('Steady: '));
-    } else {
-      await tester.tap(find.byIcon(Icons.sports_martial_arts_rounded));
-    }
+    await tester.tap(find.byIcon(Icons.sports_martial_arts_rounded));
     await tester.pumpAndSettle();
     expect(find.textContaining('${stage.fights.first.stars} ★'), findsWidgets, reason: 'its stars are shown');
     expect(find.textContaining('Rule: ${stage.rule!.label}.'), findsOneWidget);

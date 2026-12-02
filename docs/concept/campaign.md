@@ -46,16 +46,6 @@ Every stage has a **rule card**, drawn when the world is generated (and frozen w
 
 A hero's "+N ★" / "−N ★" in the roster and on the stage counts its rule stars with its win rates, and the fight reveal shows them as "+N from the rule".
 
-# Paths
-
-Before every fight but the boss, the stage offers two ways (shown one above the other in the stage's path, and as two buttons, "Choose your way:"):
-- **Steady**: the fight as it is.
-- **Risky**: the same fight with one more challenger (the one in the world the least, within the rule's and the fight's limits), for a **reward** if it's won:
-  - **Rally**: +2 ★ for your team in the boss fight (shown as "Rallied: +2 ★", and in the boss fight's reveal as "+2 rallied").
-  - **Second wind**: the heroes of that fight can fight again in this stage.
-
-A path has as many fights as the stage, so every path ends at the boss; once a fight is fought, the path shows only the way taken. A step where no challenger fits has only the steady way.
-
 # Fights
 
 - **Up to 4 fighters**, as in the daily fight, from the whole collection: resting heroes can fight here, and campaign fights don't make them rest.

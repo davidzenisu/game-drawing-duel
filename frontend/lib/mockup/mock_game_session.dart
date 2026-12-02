@@ -1460,40 +1460,26 @@ class MockGameSession extends GameSession {
   }
 
   @override
-  Future<CampaignFightResult> campaignFight(
-    CampaignWorld world,
-    CampaignStage stage,
-    List<OwnedCard> fighters, {
-    bool risky = false,
-  }) async {
+  Future<CampaignFightResult> campaignFight(CampaignWorld world, CampaignStage stage, List<OwnedCard> fighters) async {
     final current = _world(world.week);
     final st = current.stages[stage.number - 1];
     if (!current.isOpen(st)) throw ArgumentError('Clear the stage before it first.');
     final progress = current.progressOf(st);
     if (Campaign.problem(st, progress, fighters) case final problem?) throw ArgumentError(problem);
     final index = progress.attempt.length;
-    final next = st.fightAt(index, risky: risky);
-    final isBoss = index == st.fights.length - 1;
     final fight = Campaign.fight(
       id: 'campaign-${world.week}-${st.number}-$index-${_random.nextInt(1 << 20)}',
       owner: you,
       day: _day,
       world: current,
-      fight: next,
+      fight: st.fights[index],
       fighters: fighters,
       rule: st.rule,
-      rallyStars: isBoss ? progress.rallyStars : 0,
     );
     final attempt = [...progress.attempt, fight];
-    final rewards = [...progress.rewards, next.reward];
     final stages = _campaignProgress.putIfAbsent(world.week, () => {});
     if (!fight.fightersWin || attempt.length < st.fights.length) {
-      stages[st.number] = StageProgress(
-        cleared: progress.cleared,
-        medals: progress.medals,
-        attempt: attempt,
-        rewards: rewards,
-      );
+      stages[st.number] = StageProgress(cleared: progress.cleared, medals: progress.medals, attempt: attempt);
       notifyListeners();
       return CampaignFightResult(world: _world(world.week), fight: fight);
     }

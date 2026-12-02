@@ -149,7 +149,6 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                                       if (fight.fighterExtraStars > 0) '+${fight.fighterExtraStars} from win rates',
                                       if (fight.fighterRuleStars != 0)
                                         '${fight.fighterRuleStars > 0 ? '+' : '−'}${fight.fighterRuleStars.abs()} from the rule',
-                                      if (fight.rallyStars > 0) '+${fight.rallyStars} rallied',
                                     ].join(' · '),
                                     wins: fightersWin,
                                     standOut: standOut,

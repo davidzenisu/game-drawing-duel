@@ -220,33 +220,6 @@ abstract final class Campaign {
               for (final twist in CampaignTwist.values)
                 if (twist.reachable(fights, winRates, rule)) twist,
             ];
-            // Before every fight but the boss, a risky way: one more
-            // challenger, the one in the world the least, for a reward.
-            final risky = <CampaignFight?>[
-              for (final f in fights.take(fights.length - 1))
-                () {
-                  if (f.foes.length >= maxChallengers) return null;
-                  final cap = min(maxStars, rule.maxTeamStars - 1);
-                  final extra =
-                      ([
-                            for (final c in all)
-                              if (f.stars + c.stars <= cap) c,
-                          ]..sort((a, b) {
-                            final bySame = (f.has(a) ? 1 : 0).compareTo(f.has(b) ? 1 : 0);
-                            if (bySame != 0) return bySame;
-                            final byUses = (uses[a.card.id] ?? 0).compareTo(uses[b.card.id] ?? 0);
-                            return byUses != 0 ? byUses : b.strength.compareTo(a.strength);
-                          }))
-                          .firstOrNull;
-                  if (extra == null) return null;
-                  use(extra);
-                  return CampaignFight([
-                    ...f.foes,
-                    extra,
-                  ], reward: CampaignReward.values[random.nextInt(CampaignReward.values.length)]);
-                }(),
-              null,
-            ];
             return CampaignStage(
               number: i + 1,
               theme: theme,
@@ -259,7 +232,6 @@ abstract final class Campaign {
               twist: twists.isEmpty ? CampaignTwist.mirrorMatch : twists[random.nextInt(twists.length)],
               heroPar: thriftyPar(fights, rule),
               rule: rule,
-              risky: risky,
             );
           }(),
       ],
@@ -306,7 +278,6 @@ abstract final class Campaign {
     required CampaignFight fight,
     required List<OwnedCard> fighters,
     CampaignRule? rule,
-    int rallyStars = 0,
   }) {
     final rates = world.winRates;
     final lead = fight.lead;
@@ -334,7 +305,6 @@ abstract final class Campaign {
         for (final s in subjects)
           for (final o in fighters) foeGets(s, o.card.subject),
       ].fold(0, (a, b) => a + b),
-      rallyStars: rallyStars,
       arenaStars: lead.arenaStars,
       companions: [for (final f in fight.foes.skip(1)) f.card],
       companionStarList: [for (final f in fight.foes.skip(1)) f.stars],
@@ -383,20 +353,6 @@ enum CampaignRule {
     homeCrowd => subjects.contains(hero.subject) ? 2 : 0,
     mixedParty || narrowPass || upsideDown => 0,
   };
-}
-
-/// What a risky fight earns when it's won.
-enum CampaignReward {
-  rally(label: 'Rally', description: '+2 ★ for your team in the boss fight.'),
-  secondWind(label: 'Second wind', description: 'Its heroes can fight again in this stage.');
-
-  const CampaignReward({required this.label, required this.description});
-
-  final String label;
-  final String description;
-
-  /// The stars a rally adds to the boss fight.
-  static const rallyStars = 2;
 }
 
 /// The three medals of a stage, each earned once with a clear.
@@ -511,12 +467,9 @@ class CampaignFoe {
 /// the stage needed more stars, each standing on its own (the same one can
 /// be there twice).
 class CampaignFight {
-  const CampaignFight(this.foes, {this.reward}) : assert(foes.length > 0);
+  const CampaignFight(this.foes) : assert(foes.length > 0);
 
   final List<CampaignFoe> foes;
-
-  /// What winning it earns, for a risky fight; null for a steady one.
-  final CampaignReward? reward;
 
   CampaignFoe get lead => foes.first;
 
@@ -544,7 +497,6 @@ class CampaignStage {
     required this.twist,
     required this.heroPar,
     this.rule,
-    this.risky = const [],
   });
 
   /// Its place in the world, from 1, easiest first.
@@ -563,17 +515,6 @@ class CampaignStage {
   /// Its rule card, which changes how heroes count.
   final CampaignRule? rule;
 
-  /// The risky way before each of [fights], at the same index: one more
-  /// challenger for a reward; null where there's none (always before the
-  /// boss). [fights] are the steady ways.
-  final List<CampaignFight?> risky;
-
-  /// The risky way before fight [index], if any.
-  CampaignFight? riskyAt(int index) => index < risky.length ? risky[index] : null;
-
-  /// Fight [index] the steady way, or the [risky] one.
-  CampaignFight fightAt(int index, {bool risky = false}) => risky ? riskyAt(index) ?? fights[index] : fights[index];
-
   CampaignFight get boss => fights.last;
 
   String get title => '$number · ${theme.label}: $name';
@@ -585,7 +526,7 @@ class CampaignStage {
 
 /// Your progress in a stage.
 class StageProgress {
-  const StageProgress({this.cleared = false, this.medals = const {}, this.attempt = const [], this.rewards = const []});
+  const StageProgress({this.cleared = false, this.medals = const {}, this.attempt = const []});
 
   static const none = StageProgress();
 
@@ -596,27 +537,13 @@ class StageProgress {
   /// when it was lost ([failed]). Empty before an attempt starts.
   final List<FightSetup> attempt;
 
-  /// The reward of each fight of [attempt] taken the risky way, at the same
-  /// index; null for the steady ones.
-  final List<CampaignReward?> rewards;
-
   bool get failed => attempt.isNotEmpty && !attempt.last.fightersWin;
 
-  CampaignReward? _rewardAt(int i) => i < rewards.length ? rewards[i] : null;
-
-  /// The heroes this attempt used: all but the ones of a won risky fight
-  /// with a second wind.
+  /// The heroes this attempt used.
   Set<String> get used => {
-    for (final (i, f) in attempt.indexed)
-      if (!(f.fightersWin && _rewardAt(i) == CampaignReward.secondWind))
-        for (final h in f.fighters) h.card.id,
+    for (final f in attempt)
+      for (final h in f.fighters) h.card.id,
   };
-
-  /// The stars this attempt rallied for the boss.
-  int get rallyStars => [
-    for (final (i, f) in attempt.indexed)
-      if (f.fightersWin && _rewardAt(i) == CampaignReward.rally) CampaignReward.rallyStars,
-  ].fold(0, (a, b) => a + b);
 }
 
 /// A world: a finished week's challengers in stages, frozen, with your

@@ -343,7 +343,6 @@ class FightSetup {
     this.companions = const [],
     this.companionStarList = const [],
     this.campaign = false,
-    this.rallyStars = 0,
   }) : assert(fighters.isNotEmpty && fighters.length <= maxFighters);
 
   static const maxFighters = 4;
@@ -381,10 +380,6 @@ class FightSetup {
   /// they show on their nameplates.
   final bool campaign;
 
-  /// The stars the fighters rallied before a campaign boss fight; 0 in the
-  /// daily fights.
-  final int rallyStars;
-
   /// The stars a campaign stage's rule gives the fighters (or takes, below
   /// 0), all together.
   int get fighterRuleStars => fighters.fold(0, (sum, f) => sum + f.ruleStars);
@@ -403,7 +398,7 @@ class FightSetup {
   int get challengerStars => Stars.ofChallenger(boostStars);
 
   /// Both sides' stars in the fight, extra stars included.
-  int get fighterTotal => fighterStars + fighterExtraStars + fighterRuleStars + rallyStars;
+  int get fighterTotal => fighterStars + fighterExtraStars + fighterRuleStars;
   int get challengerTotal => challengerStars + arenaStars + companionStars + challengerExtraStars;
 
   /// Ties go to the challenger.
