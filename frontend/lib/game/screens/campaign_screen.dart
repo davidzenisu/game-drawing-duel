@@ -283,6 +283,7 @@ class _StageCard extends StatelessWidget {
                         Text(
                           open
                               ? '${stage.fights.length} fight${stage.fights.length == 1 ? '' : 's'}'
+                                    '${stage.rule == null ? '' : ' · ${stage.rule!.label}'}'
                               : 'Clear stage ${stage.number - 1} first',
                           style: text.labelSmall?.copyWith(color: Colors.white70),
                         ),
@@ -414,10 +415,10 @@ class _StageScreenState extends State<StageScreen> {
   CampaignStage get _stage => widget.stage;
   StageProgress get _progress => _world.progressOf(_stage);
 
-  Future<void> _fight() async {
+  Future<void> _fight({bool risky = false}) async {
     final result = await Navigator.of(context).push(
       MaterialPageRoute<CampaignFightResult>(
-        builder: (_) => CampaignFightScreen(controller: widget.controller, world: _world, stage: _stage),
+        builder: (_) => CampaignFightScreen(controller: widget.controller, world: _world, stage: _stage, risky: risky),
       ),
     );
     if (result == null || !mounted) return;
@@ -479,7 +480,7 @@ class _StageScreenState extends State<StageScreen> {
         body: ListView(
           children: [
             SizedBox(
-              height: 260,
+              height: 400,
               child: ThemedBackground(
                 theme: stage.theme,
                 child: Column(
@@ -502,16 +503,35 @@ class _StageScreenState extends State<StageScreen> {
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.all(12),
                         children: [
-                          for (final (i, foe) in stage.fights.indexed)
-                            _FoeTile(
-                              foe: foe,
-                              boss: i == stage.fights.length - 1,
-                              state: i < progress.attempt.length
+                          for (final (i, steady) in stage.fights.indexed)
+                            () {
+                              final boss = i == stage.fights.length - 1;
+                              final state = i < progress.attempt.length
                                   ? (progress.attempt[i].fightersWin ? _FoeState.won : _FoeState.lost)
                                   : i == next
                                   ? _FoeState.next
-                                  : _FoeState.waiting,
-                            ),
+                                  : _FoeState.waiting;
+                              // A fight already taken shows the way it went.
+                              final taken = i < progress.attempt.length;
+                              final tookRisky = taken && i < progress.rewards.length && progress.rewards[i] != null;
+                              final risky = stage.riskyAt(i);
+                              return Column(
+                                children: [
+                                  if (!taken || !tookRisky)
+                                    Expanded(
+                                      child: _FoeTile(foe: steady, boss: boss, state: state),
+                                    ),
+                                  if (risky != null && (!taken || tookRisky)) ...[
+                                    if (!taken) const SizedBox(height: 6),
+                                    Expanded(
+                                      child: _FoeTile(foe: risky, boss: false, state: state),
+                                    ),
+                                  ],
+                                  if (risky == null && !taken && !boss) const Spacer(),
+                                  if (boss && !taken) const Spacer(),
+                                ],
+                              );
+                            }(),
                         ],
                       ),
                     ),
@@ -550,20 +570,57 @@ class _StageScreenState extends State<StageScreen> {
                                     '${progress.used.length} hero${progress.used.length == 1 ? '' : 'es'} used',
                           textAlign: TextAlign.center,
                         ),
-                        const SizedBox(height: 8),
-                        FilledButton.icon(
-                          onPressed: _fight,
-                          icon: const Icon(Icons.sports_martial_arts_rounded),
-                          label: Text(
-                            next == stage.fights.length - 1
-                                ? 'Fight the boss'
-                                : 'Fight ${next! + 1} of ${stage.fights.length}',
+                        if (progress.rallyStars > 0) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Rallied: +${progress.rallyStars} ★ for your team in the boss fight',
+                            textAlign: TextAlign.center,
+                            style: text.labelLarge?.copyWith(color: AppPalette.victory),
                           ),
-                        ),
+                        ],
+                        const SizedBox(height: 8),
+                        if (stage.riskyAt(next!) case final risky?) ...[
+                          Text('Choose your way:', textAlign: TextAlign.center, style: text.titleSmall),
+                          const SizedBox(height: 6),
+                          FilledButton.icon(
+                            onPressed: _fight,
+                            icon: const Icon(Icons.shield_rounded),
+                            label: Text('Steady: ${stage.fights[next].names} · ${stage.fights[next].stars} ★'),
+                          ),
+                          const SizedBox(height: 6),
+                          OutlinedButton.icon(
+                            onPressed: () => _fight(risky: true),
+                            icon: const Icon(Icons.local_fire_department_rounded),
+                            label: Text(
+                              'Risky: ${risky.names} · ${risky.stars} ★ · ${risky.reward!.label}: '
+                              '${risky.reward!.description}',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ] else
+                          FilledButton.icon(
+                            onPressed: _fight,
+                            icon: const Icon(Icons.sports_martial_arts_rounded),
+                            label: Text(
+                              next == stage.fights.length - 1
+                                  ? 'Fight the boss'
+                                  : 'Fight ${next + 1} of ${stage.fights.length}',
+                            ),
+                          ),
                         if (progress.attempt.isNotEmpty) ...[
                           const SizedBox(height: 4),
                           TextButton(onPressed: _retry, child: const Text('Start over')),
                         ],
+                      ],
+                      if (stage.rule case final rule?) ...[
+                        const SizedBox(height: 16),
+                        Card(
+                          child: ListTile(
+                            leading: const Icon(Icons.style_rounded, size: 32),
+                            title: Text('Rule: ${rule.label}'),
+                            subtitle: Text(rule.description),
+                          ),
+                        ),
                       ],
                       const SizedBox(height: 24),
                       Text('Medals', style: text.titleMedium),
@@ -657,7 +714,11 @@ class _FoeTile extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            boss ? 'BOSS' : '',
+            boss
+                ? 'BOSS'
+                : foe.reward != null
+                ? foe.reward!.label.toUpperCase()
+                : '',
             style: text.labelSmall?.copyWith(color: AppPalette.rarityLegend, fontWeight: FontWeight.w900),
           ),
           Expanded(
@@ -701,11 +762,20 @@ class _FoeTile extends StatelessWidget {
 /// it's a puzzle; win rates are the world's, frozen. Pops with what the
 /// fight did, after it played out.
 class CampaignFightScreen extends StatefulWidget {
-  const CampaignFightScreen({super.key, required this.controller, required this.world, required this.stage});
+  const CampaignFightScreen({
+    super.key,
+    required this.controller,
+    required this.world,
+    required this.stage,
+    this.risky = false,
+  });
 
   final GameSession controller;
   final CampaignWorld world;
   final CampaignStage stage;
+
+  /// Whether it's the risky way of the next fight.
+  final bool risky;
 
   @override
   State<CampaignFightScreen> createState() => _CampaignFightScreenState();
@@ -715,7 +785,13 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
   final List<OwnedCard> _picked = [];
 
   StageProgress get _progress => widget.world.progressOf(widget.stage);
-  CampaignFight get _foe => widget.stage.fights[_progress.attempt.length];
+  int get _index => _progress.attempt.length;
+  CampaignFight get _foe => widget.stage.fightAt(_index, risky: widget.risky);
+  CampaignRule? get _rule => widget.stage.rule;
+  bool get _isBoss => _index == widget.stage.fights.length - 1;
+
+  /// The heroes a team takes at most here.
+  int get _maxFighters => _rule == CampaignRule.narrowPass ? CampaignRule.narrowPassFighters : FightSetup.maxFighters;
 
   /// The fight [_picked] would be, to show its stars before locking in.
   FightSetup? get _preview => _picked.isEmpty
@@ -727,17 +803,19 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
           world: widget.world,
           fight: _foe,
           fighters: _picked,
+          rule: _rule,
+          rallyStars: _isBoss ? _progress.rallyStars : 0,
         );
 
-  /// The win-rate stars [owned] changes, against every challenger of the
-  /// fight: its extra stars, minus theirs against it.
+  /// The stars [owned] changes, against every challenger of the fight:
+  /// its win-rate stars minus theirs against it (switched upside down), and
+  /// what the stage's rule gives or takes.
   int _starChange(OwnedCard owned) {
     final rates = widget.world.winRates;
     final mine = owned.card.subject;
-    return _foe.foes.fold(
-      0,
-      (sum, f) => sum + rates.extraStars(mine, f.card.subject) - rates.extraStars(f.card.subject, mine),
-    );
+    final subjects = [for (final f in _foe.foes) f.card.subject];
+    final winRates = subjects.fold(0, (sum, s) => sum + rates.extraStars(mine, s) - rates.extraStars(s, mine));
+    return (_rule == CampaignRule.upsideDown ? -winRates : winRates) + (_rule?.heroStars(owned.card, subjects) ?? 0);
   }
 
   /// Why [owned] can't be picked right now, or null.
@@ -745,7 +823,10 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
     if (_picked.contains(owned)) return null;
     if (_progress.used.contains(owned.card.id)) return 'Fought this stage';
     if (_picked.any((o) => o.card.subject == owned.card.subject)) return '${owned.card.subject} is in your team';
-    if (_picked.length >= FightSetup.maxFighters) return 'Team full';
+    if (_rule == CampaignRule.mixedParty && _picked.any((o) => o.card.rarity == owned.card.rarity)) {
+      return 'A ${owned.card.rarity.label.toLowerCase()} is in your team';
+    }
+    if (_picked.length >= _maxFighters) return 'Team full';
     return null;
   }
 
@@ -772,7 +853,7 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
             child: Column(
               children: [
                 Text(
-                  'Your heroes · ${_picked.length}/${FightSetup.maxFighters} picked',
+                  'Your heroes · ${_picked.length}/$_maxFighters picked',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 Expanded(
@@ -849,7 +930,10 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
 
   Future<void> _lockIn() async {
     final c = widget.controller;
-    final result = await runGameQuery(context, () => c.campaignFight(widget.world, widget.stage, _picked));
+    final result = await runGameQuery(
+      context,
+      () => c.campaignFight(widget.world, widget.stage, _picked, risky: widget.risky),
+    );
     if (result == null || !mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FightReplayScreen(fight: result.fight)));
     if (mounted) Navigator.of(context).pop(result);
@@ -888,6 +972,16 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (_rule case final rule?)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        'Rule: ${rule.label}. ${rule.description}'
+                        '${_isBoss && _progress.rallyStars > 0 ? ' Rallied: +${_progress.rallyStars} ★.' : ''}',
+                        textAlign: TextAlign.center,
+                        style: text.labelLarge,
+                      ),
+                    ),
                   Text(
                     preview == null
                         ? 'Beat ${foe.stars} ★ with heroes of different players: ties go to the challenger.'
@@ -917,7 +1011,7 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
                         child: FilledButton.icon(
                           onPressed: _picked.isEmpty ? null : _lockIn,
                           icon: const Icon(Icons.lock_rounded),
-                          label: Text('Fight ${_picked.length}/${FightSetup.maxFighters}'),
+                          label: Text('Fight ${_picked.length}/$_maxFighters'),
                         ),
                       ),
                     ],

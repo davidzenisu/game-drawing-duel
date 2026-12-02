@@ -578,10 +578,15 @@ abstract class GameSession extends ChangeNotifier {
   /// The campaign's worlds, newest first, with your progress.
   Future<List<CampaignWorld>> campaignWorlds() => Future.error(UnsupportedError(_noCampaign));
 
-  /// Fights the next fight of [stage] in [world] with [fighters]: the first
-  /// of a new attempt when none is running.
-  Future<CampaignFightResult> campaignFight(CampaignWorld world, CampaignStage stage, List<OwnedCard> fighters) =>
-      Future.error(UnsupportedError(_noCampaign));
+  /// Fights the next fight of [stage] in [world] with [fighters], the
+  /// steady way or the [risky] one: the first of a new attempt when none is
+  /// running.
+  Future<CampaignFightResult> campaignFight(
+    CampaignWorld world,
+    CampaignStage stage,
+    List<OwnedCard> fighters, {
+    bool risky = false,
+  }) => Future.error(UnsupportedError(_noCampaign));
 
   /// Ends the current attempt at [stage] in [world], so a new one starts
   /// with every hero back; completes with the world after it.

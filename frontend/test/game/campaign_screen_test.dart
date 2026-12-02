@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/game/rules/campaign.dart';
 import 'package:frontend/game/rules/models.dart';
 import 'package:frontend/game/rules/themes.dart';
 import 'package:frontend/game/widgets/card_art.dart';
@@ -80,28 +81,38 @@ void main() {
     expect(find.text(stage.twist.label), findsOneWidget);
     expect(find.text('Thrifty'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.sports_martial_arts_rounded));
+    // The rule card, and the way to the first fight: steady when there's
+    // a choice.
+    expect(find.text('Rule: ${stage.rule!.label}'), findsOneWidget);
+    if (stage.riskyAt(0) case final risky?) {
+      expect(find.textContaining('Risky: ${risky.names} · ${risky.stars} ★ · ${risky.reward!.label}'), findsOneWidget);
+      await tester.tap(find.textContaining('Steady: '));
+    } else {
+      await tester.tap(find.byIcon(Icons.sports_martial_arts_rounded));
+    }
     await tester.pumpAndSettle();
     expect(find.textContaining('${stage.fights.first.stars} ★'), findsWidgets, reason: 'its stars are shown');
+    expect(find.textContaining('Rule: ${stage.rule!.label}.'), findsOneWidget);
 
-    // Two legends of the same player can't be in one team; four of
-    // different players beat any fight.
-    final names = [for (final p in game.server.players) p.name];
+    // A team that wins under the stage's rule.
+    final team = game.team(world, stage);
+    final most = stage.rule == CampaignRule.narrowPass ? 3 : 4;
     await tester.tap(find.text('Heroes'));
     await tester.pumpAndSettle();
     final roster = find.byType(Scrollable).last;
-    for (final (i, name) in names.take(4).indexed) {
-      await tester.scrollUntilVisible(find.text('Legend $name 0'), 200, scrollable: roster);
-      await tester.tap(find.text('Legend $name 0'));
+    for (final (i, hero) in team.indexed) {
+      await tester.scrollUntilVisible(find.text(hero.card.title), 200, scrollable: roster);
+      await tester.ensureVisible(find.text(hero.card.title));
       await tester.pumpAndSettle();
-      expect(find.text('Your heroes · ${i + 1}/4 picked'), findsOneWidget);
-      expect(find.text('$name is in your team'), findsWidgets);
+      await tester.tap(find.text(hero.card.title));
+      await tester.pumpAndSettle();
+      expect(find.text('Your heroes · ${i + 1}/$most picked'), findsOneWidget);
     }
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('a win'), findsOneWidget, reason: 'four legends beat any fight');
+    expect(find.textContaining('a win'), findsOneWidget);
 
-    await tester.tap(find.text('Fight 4/4'));
+    await tester.tap(find.text('Fight ${team.length}/$most'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(FightReplayScreen), findsOneWidget);
@@ -117,7 +128,10 @@ void main() {
     if (stage.fights.length == 1) {
       expect(find.text('Stage cleared!'), findsOneWidget);
     } else {
-      expect(find.text('1 of ${stage.fights.length} won · 4 heroes used'), findsOneWidget);
+      expect(
+        find.text('1 of ${stage.fights.length} won · ${team.length} hero${team.length == 1 ? '' : 'es'} used'),
+        findsOneWidget,
+      );
       expect(find.text('Start over'), findsOneWidget);
     }
   });

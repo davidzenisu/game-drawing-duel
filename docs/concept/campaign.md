@@ -31,6 +31,31 @@ For now, the campaign is **only in the mockup** (the **Campaign** button on the 
 - **Gallery**: the theme's other challengers are shown below the stage, "Also drawn in Royal Castle"; tapping one opens its details, as in the week ranking.
 - **Unlocking**: the first stage is open, each other one opens once the one before it is cleared ("Clear stage 1 first").
 
+# Rule cards
+
+Every stage has a **rule card**, drawn when the world is generated (and frozen with it) among the ones its fights can be won under: every fight has fewer stars than a team can bring under it, without win rates. It shows on the stage card ("3 fights · Mixed party"), on the stage page and below every fight.
+
+| Rule | What it does | A team brings at most |
+|---|---|---|
+| Basics count double | Basic heroes bring 2 ★. | 16 ★ |
+| Tired legends | Legends bring 2 ★ fewer. | 12 ★ |
+| Mixed party | No two heroes of the same rarity in a team (greyed out: "A legend is in your team"). | 10 ★ |
+| Narrow pass | At most 3 heroes a fight. | 12 ★ |
+| Home crowd | A hero portraying a player of the fight brings 2 ★ more. | 16 ★ |
+| Upside down | Win rates switch sides: each side gets the other's win-rate stars. | 16 ★ |
+
+A hero's "+N ★" / "−N ★" in the roster and on the stage counts its rule stars with its win rates, and the fight reveal shows them as "+N from the rule".
+
+# Paths
+
+Before every fight but the boss, the stage offers two ways (shown one above the other in the stage's path, and as two buttons, "Choose your way:"):
+- **Steady**: the fight as it is.
+- **Risky**: the same fight with one more challenger (the one in the world the least, within the rule's and the fight's limits), for a **reward** if it's won:
+  - **Rally**: +2 ★ for your team in the boss fight (shown as "Rallied: +2 ★", and in the boss fight's reveal as "+2 rallied").
+  - **Second wind**: the heroes of that fight can fight again in this stage.
+
+A path has as many fights as the stage, so every path ends at the boss; once a fight is fought, the path shows only the way taken. A step where no challenger fits has only the steady way.
+
 # Fights
 
 - **Up to 4 fighters**, as in the daily fight, from the whole collection: resting heroes can fight here, and campaign fights don't make them rest.

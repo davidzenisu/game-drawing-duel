@@ -300,13 +300,20 @@ class ChallengerPrompt {
 
 /// A character sent into a fight, with the effects it had at that time.
 class FighterEntry {
-  const FighterEntry({required this.card, this.effects = const [], this.element, this.extraStars = 0});
+  const FighterEntry({
+    required this.card,
+    this.effects = const [],
+    this.element,
+    this.extraStars = 0,
+    this.ruleStars = 0,
+  });
 
-  factory FighterEntry.fromOwned(OwnedCard owned, {int extraStars = 0}) => FighterEntry(
+  factory FighterEntry.fromOwned(OwnedCard owned, {int extraStars = 0, int ruleStars = 0}) => FighterEntry(
     card: owned.card,
     effects: List.unmodifiable(owned.shown),
     element: owned.element,
     extraStars: extraStars,
+    ruleStars: ruleStars,
   );
 
   final CharacterCard card;
@@ -315,6 +322,10 @@ class FighterEntry {
 
   /// Its [WinRates] extra stars against the challenger's player.
   final int extraStars;
+
+  /// The stars a campaign stage's rule gives it (or takes, below 0); 0 in
+  /// the daily fights.
+  final int ruleStars;
 }
 
 /// Step 4 of the daily loop: up to four fighters against a challenger the
@@ -332,6 +343,7 @@ class FightSetup {
     this.companions = const [],
     this.companionStarList = const [],
     this.campaign = false,
+    this.rallyStars = 0,
   }) : assert(fighters.isNotEmpty && fighters.length <= maxFighters);
 
   static const maxFighters = 4;
@@ -369,6 +381,14 @@ class FightSetup {
   /// they show on their nameplates.
   final bool campaign;
 
+  /// The stars the fighters rallied before a campaign boss fight; 0 in the
+  /// daily fights.
+  final int rallyStars;
+
+  /// The stars a campaign stage's rule gives the fighters (or takes, below
+  /// 0), all together.
+  int get fighterRuleStars => fighters.fold(0, (sum, f) => sum + f.ruleStars);
+
   /// Every challenger's stars before win rates, [challenger] first.
   List<int> get challengerStarList => [challengerStars + arenaStars, ...companionStarList];
 
@@ -383,7 +403,7 @@ class FightSetup {
   int get challengerStars => Stars.ofChallenger(boostStars);
 
   /// Both sides' stars in the fight, extra stars included.
-  int get fighterTotal => fighterStars + fighterExtraStars;
+  int get fighterTotal => fighterStars + fighterExtraStars + fighterRuleStars + rallyStars;
   int get challengerTotal => challengerStars + arenaStars + companionStars + challengerExtraStars;
 
   /// Ties go to the challenger.

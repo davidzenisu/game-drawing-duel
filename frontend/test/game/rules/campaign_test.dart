@@ -190,6 +190,33 @@ void main() {
       expect(cleared.stagesCleared, 1);
     });
 
+    test('every stage has a rule card its fights can be won under', () {
+      for (final stage in world.stages) {
+        final rule = stage.rule!;
+        for (final f in stage.fights) {
+          expect(f.stars, lessThan(rule.maxTeamStars), reason: '${stage.title}: ${rule.label}');
+        }
+      }
+    });
+
+    test('before every fight but the boss, a risky way: one more challenger, for a reward', () {
+      for (final stage in world.stages) {
+        expect(stage.riskyAt(stage.fights.length - 1), isNull, reason: 'the boss has one way');
+        for (final (i, steady) in stage.fights.indexed) {
+          final risky = stage.riskyAt(i);
+          if (risky == null) continue;
+          expect(risky.foes.take(steady.foes.length).map((f) => f.card.id), steady.foes.map((f) => f.card.id));
+          expect(risky.foes, hasLength(steady.foes.length + 1));
+          expect(risky.reward, isNotNull);
+          expect(risky.stars, lessThanOrEqualTo(Campaign.maxStars));
+          expect(risky.stars, lessThan(stage.rule!.maxTeamStars));
+          expect(stage.fightAt(i, risky: true), same(risky));
+          expect(stage.fightAt(i), same(steady));
+        }
+      }
+      expect(world.stages.expand((s) => s.risky).whereType<CampaignFight>(), isNotEmpty);
+    });
+
     test('a world without challengers has no stages', () {
       final empty = Campaign.generate(
         id: 'e',
@@ -326,6 +353,92 @@ void main() {
         isTrue,
         reason: 'Kim against a companion portraying Kim',
       );
+    });
+
+    test('rule cards change how heroes count', () {
+      final legend = _hero('l', 'Alex', Rarity.legend);
+      final basic = _hero('b', 'Kim', Rarity.basic);
+      final samHero = _hero('s', 'Sam', Rarity.hero);
+      FightSetup under(CampaignRule rule, List<OwnedCard> team) => Campaign.fight(
+        id: 'f',
+        owner: const Player(id: 'you', name: 'Pat', isYou: true),
+        day: 8,
+        world: world,
+        fight: single,
+        fighters: team,
+        rule: rule,
+      );
+      expect(under(CampaignRule.basicsDouble, [legend, basic]).fighterTotal, 4 + 2);
+      expect(under(CampaignRule.tiredLegends, [legend, basic]).fighterTotal, 2 + 1);
+      // The challenger portrays Sam.
+      expect(under(CampaignRule.homeCrowd, [samHero, basic]).fighterTotal, 3 + 2 + 1);
+      expect(under(CampaignRule.mixedParty, [legend, basic]).fighterTotal, 5);
+      // Sam's portraits beat Robin's: upside down, Robin's heroes get the star.
+      final robin = _hero('r', 'Robin', Rarity.legend);
+      final normal = fight([robin]);
+      expect((normal.fighterExtraStars, normal.challengerExtraStars), (0, 1));
+      final flipped = under(CampaignRule.upsideDown, [robin]);
+      expect((flipped.fighterExtraStars, flipped.challengerExtraStars), (1, 0));
+    });
+
+    test('narrow pass and mixed party limit the team', () {
+      CampaignStage withRule(CampaignRule rule) => CampaignStage(
+        number: 1,
+        theme: DailyTheme.forest,
+        name: 'Test',
+        fights: [single, single],
+        gallery: const [],
+        twist: CampaignTwist.loneWolf,
+        heroPar: 4,
+        rule: rule,
+      );
+      final four = [
+        for (final p in ['Alex', 'Kim', 'Jo', 'Robin']) _hero(p, p, Rarity.legend),
+      ];
+      expect(
+        Campaign.problem(withRule(CampaignRule.narrowPass), StageProgress.none, four),
+        'Narrow pass: at most 3 heroes a fight.',
+      );
+      expect(Campaign.problem(withRule(CampaignRule.narrowPass), StageProgress.none, four.take(3).toList()), isNull);
+      expect(
+        Campaign.problem(withRule(CampaignRule.mixedParty), StageProgress.none, four.take(2).toList()),
+        'Mixed party: no two heroes of the same rarity.',
+      );
+      expect(
+        Campaign.problem(withRule(CampaignRule.mixedParty), StageProgress.none, [
+          _hero('a', 'Alex', Rarity.legend),
+          _hero('k', 'Kim', Rarity.basic),
+        ]),
+        isNull,
+      );
+    });
+
+    test('rewards: a won rally adds stars to the boss fight, a second wind frees its heroes', () {
+      final legend = _hero('l', 'Alex', Rarity.legend);
+      final kim = _hero('k', 'Kim', Rarity.basic);
+      final won = fight([legend, kim]);
+      final lost = fight([kim]);
+      final rallied = StageProgress(attempt: [won], rewards: const [CampaignReward.rally]);
+      expect(rallied.rallyStars, CampaignReward.rallyStars);
+      expect(rallied.used, {'l', 'k'});
+      final rested = StageProgress(attempt: [won], rewards: const [CampaignReward.secondWind]);
+      expect(rested.used, isEmpty, reason: 'they can fight again');
+      expect(rested.rallyStars, 0);
+      expect(
+        StageProgress(attempt: [lost], rewards: const [CampaignReward.rally]).rallyStars,
+        0,
+        reason: 'lost',
+      );
+      final boss = Campaign.fight(
+        id: 'b',
+        owner: const Player(id: 'you', name: 'Pat', isYou: true),
+        day: 8,
+        world: world,
+        fight: single,
+        fighters: [kim],
+        rallyStars: 2,
+      );
+      expect(boss.fighterTotal, 1 + 2);
     });
 
     test('Photo Finish takes every fight won by exactly 1 ★; Thrifty counts heroes', () {
