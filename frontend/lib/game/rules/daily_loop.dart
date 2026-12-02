@@ -328,6 +328,7 @@ class FightSetup {
     required this.day,
     required this.boostStars,
     this.challengerExtraStars = 0,
+    this.arenaStars = 0,
   }) : assert(fighters.isNotEmpty && fighters.length <= maxFighters);
 
   static const maxFighters = 4;
@@ -346,6 +347,10 @@ class FightSetup {
   /// The challenger's [WinRates] extra stars against the fighters' players.
   final int challengerExtraStars;
 
+  /// The challenger's extra stars as an Arena favourite, in a campaign
+  /// fight (`Campaign.arenaStars`); 0 in the daily fights.
+  final int arenaStars;
+
   /// The fighters' rarities' stars, without their extra stars.
   int get fighterStars => Stars.ofTeam(fighters.map((f) => f.card.rarity));
 
@@ -358,14 +363,14 @@ class FightSetup {
 
   /// Both sides' stars in the fight, extra stars included.
   int get fighterTotal => fighterStars + fighterExtraStars;
-  int get challengerTotal => challengerStars + challengerExtraStars;
+  int get challengerTotal => challengerStars + challengerExtraStars + arenaStars;
 
   /// Ties go to the challenger.
   bool get fightersWin => Stars.fightersWin(
     fighterStars,
     boostStars,
     fighterExtraStars: fighterExtraStars,
-    challengerExtraStars: challengerExtraStars,
+    challengerExtraStars: challengerExtraStars + arenaStars,
   );
 }
 

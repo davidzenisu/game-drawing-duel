@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'rules/campaign.dart';
 import 'rules/content.dart';
 import 'rules/achievements.dart';
 import 'rules/daily_loop.dart';
@@ -569,6 +570,25 @@ abstract class GameSession extends ChangeNotifier {
   /// null in speed mode, which has none. Kept on the device for the week,
   /// unless [refresh].
   Future<WeekWinRates?> winRates({bool refresh = false});
+
+  /// Whether this game has the campaign (`docs/concept/campaign.md`): only
+  /// the mockup, for now.
+  bool get hasCampaign => false;
+
+  /// The campaign's worlds, newest first, with your progress.
+  Future<List<CampaignWorld>> campaignWorlds() => Future.error(UnsupportedError(_noCampaign));
+
+  /// Fights the next fight of [stage] in [world] with [fighters]: the first
+  /// of a new attempt when none is running.
+  Future<CampaignFightResult> campaignFight(CampaignWorld world, CampaignStage stage, List<OwnedCard> fighters) =>
+      Future.error(UnsupportedError(_noCampaign));
+
+  /// Ends the current attempt at [stage] in [world], so a new one starts
+  /// with every hero back; completes with the world after it.
+  Future<CampaignWorld> campaignRetry(CampaignWorld world, CampaignStage stage) =>
+      Future.error(UnsupportedError(_noCampaign));
+
+  static const _noCampaign = 'The campaign is only in the mockup for now.';
 
   /// Loads how far another [player]'s collection has come, per rarity: only
   /// the totals, not which characters they own. Yours is worked out from

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../game/game_session.dart';
 import '../game/rules/achievements.dart';
+import '../game/rules/campaign.dart';
 import '../game/rules/content.dart';
 import '../game/rules/daily_loop.dart';
 import '../game/rules/gacha.dart';
@@ -362,6 +363,8 @@ class MockGameSession extends GameSession {
     _arenaVotes.clear();
     _arenaRewarded.clear();
     _crowned.clear();
+    _campaignWorlds.clear();
+    _campaignProgress.clear();
     _hurrySentTo = null;
     _hurryMessage = null;
     _setPhase(GamePhase.server);
@@ -1401,6 +1404,99 @@ class MockGameSession extends GameSession {
 
   @override
   Future<WeekWinRates?> winRates({bool refresh = false}) async => server.isSpeed ? null : _days.winRates(_day, you);
+
+  // The campaign ---------------------------------------------------------------
+
+  /// The worlds generated so far, by the last day of their week: frozen
+  /// once generated, like online.
+  final Map<int, CampaignWorld> _campaignWorlds = {};
+
+  /// Your progress, by world (its week) and stage number.
+  final Map<int, Map<int, StageProgress>> _campaignProgress = {};
+
+  @override
+  bool get hasCampaign => !server.isSpeed;
+
+  /// Online, a world is generated once the Arena of its challengers is
+  /// decided, a week after the week is over. The mockup generates it as
+  /// soon as the week is over, so it can be tried from day 8: its Arena
+  /// ratings are the ones of that Arena as if decided then, and the win
+  /// rates the sample table.
+  CampaignWorld _generateWorld(int week) {
+    final ranking = _week(week);
+    final arena = _decideArena(week);
+    return Campaign.generate(
+      id: 'world-$week',
+      week: week,
+      number: weekOf(week),
+      challengers: ranking.challengers,
+      crowned: {for (final h in ranking.heroes) h.card.id, for (final w in arena.winners) w.card.id},
+      ratings: {
+        for (final c in arena.challengers)
+          if (c.qualified) c.card.id: c.rating,
+      },
+      winRates: WeekWinRates(fromDay: week + 1, toDay: week + 7, rates: _days.winRates(week + 15, you).rates),
+      seed: week,
+    );
+  }
+
+  CampaignWorld _world(int week) => _campaignWorlds
+      .putIfAbsent(week, () => _generateWorld(week))
+      .withProgress(Map.unmodifiable(_campaignProgress[week] ?? const {}));
+
+  @override
+  Future<List<CampaignWorld>> campaignWorlds() async {
+    if (server.isSpeed) return const [];
+    return [for (var week = _days.weekStart(_day) - 1; week >= 7; week -= 7) _world(week)];
+  }
+
+  @override
+  Future<CampaignFightResult> campaignFight(CampaignWorld world, CampaignStage stage, List<OwnedCard> fighters) async {
+    final current = _world(world.week);
+    final st = current.stages[stage.number - 1];
+    if (!current.isOpen(st)) throw ArgumentError('Clear the stage before it first.');
+    final progress = current.progressOf(st);
+    if (Campaign.problem(st, progress, fighters) case final problem?) throw ArgumentError(problem);
+    final fight = Campaign.fight(
+      id: 'campaign-${world.week}-${st.number}-${progress.attempt.length}-${_random.nextInt(1 << 20)}',
+      owner: you,
+      day: _day,
+      world: current,
+      foe: st.fights[progress.attempt.length],
+      fighters: fighters,
+    );
+    final attempt = [...progress.attempt, fight];
+    final stages = _campaignProgress.putIfAbsent(world.week, () => {});
+    if (!fight.fightersWin || attempt.length < st.fights.length) {
+      stages[st.number] = StageProgress(cleared: progress.cleared, medals: progress.medals, attempt: attempt);
+      notifyListeners();
+      return CampaignFightResult(world: _world(world.week), fight: fight);
+    }
+    // The last fight won: the stage is cleared, and the attempt is over.
+    final medals = Campaign.medals(st, attempt).difference(progress.medals);
+    final pulls = progress.cleared ? 0 : Campaign.stagePulls;
+    stages[st.number] = StageProgress(cleared: true, medals: {...progress.medals, ...medals});
+    final result = CampaignFightResult(
+      world: _world(world.week),
+      fight: fight,
+      cleared: true,
+      pulls: pulls,
+      medals: medals,
+    );
+    _tickets += pulls;
+    _stars += result.stars;
+    notifyListeners();
+    return result;
+  }
+
+  @override
+  Future<CampaignWorld> campaignRetry(CampaignWorld world, CampaignStage stage) async {
+    final stages = _campaignProgress.putIfAbsent(world.week, () => {});
+    final progress = stages[stage.number] ?? StageProgress.none;
+    stages[stage.number] = StageProgress(cleared: progress.cleared, medals: progress.medals);
+    notifyListeners();
+    return _world(world.week);
+  }
 
   List<HurryPlan> _incomingHurries = const [];
   @override

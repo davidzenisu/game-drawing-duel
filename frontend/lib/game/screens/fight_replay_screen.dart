@@ -166,6 +166,7 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                                           : '${Stars.challengerBase} + ${fight.boostStars} from boosts',
                                       if (fight.challengerExtraStars > 0)
                                         '+${fight.challengerExtraStars} from win rates',
+                                      if (fight.arenaStars > 0) '+${fight.arenaStars} from the Arena',
                                     ].join(' · '),
                                     wins: !fightersWin,
                                     standOut: standOut,

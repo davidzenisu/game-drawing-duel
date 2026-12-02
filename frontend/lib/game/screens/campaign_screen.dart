@@ -1,0 +1,868 @@
+import 'package:flutter/material.dart';
+
+import '../../theme/palette.dart';
+import '../game_session.dart';
+import '../rules/campaign.dart';
+import '../rules/daily_loop.dart';
+import '../rules/upgrades.dart';
+import '../widgets/card_art.dart';
+import '../widgets/fight_stage.dart';
+import '../widgets/game_action.dart';
+import '../widgets/themed_background.dart';
+import '../widgets/ticket_chip.dart';
+import 'fight_replay_screen.dart';
+import 'ranking_detail_screen.dart';
+
+/// The color of a medal worth [stars]: bronze, silver, gold.
+Color medalColor(int stars) => switch (stars) {
+  1 => const Color(0xFFCD7F32),
+  2 => const Color(0xFFA8B2C1),
+  _ => AppPalette.rarityLegend,
+};
+
+/// The campaign (`docs/concept/campaign.md`): every finished week as a
+/// world, newest first.
+class CampaignScreen extends StatefulWidget {
+  const CampaignScreen({super.key, required this.controller});
+
+  final GameSession controller;
+
+  @override
+  State<CampaignScreen> createState() => _CampaignScreenState();
+}
+
+class _CampaignScreenState extends State<CampaignScreen> {
+  late Future<List<CampaignWorld>> _worlds = widget.controller.campaignWorlds();
+
+  Future<void> _open(CampaignWorld world) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => WorldScreen(controller: widget.controller, world: world),
+      ),
+    );
+    if (mounted) setState(() => _worlds = widget.controller.campaignWorlds());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Campaign'),
+        actions: [
+          ListenableBuilder(
+            listenable: c,
+            builder: (_, _) => TicketChip(tickets: c.tickets, stars: c.stars),
+          ),
+          const SizedBox(width: 12),
+        ],
+      ),
+      body: FutureBuilder(
+        future: _worlds,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return Center(child: Text("The campaign didn't load: ${snapshot.error}"));
+          final worlds = snapshot.data;
+          if (worlds == null) return const Center(child: CircularProgressIndicator());
+          final text = Theme.of(context).textTheme;
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Every finished week becomes a world: one stage per theme against its challengers, harder '
+                        'stage by stage. In a stage, each hero fights once.',
+                        style: text.bodyMedium,
+                      ),
+                      const SizedBox(height: 16),
+                      if (worlds.isEmpty)
+                        const Card(
+                          child: Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Text('The first world opens once the first week is over.'),
+                          ),
+                        ),
+                      for (final world in worlds) _WorldCard(world: world, onTap: () => _open(world)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _WorldCard extends StatelessWidget {
+  const _WorldCard({required this.world, required this.onTap});
+
+  final CampaignWorld world;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // A strip of its stages' sceneries, easiest first.
+            SizedBox(
+              height: 56,
+              child: Row(
+                children: [
+                  for (final stage in world.stages)
+                    Expanded(
+                      child: ThemedBackground(theme: stage.theme, child: const SizedBox.expand()),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(world.title, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                        Text(
+                          '${world.stagesCleared} of ${world.stages.length} stages cleared · '
+                          '${world.medalsEarned} of ${world.stages.length * CampaignMedal.values.length} medals',
+                          style: text.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (world.cleared) const Icon(Icons.verified_rounded, color: AppPalette.victory),
+                  const Icon(Icons.chevron_right_rounded),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A world's stages, easiest first: each opens once the one before is
+/// cleared.
+class WorldScreen extends StatefulWidget {
+  const WorldScreen({super.key, required this.controller, required this.world});
+
+  final GameSession controller;
+  final CampaignWorld world;
+
+  @override
+  State<WorldScreen> createState() => _WorldScreenState();
+}
+
+class _WorldScreenState extends State<WorldScreen> {
+  late CampaignWorld _world = widget.world;
+
+  Future<void> _open(CampaignStage stage) async {
+    final world = await Navigator.of(context).push(
+      MaterialPageRoute<CampaignWorld>(
+        builder: (_) => StageScreen(controller: widget.controller, world: _world, stage: stage),
+      ),
+    );
+    if (world != null && mounted) setState(() => _world = world);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    final world = _world;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Week ${world.number}'),
+        actions: [
+          ListenableBuilder(
+            listenable: c,
+            builder: (_, _) => TicketChip(tickets: c.tickets, stars: c.stars),
+          ),
+          const SizedBox(width: 12),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    world.name,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'The challengers of week ${world.number}, frozen with the win rates of their Arena.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  for (final stage in world.stages)
+                    _StageCard(
+                      stage: stage,
+                      progress: world.progressOf(stage),
+                      open: world.isOpen(stage),
+                      onTap: () => _open(stage),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StageCard extends StatelessWidget {
+  const _StageCard({required this.stage, required this.progress, required this.open, required this.onTap});
+
+  final CampaignStage stage;
+  final StageProgress progress;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final card = Card(
+      clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.only(bottom: 12),
+      child: InkWell(
+        onTap: open ? onTap : null,
+        child: SizedBox(
+          height: 112,
+          child: ThemedBackground(
+            theme: stage.theme,
+            child: Container(
+              // A shade over the scenery keeps the text readable.
+              color: Colors.black.withValues(alpha: open ? 0.35 : 0.6),
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          stage.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.titleMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          stage.bossLine,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall?.copyWith(color: Colors.white),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          open
+                              ? '${stage.fights.length} fight${stage.fights.length == 1 ? '' : 's'}'
+                              : 'Clear stage ${stage.number - 1} first',
+                          style: text.labelSmall?.copyWith(color: Colors.white70),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        open
+                            ? progress.cleared
+                                  ? Icons.check_circle_rounded
+                                  : Icons.play_circle_fill_rounded
+                            : Icons.lock_rounded,
+                        color: progress.cleared ? AppPalette.victory : Colors.white,
+                        size: 32,
+                      ),
+                      const SizedBox(height: 6),
+                      MedalRow(earned: progress.medals),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return card;
+  }
+}
+
+/// A stage's three medals, the earned ones in color.
+class MedalRow extends StatelessWidget {
+  const MedalRow({super.key, required this.earned, this.size = 20});
+
+  final Set<CampaignMedal> earned;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (final medal in CampaignMedal.values)
+        Icon(
+          Icons.military_tech_rounded,
+          size: size,
+          color: earned.contains(medal) ? medalColor(medal.stars) : Colors.white38,
+        ),
+    ],
+  );
+}
+
+/// A stage: its fights, weakest first and the boss last, with the stars
+/// they bring, its medals, and the theme's other challengers to look at.
+/// Pops with the world after it.
+class StageScreen extends StatefulWidget {
+  const StageScreen({super.key, required this.controller, required this.world, required this.stage});
+
+  final GameSession controller;
+  final CampaignWorld world;
+  final CampaignStage stage;
+
+  @override
+  State<StageScreen> createState() => _StageScreenState();
+}
+
+class _StageScreenState extends State<StageScreen> {
+  late CampaignWorld _world = widget.world;
+
+  CampaignStage get _stage => widget.stage;
+  StageProgress get _progress => _world.progressOf(_stage);
+
+  Future<void> _fight() async {
+    final result = await Navigator.of(context).push(
+      MaterialPageRoute<CampaignFightResult>(
+        builder: (_) => CampaignFightScreen(controller: widget.controller, world: _world, stage: _stage),
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() => _world = result.world);
+    if (result.cleared) await _showCleared(result);
+  }
+
+  Future<void> _retry() async {
+    final world = await runGameQuery(context, () => widget.controller.campaignRetry(_world, _stage));
+    if (world != null && mounted) setState(() => _world = world);
+  }
+
+  Future<void> _showCleared(CampaignFightResult result) => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      icon: const Icon(Icons.emoji_events_rounded, size: 48, color: AppPalette.rarityLegend),
+      title: const Text('Stage cleared!'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (result.pulls > 0) Text('+${result.pulls} pull${result.pulls == 1 ? '' : 's'} for the first clear'),
+          for (final medal in result.medals)
+            ListTile(
+              dense: true,
+              leading: Icon(Icons.military_tech_rounded, color: medalColor(medal.stars)),
+              title: Text(medal.name(_stage)),
+              trailing: Text('+${medal.stars} ★'),
+            ),
+          if (result.pulls == 0 && result.medals.isEmpty) const Text('No new medals this time.'),
+        ],
+      ),
+      actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK'))],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    final stage = _stage;
+    final progress = _progress;
+    final text = Theme.of(context).textTheme;
+    final next = progress.failed ? null : progress.attempt.length;
+    return PopScope<CampaignWorld>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.of(context).pop(_world);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('Stage ${stage.number}'),
+          actions: [
+            ListenableBuilder(
+              listenable: c,
+              builder: (_, _) => TicketChip(tickets: c.tickets, stars: c.stars),
+            ),
+            const SizedBox(width: 12),
+          ],
+        ),
+        body: ListView(
+          children: [
+            SizedBox(
+              height: 260,
+              child: ThemedBackground(
+                theme: stage.theme,
+                child: Column(
+                  children: [
+                    const SizedBox(height: 12),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Text(
+                        stage.title,
+                        textAlign: TextAlign.center,
+                        style: text.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                          shadows: const [Shadow(blurRadius: 6)],
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.all(12),
+                        children: [
+                          for (final (i, foe) in stage.fights.indexed)
+                            _FoeTile(
+                              foe: foe,
+                              boss: i == stage.fights.length - 1,
+                              state: i < progress.attempt.length
+                                  ? (progress.attempt[i].fightersWin ? _FoeState.won : _FoeState.lost)
+                                  : i == next
+                                  ? _FoeState.next
+                                  : _FoeState.waiting,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (progress.failed) ...[
+                        Text(
+                          '${progress.attempt.last.challenger.subject} won: this attempt is over. Try again with '
+                          'every hero back.',
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        FilledButton.icon(
+                          onPressed: _retry,
+                          icon: const Icon(Icons.replay_rounded),
+                          label: const Text('Try again'),
+                        ),
+                      ] else ...[
+                        Text(
+                          progress.attempt.isEmpty
+                              ? (progress.cleared
+                                    ? 'Cleared! Play it again for the medals you miss.'
+                                    : 'Win all ${stage.fights.length} fights in a row. Each hero fights once in '
+                                          'this stage.')
+                              : '${progress.attempt.length} of ${stage.fights.length} won · '
+                                    '${progress.used.length} hero${progress.used.length == 1 ? '' : 'es'} used',
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        FilledButton.icon(
+                          onPressed: _fight,
+                          icon: const Icon(Icons.sports_martial_arts_rounded),
+                          label: Text(
+                            next == stage.fights.length - 1
+                                ? 'Fight the boss'
+                                : 'Fight ${next! + 1} of ${stage.fights.length}',
+                          ),
+                        ),
+                        if (progress.attempt.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          TextButton(onPressed: _retry, child: const Text('Start over')),
+                        ],
+                      ],
+                      const SizedBox(height: 24),
+                      Text('Medals', style: text.titleMedium),
+                      for (final medal in CampaignMedal.values)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                            Icons.military_tech_rounded,
+                            size: 32,
+                            color: progress.medals.contains(medal) ? medalColor(medal.stars) : Colors.grey,
+                          ),
+                          title: Text(medal.name(stage)),
+                          subtitle: Text(medal.goal(stage)),
+                          trailing: Text('${medal.stars} ★'),
+                        ),
+                      if (stage.gallery.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        Text('Also drawn in ${stage.theme.label}', style: text.titleMedium),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final entry in stage.gallery)
+                              InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => RankingDetailScreen(entry: entry, dayTheme: stage.theme),
+                                  ),
+                                ),
+                                child: SizedBox(
+                                  width: 96,
+                                  child: Column(
+                                    children: [
+                                      Standee(card: entry.card, width: 80),
+                                      Text(entry.card.subject, overflow: TextOverflow.ellipsis),
+                                      Text(
+                                        entry.card.title,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.center,
+                                        style: text.labelSmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+enum _FoeState { won, lost, next, waiting }
+
+class _FoeTile extends StatelessWidget {
+  const _FoeTile({required this.foe, required this.boss, required this.state});
+
+  final CampaignFoe foe;
+  final bool boss;
+  final _FoeState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final ring = switch (state) {
+      _FoeState.won => AppPalette.victory,
+      _FoeState.lost => AppPalette.defeat,
+      _FoeState.next => Colors.white,
+      _FoeState.waiting => Colors.transparent,
+    };
+    return Container(
+      width: 112,
+      margin: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.3),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: ring, width: 3),
+      ),
+      child: Column(
+        children: [
+          Text(
+            boss ? 'BOSS' : '',
+            style: text.labelSmall?.copyWith(color: AppPalette.rarityLegend, fontWeight: FontWeight.w900),
+          ),
+          Expanded(child: FittedBox(child: Standee(card: foe.card, width: 72))),
+          Text(
+            foe.card.subject,
+            overflow: TextOverflow.ellipsis,
+            style: text.labelLarge?.copyWith(color: Colors.white),
+          ),
+          Text(
+            '${foe.stars} ★${foe.arenaStars > 0 ? ' (+${foe.arenaStars} Arena)' : ''}',
+            style: text.labelSmall?.copyWith(color: AppPalette.star, fontWeight: FontWeight.w800),
+          ),
+          if (state == _FoeState.won || state == _FoeState.lost)
+            Icon(
+              state == _FoeState.won ? Icons.check_rounded : Icons.close_rounded,
+              size: 16,
+              color: state == _FoeState.won ? AppPalette.victory : AppPalette.defeat,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The next fight of a stage: pick up to four heroes of different players
+/// that haven't fought in this attempt. The challenger's stars are known, so
+/// it's a puzzle; win rates are the world's, frozen. Pops with what the
+/// fight did, after it played out.
+class CampaignFightScreen extends StatefulWidget {
+  const CampaignFightScreen({super.key, required this.controller, required this.world, required this.stage});
+
+  final GameSession controller;
+  final CampaignWorld world;
+  final CampaignStage stage;
+
+  @override
+  State<CampaignFightScreen> createState() => _CampaignFightScreenState();
+}
+
+class _CampaignFightScreenState extends State<CampaignFightScreen> {
+  final List<OwnedCard> _picked = [];
+
+  StageProgress get _progress => widget.world.progressOf(widget.stage);
+  CampaignFoe get _foe => widget.stage.fights[_progress.attempt.length];
+
+  /// The fight [_picked] would be, to show its stars before locking in.
+  FightSetup? get _preview => _picked.isEmpty
+      ? null
+      : Campaign.fight(
+          id: 'preview',
+          owner: widget.controller.you,
+          day: widget.controller.day,
+          world: widget.world,
+          foe: _foe,
+          fighters: _picked,
+        );
+
+  int _starChange(OwnedCard owned) {
+    final rates = widget.world.winRates;
+    final against = _foe.card.subject;
+    return rates.extraStars(owned.card.subject, against) - rates.extraStars(against, owned.card.subject);
+  }
+
+  /// Why [owned] can't be picked right now, or null.
+  String? _blocked(OwnedCard owned) {
+    if (_picked.contains(owned)) return null;
+    if (_progress.used.contains(owned.card.id)) return 'Fought this stage';
+    if (_picked.any((o) => o.card.subject == owned.card.subject)) return '${owned.card.subject} is in your team';
+    if (_picked.length >= FightSetup.maxFighters) return 'Team full';
+    return null;
+  }
+
+  Future<void> _openRoster() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          void toggle(OwnedCard owned) {
+            setState(() => _picked.contains(owned) ? _picked.remove(owned) : _picked.add(owned));
+            setSheetState(() {});
+          }
+
+          // The heroes that already fought this attempt come last.
+          final used = _progress.used;
+          final roster = [
+            ...widget.controller.collection.where((o) => !used.contains(o.card.id)),
+            ...widget.controller.collection.where((o) => used.contains(o.card.id)),
+          ];
+          return SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.7,
+            child: Column(
+              children: [
+                Text(
+                  'Your heroes · ${_picked.length}/${FightSetup.maxFighters} picked',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                Expanded(
+                  child: GridView.builder(
+                    padding: const EdgeInsets.all(16),
+                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 130,
+                      mainAxisExtent: 210,
+                      crossAxisSpacing: 8,
+                      mainAxisSpacing: 8,
+                    ),
+                    itemCount: roster.length,
+                    itemBuilder: (context, index) {
+                      final owned = roster[index];
+                      final selected = _picked.contains(owned);
+                      final blocked = _blocked(owned);
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: blocked == null ? () => toggle(owned) : null,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: selected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                              width: 3,
+                            ),
+                          ),
+                          child: Opacity(
+                            opacity: blocked == null ? 1 : 0.4,
+                            child: Column(
+                              children: [
+                                Standee(card: owned.card, width: 90, effects: owned.shown, element: owned.element),
+                                const SizedBox(height: 4),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      StarRow(rarity: owned.card.rarity, size: 12),
+                                      if (_starChange(owned) case final change when change != 0) ...[
+                                        const SizedBox(width: 4),
+                                        StarChangeBadge(change: change),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                Text(owned.card.subject, overflow: TextOverflow.ellipsis),
+                                Text(
+                                  blocked ?? owned.card.title,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.labelSmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done')),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _lockIn() async {
+    final c = widget.controller;
+    final result = await runGameQuery(context, () => c.campaignFight(widget.world, widget.stage, _picked));
+    if (result == null || !mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FightReplayScreen(fight: result.fight)));
+    if (mounted) Navigator.of(context).pop(result);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final stage = widget.stage;
+    final foe = _foe;
+    final preview = _preview;
+    final number = _progress.attempt.length + 1;
+    final fighters = [for (final o in _picked) FighterEntry.fromOwned(o)];
+    final text = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(number == stage.fights.length ? 'The boss' : 'Fight $number of ${stage.fights.length}'),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: FightStage(
+              theme: stage.theme,
+              challenger: foe.card,
+              fighters: fighters,
+              showEmptySlots: true,
+              onSlotTap: (_) => _openRoster(),
+              starChanges: [for (final o in _picked) _starChange(o)],
+              wrapNameplate: (context, index, plate) => index != FightBeat.challenger
+                  ? plate
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        plate,
+                        const SizedBox(height: 6),
+                        Chip(
+                          avatar: const Icon(Icons.star_rounded, color: AppPalette.star),
+                          label: Text(
+                            '${foe.stars} ★'
+                            '${foe.arenaStars > 0 ? ' · +${foe.arenaStars} from the Arena' : ''}',
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    preview == null
+                        ? 'Beat ${foe.stars} ★ with heroes of different players: ties go to the challenger.'
+                        : 'Your ${preview.fighterTotal} ★ against ${preview.challengerTotal} ★'
+                              '${preview.challengerExtraStars > 0 ? ' (+${preview.challengerExtraStars} from win rates)' : ''}'
+                              ': ${preview.fightersWin ? 'a win' : 'a loss'}.',
+                    textAlign: TextAlign.center,
+                    style: preview == null
+                        ? null
+                        : text.titleSmall?.copyWith(
+                            color: preview.fightersWin ? AppPalette.victory : AppPalette.defeat,
+                            fontWeight: FontWeight.w800,
+                          ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _openRoster,
+                          icon: const Icon(Icons.groups_rounded),
+                          label: const Text('Heroes'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _picked.isEmpty ? null : _lockIn,
+                          icon: const Icon(Icons.lock_rounded),
+                          label: Text('Fight ${_picked.length}/${FightSetup.maxFighters}'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
