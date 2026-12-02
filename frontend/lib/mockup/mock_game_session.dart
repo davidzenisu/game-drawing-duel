@@ -1471,7 +1471,7 @@ class MockGameSession extends GameSession {
       owner: you,
       day: _day,
       world: current,
-      foe: st.fights[progress.attempt.length],
+      fight: st.fights[progress.attempt.length],
       fighters: fighters,
     );
     final attempt = [...progress.attempt, fight];

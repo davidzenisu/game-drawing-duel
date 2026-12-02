@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/game/rules/models.dart';
+import 'package:frontend/game/rules/themes.dart';
+import 'package:frontend/game/widgets/card_art.dart';
+import 'package:frontend/game/widgets/fight_stage.dart';
 import 'package:frontend/game/screens/campaign_screen.dart';
 import 'package:frontend/game/screens/daily_hub_screen.dart';
 import 'package:frontend/game/screens/fight_replay_screen.dart';
@@ -115,5 +119,37 @@ void main() {
       expect(find.text('1 of ${stage.fights.length} won · 4 heroes used'), findsOneWidget);
       expect(find.text('Start over'), findsOneWidget);
     }
+  });
+
+  testWidgets('a fight with more challengers shows each on its own standee, no "×2"', (tester) async {
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    CharacterCard card(String id, String subject) => CharacterCard(
+      id: id,
+      subject: subject,
+      title: 'Title $id',
+      rarity: Rarity.hero,
+      prompt: '',
+      artist: 'Alex',
+      sketch: doodle,
+    );
+    final sam = card('s', 'Sam');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FightStage(
+            theme: DailyTheme.forest,
+            challenger: sam,
+            companions: [card('k', 'Kim'), sam],
+            fighters: const [],
+            showEmptySlots: true,
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(Standee), findsNWidgets(3));
+    expect(find.text('Kim'), findsOneWidget, reason: "a companion's name below it");
+    expect(find.textContaining('×'), findsNothing);
   });
 }

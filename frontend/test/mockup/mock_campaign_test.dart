@@ -64,7 +64,8 @@ void main() {
     expect(world.stages.length, lessThanOrEqualTo(7));
     final fought = {
       for (final stage in world.stages) ...[
-        for (final f in stage.fights) f.card.id,
+        for (final f in stage.fights)
+          for (final foe in f.foes) foe.card.id,
         for (final g in stage.gallery) g.card.id,
       ],
     };
@@ -75,7 +76,7 @@ void main() {
       expect(fought, isNot(contains(winner.card.id)), reason: 'Arena winners are left out');
     }
     for (final stage in world.stages) {
-      expect(stage.fights.length, inInclusiveRange(1, Campaign.maxFights));
+      expect(stage.fights.length, inInclusiveRange(Campaign.minFights, Campaign.maxFights));
       expect({for (final s in world.stages) s.theme}, hasLength(world.stages.length), reason: 'one stage per theme');
     }
 
@@ -87,8 +88,8 @@ void main() {
     expect(later.map((w) => w.number), [2, 1], reason: 'newest first');
     expect(later.last.name, world.name);
     expect(
-      [for (final s in later.last.stages) s.fights.map((f) => f.card.id).toList()],
-      [for (final s in world.stages) s.fights.map((f) => f.card.id).toList()],
+      [for (final s in later.last.stages) s.fights.map((f) => f.foes.map((foe) => foe.card.id).join('+')).join(', ')],
+      [for (final s in world.stages) s.fights.map((f) => f.foes.map((foe) => foe.card.id).join('+')).join(', ')],
     );
   });
 

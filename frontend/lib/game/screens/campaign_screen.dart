@@ -632,7 +632,7 @@ enum _FoeState { won, lost, next, waiting }
 class _FoeTile extends StatelessWidget {
   const _FoeTile({required this.foe, required this.boss, required this.state});
 
-  final CampaignFoe foe;
+  final CampaignFight foe;
   final bool boss;
   final _FoeState state;
 
@@ -646,7 +646,7 @@ class _FoeTile extends StatelessWidget {
       _FoeState.waiting => Colors.transparent,
     };
     return Container(
-      width: 112,
+      width: 112 + 40.0 * (foe.foes.length - 1),
       margin: const EdgeInsets.only(right: 8),
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
@@ -662,20 +662,26 @@ class _FoeTile extends StatelessWidget {
           ),
           Expanded(
             child: FittedBox(
-              child: CopiesBadge(
-                copies: foe.copies,
-                small: true,
-                child: Standee(card: foe.card, width: 72),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final (i, f) in foe.foes.indexed)
+                    Padding(
+                      padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
+                      child: Standee(card: f.card, width: i == 0 ? 72 : 50),
+                    ),
+                ],
               ),
             ),
           ),
           Text(
-            foe.card.subject,
+            foe.names,
             overflow: TextOverflow.ellipsis,
             style: text.labelLarge?.copyWith(color: Colors.white),
           ),
           Text(
-            foe.copies > 1 ? '${foe.copies} × ${foe.perCopy} = ${foe.stars} ★' : '${foe.stars} ★',
+            '${foe.stars} ★',
             style: text.labelSmall?.copyWith(color: AppPalette.star, fontWeight: FontWeight.w800),
           ),
           if (state == _FoeState.won || state == _FoeState.lost)
@@ -709,7 +715,7 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
   final List<OwnedCard> _picked = [];
 
   StageProgress get _progress => widget.world.progressOf(widget.stage);
-  CampaignFoe get _foe => widget.stage.fights[_progress.attempt.length];
+  CampaignFight get _foe => widget.stage.fights[_progress.attempt.length];
 
   /// The fight [_picked] would be, to show its stars before locking in.
   FightSetup? get _preview => _picked.isEmpty
@@ -719,14 +725,19 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
           owner: widget.controller.you,
           day: widget.controller.day,
           world: widget.world,
-          foe: _foe,
+          fight: _foe,
           fighters: _picked,
         );
 
+  /// The win-rate stars [owned] changes, against every challenger of the
+  /// fight: its extra stars, minus theirs against it.
   int _starChange(OwnedCard owned) {
     final rates = widget.world.winRates;
-    final against = _foe.card.subject;
-    return rates.extraStars(owned.card.subject, against) - rates.extraStars(against, owned.card.subject);
+    final mine = owned.card.subject;
+    return _foe.foes.fold(
+      0,
+      (sum, f) => sum + rates.extraStars(mine, f.card.subject) - rates.extraStars(f.card.subject, mine),
+    );
   }
 
   /// Why [owned] can't be picked right now, or null.
@@ -861,8 +872,8 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
           Expanded(
             child: FightStage(
               theme: stage.theme,
-              challenger: foe.card,
-              challengerCopies: foe.copies,
+              challenger: foe.lead.card,
+              companions: [for (final f in foe.foes.skip(1)) f.card],
               fighters: fighters,
               showEmptySlots: true,
               onSlotTap: (_) => _openRoster(),
@@ -878,8 +889,8 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
                         Chip(
                           avatar: const Icon(Icons.star_rounded, color: AppPalette.star),
                           label: Text(
-                            '${foe.copies > 1 ? '${foe.copies} × ${foe.perCopy} = ' : ''}${foe.stars} ★'
-                            '${foe.arenaStars > 0 ? ' · +${foe.arenaStars} each from the Arena' : ''}',
+                            '${foe.stars} ★${foe.foes.length > 1 ? ' in all' : ''}'
+                            '${foe.foes.any((f) => f.arenaStars > 0) ? ' · Arena stars included' : ''}',
                           ),
                         ),
                       ],

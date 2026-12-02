@@ -47,18 +47,14 @@ void main() {
     expect(Campaign.arenaStars(17 / 3), 2, reason: '85%');
   });
 
-  test('stages fight 2 to 5 challengers, more in each', () {
-    expect(Campaign.fightCounts(7), [2, 3, 3, 4, 4, 5, 5]);
-    expect(Campaign.fightCounts(4), [2, 3, 4, 5]);
-    expect(Campaign.fightCounts(1), [2]);
+  test('stages fight 3 to 7 fights, more in each', () {
+    expect(Campaign.fightCounts(7), [3, 4, 4, 5, 6, 6, 7]);
+    expect(Campaign.fightCounts(1), [3]);
   });
 
-  test('fight targets rise from 10 ★ to 15 ★, fight by fight and stage by stage', () {
-    expect(Campaign.targetStars(0, 7, 0, 2), 10, reason: "the easiest stage's first fight");
-    expect(Campaign.targetStars(0, 7, 1, 2), 12, reason: "the easiest stage's boss");
-    expect(Campaign.targetStars(6, 7, 0, 5), 12, reason: "the hardest stage's first fight");
-    expect(Campaign.targetStars(6, 7, 4, 5), 15, reason: "the hardest stage's boss");
-    expect(Campaign.maxStars, 15, reason: 'four legends win it without win rates');
+  test("a stage's stars rise from 10 to 50 in all", () {
+    expect([for (var i = 0; i < 7; i++) Campaign.stageStars(i, 7)], [10, 17, 23, 30, 37, 43, 50]);
+    expect(Campaign.maxStars, 15, reason: 'four legends win a fight without win rates');
   });
 
   group('generating a world', () {
@@ -83,6 +79,7 @@ void main() {
       seed: 1,
     );
     final world = generate();
+    int total(CampaignStage s) => s.fights.fold(0, (sum, f) => sum + f.stars);
 
     test('makes every theme a stage, the easiest first, without crowned challengers', () {
       expect({for (final s in world.stages) s.theme}, DailyTheme.values.toSet());
@@ -90,71 +87,97 @@ void main() {
       expect(world.stages.last.theme, DailyTheme.forest);
       expect(world.stages.map((s) => s.number), [1, 2, 3, 4, 5, 6, 7]);
       for (final stage in world.stages) {
-        expect(stage.fights.map((f) => f.card.id), isNot(contains('castle0')));
-      }
-    });
-
-    test('fills every stage with its fights, borrowing from other themes', () {
-      expect([for (final s in world.stages) s.fights.length], Campaign.fightCounts(7));
-      final snow = world.stages.firstWhere((s) => s.theme == DailyTheme.snow);
-      expect(snow.fights.map((f) => f.card.id), contains('snow0'));
-      expect(snow.fights.where((f) => f.card.scenery != DailyTheme.snow), isNotEmpty, reason: 'borrowed');
-      final castle = world.stages.firstWhere((s) => s.theme == DailyTheme.castle);
-      expect(castle.fights, isNotEmpty, reason: 'its only challenger is crowned: all borrowed');
-      expect(castle.gallery, isEmpty);
-    });
-
-    test('adds copies of a challenger up to its target, the boss last and hardest', () {
-      final beach = world.stages.first;
-      // Three stars a copy: four copies for 10 ★ or more.
-      expect(beach.fights.first.copies, 4);
-      expect(beach.fights.first.stars, 12);
-      for (final stage in world.stages) {
-        final hardest = stage.fights.map((f) => f.stars).reduce((a, b) => a > b ? a : b);
-        expect(stage.boss.stars, hardest, reason: '${stage.title}: the last fight is the hardest');
-        for (final f in stage.fights) {
-          // One copy that's too much twice is all it can be.
-          final single = f.copies == 1 && f.perCopy * 2 > Campaign.maxStars;
-          expect(f.stars >= Campaign.firstStars || single, isTrue, reason: '${f.card.id} in ${stage.title}');
-          expect(f.stars <= Campaign.maxStars || single, isTrue, reason: '${f.card.id} in ${stage.title}');
+        for (final fight in stage.fights) {
+          expect(fight.foes.map((f) => f.card.id), isNot(contains('castle0')));
         }
       }
     });
 
-    test('fights the best rated of a theme and shows the rest', () {
-      final forest = world.stages.last;
-      expect(forest.fights.map((f) => f.card.id), isNot(contains('forest0')), reason: 'the lowest rated');
-      expect(forest.gallery.map((c) => c.card.id), ['forest0']);
-      expect(forest.title, startsWith('7 · Enchanted Forest: '));
-      expect(forest.bossLine, startsWith('Boss: '));
+    test("gives every stage its fights and stars, harder stage by stage", () {
+      expect([for (final s in world.stages) s.fights.length], Campaign.fightCounts(7));
+      for (final (i, stage) in world.stages.indexed) {
+        // Short of it only when the weakest challenger (3 ★) would take it over 50.
+        final enough = total(stage) >= Campaign.stageStars(i, 7) || total(stage) + 3 > Campaign.lastStageStars;
+        expect(enough, isTrue, reason: '${stage.title}: ${total(stage)} ★');
+        expect(total(stage), lessThanOrEqualTo(Campaign.lastStageStars));
+        for (final fight in stage.fights) {
+          expect(fight.foes.length, lessThanOrEqualTo(Campaign.maxChallengers));
+          expect(fight.stars, lessThanOrEqualTo(Campaign.maxStars));
+        }
+      }
+      expect(total(world.stages.last), greaterThan(total(world.stages.first)));
     });
 
-    test('gives crowd favourites their Arena stars on every copy', () {
-      final favourite = world.stages.expand((s) => s.fights).firstWhere((f) => f.card.id == 'forest4');
+    test('the last fight of a stage is the hardest, the boss', () {
+      for (final stage in world.stages) {
+        final stars = [for (final f in stage.fights) f.stars];
+        expect(stars, [...stars]..sort(), reason: '${stage.title}: weakest first');
+        expect(stage.boss, same(stage.fights.last));
+      }
+      expect(world.stages.first.bossLine, startsWith('Boss: '));
+    });
+
+    test('a theme fights its own challengers first, then borrows, with as much variety as it can', () {
+      final beach = world.stages.first;
+      expect({for (final f in beach.fights) f.lead.card.id}, {'beach0', 'beach1', 'beach2'});
+      final snow = world.stages.firstWhere((s) => s.theme == DailyTheme.snow);
+      expect(snow.fights.map((f) => f.lead.card.id), contains('snow0'));
+      for (final stage in world.stages) {
+        final leads = [for (final f in stage.fights) f.lead.card.id];
+        expect(leads.toSet(), hasLength(leads.length), reason: '${stage.title}: 10 challengers for at most 7 fights');
+      }
+      final everyone = {
+        for (final s in world.stages)
+          for (final f in s.fights)
+            for (final foe in f.foes) foe.card.id,
+      };
+      expect(everyone, hasLength(10), reason: 'every challenger but the crowned one');
+    });
+
+    test("a theme's challengers not fought in its stage show in its gallery", () {
+      for (final stage in world.stages) {
+        final fought = {
+          for (final f in stage.fights)
+            for (final foe in f.foes) foe.card.id,
+        };
+        final own = [
+          for (final c in challengers)
+            if (c.card.scenery == stage.theme && c.card.id != 'castle0') c.card.id,
+        ];
+        expect(
+          {for (final g in stage.gallery) g.card.id},
+          {
+            for (final id in own)
+              if (!fought.contains(id)) id,
+          },
+          reason: stage.title,
+        );
+      }
+    });
+
+    test('gives crowd favourites their Arena stars', () {
+      final favourite = world.stages
+          .expand((s) => s.fights)
+          .expand((f) => f.foes)
+          .firstWhere((f) => f.card.id == 'forest4');
       expect(favourite.arenaStars, 2, reason: 'beats an average drawing 90%');
-      expect(favourite.perCopy, Stars.ofChallenger(4) + 2);
-      expect(favourite.stars, favourite.perCopy * favourite.copies);
+      expect(favourite.stars, Stars.ofChallenger(4) + 2);
     });
 
     test('picks only twists a stage can meet', () {
       for (final stage in world.stages) {
         expect(stage.twist.reachable(stage.fights, _noRates), isTrue);
-        expect(stage.twist, isNot(CampaignTwist.loneWolf), reason: 'no legend alone beats 10 ★');
       }
     });
 
     test('is the same every time it is generated', () {
       final again = generate();
+      String fights(CampaignStage s) =>
+          [for (final f in s.fights) f.foes.map((foe) => foe.card.id).join('+')].join(', ');
       expect(again.name, world.name);
       expect(
-        [
-          for (final s in again.stages)
-            (s.name, s.twist, [for (final f in s.fights) '${f.card.id}×${f.copies}'].join(', ')),
-        ],
-        [
-          for (final s in world.stages)
-            (s.name, s.twist, [for (final f in s.fights) '${f.card.id}×${f.copies}'].join(', ')),
-        ],
+        [for (final s in again.stages) (s.name, s.twist, fights(s))],
+        [for (final s in world.stages) (s.name, s.twist, fights(s))],
       );
       expect(world.title, startsWith('Week 1 · '));
     });
@@ -183,11 +206,12 @@ void main() {
 
   group('fights and medals', () {
     final foe = CampaignFoe(entry: _challenger('c', DailyTheme.forest, boost: 1), rating: null, arenaStars: 0);
+    final single = CampaignFight([foe]);
     final stage = CampaignStage(
       number: 1,
       theme: DailyTheme.forest,
       name: 'Test',
-      fights: [foe, foe],
+      fights: [single, single],
       gallery: const [],
       twist: CampaignTwist.loneWolf,
       heroPar: 4,
@@ -212,7 +236,7 @@ void main() {
       owner: const Player(id: 'you', name: 'Pat', isYou: true),
       day: 8,
       world: world,
-      foe: foe,
+      fight: single,
       fighters: fighters,
     );
 
@@ -251,7 +275,7 @@ void main() {
         owner: const Player(id: 'you', name: 'Pat', isYou: true),
         day: 8,
         world: world,
-        foe: favourite,
+        fight: CampaignFight([favourite]),
         fighters: [_hero('r', 'Robin', Rarity.legend)],
       );
       expect(f.challengerExtraStars, 1);
@@ -260,29 +284,48 @@ void main() {
       expect(f.fightersWin, isFalse);
     });
 
-    test('copies of a challenger each bring their stars, win rates count once', () {
-      final trio = CampaignFoe(
-        entry: _challenger('trio', DailyTheme.forest, subject: 'Sam', boost: 1),
+    test('a fight with more challengers: their stars add up, each meets every hero', () {
+      final sam = CampaignFoe(
+        entry: _challenger('s', DailyTheme.forest, subject: 'Sam', boost: 1),
         rating: 7 / 3,
         arenaStars: 1,
-        copies: 3,
       );
-      expect(trio.perCopy, 5);
-      expect(trio.stars, 15);
+      final kim = CampaignFoe(entry: _challenger('k', DailyTheme.forest, subject: 'Kim'), rating: null, arenaStars: 0);
+      final pair = CampaignFight([sam, kim, sam]);
+      expect(pair.stars, 5 + 3 + 5);
+      expect(pair.names, 'Sam, Kim & Sam');
       final f = Campaign.fight(
         id: 'f',
         owner: const Player(id: 'you', name: 'Pat', isYou: true),
         day: 15,
         world: world,
-        foe: trio,
+        fight: pair,
         fighters: [
-          for (final p in ['Robin', 'Alex', 'Kim', 'Jo']) _hero(p, p, Rarity.legend),
+          for (final p in ['Robin', 'Alex', 'Jo']) _hero(p, p, Rarity.legend),
         ],
       );
-      expect(f.challengerCopies, 3);
-      expect(f.challengerTotal, 15 + 1, reason: "once for Robin's legend, whom Sam's portraits beat");
-      expect(f.fighterTotal, 16);
-      expect(f.fightersWin, isFalse, reason: 'ties go to the challenger');
+      expect(f.challenger.id, 's');
+      expect([for (final c in f.companions) c.id], ['k', 's']);
+      expect(f.companionStars, 8);
+      // Both Sams beat Robin's portraits in the Arena.
+      expect(f.challengerExtraStars, 2);
+      expect(f.challengerTotal, 13 + 2);
+      expect(f.fighterTotal, 12);
+      expect(f.fightersWin, isFalse);
+      expect(
+        CampaignTwist.mirrorMatch.met([
+          Campaign.fight(
+            id: 'm',
+            owner: const Player(id: 'you', name: 'Pat', isYou: true),
+            day: 15,
+            world: world,
+            fight: pair,
+            fighters: [_hero('kim', 'Kim', Rarity.legend)],
+          ),
+        ]),
+        isTrue,
+        reason: 'Kim against a companion portraying Kim',
+      );
     });
 
     test('Photo Finish takes every fight won by exactly 1 ★; Thrifty counts heroes', () {

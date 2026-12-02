@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../../theme/palette.dart';
 import '../rules/daily_loop.dart';
 import '../rules/models.dart';
 import '../rules/themes.dart';
@@ -27,7 +26,7 @@ class FightStage extends StatelessWidget {
     this.wrapFighter,
     this.wrapNameplate,
     this.starChanges,
-    this.challengerCopies = 1,
+    this.companions = const [],
   });
 
   final DailyTheme theme;
@@ -49,9 +48,9 @@ class FightStage extends StatelessWidget {
   /// Shown as a badge on its standee unless zero.
   final List<int>? starChanges;
 
-  /// How many copies of the challenger fight (a campaign fight), shown as a
-  /// "×N" badge on its standee when more than one.
-  final int challengerCopies;
+  /// Challengers fighting beside [challenger] (a campaign fight), each on
+  /// its own standee next to it, smaller, with its player's name below.
+  final List<CharacterCard> companions;
 
   /// Height of a standee relative to its width (card plus base).
   static const _standeeHeight = 1 / cardAspectRatio + 0.62 * 0.32;
@@ -74,7 +73,13 @@ class FightStage extends StatelessWidget {
           const plateHeight = 76.0;
           final fighterWidth = min(slotSpace * 0.78, (bottomHeight - plateHeight - 24) / _standeeHeight);
 
-          final challengerStandee = Standee(card: challenger, width: challengerWidth);
+          // Companions share the challenger's side, each a bit smaller.
+          final sideWidth = width * 12 / 20 - 8;
+          final leadWidth = companions.isEmpty
+              ? challengerWidth
+              : min(challengerWidth, sideWidth / (1 + 0.7 * companions.length) - 6);
+          final companionWidth = leadWidth * 0.7;
+          final challengerStandee = Standee(card: challenger, width: leadWidth);
           return Column(
             children: [
               SizedBox(
@@ -84,9 +89,35 @@ class FightStage extends StatelessWidget {
                     Expanded(
                       flex: 12,
                       child: Center(
-                        child: CopiesBadge(
-                          copies: challengerCopies,
-                          child: wrapChallenger?.call(context, challengerStandee) ?? challengerStandee,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            wrapChallenger?.call(context, challengerStandee) ?? challengerStandee,
+                            for (final companion in companions)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Standee(card: companion, width: companionWidth),
+                                    SizedBox(
+                                      width: companionWidth,
+                                      child: Text(
+                                        companion.subject,
+                                        textAlign: TextAlign.center,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w800,
+                                          shadows: const [Shadow(blurRadius: 4)],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
@@ -216,44 +247,6 @@ class _EmptySlot extends StatelessWidget {
 
 /// A win rate star change: "+2 ★" in green when it's yours, "−1 ★" in red
 /// when the challenger gets it.
-/// A "×N" badge on [child] for [copies] of a challenger; [child] alone for
-/// one.
-class CopiesBadge extends StatelessWidget {
-  const CopiesBadge({super.key, required this.copies, required this.child, this.small = false});
-
-  final int copies;
-  final Widget child;
-  final bool small;
-
-  @override
-  Widget build(BuildContext context) {
-    if (copies <= 1) return child;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        child,
-        Positioned(
-          top: small ? -4 : -8,
-          right: small ? -4 : -8,
-          child: Container(
-            padding: EdgeInsets.symmetric(horizontal: small ? 6 : 10, vertical: small ? 2 : 4),
-            decoration: BoxDecoration(
-              color: AppPalette.defeat,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white, width: 2),
-            ),
-            child: Text(
-              '×$copies',
-              style: (small ? Theme.of(context).textTheme.labelMedium : Theme.of(context).textTheme.titleMedium)
-                  ?.copyWith(color: Colors.white, fontWeight: FontWeight.w900),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class StarChangeBadge extends StatelessWidget {
   const StarChangeBadge({super.key, required this.change});
 

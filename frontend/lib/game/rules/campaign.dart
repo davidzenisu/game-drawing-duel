@@ -6,9 +6,9 @@ import 'themes.dart';
 import 'upgrades.dart';
 
 /// The campaign: every finished week becomes a world, a gauntlet of one
-/// stage per theme against that week's challengers, harder fight by fight
-/// and stage by stage: a fight has as many copies of its challenger as its
-/// target stars take.
+/// stage per theme against that week's challengers, harder stage by stage:
+/// more fights, and more stars in all. A fight can have more than one
+/// challenger, each standing on its own.
 /// In a stage, each hero fights once; a lost fight ends the attempt, and a
 /// retry gives every hero back. A world is generated once, when the Arena
 /// of its challengers is decided, and never changes after that: its
@@ -16,25 +16,23 @@ import 'upgrades.dart';
 /// `docs/concept/campaign.md`.
 abstract final class Campaign {
   /// The fights of the easiest stage, and of the hardest.
-  static const minFights = 2;
-  static const maxFights = 5;
+  static const minFights = 3;
+  static const maxFights = 7;
 
-  /// The stars of the first fight of the easiest stage, and of the boss of
-  /// the hardest: every fight's target rises between them ([targetStars]).
-  static const firstStars = 10;
-  static const lastStars = 15;
-
-  /// The first and last fights' targets of the easiest stage go from
-  /// [firstStars] to this, the hardest stage's from this to [lastStars].
-  static const easiestBossStars = 12;
-  static const hardestFirstStars = 12;
+  /// The stars of all the easiest stage's fights together, at least, and of
+  /// the hardest's: every stage's target rises between them
+  /// ([stageStars]), and no stage has more than [lastStageStars].
+  static const firstStageStars = 10;
+  static const lastStageStars = 50;
 
   /// The stars a hero brings at most: a legend's.
   static const maxHeroStars = 4;
 
-  /// The most stars a fight has, copies included: four legends win it
-  /// without win rates.
+  /// The most stars a fight has: four legends win it without win rates.
   static const maxStars = FightSetup.maxFighters * maxHeroStars - 1;
+
+  /// The most challengers in one fight.
+  static const maxChallengers = 3;
 
   /// What clearing a stage earns, the first time.
   static const stagePulls = 1;
@@ -61,37 +59,12 @@ abstract final class Campaign {
       stages == 1 ? minFights : minFights + ((maxFights - minFights) * i / (stages - 1)).round(),
   ];
 
-  /// The stars fight [fight] of [fights] in stage [stage] of [stages] (both
-  /// from 0) takes at least: from [firstStars] for the easiest stage's first
-  /// fight to [lastStars] for the hardest stage's boss, rising evenly from
-  /// fight to fight and from stage to stage.
-  static int targetStars(int stage, int stages, int fight, int fights) {
-    final s = stages <= 1 ? 0.0 : stage / (stages - 1);
-    final first = firstStars + (hardestFirstStars - firstStars) * s;
-    final last = easiestBossStars + (lastStars - easiestBossStars) * s;
-    final f = fights <= 1 ? 1.0 : fight / (fights - 1);
-    return (first + (last - first) * f).round();
-  }
-
-  /// [foes], best first, as the fights of stage [stage] of [stages]: each
-  /// with enough copies for its target ([targetStars]) but no more than
-  /// [maxStars], weakest first, and the hardest last as the boss: the best
-  /// one, with more copies if it takes them, else the hardest one.
-  static List<CampaignFoe> _fill(List<CampaignFoe> foes, int stage, int stages) {
-    final n = foes.length;
-    if (n == 0) return const [];
-    // The best one gets the highest target, the boss's.
-    final filled = [for (final (i, f) in foes.indexed) f.withCopies(targetStars(stage, stages, n - 1 - i, n))];
-    var boss = filled.first;
-    final others = filled.skip(1).toList()..sort((a, b) => a.stars.compareTo(b.stars));
-    final hardest = others.fold(0, (m, f) => max(m, f.stars));
-    while (boss.stars < hardest && boss.perCopy * (boss.copies + 1) <= maxStars) {
-      boss = boss.withCount(boss.copies + 1);
-    }
-    if (boss.stars >= hardest) return [...others, boss];
-    // Too few stars even so: the hardest fight is the boss.
-    return [...others, boss]..sort((a, b) => a.stars.compareTo(b.stars));
-  }
+  /// The stars all fights of stage [stage] of [stages] (from 0) take
+  /// together, at least: from [firstStageStars] to [lastStageStars], rising
+  /// evenly.
+  static int stageStars(int stage, int stages) => stages <= 1
+      ? firstStageStars
+      : (firstStageStars + (lastStageStars - firstStageStars) * stage / (stages - 1)).round();
 
   /// Generates the world of the week that ends on [week] (week number
   /// [number]) from its ranked [challengers], leaving out the [crowned]
@@ -99,11 +72,15 @@ abstract final class Campaign {
   /// its challengers by id (missing: not enough matchups) and the
   /// [winRates] its Arena gave. [seed] picks the names and the twists.
   ///
-  /// Every theme is a stage, easiest first: a theme fights its best
-  /// challengers, up to its stage's fights; for the fights it has too few
-  /// challengers for (all of them without any), it borrows the best ones of
-  /// other themes not fought yet (or, once every one is, the best ones
-  /// again). A world without any challenger has no stages.
+  /// Every theme is a stage, easiest first, with its [fightCounts] fights:
+  /// a fight for each of its best challengers, then for the ones of other
+  /// themes no stage has, the least fought first: once every challenger is
+  /// in a stage, the same ones come again, never twice in a stage while
+  /// others aren't in it. Then, while its fights are short of its
+  /// [stageStars], they take more challengers, each its own standee, the
+  /// weakest fight first, up to [maxChallengers] and [maxStars] a fight and
+  /// [lastStageStars] a stage. A world without any challenger has no
+  /// stages.
   static CampaignWorld generate({
     required String id,
     required int week,
@@ -129,8 +106,7 @@ abstract final class Campaign {
     // The best win-rate stars a challenger can get, against any player.
     int bestWinRate(CampaignFoe f) =>
         winRates.rates.where((r) => r.player.name == f.card.subject).fold(0, (best, r) => max(best, r.extraStars));
-    double difficulty(List<CampaignFoe> foes) =>
-        foes.fold(0, (sum, f) => sum + f.perCopy + bestWinRate(f)) / foes.length;
+    double difficulty(List<CampaignFoe> foes) => foes.fold(0, (sum, f) => sum + f.stars + bestWinRate(f)) / foes.length;
     // A theme without challengers counts as an average one.
     final average = all.isEmpty ? 0.0 : difficulty(all);
     double themeDifficulty(DailyTheme t) => byTheme[t]!.isEmpty ? average : difficulty(byTheme[t]!);
@@ -142,29 +118,82 @@ abstract final class Campaign {
             return byDifficulty != 0 ? byDifficulty : a.index.compareTo(b.index);
           }));
     final counts = fightCounts(themes.length);
-    // The best of each theme, then borrowed ones for the fights a theme
-    // has too few challengers for.
-    final picked = <DailyTheme, List<CampaignFoe>>{
+
+    // How often each challenger is in the world so far, for variety.
+    final uses = <String, int>{};
+    void use(CampaignFoe f) => uses[f.card.id] = (uses[f.card.id] ?? 0) + 1;
+    // Each theme's best first, so none is borrowed before its own stage has
+    // it.
+    final leads = <DailyTheme, List<CampaignFoe>>{
       for (final (i, t) in themes.indexed) t: byTheme[t]!.take(counts[i]).toList(),
     };
-    final fought = {
-      for (final foes in picked.values)
-        for (final f in foes) f.card.id,
-    };
-    final spare = [
-      for (final f in all)
-        if (!fought.contains(f.card.id)) f,
-    ];
-    for (final (i, t) in themes.indexed) {
-      final foes = picked[t]!;
-      while (foes.length < counts[i]) {
-        // Once every challenger is fought, the best ones come again.
-        if (spare.isEmpty) spare.addAll(all.where((f) => !foes.any((b) => b.card.id == f.card.id)));
-        if (spare.isEmpty) break;
-        foes.add(spare.removeAt(0));
-      }
-      foes.sort((a, b) => b.strength.compareTo(a.strength));
+    for (final foes in leads.values) {
+      foes.forEach(use);
     }
+    final fightsOf = <DailyTheme, List<CampaignFight>>{};
+    for (final (i, t) in themes.indexed) {
+      final stage = leads[t]!;
+      int inStage(CampaignFoe f) => stage.where((s) => s.card.id == f.card.id).length;
+      while (stage.length < counts[i]) {
+        // The ones in this stage the least, then in the world the least,
+        // then the best.
+        final next =
+            ([...all]..sort((a, b) {
+                  final byStage = inStage(a).compareTo(inStage(b));
+                  if (byStage != 0) return byStage;
+                  final byUses = (uses[a.card.id] ?? 0).compareTo(uses[b.card.id] ?? 0);
+                  return byUses != 0 ? byUses : b.strength.compareTo(a.strength);
+                }))
+                .first;
+        stage.add(next);
+        use(next);
+      }
+      final fights = [
+        for (final f in stage) CampaignFight([f]),
+      ];
+      // Short of the stage's stars: more challengers, the weakest fight
+      // first, the ones fitting what's missing first.
+      final target = stageStars(i, themes.length);
+      int total() => fights.fold(0, (sum, f) => sum + f.stars);
+      while (total() < target) {
+        final missing = target - total();
+        final fitting =
+            [
+              for (final f in all)
+                if (total() + f.stars <= lastStageStars) f,
+            ]..sort((a, b) {
+              final byFit = (a.stars > missing ? 1 : 0).compareTo(b.stars > missing ? 1 : 0);
+              if (byFit != 0) return byFit;
+              final byUses = (uses[a.card.id] ?? 0).compareTo(uses[b.card.id] ?? 0);
+              if (byUses != 0) return byUses;
+              return (a.stars - missing).abs().compareTo((b.stars - missing).abs());
+            });
+        CampaignFight? into;
+        CampaignFoe? added;
+        for (final candidate in fitting) {
+          final room =
+              [
+                for (final fight in fights)
+                  if (fight.foes.length < maxChallengers && fight.stars + candidate.stars <= maxStars) fight,
+              ]..sort((a, b) {
+                // Not the same challenger twice in a fight, if it can be helped.
+                final bySame = (a.has(candidate) ? 1 : 0).compareTo(b.has(candidate) ? 1 : 0);
+                return bySame != 0 ? bySame : a.stars.compareTo(b.stars);
+              });
+          if (room.isNotEmpty) {
+            into = room.first;
+            added = candidate;
+            break;
+          }
+        }
+        if (into == null || added == null) break;
+        fights[fights.indexOf(into)] = CampaignFight([...into.foes, added]);
+        use(added);
+      }
+      // Weakest first: the last and hardest is the boss.
+      fightsOf[t] = fights..sort((a, b) => a.stars.compareTo(b.stars));
+    }
+
     final worldNames = [...names.worlds]..shuffle(random);
     return CampaignWorld(
       id: id,
@@ -175,9 +204,12 @@ abstract final class Campaign {
       stages: [
         for (final (i, theme) in themes.indexed)
           () {
-            final fights = _fill(picked[theme]!, i, themes.length);
+            final fights = fightsOf[theme]!;
             final stageNames = names.stages[theme] ?? const [];
-            final ids = {for (final f in fights) f.card.id};
+            final ids = {
+              for (final f in fights)
+                for (final foe in f.foes) foe.card.id,
+            };
             final twists = [
               for (final twist in CampaignTwist.values)
                 if (twist.reachable(fights, winRates)) twist,
@@ -201,7 +233,7 @@ abstract final class Campaign {
 
   /// The Thrifty medal's heroes for [fights]: as few as legends alone could
   /// win each fight with, and one to spare.
-  static int thriftyPar(List<CampaignFoe> fights) =>
+  static int thriftyPar(List<CampaignFight> fights) =>
       fights.fold(0, (sum, f) => sum + ((f.stars + 1) / maxHeroStars).ceil()) + 1;
 
   /// Why [fighters] can't fight the next fight of [stage] with [progress],
@@ -220,30 +252,40 @@ abstract final class Campaign {
     return null;
   }
 
-  /// The fight of [fighters] against [foe] in [world], with its frozen win
-  /// rates and [foe]'s Arena stars.
+  /// The fight of [fighters] against [fight]'s challengers in [world],
+  /// with its frozen win rates and their Arena stars: every hero meets every
+  /// challenger, and each side gets its win-rate stars for each meeting.
   static FightSetup fight({
     required String id,
     required Player owner,
     required int day,
     required CampaignWorld world,
-    required CampaignFoe foe,
+    required CampaignFight fight,
     required List<OwnedCard> fighters,
   }) {
     final rates = world.winRates;
-    final against = foe.card.subject;
+    final lead = fight.lead;
+    final subjects = [for (final f in fight.foes) f.card.subject];
     return FightSetup(
       id: id,
       owner: owner,
-      challenger: foe.card,
+      challenger: lead.card,
       fighters: [
-        for (final o in fighters) FighterEntry.fromOwned(o, extraStars: rates.extraStars(o.card.subject, against)),
+        for (final o in fighters)
+          FighterEntry.fromOwned(
+            o,
+            extraStars: subjects.fold(0, (sum, s) => sum + rates.extraStars(o.card.subject, s)),
+          ),
       ],
       day: day,
-      boostStars: foe.entry.boostStars,
-      challengerExtraStars: fighters.fold(0, (sum, o) => sum + rates.extraStars(against, o.card.subject)),
-      arenaStars: foe.arenaStars,
-      challengerCopies: foe.copies,
+      boostStars: lead.entry.boostStars,
+      challengerExtraStars: [
+        for (final s in subjects)
+          for (final o in fighters) rates.extraStars(s, o.card.subject),
+      ].fold(0, (a, b) => a + b),
+      arenaStars: lead.arenaStars,
+      companions: [for (final f in fight.foes.skip(1)) f.card],
+      companionStars: fight.foes.skip(1).fold(0, (sum, f) => sum + f.stars),
     );
   }
 
@@ -294,9 +336,13 @@ enum CampaignTwist {
   /// Whether it can be met against [fights] at all, with [rates]: a hero
   /// brings [Campaign.maxHeroStars] at most, plus a win-rate star when its
   /// player has one against the challenger's.
-  bool reachable(List<CampaignFoe> fights, WeekWinRates rates) {
-    int bonus(CampaignFoe f) => rates.rates.where((r) => r.against.name == f.card.subject && r.extraStars > 0).length;
-    int best(CampaignFoe f, int heroes, int heroStars) => heroes * heroStars + min(heroes, bonus(f));
+  bool reachable(List<CampaignFight> fights, WeekWinRates rates) {
+    int bonus(CampaignFight f) => {
+      for (final foe in f.foes)
+        for (final r in rates.rates)
+          if (r.against.name == foe.card.subject && r.extraStars > 0) r.player.name,
+    }.length;
+    int best(CampaignFight f, int heroes, int heroStars) => heroes * heroStars + min(heroes, bonus(f));
     return switch (this) {
       loneWolf => fights.any((f) => best(f, 1, Campaign.maxHeroStars) > f.stars),
       mirrorMatch => true,
@@ -309,7 +355,9 @@ enum CampaignTwist {
   /// Whether a clear with [fights] meets it.
   bool met(List<FightSetup> fights) => switch (this) {
     loneWolf => fights.any((f) => f.fighters.length == 1),
-    mirrorMatch => fights.any((f) => f.fighters.any((h) => h.card.subject == f.challenger.subject)),
+    mirrorMatch => fights.any(
+      (f) => f.fighters.any((h) => [f.challenger, ...f.companions].any((c) => c.subject == h.card.subject)),
+    ),
     humbleBeginnings => fights.any((f) => f.fighters.every((h) => h.card.rarity == Rarity.basic)),
     winRateWizard => fights.any((f) => f.fighterExtraStars >= 2),
     noLegends => fights.every((f) => f.fighters.every((h) => h.card.rarity != Rarity.legend)),
@@ -319,7 +367,7 @@ enum CampaignTwist {
 /// A challenger fought in a campaign stage, as it was when its world was
 /// generated.
 class CampaignFoe {
-  const CampaignFoe({required this.entry, required this.rating, required this.arenaStars, this.copies = 1});
+  const CampaignFoe({required this.entry, required this.rating, required this.arenaStars});
 
   /// It in its week's ranking: its stars, prompt, boosts and fight.
   final RankedChallenger entry;
@@ -330,29 +378,13 @@ class CampaignFoe {
   /// Its extra stars as a crowd favourite ([Campaign.arenaStars]).
   final int arenaStars;
 
-  /// How many of it the fight has: enough for its stage's target stars.
-  final int copies;
-
   CharacterCard get card => entry.card;
 
-  /// One copy's stars before win rates: its own, its boost stars and its
-  /// Arena stars.
-  int get perCopy => entry.stars + arenaStars;
+  /// Its stars before win rates: its own, its boost stars and its Arena
+  /// stars.
+  int get stars => entry.stars + arenaStars;
 
-  /// All its copies' stars, before win rates.
-  int get stars => perCopy * copies;
-
-  /// It with as many copies as [target] stars take, one at least, but no
-  /// more than [Campaign.maxStars] allow.
-  CampaignFoe withCopies(int target) {
-    final copies = (target / perCopy).ceil();
-    return withCount(max(1, perCopy * copies <= Campaign.maxStars ? copies : Campaign.maxStars ~/ perCopy));
-  }
-
-  CampaignFoe withCount(int copies) =>
-      CampaignFoe(entry: entry, rating: rating, arenaStars: arenaStars, copies: copies);
-
-  /// What orders a stage's challengers: its rating, the middle (an average
+  /// What orders a theme's challengers: its rating, the middle (an average
   /// drawing's) without one.
   double get strength => rating ?? 1;
 
@@ -363,8 +395,30 @@ class CampaignFoe {
   };
 }
 
-/// A stage of a world: one theme's best challengers, weakest first, the
-/// boss last, and its other challengers to look at.
+/// A fight of a campaign stage: one challenger, its [lead], or more when
+/// the stage needed more stars, each standing on its own (the same one can
+/// be there twice).
+class CampaignFight {
+  const CampaignFight(this.foes) : assert(foes.length > 0);
+
+  final List<CampaignFoe> foes;
+
+  CampaignFoe get lead => foes.first;
+
+  /// All its challengers' stars, before win rates.
+  int get stars => foes.fold(0, (sum, f) => sum + f.stars);
+
+  /// Who it shows: "Sam", "Sam & Kim", "Sam, Kim & Jo".
+  String get names {
+    final all = [for (final f in foes) f.card.subject];
+    return all.length == 1 ? all.single : '${all.take(all.length - 1).join(', ')} & ${all.last}';
+  }
+
+  bool has(CampaignFoe foe) => foes.any((f) => f.card.id == foe.card.id);
+}
+
+/// A stage of a world: its fights, weakest first, the hardest last as the
+/// boss, and its theme's other challengers to look at.
 class CampaignStage {
   const CampaignStage({
     required this.number,
@@ -380,7 +434,7 @@ class CampaignStage {
   final int number;
   final DailyTheme theme;
   final String name;
-  final List<CampaignFoe> fights;
+  final List<CampaignFight> fights;
 
   /// The theme's challengers it doesn't fight.
   final List<RankedChallenger> gallery;
@@ -389,11 +443,13 @@ class CampaignStage {
   /// The Thrifty medal's heroes.
   final int heroPar;
 
-  CampaignFoe get boss => fights.last;
+  CampaignFight get boss => fights.last;
 
   String get title => '$number · ${theme.label}: $name';
 
-  String get bossLine => 'Boss: ${boss.card.subject}, ${boss.card.title}';
+  String get bossLine =>
+      'Boss: ${boss.lead.card.subject}, ${boss.lead.card.title}'
+      '${boss.foes.length > 1 ? ' (+${boss.foes.length - 1})' : ''}';
 }
 
 /// Your progress in a stage.
