@@ -1417,14 +1417,13 @@ class MockGameSession extends GameSession {
   @override
   bool get hasCampaign => !server.isSpeed;
 
-  /// Online, a world is generated once the Arena of its challengers is
-  /// decided, a week after the week is over. The mockup generates it as
-  /// soon as the week is over, so it can be tried from day 8: its Arena
-  /// ratings are the ones of that Arena as if decided then, and the win
-  /// rates the sample table.
-  CampaignWorld _generateWorld(int week) {
+  /// A world is generated once the Arena of its challengers is decided,
+  /// the Monday a week after their week is over (week 1's on day 15), with
+  /// [arena]'s ratings and winners; its win rates are the sample table, like
+  /// the win rates that Arena gives.
+  CampaignWorld _generateWorld(ArenaRanking arena) {
+    final week = arena.week;
     final ranking = _week(week);
-    final arena = _decideArena(week);
     return Campaign.generate(
       id: 'world-$week',
       week: week,
@@ -1440,14 +1439,13 @@ class MockGameSession extends GameSession {
     );
   }
 
-  CampaignWorld _world(int week) => _campaignWorlds
-      .putIfAbsent(week, () => _generateWorld(week))
-      .withProgress(Map.unmodifiable(_campaignProgress[week] ?? const {}));
+  CampaignWorld _world(int week) =>
+      _campaignWorlds[week]!.withProgress(Map.unmodifiable(_campaignProgress[week] ?? const {}));
 
   @override
   Future<List<CampaignWorld>> campaignWorlds() async {
     if (server.isSpeed) return const [];
-    return [for (var week = _days.weekStart(_day) - 1; week >= 7; week -= 7) _world(week)];
+    return [for (final week in _campaignWorlds.keys.toList()..sort((a, b) => b.compareTo(a))) _world(week)];
   }
 
   @override
@@ -1534,6 +1532,8 @@ class MockGameSession extends GameSession {
       if (_day > 14) {
         final arena = _decideArena(_day - 8);
         _latestArena = arena;
+        // Its challengers become a campaign world, frozen from now on.
+        _campaignWorlds[arena.week] = _generateWorld(arena);
         for (final winner in arena.winners) {
           _crowned[winner.card.id] = winner.winnerRarity!;
           _pool.removeWhere((c) => c.id == winner.card.id);

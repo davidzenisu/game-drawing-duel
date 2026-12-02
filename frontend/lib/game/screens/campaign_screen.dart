@@ -83,7 +83,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
                         const Card(
                           child: Padding(
                             padding: EdgeInsets.all(16),
-                            child: Text('The first world opens once the first week is over.'),
+                            child: Text(
+                              'The first world opens once the Arena of week 1 is decided, on the Monday of week 3.',
+                            ),
                           ),
                         ),
                       for (final world in worlds) _WorldCard(world: world, onTap: () => _open(world)),
@@ -599,7 +601,9 @@ class _FoeTile extends StatelessWidget {
             boss ? 'BOSS' : '',
             style: text.labelSmall?.copyWith(color: AppPalette.rarityLegend, fontWeight: FontWeight.w900),
           ),
-          Expanded(child: FittedBox(child: Standee(card: foe.card, width: 72))),
+          Expanded(
+            child: FittedBox(child: Standee(card: foe.card, width: 72)),
+          ),
           Text(
             foe.card.subject,
             overflow: TextOverflow.ellipsis,

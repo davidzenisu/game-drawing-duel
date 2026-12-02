@@ -43,11 +43,18 @@ class RichGame extends MockGameSession {
 }
 
 void main() {
-  test('a world opens once a week is over, without its crowned challengers', () async {
-    final game = await launchedGame(launchDate: firstMonday, day: 7, drawing: true);
+  test('a world opens once the Arena of its week is decided, without its crowned challengers', () async {
+    final game = await launchedGame(launchDate: firstMonday, day: 8, drawing: true);
     expect(game.hasCampaign, isTrue);
-    expect(await game.campaignWorlds(), isEmpty, reason: 'the first week runs');
+    expect(await game.campaignWorlds(), isEmpty, reason: "week 1's Arena opens today");
+    final weekOneHeroes = [for (final h in game.weeklyHeroes) h.card.id];
+    expect(weekOneHeroes, isNotEmpty);
+    while (game.day < 14) {
+      await game.advanceDay();
+    }
+    expect(await game.campaignWorlds(), isEmpty, reason: "the last day of week 1's Arena");
     await game.advanceDay();
+    expect(game.arenaWinners, isNotEmpty);
     final worlds = await game.campaignWorlds();
     expect(worlds, hasLength(1));
     final world = worlds.single;
@@ -61,8 +68,11 @@ void main() {
         for (final g in stage.gallery) g.card.id,
       ],
     };
-    for (final hero in game.weeklyHeroes) {
-      expect(fought, isNot(contains(hero.card.id)), reason: 'weekly heroes are left out');
+    for (final id in weekOneHeroes) {
+      expect(fought, isNot(contains(id)), reason: 'weekly heroes are left out');
+    }
+    for (final winner in game.arenaWinners) {
+      expect(fought, isNot(contains(winner.card.id)), reason: 'Arena winners are left out');
     }
     for (final stage in world.stages) {
       expect(stage.fights.length, inInclusiveRange(1, Campaign.maxFights));
@@ -89,7 +99,7 @@ void main() {
   });
 
   test('a stage: each hero once, a loss ends the attempt, a clear earns a pull and medals once', () async {
-    final game = await launchedGame(create: RichGame.new, day: 8, drawing: true) as RichGame;
+    final game = await launchedGame(create: RichGame.new, day: 15, drawing: true) as RichGame;
     var world = (await game.campaignWorlds()).single;
     final stage = world.stages.first;
 

@@ -17,14 +17,17 @@ void main() {
     await tester.scrollUntilVisible(find.text('Campaign'), 200);
     await tester.tap(find.text('Campaign'));
     await tester.pumpAndSettle();
-    expect(find.text('The first world opens once the first week is over.'), findsOneWidget);
+    expect(
+      find.text('The first world opens once the Arena of week 1 is decided, on the Monday of week 3.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a world, its stages, and a fight with heroes picked from your roster', (tester) async {
     tester.view.physicalSize = const Size(420, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final game = await launchedGame(create: RichGame.new, day: 8, drawing: true) as RichGame;
+    final game = await launchedGame(create: RichGame.new, day: 15, drawing: true) as RichGame;
     final world = (await game.campaignWorlds()).single;
     final stage = world.stages.first;
 
