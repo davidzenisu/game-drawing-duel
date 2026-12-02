@@ -161,12 +161,14 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                                     label: fight.challenger.subject,
                                     stars: (fight.challengerTotal * challengerCount).round(),
                                     detail: [
+                                      if (fight.challengerCopies > 1)
+                                        '${fight.challengerCopies} × ${fight.challengerStarsPerCopy}, each:',
                                       fight.boostStars == 0
                                           ? 'No boosts'
                                           : '${Stars.challengerBase} + ${fight.boostStars} from boosts',
+                                      if (fight.arenaStars > 0) '+${fight.arenaStars} from the Arena',
                                       if (fight.challengerExtraStars > 0)
                                         '+${fight.challengerExtraStars} from win rates',
-                                      if (fight.arenaStars > 0) '+${fight.arenaStars} from the Arena',
                                     ].join(' · '),
                                     wins: !fightersWin,
                                     standOut: standOut,

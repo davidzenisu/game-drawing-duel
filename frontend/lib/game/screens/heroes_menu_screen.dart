@@ -7,7 +7,6 @@ import '../widgets/hub_tile.dart';
 import '../widgets/notification_board.dart';
 import '../widgets/ticket_chip.dart';
 import '../widgets/tutorial_dialog.dart';
-import 'campaign_screen.dart';
 import 'challengers_screen.dart';
 import 'collection_screen.dart';
 import 'fight_history_screen.dart';
@@ -98,13 +97,6 @@ class HeroesMenuScreen extends StatelessWidget {
                                 ? () => open(FightHistoryScreen(controller: c))
                                 : null,
                           ),
-                          // Only the mockup has the campaign, for now.
-                          if (c.hasCampaign)
-                            HubTile(
-                              icon: Icons.map_rounded,
-                              title: 'Campaign',
-                              onTap: () => open(CampaignScreen(controller: c)),
-                            ),
                           HubTile(
                             icon: Icons.emoji_events_rounded,
                             title: 'Week ranking',

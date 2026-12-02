@@ -217,6 +217,8 @@ class _WorldScreenState extends State<WorldScreen> {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
+                  WorldWinRates(world: world),
+                  const SizedBox(height: 16),
                   for (final stage in world.stages)
                     _StageCard(
                       stage: stage,
@@ -311,6 +313,63 @@ class _StageCard extends StatelessWidget {
       ),
     );
     return card;
+  }
+}
+
+/// The win rates of a world, compactly: every pair of players whose
+/// portraits clearly won their Arena matchups, with the extra stars it gives.
+class WorldWinRates extends StatelessWidget {
+  const WorldWinRates({super.key, required this.world});
+
+  final CampaignWorld world;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final rates = [
+      for (final r in world.winRates.rates)
+        if (r.extraStars > 0) r,
+    ]..sort((a, b) => a.player.name.compareTo(b.player.name));
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.percent_rounded, size: 18),
+                const SizedBox(width: 6),
+                Text('Win rates of this world', style: text.titleSmall),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              rates.isEmpty
+                  ? 'None: no player clearly won their Arena matchups against another.'
+                  : "From the Arena of week ${world.number}'s challengers. A hero of the first player gets the stars "
+                        'against a challenger portraying the second, and the other way round.',
+              style: text.bodySmall,
+            ),
+            if (rates.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final r in rates)
+                    Chip(
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      label: Text('${r.player.name} +${r.extraStars} ★ vs ${r.against.name}'),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -602,7 +661,13 @@ class _FoeTile extends StatelessWidget {
             style: text.labelSmall?.copyWith(color: AppPalette.rarityLegend, fontWeight: FontWeight.w900),
           ),
           Expanded(
-            child: FittedBox(child: Standee(card: foe.card, width: 72)),
+            child: FittedBox(
+              child: CopiesBadge(
+                copies: foe.copies,
+                small: true,
+                child: Standee(card: foe.card, width: 72),
+              ),
+            ),
           ),
           Text(
             foe.card.subject,
@@ -610,7 +675,7 @@ class _FoeTile extends StatelessWidget {
             style: text.labelLarge?.copyWith(color: Colors.white),
           ),
           Text(
-            '${foe.stars} ★${foe.arenaStars > 0 ? ' (+${foe.arenaStars} Arena)' : ''}',
+            foe.copies > 1 ? '${foe.copies} × ${foe.perCopy} = ${foe.stars} ★' : '${foe.stars} ★',
             style: text.labelSmall?.copyWith(color: AppPalette.star, fontWeight: FontWeight.w800),
           ),
           if (state == _FoeState.won || state == _FoeState.lost)
@@ -797,6 +862,7 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
             child: FightStage(
               theme: stage.theme,
               challenger: foe.card,
+              challengerCopies: foe.copies,
               fighters: fighters,
               showEmptySlots: true,
               onSlotTap: (_) => _openRoster(),
@@ -812,8 +878,8 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
                         Chip(
                           avatar: const Icon(Icons.star_rounded, color: AppPalette.star),
                           label: Text(
-                            '${foe.stars} ★'
-                            '${foe.arenaStars > 0 ? ' · +${foe.arenaStars} from the Arena' : ''}',
+                            '${foe.copies > 1 ? '${foe.copies} × ${foe.perCopy} = ' : ''}${foe.stars} ★'
+                            '${foe.arenaStars > 0 ? ' · +${foe.arenaStars} each from the Arena' : ''}',
                           ),
                         ),
                       ],

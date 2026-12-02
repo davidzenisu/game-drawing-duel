@@ -1,26 +1,51 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/screens/campaign_screen.dart';
+import 'package:frontend/game/screens/daily_hub_screen.dart';
 import 'package:frontend/game/screens/fight_replay_screen.dart';
 import 'package:frontend/game/screens/heroes_menu_screen.dart';
+import 'package:frontend/game/tutorials.dart';
+import 'package:frontend/game/widgets/hub_tile.dart';
 
 import '../helpers.dart';
 import '../mockup/mock_campaign_test.dart' show RichGame;
 
 void main() {
-  testWidgets('the heroes menu opens the campaign in the mockup', (tester) async {
-    tester.view.physicalSize = const Size(400, 1200);
+  testWidgets('the hub opens the campaign in the mockup, below Heroes', (tester) async {
+    tester.view.physicalSize = const Size(400, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final game = await launchedGame(launchDate: firstMonday, day: 2);
-    await tester.pumpWidget(MaterialApp(home: HeroesMenuScreen(controller: game)));
-    await tester.scrollUntilVisible(find.text('Campaign'), 200);
-    await tester.tap(find.text('Campaign'));
+    for (final key in Tutorial.values.map((t) => t.key)) {
+      await game.markTutorialSeen(key);
+    }
+    await tester.pumpWidget(MaterialApp(home: DailyHubScreen(controller: game)));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Campaign'), 200, scrollable: find.byType(Scrollable).first);
+    expect(
+      tester.getTopLeft(find.text('Campaign')).dy,
+      greaterThan(tester.getTopLeft(find.text('Heroes')).dy),
+      reason: 'below Heroes',
+    );
+    // The Next day button floats over the bottom of the hub.
+    tester.widget<HubTile>(find.widgetWithText(HubTile, 'Campaign')).onTap!();
     await tester.pumpAndSettle();
     expect(
       find.text('The first world opens once the Arena of week 1 is decided, on the Monday of week 3.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('the heroes menu has no campaign button any more', (tester) async {
+    tester.view.physicalSize = const Size(400, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 2);
+    await tester.pumpWidget(MaterialApp(home: HeroesMenuScreen(controller: game)));
+    // The summon banner keeps sparkling: no settling.
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Hero List'), findsOneWidget);
+    expect(find.text('Campaign'), findsNothing);
   });
 
   testWidgets('a world, its stages, and a fight with heroes picked from your roster', (tester) async {
@@ -36,6 +61,10 @@ void main() {
     await tester.tap(find.text(world.title));
     await tester.pumpAndSettle();
     expect(find.text(world.name), findsOneWidget);
+    expect(find.text('Win rates of this world'), findsOneWidget);
+    for (final rate in world.winRates.rates.where((r) => r.extraStars > 0)) {
+      expect(find.text('${rate.player.name} +${rate.extraStars} ★ vs ${rate.against.name}'), findsOneWidget);
+    }
     expect(find.text(stage.bossLine), findsOneWidget);
     if (world.stages.length > 1) expect(find.text('Clear stage 1 first'), findsOneWidget);
 
@@ -50,24 +79,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('${stage.fights.first.stars} ★'), findsWidgets, reason: 'its stars are shown');
 
-    // Two legends of the same player can't be in one team.
-    final [first, second, ...] = [for (final p in game.server.players) p.name];
+    // Two legends of the same player can't be in one team; four of
+    // different players beat any fight.
+    final names = [for (final p in game.server.players) p.name];
     await tester.tap(find.text('Heroes'));
     await tester.pumpAndSettle();
     final roster = find.byType(Scrollable).last;
-    await tester.scrollUntilVisible(find.text('Legend $first 0'), 200, scrollable: roster);
-    await tester.tap(find.text('Legend $first 0'));
-    await tester.pumpAndSettle();
-    expect(find.text('Your heroes · 1/4 picked'), findsOneWidget);
-    expect(find.text('$first is in your team'), findsWidgets);
-    await tester.scrollUntilVisible(find.text('Legend $second 0'), 200, scrollable: roster);
-    await tester.tap(find.text('Legend $second 0'));
-    await tester.pumpAndSettle();
+    for (final (i, name) in names.take(4).indexed) {
+      await tester.scrollUntilVisible(find.text('Legend $name 0'), 200, scrollable: roster);
+      await tester.tap(find.text('Legend $name 0'));
+      await tester.pumpAndSettle();
+      expect(find.text('Your heroes · ${i + 1}/4 picked'), findsOneWidget);
+      expect(find.text('$name is in your team'), findsWidgets);
+    }
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('a win'), findsOneWidget, reason: 'two legends beat the first challenger');
+    expect(find.textContaining('a win'), findsOneWidget, reason: 'four legends beat any fight');
 
-    await tester.tap(find.text('Fight 2/4'));
+    await tester.tap(find.text('Fight 4/4'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(FightReplayScreen), findsOneWidget);
@@ -83,7 +112,7 @@ void main() {
     if (stage.fights.length == 1) {
       expect(find.text('Stage cleared!'), findsOneWidget);
     } else {
-      expect(find.text('1 of ${stage.fights.length} won · 2 heroes used'), findsOneWidget);
+      expect(find.text('1 of ${stage.fights.length} won · 4 heroes used'), findsOneWidget);
       expect(find.text('Start over'), findsOneWidget);
     }
   });

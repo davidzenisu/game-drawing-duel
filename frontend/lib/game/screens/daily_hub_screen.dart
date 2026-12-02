@@ -24,6 +24,7 @@ import 'boost_screen.dart';
 import 'drawing_recap_screen.dart';
 import 'drawing_screen.dart';
 import 'fight_setup_screen.dart';
+import 'campaign_screen.dart';
 import 'heroes_menu_screen.dart';
 import 'how_to_play_screen.dart';
 import 'prompt_screen.dart';
@@ -370,6 +371,16 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
                                 _controller.achievementsToCollect,
                             onTap: () => _open(HeroesMenuScreen(controller: _controller)),
                           ),
+                          // Only the mockup has the campaign, for now.
+                          if (_controller.hasCampaign) ...[
+                            const SizedBox(height: 12),
+                            HubTile(
+                              icon: Icons.map_rounded,
+                              title: 'Campaign',
+                              height: 112,
+                              onTap: () => _open(CampaignScreen(controller: _controller)),
+                            ),
+                          ],
                         ],
                       ),
                     ),

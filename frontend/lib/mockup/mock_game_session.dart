@@ -32,8 +32,9 @@ class MockGameSession extends GameSession {
   DemoDays? _demo;
   DemoDays get _days => _demo!;
 
-  /// The Monday a week ago, when starting on day 8, see [startOnDayEight].
-  DateTime? _dayEightLaunch;
+  /// The Monday a week ago when starting on day 8, two weeks ago on day 15,
+  /// see [startOnDayEight] and [startOnDayFifteen].
+  DateTime? _jumpLaunch;
 
   /// A few of the prompt hints the API keeps in its database, per theme:
   /// each a description and the premade title that comes with it.
@@ -194,7 +195,16 @@ class MockGameSession extends GameSession {
   /// 8, the Monday of this week: last week's ranking, weekly heroes and win
   /// rates are in place.
   @override
-  Future<void> startOnDayEight(String firstName) async {
+  Future<void> startOnDayEight(String firstName) => _startOn(8, firstName);
+
+  /// Like [startOnDayEight], two weeks on: the Monday of the third week, the
+  /// first Arena decided and week 1's campaign world open.
+  @override
+  Future<void> startOnDayFifteen(String firstName) => _startOn(15, firstName);
+
+  /// Signs up, creates a regular server with five friends and plays it to
+  /// [target], a Monday ([target] - 1 a multiple of 7).
+  Future<void> _startOn(int target, String firstName) async {
     await signUp(firstName);
     await createServer(suggestedNames.where((name) => name != you.name).take(5).toList());
     server.joined.addAll(server.players.map((p) => p.id));
@@ -203,14 +213,15 @@ class MockGameSession extends GameSession {
       await submitSetupDrawing(assignment, _bots.doodle(assignment.prompt.label), _bots.title());
     }
     final now = (launchDate ?? DateTime.now()).toUtc();
-    _dayEightLaunch = DateTime.utc(now.year, now.month, now.day - (now.weekday - DateTime.monday) - 7, 12);
+    final weeks = (target - 1) ~/ 7;
+    _jumpLaunch = DateTime.utc(now.year, now.month, now.day - (now.weekday - DateTime.monday) - 7 * weeks, 12);
     await launch();
-    while (day < 8) {
+    while (day < target) {
       // Yesterday's challenger is drawn, so today's boosts are on.
-      if (day == 7) await submitChallenger(_bots.doodle('challenger'));
+      if (day == target - 1) await submitChallenger(_bots.doodle('challenger'));
       // Sunday's fighters, your rarest character and a basic one, rest on
       // Monday: one is back tomorrow, the other a few days later.
-      if (day == 7 && fightChallenger != null) {
+      if (day == target - 1 && fightChallenger != null) {
         final byRarity = [...collection]..sort((a, b) => b.card.rarity.stars.compareTo(a.card.rarity.stars));
         await submitFighters({byRarity.first, byRarity.last}.toList());
       }
@@ -341,7 +352,7 @@ class MockGameSession extends GameSession {
   Future<void> cancelServer() async {
     _server = null;
     _demo = null;
-    _dayEightLaunch = null;
+    _jumpLaunch = null;
     _assignments = const [];
     _setupDrawings.clear();
     _pool.clear();
@@ -431,7 +442,7 @@ class MockGameSession extends GameSession {
   Future<void> launch() async {
     _demo = DemoDays(
       players: server.players,
-      launchedOn: (_dayEightLaunch ?? launchDate ?? DateTime.now()).toUtc(),
+      launchedOn: (_jumpLaunch ?? launchDate ?? DateTime.now()).toUtc(),
       bots: _bots,
     );
     server.setupDone.addAll(server.artists.map((p) => p.id));

@@ -329,6 +329,7 @@ class FightSetup {
     required this.boostStars,
     this.challengerExtraStars = 0,
     this.arenaStars = 0,
+    this.challengerCopies = 1,
   }) : assert(fighters.isNotEmpty && fighters.length <= maxFighters);
 
   static const maxFighters = 4;
@@ -351,6 +352,13 @@ class FightSetup {
   /// fight (`Campaign.arenaStars`); 0 in the daily fights.
   final int arenaStars;
 
+  /// How many copies of the challenger fight, each with its own, boost and
+  /// Arena stars, in a campaign fight; 1 in the daily fights.
+  final int challengerCopies;
+
+  /// One copy's stars, before win rates.
+  int get challengerStarsPerCopy => challengerStars + arenaStars;
+
   /// The fighters' rarities' stars, without their extra stars.
   int get fighterStars => Stars.ofTeam(fighters.map((f) => f.card.rarity));
 
@@ -363,15 +371,10 @@ class FightSetup {
 
   /// Both sides' stars in the fight, extra stars included.
   int get fighterTotal => fighterStars + fighterExtraStars;
-  int get challengerTotal => challengerStars + challengerExtraStars + arenaStars;
+  int get challengerTotal => challengerStarsPerCopy * challengerCopies + challengerExtraStars;
 
   /// Ties go to the challenger.
-  bool get fightersWin => Stars.fightersWin(
-    fighterStars,
-    boostStars,
-    fighterExtraStars: fighterExtraStars,
-    challengerExtraStars: challengerExtraStars + arenaStars,
-  );
+  bool get fightersWin => fighterTotal > challengerTotal;
 }
 
 /// Step 3 of the daily loop: one of yesterday's challengers you may boost,

@@ -92,6 +92,16 @@ void main() {
     );
   });
 
+  test('starting on day 15, the first world is open', () async {
+    final game = MockGameSession(seed: 1);
+    await game.startOnDayFifteen('Pat');
+    expect(game.day, 15);
+    expect(game.arenaWinners, isNotEmpty);
+    final worlds = await game.campaignWorlds();
+    expect(worlds.map((w) => w.number), [1]);
+    expect(worlds.single.stages, hasLength(7), reason: 'every theme, borrowing where it has too few');
+  });
+
   test('speed mode has no campaign', () async {
     final game = await launchedGame(speed: true, day: 3);
     expect(game.hasCampaign, isFalse);
@@ -139,8 +149,7 @@ void main() {
     }
     expect(result.cleared, isTrue);
     expect(result.pulls, Campaign.stagePulls);
-    // Four heroes a fight miss Thrifty's par of two.
-    expect(result.medals, isNot(contains(CampaignMedal.thrifty)));
+    expect(result.medals, isNot(contains(CampaignMedal.photoFinish)), reason: 'four legends win by more');
     expect(game.tickets, pulls + Campaign.stagePulls);
     expect(game.stars, stars + result.stars);
     expect(world.progressOf(stage).cleared, isTrue);
