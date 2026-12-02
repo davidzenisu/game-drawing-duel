@@ -147,8 +147,8 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                                     detail: [
                                       '${fight.fighters.length} fighter${fight.fighters.length == 1 ? '' : 's'}',
                                       if (fight.fighterExtraStars > 0) '+${fight.fighterExtraStars} from win rates',
-                                      if (fight.fighterRuleStars != 0)
-                                        '${fight.fighterRuleStars > 0 ? '+' : '−'}${fight.fighterRuleStars.abs()} from the rule',
+                                      if (fight.fighterAbilityStars != 0)
+                                        '−${fight.fighterAbilityStars.abs()} ignored by the boss',
                                     ].join(' · '),
                                     wins: fightersWin,
                                     standOut: standOut,
@@ -171,6 +171,7 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                                         '+${fight.companionStars} from ${fight.companions.map((c) => c.subject).join(' & ')}',
                                       if (fight.challengerExtraStars > 0)
                                         '+${fight.challengerExtraStars} from win rates',
+                                      if (fight.bossAbilityStars > 0) '+${fight.bossAbilityStars} from its ability',
                                     ].join(' · '),
                                     wins: !fightersWin,
                                     standOut: standOut,

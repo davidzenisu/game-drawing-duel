@@ -7,7 +7,7 @@ import 'package:frontend/mockup/mock_game_session.dart';
 import '../helpers.dart';
 
 /// A mockup game with extra heroes of every player: four legends and two
-/// of every other rarity, enough to win any campaign fight under any rule.
+/// of every other rarity, enough to win any campaign fight, bosses too.
 class RichGame extends MockGameSession {
   RichGame() : super(seed: 1, launchDate: firstMonday);
 
@@ -32,25 +32,23 @@ class RichGame extends MockGameSession {
   List<OwnedCard> get collection => [...super.collection, ..._extra];
 
   /// A team of the extra heroes that wins the next fight of [stage] in
-  /// [world] under its rule, none of them used in
-  /// this attempt: the strongest ones it may take, one at a time, until it
-  /// wins. Empty if none does.
+  /// [world] (with its boss's ability in the boss fight), none of them used
+  /// in this attempt: the strongest ones, one at a time, until it wins.
+  /// Empty if none does.
   List<OwnedCard> team(CampaignWorld world, CampaignStage stage) {
     final progress = world.progressOf(stage);
     final index = progress.attempt.length;
     final fight = stage.fights[index];
-    final rule = stage.rule;
+    final ability = index == stage.fights.length - 1 ? stage.ability : null;
     final subjects = [for (final f in fight.foes) f.card.subject];
-    final most = rule == CampaignRule.narrowPass ? CampaignRule.narrowPassFighters : 4;
+    const most = 4;
     // What a hero brings, its win-rate stars and the challengers' against
     // it counted in.
     final rates = world.winRates;
     int worth(OwnedCard o) {
       final mine = o.card.subject;
       final net = subjects.fold(0, (sum, s) => sum + rates.extraStars(mine, s) - rates.extraStars(s, mine));
-      return o.card.rarity.stars +
-          (rule == CampaignRule.upsideDown ? -net : net) +
-          (rule?.heroStars(o.card, subjects) ?? 0);
+      return o.card.rarity.stars + net + (ability?.heroStars(o.card, subjects) ?? 0);
     }
 
     final candidates = [
@@ -61,7 +59,6 @@ class RichGame extends MockGameSession {
     for (final o in candidates) {
       if (picked.length >= most) break;
       if (picked.any((p) => p.card.subject == o.card.subject)) continue;
-      if (rule == CampaignRule.mixedParty && picked.any((p) => p.card.rarity == o.card.rarity)) continue;
       picked.add(o);
       final preview = Campaign.fight(
         id: 'p',
@@ -70,7 +67,7 @@ class RichGame extends MockGameSession {
         world: world,
         fight: fight,
         fighters: picked,
-        rule: rule,
+        ability: ability,
       );
       if (preview.fightersWin) return picked;
     }
@@ -181,7 +178,7 @@ void main() {
         await expectLater(game.campaignFight(world, stage, [veteran]), throwsArgumentError);
       }
       final team = game.team(world, stage);
-      expect(team, isNotEmpty, reason: 'every fight can be won under ${stage.rule}');
+      expect(team, isNotEmpty, reason: 'every fight can be won, the boss with ${stage.ability}');
       result = await game.campaignFight(world, stage, team);
       expect(result.fight.fightersWin, isTrue);
       world = result.world;

@@ -31,20 +31,20 @@ For now, the campaign is **only in the mockup** (the **Campaign** button on the 
 - **Gallery**: the theme's other challengers are shown below the stage, "Also drawn in Royal Castle"; tapping one opens its details, as in the week ranking.
 - **Unlocking**: the first stage is open, each other one opens once the one before it is cleared ("Clear stage 1 first").
 
-# Rule cards
+# Boss abilities
 
-Every stage has a **rule card**, drawn when the world is generated (and frozen with it) among the ones its fights can be won under: every fight has fewer stars than a team can bring under it, without win rates. It shows on the stage card ("3 fights · Mixed party"), on the stage page and below every fight.
+Every stage's **boss** has an **ability**, drawn when the world is generated (and frozen with it) among the ones it can still be beaten under: four heroes win against it without win rates. It changes only the boss fight, and shows on the stage card ("3 fights · Boss: Mimic"), on the stage page and below the boss fight.
 
-| Rule | What it does | A team brings at most |
+| Ability | What it does | A boss with it has at most |
 |---|---|---|
-| Basics count double | Basic heroes bring 2 ★. | 16 ★ |
-| Tired legends | Legends bring 2 ★ fewer. | 12 ★ |
-| Mixed party | No two heroes of the same rarity in a team (greyed out: "A legend is in your team"). | 10 ★ |
-| Narrow pass | At most 3 heroes a fight. | 12 ★ |
-| Home crowd | A hero portraying a player of the fight brings 2 ★ more. | 16 ★ |
-| Upside down | Win rates switch sides: each side gets the other's win-rate stars. | 16 ★ |
+| Giant slayer | Ignores your strongest hero (the first of the rarest): its stars and win rates don't count, and the boss's win rates against it neither. | 11 ★ |
+| Mimic | Copies the stars of your weakest hero. | 11 ★ |
+| Crowd | +1 ★ for each hero you send. | 11 ★ |
+| Legend hunter | +2 ★ for each legend you send. | 11 ★ |
+| Shield | Your heroes' win-rate stars don't count against it (its own still do). | 15 ★ |
+| Home turf | +1 ★ for each hero portraying a player of the fight. | 15 ★ |
 
-A hero's "+N ★" / "−N ★" in the roster and on the stage counts its rule stars with its win rates, and the fight reveal shows them as "+N from the rule".
+In the boss fight, a hero's "−N ★" in the roster and on the stage counts what the ability takes for it alone (Crowd, Legend hunter, Home turf, Shield); what depends on the whole team (Giant slayer, Mimic) shows in the team's total. The fight reveal shows the boss's as "+N from its ability", and an ignored hero as "−N ignored by the boss".
 
 # Fights
 
@@ -64,7 +64,7 @@ A hero's "+N ★" / "−N ★" in the roster and on the stage counts its rule st
 |---|---|---|
 | Photo Finish (bronze) | Win **every** fight of the stage by exactly 1 ★ | 1 ⭐ |
 | A twist (silver), one per stage, picked when the world is generated among the ones its fights allow (a legend brings 4 ★ at most, plus a win-rate star: e.g. Humble Beginnings only with a fight four basics can beat) | *Lone Wolf*: beat a challenger with a single hero. *Mirror Match*: beat a challenger with a hero portraying the same player. *Humble Beginnings*: win a fight with basics only. *Win-Rate Wizard*: get 2 ★ or more from win rates in one fight. *No Legends*: clear the stage without a ★★★★ legend. | 2 ⭐ |
-| Thrifty (gold) | Clear the stage with at most **N heroes** in total: as few as legends alone could win each fight with, and one to spare | 3 ⭐ |
+| Thrifty (gold) | Clear the stage with at most **N heroes** in total: as few as legends alone could win each fight with (4 ★ more for a Giant slayer, Mimic or Crowd boss), and one to spare | 3 ⭐ |
 
 - A clear shows "Stage cleared!" with the pull and the new medals; the stars and pulls are celebrated like others.
 - A world gives up to 7 pulls and 42 ⭐: the numbers are to be balanced.

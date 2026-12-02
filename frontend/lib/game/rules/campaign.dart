@@ -210,15 +210,15 @@ abstract final class Campaign {
               for (final f in fights)
                 for (final foe in f.foes) foe.card.id,
             };
-            // A rule its fights can still be won under.
-            final rules = [
-              for (final rule in CampaignRule.values)
-                if (fights.every((f) => f.stars < rule.maxTeamStars)) rule,
+            // A boss ability its boss can still be beaten under.
+            final abilities = [
+              for (final ability in CampaignAbility.values)
+                if (fights.last.stars <= ability.maxBossStars) ability,
             ];
-            final rule = rules[random.nextInt(rules.length)];
+            final ability = abilities[random.nextInt(abilities.length)];
             final twists = [
               for (final twist in CampaignTwist.values)
-                if (twist.reachable(fights, winRates, rule)) twist,
+                if (twist.reachable(fights, winRates)) twist,
             ];
             return CampaignStage(
               number: i + 1,
@@ -230,20 +230,22 @@ abstract final class Campaign {
                   if (!ids.contains(f.card.id)) f.entry,
               ],
               twist: twists.isEmpty ? CampaignTwist.mirrorMatch : twists[random.nextInt(twists.length)],
-              heroPar: thriftyPar(fights, rule),
-              rule: rule,
+              heroPar: thriftyPar(fights, ability),
+              ability: ability,
             );
           }(),
       ],
     );
   }
 
-  /// The Thrifty medal's heroes for [fights]: as few as the strongest heroes
-  /// under [rule] could win each fight with, and one to spare.
-  static int thriftyPar(List<CampaignFight> fights, [CampaignRule? rule]) {
-    final best = rule == CampaignRule.tiredLegends ? Rarity.hero.stars : maxHeroStars;
-    return fights.fold(0, (sum, f) => sum + ((f.stars + 1) / best).ceil()) + 1;
-  }
+  /// The Thrifty medal's heroes for [fights]: as few as legends alone could
+  /// win each fight with (the boss's [ability] counted in), and one to spare.
+  static int thriftyPar(List<CampaignFight> fights, [CampaignAbility? ability]) =>
+      [
+        for (final (i, f) in fights.indexed)
+          ((f.stars + 1 + (i == fights.length - 1 ? ability?.parStars ?? 0 : 0)) / maxHeroStars).ceil(),
+      ].fold(0, (a, b) => a + b) +
+      1;
 
   /// Why [fighters] can't fight the next fight of [stage] with [progress],
   /// or null if they can.
@@ -255,12 +257,6 @@ abstract final class Campaign {
     }
     final subjects = {for (final o in fighters) o.card.subject};
     if (subjects.length < fighters.length) return 'Pick fighters of different players.';
-    if (stage.rule == CampaignRule.narrowPass && fighters.length > CampaignRule.narrowPassFighters) {
-      return '${CampaignRule.narrowPass.label}: at most ${CampaignRule.narrowPassFighters} heroes a fight.';
-    }
-    if (stage.rule == CampaignRule.mixedParty && {for (final o in fighters) o.card.rarity}.length < fighters.length) {
-      return '${CampaignRule.mixedParty.label}: no two heroes of the same rarity.';
-    }
     if (fighters.any((o) => progress.used.contains(o.card.id))) {
       return 'Each hero fights once per stage.';
     }
@@ -270,6 +266,7 @@ abstract final class Campaign {
   /// The fight of [fighters] against [fight]'s challengers in [world],
   /// with its frozen win rates and their Arena stars: every hero meets every
   /// challenger, and each side gets its win-rate stars for each meeting.
+  /// A boss fight has its boss's [ability].
   static FightSetup fight({
     required String id,
     required Player owner,
@@ -277,16 +274,19 @@ abstract final class Campaign {
     required CampaignWorld world,
     required CampaignFight fight,
     required List<OwnedCard> fighters,
-    CampaignRule? rule,
+    CampaignAbility? ability,
   }) {
     final rates = world.winRates;
     final lead = fight.lead;
     final subjects = [for (final f in fight.foes) f.card.subject];
-    // Upside down: each side gets the other's win-rate stars.
-    int heroGets(String hero, String foe) =>
-        rule == CampaignRule.upsideDown ? rates.extraStars(foe, hero) : rates.extraStars(hero, foe);
-    int foeGets(String foe, String hero) =>
-        rule == CampaignRule.upsideDown ? rates.extraStars(hero, foe) : rates.extraStars(foe, hero);
+    // Giant slayer: the strongest hero (the first of the rarest) doesn't
+    // count, nor meet anyone.
+    final ignored = ability == CampaignAbility.giantSlayer && fighters.isNotEmpty
+        ? fighters.reduce((a, b) => b.card.rarity.stars > a.card.rarity.stars ? b : a)
+        : null;
+    int heroGets(OwnedCard o) => ability == CampaignAbility.shield || identical(o, ignored)
+        ? 0
+        : subjects.fold(0, (sum, s) => sum + rates.extraStars(o.card.subject, s));
     return FightSetup(
       id: id,
       owner: owner,
@@ -295,20 +295,22 @@ abstract final class Campaign {
         for (final o in fighters)
           FighterEntry.fromOwned(
             o,
-            extraStars: subjects.fold(0, (sum, s) => sum + heroGets(o.card.subject, s)),
-            ruleStars: rule?.heroStars(o.card, subjects) ?? 0,
+            extraStars: heroGets(o),
+            abilityStars: identical(o, ignored) ? -o.card.rarity.stars : 0,
           ),
       ],
       day: day,
       boostStars: lead.entry.boostStars,
       challengerExtraStars: [
         for (final s in subjects)
-          for (final o in fighters) foeGets(s, o.card.subject),
+          for (final o in fighters)
+            if (!identical(o, ignored)) rates.extraStars(s, o.card.subject),
       ].fold(0, (a, b) => a + b),
       arenaStars: lead.arenaStars,
       companions: [for (final f in fight.foes.skip(1)) f.card],
       companionStarList: [for (final f in fight.foes.skip(1)) f.stars],
       campaign: true,
+      bossAbilityStars: ability?.bossStars(fighters, subjects) ?? 0,
     );
   }
 
@@ -320,38 +322,59 @@ abstract final class Campaign {
   };
 }
 
-/// A stage's rule card: it changes how heroes count in all its fights.
-enum CampaignRule {
-  basicsDouble(label: 'Basics count double', description: 'Basic heroes bring 2 ★.', maxTeamStars: 16),
-  tiredLegends(label: 'Tired legends', description: 'Legends bring 2 ★ fewer.', maxTeamStars: 12),
-  mixedParty(label: 'Mixed party', description: 'No two heroes of the same rarity in a team.', maxTeamStars: 10),
-  narrowPass(label: 'Narrow pass', description: 'At most 3 heroes a fight.', maxTeamStars: 12),
-  homeCrowd(
-    label: 'Home crowd',
-    description: 'A hero portraying a player of the fight brings 2 ★ more.',
-    maxTeamStars: 16,
+/// A stage boss's ability: it changes its fight, the last of the stage.
+enum CampaignAbility {
+  giantSlayer(label: 'Giant slayer', description: 'Ignores your strongest hero.', maxBossStars: 11, parStars: 4),
+  mimic(label: 'Mimic', description: 'Copies the stars of your weakest hero.', maxBossStars: 11, parStars: 4),
+  crowd(label: 'Crowd', description: '+1 ★ for each hero you send.', maxBossStars: 11, parStars: 4),
+  legendHunter(label: 'Legend hunter', description: '+2 ★ for each legend you send.', maxBossStars: 11, parStars: 0),
+  shield(
+    label: 'Shield',
+    description: "Your heroes' win-rate stars don't count against it.",
+    maxBossStars: 15,
+    parStars: 0,
   ),
-  upsideDown(label: 'Upside down', description: 'Win rates switch sides.', maxTeamStars: 16);
+  homeTurf(
+    label: 'Home turf',
+    description: '+1 ★ for each hero portraying a player of the fight.',
+    maxBossStars: 15,
+    parStars: 0,
+  );
 
-  const CampaignRule({required this.label, required this.description, required this.maxTeamStars});
+  const CampaignAbility({
+    required this.label,
+    required this.description,
+    required this.maxBossStars,
+    required this.parStars,
+  });
 
   final String label;
   final String description;
 
-  /// The most stars a team brings under it without win rates: a stage only
-  /// gets it if every fight has fewer.
-  final int maxTeamStars;
+  /// The most stars a boss with it has, so four heroes can still beat it
+  /// without win rates: a stage's boss only gets it with no more.
+  final int maxBossStars;
 
-  /// The heroes a fight takes at most under [narrowPass].
-  static const narrowPassFighters = 3;
+  /// The stars it adds to the boss for the Thrifty medal's par.
+  final int parStars;
 
-  /// The stars it gives [hero] (or takes, below 0) against challengers
-  /// portraying [subjects].
+  /// The stars it gives the boss against [fighters], in a fight against
+  /// challengers portraying [subjects].
+  int bossStars(List<OwnedCard> fighters, List<String> subjects) => switch (this) {
+    mimic => fighters.isEmpty ? 0 : fighters.map((o) => o.card.rarity.stars).reduce(min),
+    crowd => fighters.length,
+    legendHunter => 2 * fighters.where((o) => o.card.rarity == Rarity.legend).length,
+    homeTurf => fighters.where((o) => subjects.contains(o.card.subject)).length,
+    giantSlayer || shield => 0,
+  };
+
+  /// What it changes for [hero] alone, whatever the rest of the team: the
+  /// stars the boss gets for it, as a loss for the hero.
   int heroStars(CharacterCard hero, List<String> subjects) => switch (this) {
-    basicsDouble => hero.rarity == Rarity.basic ? Rarity.basic.stars : 0,
-    tiredLegends => hero.rarity == Rarity.legend ? -2 : 0,
-    homeCrowd => subjects.contains(hero.subject) ? 2 : 0,
-    mixedParty || narrowPass || upsideDown => 0,
+    crowd => -1,
+    legendHunter => hero.rarity == Rarity.legend ? -2 : 0,
+    homeTurf => subjects.contains(hero.subject) ? -1 : 0,
+    giantSlayer || mimic || shield => 0,
   };
 }
 
@@ -394,11 +417,7 @@ enum CampaignTwist {
   /// Whether it can be met against [fights] at all, with [rates]: a hero
   /// brings [Campaign.maxHeroStars] at most, plus a win-rate star when its
   /// player has one against the challenger's.
-  bool reachable(List<CampaignFight> fights, WeekWinRates rates, [CampaignRule? rule]) {
-    final heroes = rule == CampaignRule.narrowPass ? CampaignRule.narrowPassFighters : FightSetup.maxFighters;
-    final basic = Rarity.basic.stars + (rule == CampaignRule.basicsDouble ? Rarity.basic.stars : 0);
-    final legend = Campaign.maxHeroStars - (rule == CampaignRule.tiredLegends ? 2 : 0);
-    final mixed = rule == CampaignRule.mixedParty;
+  bool reachable(List<CampaignFight> fights, WeekWinRates rates) {
     int bonus(CampaignFight f) => {
       for (final foe in f.foes)
         for (final r in rates.rates)
@@ -406,17 +425,11 @@ enum CampaignTwist {
     }.length;
     int best(CampaignFight f, int heroes, int heroStars) => heroes * heroStars + min(heroes, bonus(f));
     return switch (this) {
-      loneWolf => fights.any((f) => best(f, 1, max(legend, Rarity.hero.stars)) > f.stars),
+      loneWolf => fights.any((f) => best(f, 1, Campaign.maxHeroStars) > f.stars),
       mirrorMatch => true,
-      humbleBeginnings => fights.any((f) => best(f, mixed ? 1 : heroes, basic) > f.stars),
-      winRateWizard => rule != CampaignRule.upsideDown && fights.any((f) => bonus(f) >= 2),
-      noLegends => fights.every(
-        (f) =>
-            (mixed
-                ? Rarity.hero.stars + Rarity.adventurer.stars + basic + min(3, bonus(f))
-                : best(f, heroes, Rarity.hero.stars)) >
-            f.stars,
-      ),
+      humbleBeginnings => fights.any((f) => best(f, FightSetup.maxFighters, Rarity.basic.stars) > f.stars),
+      winRateWizard => fights.any((f) => bonus(f) >= 2),
+      noLegends => fights.every((f) => best(f, FightSetup.maxFighters, Rarity.hero.stars) > f.stars),
     };
   }
 
@@ -496,7 +509,7 @@ class CampaignStage {
     required this.gallery,
     required this.twist,
     required this.heroPar,
-    this.rule,
+    this.ability,
   });
 
   /// Its place in the world, from 1, easiest first.
@@ -512,8 +525,8 @@ class CampaignStage {
   /// The Thrifty medal's heroes.
   final int heroPar;
 
-  /// Its rule card, which changes how heroes count.
-  final CampaignRule? rule;
+  /// Its boss's ability, which changes the boss fight.
+  final CampaignAbility? ability;
 
   CampaignFight get boss => fights.last;
 

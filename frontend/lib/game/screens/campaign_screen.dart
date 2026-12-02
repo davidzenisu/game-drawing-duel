@@ -283,7 +283,7 @@ class _StageCard extends StatelessWidget {
                         Text(
                           open
                               ? '${stage.fights.length} fight${stage.fights.length == 1 ? '' : 's'}'
-                                    '${stage.rule == null ? '' : ' · ${stage.rule!.label}'}'
+                                    '${stage.ability == null ? '' : ' · Boss: ${stage.ability!.label}'}'
                               : 'Clear stage ${stage.number - 1} first',
                           style: text.labelSmall?.copyWith(color: Colors.white70),
                         ),
@@ -566,13 +566,13 @@ class _StageScreenState extends State<StageScreen> {
                           TextButton(onPressed: _retry, child: const Text('Start over')),
                         ],
                       ],
-                      if (stage.rule case final rule?) ...[
+                      if (stage.ability case final ability?) ...[
                         const SizedBox(height: 16),
                         Card(
                           child: ListTile(
-                            leading: const Icon(Icons.style_rounded, size: 32),
-                            title: Text('Rule: ${rule.label}'),
-                            subtitle: Text(rule.description),
+                            leading: const Icon(Icons.auto_awesome_rounded, size: 32),
+                            title: Text('Boss ability: ${ability.label}'),
+                            subtitle: Text(ability.description),
                           ),
                         ),
                       ],
@@ -728,10 +728,12 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
   StageProgress get _progress => widget.world.progressOf(widget.stage);
   int get _index => _progress.attempt.length;
   CampaignFight get _foe => widget.stage.fights[_index];
-  CampaignRule? get _rule => widget.stage.rule;
+
+  /// The boss's ability, in the boss fight.
+  CampaignAbility? get _ability => _index == widget.stage.fights.length - 1 ? widget.stage.ability : null;
 
   /// The heroes a team takes at most here.
-  int get _maxFighters => _rule == CampaignRule.narrowPass ? CampaignRule.narrowPassFighters : FightSetup.maxFighters;
+  int get _maxFighters => FightSetup.maxFighters;
 
   /// The fight [_picked] would be, to show its stars before locking in.
   FightSetup? get _preview => _picked.isEmpty
@@ -743,18 +745,19 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
           world: widget.world,
           fight: _foe,
           fighters: _picked,
-          rule: _rule,
+          ability: _ability,
         );
 
   /// The stars [owned] changes, against every challenger of the fight:
-  /// its win-rate stars minus theirs against it (switched upside down), and
-  /// what the stage's rule gives or takes.
+  /// its win-rate stars minus theirs against it, and
+  /// what the boss's ability takes for it alone (Shield: only theirs).
   int _starChange(OwnedCard owned) {
     final rates = widget.world.winRates;
     final mine = owned.card.subject;
     final subjects = [for (final f in _foe.foes) f.card.subject];
     final winRates = subjects.fold(0, (sum, s) => sum + rates.extraStars(mine, s) - rates.extraStars(s, mine));
-    return (_rule == CampaignRule.upsideDown ? -winRates : winRates) + (_rule?.heroStars(owned.card, subjects) ?? 0);
+    final theirs = subjects.fold(0, (sum, s) => sum + rates.extraStars(s, mine));
+    return (_ability == CampaignAbility.shield ? -theirs : winRates) + (_ability?.heroStars(owned.card, subjects) ?? 0);
   }
 
   /// Why [owned] can't be picked right now, or null.
@@ -762,9 +765,6 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
     if (_picked.contains(owned)) return null;
     if (_progress.used.contains(owned.card.id)) return 'Fought this stage';
     if (_picked.any((o) => o.card.subject == owned.card.subject)) return '${owned.card.subject} is in your team';
-    if (_rule == CampaignRule.mixedParty && _picked.any((o) => o.card.rarity == owned.card.rarity)) {
-      return 'A ${owned.card.rarity.label.toLowerCase()} is in your team';
-    }
     if (_picked.length >= _maxFighters) return 'Team full';
     return null;
   }
@@ -908,11 +908,11 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (_rule case final rule?)
+                  if (_ability case final ability?)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 4),
                       child: Text(
-                        'Rule: ${rule.label}. ${rule.description}',
+                        'Boss ability: ${ability.label}. ${ability.description}',
                         textAlign: TextAlign.center,
                         style: text.labelLarge,
                       ),

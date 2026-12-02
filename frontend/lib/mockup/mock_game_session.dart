@@ -1474,7 +1474,7 @@ class MockGameSession extends GameSession {
       world: current,
       fight: st.fights[index],
       fighters: fighters,
-      rule: st.rule,
+      ability: index == st.fights.length - 1 ? st.ability : null,
     );
     final attempt = [...progress.attempt, fight];
     final stages = _campaignProgress.putIfAbsent(world.week, () => {});

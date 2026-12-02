@@ -305,15 +305,15 @@ class FighterEntry {
     this.effects = const [],
     this.element,
     this.extraStars = 0,
-    this.ruleStars = 0,
+    this.abilityStars = 0,
   });
 
-  factory FighterEntry.fromOwned(OwnedCard owned, {int extraStars = 0, int ruleStars = 0}) => FighterEntry(
+  factory FighterEntry.fromOwned(OwnedCard owned, {int extraStars = 0, int abilityStars = 0}) => FighterEntry(
     card: owned.card,
     effects: List.unmodifiable(owned.shown),
     element: owned.element,
     extraStars: extraStars,
-    ruleStars: ruleStars,
+    abilityStars: abilityStars,
   );
 
   final CharacterCard card;
@@ -323,9 +323,9 @@ class FighterEntry {
   /// Its [WinRates] extra stars against the challenger's player.
   final int extraStars;
 
-  /// The stars a campaign stage's rule gives it (or takes, below 0); 0 in
-  /// the daily fights.
-  final int ruleStars;
+  /// The stars a campaign boss's ability takes from it (below 0); 0 in the
+  /// daily fights.
+  final int abilityStars;
 }
 
 /// Step 4 of the daily loop: up to four fighters against a challenger the
@@ -343,6 +343,7 @@ class FightSetup {
     this.companions = const [],
     this.companionStarList = const [],
     this.campaign = false,
+    this.bossAbilityStars = 0,
   }) : assert(fighters.isNotEmpty && fighters.length <= maxFighters);
 
   static const maxFighters = 4;
@@ -380,9 +381,12 @@ class FightSetup {
   /// they show on their nameplates.
   final bool campaign;
 
-  /// The stars a campaign stage's rule gives the fighters (or takes, below
-  /// 0), all together.
-  int get fighterRuleStars => fighters.fold(0, (sum, f) => sum + f.ruleStars);
+  /// The stars a campaign boss's ability takes from the fighters (below 0),
+  /// all together.
+  int get fighterAbilityStars => fighters.fold(0, (sum, f) => sum + f.abilityStars);
+
+  /// The stars a campaign boss's ability gives it; 0 in the daily fights.
+  final int bossAbilityStars;
 
   /// Every challenger's stars before win rates, [challenger] first.
   List<int> get challengerStarList => [challengerStars + arenaStars, ...companionStarList];
@@ -398,8 +402,8 @@ class FightSetup {
   int get challengerStars => Stars.ofChallenger(boostStars);
 
   /// Both sides' stars in the fight, extra stars included.
-  int get fighterTotal => fighterStars + fighterExtraStars + fighterRuleStars;
-  int get challengerTotal => challengerStars + arenaStars + companionStars + challengerExtraStars;
+  int get fighterTotal => fighterStars + fighterExtraStars + fighterAbilityStars;
+  int get challengerTotal => challengerStars + arenaStars + companionStars + challengerExtraStars + bossAbilityStars;
 
   /// Ties go to the challenger.
   bool get fightersWin => fighterTotal > challengerTotal;

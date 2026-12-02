@@ -190,12 +190,9 @@ void main() {
       expect(cleared.stagesCleared, 1);
     });
 
-    test('every stage has a rule card its fights can be won under', () {
+    test("every stage's boss has an ability it can still be beaten under", () {
       for (final stage in world.stages) {
-        final rule = stage.rule!;
-        for (final f in stage.fights) {
-          expect(f.stars, lessThan(rule.maxTeamStars), reason: '${stage.title}: ${rule.label}');
-        }
+        expect(stage.boss.stars, lessThanOrEqualTo(stage.ability!.maxBossStars), reason: stage.title);
       }
     });
 
@@ -337,62 +334,41 @@ void main() {
       );
     });
 
-    test('rule cards change how heroes count', () {
+    test("a boss's ability changes its fight", () {
       final legend = _hero('l', 'Alex', Rarity.legend);
-      final basic = _hero('b', 'Kim', Rarity.basic);
+      final adventurer = _hero('a', 'Kim', Rarity.adventurer);
+      final basic = _hero('b', 'Jo', Rarity.basic);
       final samHero = _hero('s', 'Sam', Rarity.hero);
-      FightSetup under(CampaignRule rule, List<OwnedCard> team) => Campaign.fight(
+      final robin = _hero('r', 'Robin', Rarity.legend);
+      FightSetup against(CampaignAbility ability, List<OwnedCard> team) => Campaign.fight(
         id: 'f',
         owner: const Player(id: 'you', name: 'Pat', isYou: true),
         day: 8,
         world: world,
         fight: single,
         fighters: team,
-        rule: rule,
+        ability: ability,
       );
-      expect(under(CampaignRule.basicsDouble, [legend, basic]).fighterTotal, 4 + 2);
-      expect(under(CampaignRule.tiredLegends, [legend, basic]).fighterTotal, 2 + 1);
-      // The challenger portrays Sam.
-      expect(under(CampaignRule.homeCrowd, [samHero, basic]).fighterTotal, 3 + 2 + 1);
-      expect(under(CampaignRule.mixedParty, [legend, basic]).fighterTotal, 5);
-      // Sam's portraits beat Robin's: upside down, Robin's heroes get the star.
-      final robin = _hero('r', 'Robin', Rarity.legend);
-      final normal = fight([robin]);
-      expect((normal.fighterExtraStars, normal.challengerExtraStars), (0, 1));
-      final flipped = under(CampaignRule.upsideDown, [robin]);
-      expect((flipped.fighterExtraStars, flipped.challengerExtraStars), (1, 0));
+      // The challenger has 3 + 1 ★ and portrays Sam, whose portraits beat
+      // Robin's.
+      final slain = against(CampaignAbility.giantSlayer, [adventurer, legend, robin]);
+      expect(slain.fighterAbilityStars, -4, reason: 'the first legend is ignored');
+      expect(slain.fighterTotal, 2 + 4);
+      expect(slain.challengerExtraStars, 1, reason: "Robin's legend still meets Sam");
+      expect(against(CampaignAbility.mimic, [legend, adventurer, basic]).bossAbilityStars, 1);
+      expect(against(CampaignAbility.crowd, [legend, adventurer, basic]).bossAbilityStars, 3);
+      expect(against(CampaignAbility.legendHunter, [legend, robin, basic]).bossAbilityStars, 4);
+      expect(against(CampaignAbility.homeTurf, [samHero, basic]).bossAbilityStars, 1);
+      final shielded = against(CampaignAbility.shield, [robin]);
+      expect((shielded.fighterExtraStars, shielded.challengerExtraStars), (0, 1));
+      expect(against(CampaignAbility.crowd, [legend, adventurer, basic]).challengerTotal, 4 + 3);
+      // Only the boss fight has it.
+      expect(fight([legend, adventurer, basic]).bossAbilityStars, 0);
     });
 
-    test('narrow pass and mixed party limit the team', () {
-      CampaignStage withRule(CampaignRule rule) => CampaignStage(
-        number: 1,
-        theme: DailyTheme.forest,
-        name: 'Test',
-        fights: [single, single],
-        gallery: const [],
-        twist: CampaignTwist.loneWolf,
-        heroPar: 4,
-        rule: rule,
-      );
-      final four = [
-        for (final p in ['Alex', 'Kim', 'Jo', 'Robin']) _hero(p, p, Rarity.legend),
-      ];
-      expect(
-        Campaign.problem(withRule(CampaignRule.narrowPass), StageProgress.none, four),
-        'Narrow pass: at most 3 heroes a fight.',
-      );
-      expect(Campaign.problem(withRule(CampaignRule.narrowPass), StageProgress.none, four.take(3).toList()), isNull);
-      expect(
-        Campaign.problem(withRule(CampaignRule.mixedParty), StageProgress.none, four.take(2).toList()),
-        'Mixed party: no two heroes of the same rarity.',
-      );
-      expect(
-        Campaign.problem(withRule(CampaignRule.mixedParty), StageProgress.none, [
-          _hero('a', 'Alex', Rarity.legend),
-          _hero('k', 'Kim', Rarity.basic),
-        ]),
-        isNull,
-      );
+    test('Thrifty counts the boss ability in its par', () {
+      expect(Campaign.thriftyPar([single, single]), 2 + 2 + 1);
+      expect(Campaign.thriftyPar([single, single], CampaignAbility.giantSlayer), 2 + 3 + 1);
     });
 
     test('Photo Finish takes every fight won by exactly 1 ★; Thrifty counts heroes', () {

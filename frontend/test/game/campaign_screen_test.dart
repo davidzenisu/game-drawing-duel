@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/game/rules/campaign.dart';
 import 'package:frontend/game/rules/models.dart';
 import 'package:frontend/game/rules/themes.dart';
 import 'package:frontend/game/widgets/card_art.dart';
@@ -81,16 +80,16 @@ void main() {
     expect(find.text(stage.twist.label), findsOneWidget);
     expect(find.text('Thrifty'), findsOneWidget);
 
-    // The rule card.
-    expect(find.text('Rule: ${stage.rule!.label}'), findsOneWidget);
+    // The boss's ability.
+    expect(find.text('Boss ability: ${stage.ability!.label}'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.sports_martial_arts_rounded));
     await tester.pumpAndSettle();
     expect(find.textContaining('${stage.fights.first.stars} ★'), findsWidgets, reason: 'its stars are shown');
-    expect(find.textContaining('Rule: ${stage.rule!.label}.'), findsOneWidget);
+    expect(find.textContaining('Boss ability:'), stage.fights.length == 1 ? findsOneWidget : findsNothing);
 
-    // A team that wins under the stage's rule.
+    // A team that wins the first fight.
     final team = game.team(world, stage);
-    final most = stage.rule == CampaignRule.narrowPass ? 3 : 4;
+    const most = 4;
     await tester.tap(find.text('Heroes'));
     await tester.pumpAndSettle();
     final roster = find.byType(Scrollable).last;
