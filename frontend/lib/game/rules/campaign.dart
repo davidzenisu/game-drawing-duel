@@ -34,6 +34,10 @@ abstract final class Campaign {
   /// The most challengers in one fight.
   static const maxChallengers = 3;
 
+  /// The most different drawings of one player in a stage; one of them can
+  /// come again.
+  static const maxDrawingsPerPlayer = 3;
+
   /// What clearing a stage earns, the first time.
   static const stagePulls = 1;
 
@@ -122,6 +126,7 @@ abstract final class Campaign {
     CampaignNames names = CampaignNames.defaults,
     int? seed,
     List<DailyTheme>? themes,
+    CharacterCard? presenter,
   }) {
     final random = Random(seed ?? id.hashCode);
     CampaignFoe foe(RankedChallenger entry) =>
@@ -156,8 +161,22 @@ abstract final class Campaign {
     void use(CampaignFoe f) => uses[f.card.id] = (uses[f.card.id] ?? 0) + 1;
     // Each theme's best first, so none is borrowed before its own stage has
     // it.
+    // Whether [f] can join [stage]'s challengers: its player has fewer than
+    // [maxDrawingsPerPlayer] other drawings in it.
+    bool allowed(Iterable<CampaignFoe> stage, CampaignFoe f) {
+      final drawings = {
+        for (final s in stage)
+          if (s.card.subject == f.card.subject) s.card.id,
+      };
+      return drawings.contains(f.card.id) || drawings.length < maxDrawingsPerPlayer;
+    }
+
     final leads = <DailyTheme, List<CampaignFoe>>{
-      for (final (i, t) in stageThemes.indexed) t: byTheme[t]!.take(counts[i]).toList(),
+      for (final (i, t) in stageThemes.indexed)
+        t: byTheme[t]!.fold(
+          <CampaignFoe>[],
+          (group, f) => group.length < counts[i] && allowed(group, f) ? (group..add(f)) : group,
+        ),
     };
     for (final foes in leads.values) {
       foes.forEach(use);
@@ -170,7 +189,7 @@ abstract final class Campaign {
         // The ones in this stage the least, then in the world the least,
         // then the best.
         final next =
-            ([...all]..sort((a, b) {
+            ([...all.where((f) => allowed(stage, f))]..sort((a, b) {
                   final byStage = inStage(a).compareTo(inStage(b));
                   if (byStage != 0) return byStage;
                   final byUses = (uses[a.card.id] ?? 0).compareTo(uses[b.card.id] ?? 0);
@@ -195,7 +214,7 @@ abstract final class Campaign {
         final fitting =
             [
               for (final f in all)
-                if (total() + f.stars <= lastStageStars) f,
+                if (total() + f.stars <= lastStageStars && allowed([for (final fight in fights) ...fight.foes], f)) f,
             ]..sort((a, b) {
               final ea = effectiveStars(a, net), eb = effectiveStars(b, net);
               final byFit = (ea > missing ? 1 : 0).compareTo(eb > missing ? 1 : 0);
@@ -241,6 +260,7 @@ abstract final class Campaign {
       number: number,
       name: worldNames.firstOrNull ?? 'The Unnamed Realm',
       winRates: winRates,
+      presenter: presenter,
       stages: [
         for (final (i, theme) in stageThemes.indexed)
           () {
@@ -269,7 +289,7 @@ abstract final class Campaign {
                 for (final f in byTheme[theme]!)
                   if (!ids.contains(f.card.id)) f.entry,
               ],
-              twist: twists.isEmpty ? CampaignTwist.mirrorMatch : twists[random.nextInt(twists.length)],
+              twist: twists.isEmpty ? CampaignTwist.rainbow : twists[random.nextInt(twists.length)],
               heroPar: thriftyPar(fights, ability),
               ability: ability,
             );
@@ -297,6 +317,8 @@ abstract final class Campaign {
     }
     final subjects = {for (final o in fighters) o.card.subject};
     if (subjects.length < fighters.length) return 'Pick fighters of different players.';
+    final challengers = {for (final f in stage.fights[progress.attempt.length].foes) f.card.subject};
+    if (subjects.any(challengers.contains)) return "Pick fighters of other players than the challengers'.";
     if (fighters.any((o) => progress.used.contains(o.card.id))) {
       return 'Each hero fights once per stage.';
     }
@@ -327,6 +349,11 @@ abstract final class Campaign {
     int heroGets(OwnedCard o) => ability == CampaignAbility.shield || identical(o, ignored)
         ? 0
         : subjects.fold(0, (sum, s) => sum + rates.extraStars(o.card.subject, s));
+    final challengerExtra = [
+      for (final s in subjects)
+        for (final o in fighters)
+          if (!identical(o, ignored)) rates.extraStars(s, o.card.subject),
+    ].fold(0, (a, b) => a + b);
     return FightSetup(
       id: id,
       owner: owner,
@@ -341,16 +368,15 @@ abstract final class Campaign {
       ],
       day: day,
       boostStars: lead.entry.boostStars,
-      challengerExtraStars: [
-        for (final s in subjects)
-          for (final o in fighters)
-            if (!identical(o, ignored)) rates.extraStars(s, o.card.subject),
-      ].fold(0, (a, b) => a + b),
+      challengerExtraStars: challengerExtra,
       arenaStars: lead.arenaStars,
       companions: [for (final f in fight.foes.skip(1)) f.card],
       companionStarList: [for (final f in fight.foes.skip(1)) f.stars],
       campaign: true,
-      bossAbilityStars: ability?.bossStars(fighters, subjects) ?? 0,
+      // Rival: its win-rate stars once more.
+      bossAbilityStars: ability == CampaignAbility.rival
+          ? challengerExtra
+          : ability?.bossStars(fighters, subjects) ?? 0,
     );
   }
 
@@ -374,12 +400,7 @@ enum CampaignAbility {
     maxBossStars: 15,
     parStars: 0,
   ),
-  homeTurf(
-    label: 'Home turf',
-    description: '+1 ★ for each hero portraying a player of the fight.',
-    maxBossStars: 15,
-    parStars: 0,
-  );
+  rival(label: 'Rival', description: 'Its win-rate stars count double.', maxBossStars: 15, parStars: 0);
 
   const CampaignAbility({
     required this.label,
@@ -399,21 +420,22 @@ enum CampaignAbility {
   final int parStars;
 
   /// The stars it gives the boss against [fighters], in a fight against
-  /// challengers portraying [subjects].
+  /// challengers portraying [subjects]. Rival's (its win-rate stars once
+  /// more) are counted in [Campaign.fight], which has the win rates.
   int bossStars(List<OwnedCard> fighters, List<String> subjects) => switch (this) {
     mimic => fighters.isEmpty ? 0 : fighters.map((o) => o.card.rarity.stars).reduce(min),
     crowd => fighters.length,
     legendHunter => 2 * fighters.where((o) => o.card.rarity == Rarity.legend).length,
-    homeTurf => fighters.where((o) => subjects.contains(o.card.subject)).length,
-    giantSlayer || shield => 0,
+    giantSlayer || shield || rival => 0,
   };
 
   /// What it changes for [hero] alone, whatever the rest of the team: the
-  /// stars the boss gets for it, as a loss for the hero.
-  int heroStars(CharacterCard hero, List<String> subjects) => switch (this) {
+  /// stars the boss gets for it, as a loss for the hero; [theirs] are the
+  /// win-rate stars the challengers get against it.
+  int heroStars(CharacterCard hero, {required int theirs}) => switch (this) {
     crowd => -1,
     legendHunter => hero.rarity == Rarity.legend ? -2 : 0,
-    homeTurf => subjects.contains(hero.subject) ? -1 : 0,
+    rival => -theirs,
     giantSlayer || mimic || shield => 0,
   };
 }
@@ -444,7 +466,7 @@ enum CampaignMedal {
 /// The 2 ★ medal of a stage, picked when its world is generated.
 enum CampaignTwist {
   loneWolf(label: 'Lone Wolf', goal: 'Beat a challenger with a single hero.'),
-  mirrorMatch(label: 'Mirror Match', goal: 'Beat a challenger with a hero portraying the same player.'),
+  rainbow(label: 'Rainbow', goal: 'Clear the stage with heroes of all four rarities.'),
   humbleBeginnings(label: 'Humble Beginnings', goal: 'Win a fight with basics only.'),
   winRateWizard(label: 'Win-Rate Wizard', goal: 'Get 2 ★ or more from win rates in one fight.'),
   noLegends(label: 'No Legends', goal: 'Clear the stage without a ★★★★ legend.');
@@ -466,7 +488,8 @@ enum CampaignTwist {
     int best(CampaignFight f, int heroes, int heroStars) => heroes * heroStars + min(heroes, bonus(f));
     return switch (this) {
       loneWolf => fights.any((f) => best(f, 1, Campaign.maxHeroStars) > f.stars),
-      mirrorMatch => true,
+      // A stage has 3 fights at least, for up to 4 heroes each.
+      rainbow => true,
       humbleBeginnings => fights.any((f) => best(f, FightSetup.maxFighters, Rarity.basic.stars) > f.stars),
       winRateWizard => fights.any((f) => bonus(f) >= 2),
       noLegends => fights.every((f) => best(f, FightSetup.maxFighters, Rarity.hero.stars) > f.stars),
@@ -476,9 +499,7 @@ enum CampaignTwist {
   /// Whether a clear with [fights] meets it.
   bool met(List<FightSetup> fights) => switch (this) {
     loneWolf => fights.any((f) => f.fighters.length == 1),
-    mirrorMatch => fights.any(
-      (f) => f.fighters.any((h) => [f.challenger, ...f.companions].any((c) => c.subject == h.card.subject)),
-    ),
+    rainbow => {for (final f in fights) ...f.fighters.map((h) => h.card.rarity)}.length == Rarity.values.length,
     humbleBeginnings => fights.any((f) => f.fighters.every((h) => h.card.rarity == Rarity.basic)),
     winRateWizard => fights.any((f) => f.fighterExtraStars >= 2),
     noLegends => fights.every((f) => f.fighters.every((h) => h.card.rarity != Rarity.legend)),
@@ -570,11 +591,11 @@ class CampaignStage {
 
   CampaignFight get boss => fights.last;
 
-  String get title => '$number · ${theme.label}: $name';
+  /// Its boss's nameplate in its place: "Kim, Ranger of the Dog Park in
+  /// The Blanket Fort Citadel".
+  String get title => '${boss.lead.card.subject}, ${boss.lead.card.title} in $name';
 
-  String get bossLine =>
-      'Boss: ${boss.lead.card.subject}, ${boss.lead.card.title}'
-      '${boss.foes.length > 1 ? ' (+${boss.foes.length - 1})' : ''}';
+  String get subtitle => 'Stage $number · ${theme.label}';
 }
 
 /// Your progress in a stage.
@@ -609,10 +630,15 @@ class CampaignWorld {
     required this.name,
     required this.stages,
     required this.winRates,
+    this.presenter,
     this.progress = const {},
   });
 
   final String id;
+
+  /// The week's first Arena winner, who presents it in its [title]; null
+  /// without one.
+  final CharacterCard? presenter;
 
   /// The last day of its challengers' week, and its week number.
   final int week;
@@ -626,7 +652,14 @@ class CampaignWorld {
   /// Your progress by stage number; stages missing from it aren't started.
   final Map<int, StageProgress> progress;
 
-  String get title => 'Week $number · $name';
+  /// "Sam presents: The Realm of Unread Group Chats as Baron of The Lunch
+  /// Table"; just its name without an Arena winner.
+  String get title => switch (presenter) {
+    final p? => '${p.subject} presents: $name as ${p.title}',
+    null => name,
+  };
+
+  String get subtitle => 'Week $number';
 
   StageProgress progressOf(CampaignStage stage) => progress[stage.number] ?? StageProgress.none;
 
@@ -646,6 +679,7 @@ class CampaignWorld {
     name: name,
     stages: stages,
     winRates: winRates,
+    presenter: presenter,
     progress: progress,
   );
 }

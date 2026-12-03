@@ -1143,6 +1143,7 @@ void main() {
       Map<String, Object?> world({List attempt = const [], bool cleared = false, List medals = const []}) => {
         'week': 7,
         'name': 'The Duchy of Lost Socks',
+        'presenter': c,
         'challengers': [
           {'ranked': ranked(a, 4), 'rating': 3.0, 'arena_stars': 1},
           {'ranked': ranked(b, 3), 'rating': null, 'arena_stars': 0},
@@ -1184,6 +1185,9 @@ void main() {
       };
       final [parsed] = await admin.campaignWorlds();
       expect((parsed.week, parsed.number, parsed.name), (7, admin.weekOf(7), 'The Duchy of Lost Socks'));
+      final presenter = parsed.presenter!;
+      expect(presenter.id, ids[2], reason: "the week's first Arena winner");
+      expect(parsed.title, '${presenter.subject} presents: The Duchy of Lost Socks as ${presenter.title}');
       final stage = parsed.stages.single;
       expect(
         (stage.theme, stage.name, stage.ability, stage.twist, stage.heroPar),

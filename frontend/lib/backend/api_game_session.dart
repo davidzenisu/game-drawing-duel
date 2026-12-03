@@ -1780,6 +1780,10 @@ class ApiGameSession extends GameSession {
         week: week,
         number: weekOf(week),
         name: name,
+        presenter: switch (json['presenter']) {
+          null => null,
+          final presenter => await _card(server, presenter),
+        },
         stages: parsed,
         winRates: WeekWinRates(
           fromDay: week + 1,

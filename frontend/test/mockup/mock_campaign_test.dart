@@ -49,7 +49,8 @@ class RichGame extends MockGameSession {
     int worth(OwnedCard o) {
       final mine = o.card.subject;
       final net = subjects.fold(0, (sum, s) => sum + rates.extraStars(mine, s) - rates.extraStars(s, mine));
-      return o.card.rarity.stars + net + (ability?.heroStars(o.card, subjects) ?? 0);
+      final theirs = subjects.fold(0, (sum, s) => sum + rates.extraStars(s, mine));
+      return o.card.rarity.stars + net + (ability?.heroStars(o.card, theirs: theirs) ?? 0);
     }
 
     final candidates = [
@@ -59,7 +60,7 @@ class RichGame extends MockGameSession {
     final picked = <OwnedCard>[];
     for (final o in candidates) {
       if (picked.length >= most) break;
-      if (picked.any((p) => p.card.subject == o.card.subject)) continue;
+      if (picked.any((p) => p.card.subject == o.card.subject) || subjects.contains(o.card.subject)) continue;
       picked.add(o);
       final preview = Campaign.fight(
         id: 'p',
@@ -93,7 +94,10 @@ void main() {
     expect(worlds, hasLength(1));
     final world = worlds.single;
     expect(world.number, 1);
-    expect(world.title, startsWith('Week 1 · '));
+    expect(world.subtitle, 'Week 1');
+    final winner = game.arenaWinners.first.card;
+    expect(world.presenter?.id, winner.id, reason: "the week's first Arena winner presents it");
+    expect(world.title, '${winner.subject} presents: ${world.name} as ${winner.title}');
     expect(
       {for (final s in world.stages) s.theme},
       {DailyTheme.snow, DailyTheme.jungle, DailyTheme.space, DailyTheme.castle},

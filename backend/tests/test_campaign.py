@@ -67,8 +67,9 @@ class CampaignRuleTests(unittest.TestCase):
         self.assertEqual(campaign.fight([sam], team, RATES, Ability.MIMIC).boss_ability, 1)
         self.assertEqual(campaign.fight([sam], team, RATES, Ability.CROWD).boss_ability, 3)
         self.assertEqual(campaign.fight([sam], [legend, robin], RATES, Ability.LEGEND_HUNTER).boss_ability, 4)
-        home = campaign.fight([sam], [hero("s", "sam", rules.Rarity.HERO), basic], RATES, Ability.HOME_TURF)
-        self.assertEqual(home.boss_ability, 1)
+        rival = campaign.fight([sam], [robin, basic], RATES, Ability.RIVAL)
+        self.assertEqual((rival.challenger_extra, rival.boss_ability), (1, 1), "its win-rate stars twice")
+        self.assertEqual(campaign.fight([sam], [basic], RATES, Ability.RIVAL).boss_ability, 0)
         shielded = campaign.fight([sam], [robin], RATES, Ability.SHIELD)
         self.assertEqual((shielded.fighter_extra, shielded.challenger_extra), ([0], 1))
         self.assertEqual(campaign.fight([sam], team, RATES).boss_ability, 0)
@@ -77,13 +78,17 @@ class CampaignRuleTests(unittest.TestCase):
         stage = campaign.Stage(1, "forest", "Test", [["s"], ["s"]], [], Ability.SHIELD, Twist.LONE_WOLF, 4)
         legend = hero("l", "alex", rules.Rarity.LEGEND)
         twin = hero("b", "alex", rules.Rarity.BASIC)
-        self.assertEqual(campaign.problem(stage, [], set(), [legend, twin]), "Pick fighters of different players.")
-        self.assertIsNone(campaign.problem(stage, [], set(), [legend]))
-        self.assertEqual(campaign.problem(stage, [], {"l"}, [legend]), "Each hero fights once per stage.")
+        self.assertEqual(campaign.problem(stage, [], set(), [legend, twin], {"sam"}), "Pick fighters of different players.")
+        self.assertIsNone(campaign.problem(stage, [], set(), [legend], {"sam"}))
+        self.assertEqual(campaign.problem(stage, [], {"l"}, [legend], {"sam"}), "Each hero fights once per stage.")
         lost = [{"heroes": ["l"], "won": False}]
-        self.assertEqual(campaign.problem(stage, lost, {"l"}, [twin]), "This attempt is over: try the stage again.")
+        self.assertEqual(campaign.problem(stage, lost, {"l"}, [twin], {"sam"}), "This attempt is over: try the stage again.")
         done = [{"heroes": ["l"], "won": True}] * 2
-        self.assertEqual(campaign.problem(stage, done, set(), [twin]), "Every fight of this stage is won.")
+        self.assertEqual(campaign.problem(stage, done, set(), [twin], {"sam"}), "Every fight of this stage is won.")
+        self.assertEqual(
+            campaign.problem(stage, [], set(), [hero("s", "sam", rules.Rarity.LEGEND)], {"sam"}),
+            "Pick fighters of other players than the challengers'.",
+        )
 
     def test_medals(self) -> None:
         sam = foe("s", "forest", "sam", boost=1)
@@ -96,6 +101,20 @@ class CampaignRuleTests(unittest.TestCase):
         lone = ([sam], lone_team, campaign.fight([sam], lone_team, RATES))
         self.assertIn(Medal.TWIST, campaign.medals(stage, [exact, lone]))
         self.assertEqual([m.stars for m in Medal], [1, 2, 3])
+
+    def test_the_rainbow_twist(self) -> None:
+        sam = foe("s", "forest", "sam", boost=1)
+        two = [hero("l", "alex", rules.Rarity.LEGEND), hero("h", "kim", rules.Rarity.HERO)]
+        others = [hero("a", "jo", rules.Rarity.ADVENTURER), hero("b", "robin", rules.Rarity.BASIC)]
+        played = [([sam], two, campaign.fight([sam], two, RATES)), ([sam], others, campaign.fight([sam], others, RATES))]
+        self.assertTrue(campaign.twist_met(Twist.RAINBOW, played), "all four rarities over the stage")
+        self.assertFalse(campaign.twist_met(Twist.RAINBOW, played[:1]))
+        self.assertTrue(campaign.reachable(Twist.RAINBOW, [[sam]], []))
+
+    def test_worlds_from_before_keep_working(self) -> None:
+        stage = campaign.Stage(1, "forest", "Test", [["s"]], [], Ability.RIVAL, Twist.RAINBOW, 4)
+        old = campaign.stage_data(stage) | {"ability": "home_turf", "twist": "mirror_match"}
+        self.assertEqual(campaign.stage_from(old), stage, "Home turf and Mirror Match are replaced")
 
     def generate(self) -> campaign.World:
         foes = [
@@ -202,6 +221,21 @@ class CampaignRuleTests(unittest.TestCase):
             "Sam's theme is harder with Sam's win rates, though its challenger has fewer stars",
         )
 
+    def test_at_most_three_drawings_of_a_player_in_a_stage(self) -> None:
+        # Sam drew five of the forest's six, the best-rated ones.
+        foes = [
+            *(Foe(f"sam{i}", "sam", "forest", rules.challenger_stars(4), 9.0 - i) for i in range(5)),
+            Foe("kim0", "kim", "forest", rules.challenger_stars(0), None),
+            Foe("jo0", "jo", "beach", rules.challenger_stars(0), None),
+        ]
+        # The forest is the harder stage: 7 fights.
+        _, stage = campaign.generate(foes, [], seed="w", themes=["forest", "beach"]).stages
+        self.assertEqual((stage.theme, len(stage.fights)), ("forest", 7))
+        drawings = {id for fight in stage.fights for id in fight}
+        self.assertEqual({id for id in drawings if id.startswith("sam")}, {"sam0", "sam1", "sam2"}, "Sam's best three")
+        self.assertIn("kim0", drawings, "a lower-ranked drawing instead")
+        self.assertEqual(stage.gallery, ["sam3", "sam4"])
+
     def test_a_world_is_the_same_every_time(self) -> None:
         self.assertEqual(self.generate(), self.generate())
         self.assertEqual(campaign.generate([], [], seed="empty").stages, [])
@@ -291,6 +325,7 @@ class CampaignSharedRulesTests(unittest.TestCase):
                 campaign.LAST_STAGE_STARS,
                 campaign.MAX_STARS,
                 campaign.MAX_CHALLENGERS,
+                campaign.MAX_DRAWINGS_PER_PLAYER,
                 campaign.STAGE_PULLS,
                 campaign.REWARDS_GIVEN,
             ),
@@ -301,6 +336,7 @@ class CampaignSharedRulesTests(unittest.TestCase):
                 shared["last_stage_stars"],
                 shared["max_fight_stars"],
                 shared["max_challengers"],
+                shared["max_drawings_per_player"],
                 shared["stage_pulls"],
                 shared["rewards_given"],
             ),
@@ -335,6 +371,14 @@ class CampaignApiTests(ArenaTestCase):
     def retry(self, stage: int, week: int = 7):
         return self.client.post(f"/servers/{self.code}/campaign/{week}/stages/{stage}/retry", headers=self.admin())
 
+    def free(self, world: dict, stage: int, fight: int = 0) -> list[str]:
+        """Your characters that can fight a fight: not of its challengers'
+        players."""
+        challengers = {c["ranked"]["character"]["id"]: c["ranked"]["character"] for c in world["challengers"]}
+        taken = {challengers[id]["subject_position"] for id in world["stages"][stage - 1]["fights"][fight]}
+        collection = self.get(f"/servers/{self.code}/collection", ADMIN).json()
+        return [o["character"]["id"] for o in collection if o["character"]["subject_position"] not in taken]
+
     def to_the_first_world(self) -> dict:
         self.pull_launch_bonus()
         self.go_to_day(8)
@@ -365,6 +409,10 @@ class CampaignApiTests(ArenaTestCase):
         world = self.to_the_first_world()
         self.assertEqual(world["week"], 7)
         self.assertEqual(len(world["stages"]), 4, "the first week's fight days")
+        with self.session_factory() as session:
+            [first, *_] = arena.winners_of(session, session.scalar(select(Server)), 7)
+            self.assertEqual(world["presenter"]["id"], str(first.character_id), "the first Arena winner")
+            self.assertEqual(world["presenter"]["title"], first.character.title)
         challengers = {c["ranked"]["character"]["id"]: c for c in world["challengers"]}
         self.assertEqual(len(challengers), 12 - 6, "the week's challengers but the crowned ones")
         for c in challengers.values():
@@ -382,8 +430,8 @@ class CampaignApiTests(ArenaTestCase):
             )
 
     def test_a_fight_each_hero_once_a_loss_ends_the_attempt_a_retry_starts_over(self) -> None:
-        self.to_the_first_world()
-        owned = self.owned()
+        world = self.to_the_first_world()
+        owned = self.free(world, 1)
         self.assertEqual(self.fight(2, owned[:1]).status_code, 409, "stage 2 opens once stage 1 is cleared")
         mine = set(owned)
         stranger = next(
@@ -416,12 +464,14 @@ class CampaignApiTests(ArenaTestCase):
     def test_a_clear_records_medals_but_gives_no_pulls_or_stars_yet(self) -> None:
         world = self.to_the_first_world()
         stage = world["stages"][0]
-        owned = self.owned()
         before = self.get(f"/servers/{self.code}/gacha").json()
         # Every fight won, whoever fights.
         with patch.object(campaign.FightResult, "fighters_win", property(lambda self: True)):
+            used: set[str] = set()
             for i in range(len(stage["fights"])):
-                response = self.fight(1, owned[i : i + 1])
+                hero = next(id for id in self.free(world, 1, i) if id not in used)
+                used.add(hero)
+                response = self.fight(1, [hero])
                 self.assertEqual(response.status_code, 200, response.text)
         result = response.json()
         self.assertTrue(result["cleared"])
@@ -436,4 +486,4 @@ class CampaignApiTests(ArenaTestCase):
         cleared = result["world"]["stages"][0]
         self.assertEqual((cleared["cleared"], cleared["attempt"]), (True, []))
         self.assertEqual(cleared["medals"], sorted(result["medals"]))
-        self.assertEqual(self.fight(2, owned[:1]).status_code, 200, "stage 2 is open")
+        self.assertEqual(self.fight(2, self.free(world, 2)[:1]).status_code, 200, "stage 2 is open")
