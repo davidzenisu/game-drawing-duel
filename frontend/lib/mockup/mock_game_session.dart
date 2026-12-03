@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../game/game_session.dart';
 import '../game/rules/achievements.dart';
+import '../game/rules/campaign.dart';
 import '../game/rules/content.dart';
 import '../game/rules/daily_loop.dart';
 import '../game/rules/gacha.dart';
@@ -31,8 +32,9 @@ class MockGameSession extends GameSession {
   DemoDays? _demo;
   DemoDays get _days => _demo!;
 
-  /// The Monday a week ago, when starting on day 8, see [startOnDayEight].
-  DateTime? _dayEightLaunch;
+  /// The Monday a week ago when starting on day 8, two weeks ago on day 15,
+  /// see [startOnDayEight] and [startOnDayFifteen].
+  DateTime? _jumpLaunch;
 
   /// A few of the prompt hints the API keeps in its database, per theme:
   /// each a description and the premade title that comes with it.
@@ -193,7 +195,16 @@ class MockGameSession extends GameSession {
   /// 8, the Monday of this week: last week's ranking, weekly heroes and win
   /// rates are in place.
   @override
-  Future<void> startOnDayEight(String firstName) async {
+  Future<void> startOnDayEight(String firstName) => _startOn(8, firstName);
+
+  /// Like [startOnDayEight], two weeks on: the Monday of the third week, the
+  /// first Arena decided and week 1's campaign world open.
+  @override
+  Future<void> startOnDayFifteen(String firstName) => _startOn(15, firstName);
+
+  /// Signs up, creates a regular server with five friends and plays it to
+  /// [target], a Monday ([target] - 1 a multiple of 7).
+  Future<void> _startOn(int target, String firstName) async {
     await signUp(firstName);
     await createServer(suggestedNames.where((name) => name != you.name).take(5).toList());
     server.joined.addAll(server.players.map((p) => p.id));
@@ -202,14 +213,15 @@ class MockGameSession extends GameSession {
       await submitSetupDrawing(assignment, _bots.doodle(assignment.prompt.label), _bots.title());
     }
     final now = (launchDate ?? DateTime.now()).toUtc();
-    _dayEightLaunch = DateTime.utc(now.year, now.month, now.day - (now.weekday - DateTime.monday) - 7, 12);
+    final weeks = (target - 1) ~/ 7;
+    _jumpLaunch = DateTime.utc(now.year, now.month, now.day - (now.weekday - DateTime.monday) - 7 * weeks, 12);
     await launch();
-    while (day < 8) {
+    while (day < target) {
       // Yesterday's challenger is drawn, so today's boosts are on.
-      if (day == 7) await submitChallenger(_bots.doodle('challenger'));
+      if (day == target - 1) await submitChallenger(_bots.doodle('challenger'));
       // Sunday's fighters, your rarest character and a basic one, rest on
       // Monday: one is back tomorrow, the other a few days later.
-      if (day == 7 && fightChallenger != null) {
+      if (day == target - 1 && fightChallenger != null) {
         final byRarity = [...collection]..sort((a, b) => b.card.rarity.stars.compareTo(a.card.rarity.stars));
         await submitFighters({byRarity.first, byRarity.last}.toList());
       }
@@ -340,7 +352,7 @@ class MockGameSession extends GameSession {
   Future<void> cancelServer() async {
     _server = null;
     _demo = null;
-    _dayEightLaunch = null;
+    _jumpLaunch = null;
     _assignments = const [];
     _setupDrawings.clear();
     _pool.clear();
@@ -362,6 +374,8 @@ class MockGameSession extends GameSession {
     _arenaVotes.clear();
     _arenaRewarded.clear();
     _crowned.clear();
+    _campaignWorlds.clear();
+    _campaignProgress.clear();
     _hurrySentTo = null;
     _hurryMessage = null;
     _setPhase(GamePhase.server);
@@ -428,7 +442,7 @@ class MockGameSession extends GameSession {
   Future<void> launch() async {
     _demo = DemoDays(
       players: server.players,
-      launchedOn: (_dayEightLaunch ?? launchDate ?? DateTime.now()).toUtc(),
+      launchedOn: (_jumpLaunch ?? launchDate ?? DateTime.now()).toUtc(),
       bots: _bots,
     );
     server.setupDone.addAll(server.artists.map((p) => p.id));
@@ -1420,6 +1434,102 @@ class MockGameSession extends GameSession {
   @override
   Future<WeekWinRates?> winRates({bool refresh = false}) async => server.isSpeed ? null : _days.winRates(_day, you);
 
+  // The campaign ---------------------------------------------------------------
+
+  /// The worlds generated so far, by the last day of their week: frozen
+  /// once generated, like online.
+  final Map<int, CampaignWorld> _campaignWorlds = {};
+
+  /// Your progress, by world (its week) and stage number.
+  final Map<int, Map<int, StageProgress>> _campaignProgress = {};
+
+  @override
+  bool get hasCampaign => !server.isSpeed;
+
+  /// A world is generated once the Arena of its challengers is decided,
+  /// the Monday a week after their week is over (week 1's on day 15), with
+  /// [arena]'s ratings and winners; its win rates are the sample table, like
+  /// the win rates that Arena gives.
+  CampaignWorld _generateWorld(ArenaRanking arena) {
+    final week = arena.week;
+    final ranking = _week(week);
+    return Campaign.generate(
+      id: 'world-$week',
+      week: week,
+      number: weekOf(week),
+      challengers: ranking.challengers,
+      crowned: {for (final h in ranking.heroes) h.card.id, for (final w in arena.winners) w.card.id},
+      ratings: {
+        for (final c in arena.challengers)
+          if (c.qualified) c.card.id: c.rating,
+      },
+      winRates: WeekWinRates(fromDay: week + 1, toDay: week + 7, rates: _days.winRates(week + 15, you).rates),
+      seed: week,
+    );
+  }
+
+  CampaignWorld _world(int week) =>
+      _campaignWorlds[week]!.withProgress(Map.unmodifiable(_campaignProgress[week] ?? const {}));
+
+  @override
+  Future<List<CampaignWorld>> campaignWorlds() async {
+    if (server.isSpeed) return const [];
+    return [for (final week in _campaignWorlds.keys.toList()..sort((a, b) => b.compareTo(a))) _world(week)];
+  }
+
+  @override
+  Future<CampaignFightResult> campaignFight(CampaignWorld world, CampaignStage stage, List<OwnedCard> fighters) async {
+    final current = _world(world.week);
+    final st = current.stages[stage.number - 1];
+    if (!current.isOpen(st)) throw ArgumentError('Clear the stage before it first.');
+    final progress = current.progressOf(st);
+    if (Campaign.problem(st, progress, fighters) case final problem?) throw ArgumentError(problem);
+    final index = progress.attempt.length;
+    final fight = Campaign.fight(
+      id: 'campaign-${world.week}-${st.number}-$index-${_random.nextInt(1 << 20)}',
+      owner: you,
+      day: _day,
+      world: current,
+      fight: st.fights[index],
+      fighters: fighters,
+      ability: index == st.fights.length - 1 ? st.ability : null,
+    );
+    final attempt = [...progress.attempt, fight];
+    final stages = _campaignProgress.putIfAbsent(world.week, () => {});
+    if (!fight.fightersWin || attempt.length < st.fights.length) {
+      stages[st.number] = StageProgress(cleared: progress.cleared, medals: progress.medals, attempt: attempt);
+      notifyListeners();
+      return CampaignFightResult(world: _world(world.week), fight: fight);
+    }
+    // The last fight won: the stage is cleared, and the attempt is over.
+    final medals = Campaign.medals(st, attempt).difference(progress.medals);
+    final pulls = progress.cleared ? 0 : Campaign.stagePulls;
+    stages[st.number] = StageProgress(cleared: true, medals: {...progress.medals, ...medals});
+    final result = CampaignFightResult(
+      world: _world(world.week),
+      fight: fight,
+      cleared: true,
+      pulls: pulls,
+      medals: medals,
+    );
+    // Recorded, but not given out while the campaign is being tried out.
+    if (Campaign.rewardsGiven) {
+      _tickets += pulls;
+      _stars += result.stars;
+    }
+    notifyListeners();
+    return result;
+  }
+
+  @override
+  Future<CampaignWorld> campaignRetry(CampaignWorld world, CampaignStage stage) async {
+    final stages = _campaignProgress.putIfAbsent(world.week, () => {});
+    final progress = stages[stage.number] ?? StageProgress.none;
+    stages[stage.number] = StageProgress(cleared: progress.cleared, medals: progress.medals);
+    notifyListeners();
+    return _world(world.week);
+  }
+
   List<HurryPlan> _incomingHurries = const [];
   @override
   List<HurryPlan> get incomingHurries => _incomingHurries;
@@ -1456,6 +1566,8 @@ class MockGameSession extends GameSession {
       if (_day > 14) {
         final arena = _decideArena(_day - 8);
         _latestArena = arena;
+        // Its challengers become a campaign world, frozen from now on.
+        _campaignWorlds[arena.week] = _generateWorld(arena);
         for (final winner in arena.winners) {
           _crowned[winner.card.id] = winner.winnerRarity!;
           _pool.removeWhere((c) => c.id == winner.card.id);
