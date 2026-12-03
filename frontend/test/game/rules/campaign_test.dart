@@ -187,6 +187,79 @@ void main() {
       expect([for (final s in short.stages) s.fights.length], Campaign.fightCounts(2));
     });
 
+    group('with win rates', () {
+      // Sam beats everyone; Robin and Jo beat Kim.
+      WinRate beats(String a, String b) => WinRate(
+        player: Player(id: a.toLowerCase(), name: a),
+        against: Player(id: b.toLowerCase(), name: b),
+        matchups: 4,
+        wins: 4,
+        voters: 3,
+      );
+      final rates = WeekWinRates(
+        fromDay: 8,
+        toDay: 14,
+        rates: [
+          beats('Sam', 'Robin'),
+          beats('Sam', 'Kim'),
+          beats('Sam', 'Jo'),
+          beats('Robin', 'Kim'),
+          beats('Jo', 'Kim'),
+        ],
+      );
+      CampaignWorld world(List<RankedChallenger> challengers, WeekWinRates winRates) => Campaign.generate(
+        id: 'w',
+        week: 7,
+        number: 1,
+        challengers: challengers,
+        crowned: const {},
+        ratings: const {},
+        winRates: winRates,
+        seed: 1,
+        themes: [DailyTheme.castle, DailyTheme.forest],
+      );
+
+      test('a player\'s net win-rate stars against a full team', () {
+        final net = Campaign.netWinRates(rates.rates);
+        // Sam: +3 over 4 players, for each of 4 heroes.
+        expect(net, {'Sam': 3.0, 'Robin': 0.0, 'Jo': 0.0, 'Kim': -3.0});
+        final sam = CampaignFoe(entry: _challenger('s', DailyTheme.forest), rating: null, arenaStars: 0);
+        expect(Campaign.effectiveStars(sam, net), 6.0);
+        expect(Campaign.netWinRates(const []), isEmpty);
+      });
+
+      test('order the fights: the boss is the hardest with win rates in', () {
+        final challengers = [
+          _challenger('sam0', DailyTheme.castle),
+          _challenger('kim0', DailyTheme.castle, subject: 'Kim', boost: 1),
+          _challenger('jo0', DailyTheme.castle, subject: 'Jo', boost: 1),
+          _challenger('robin0', DailyTheme.forest, subject: 'Robin', boost: 1),
+        ];
+        final plain = world(challengers, _noRates);
+        expect(plain.stages.first.theme, DailyTheme.castle);
+        expect(plain.stages.first.fights.first.lead.card.id, 'sam0', reason: 'the fewest stars first');
+        final castle = world(challengers, rates).stages.firstWhere((s) => s.theme == DailyTheme.castle);
+        expect(
+          [for (final f in castle.fights.take(3)) f.lead.card.id],
+          ['kim0', 'jo0', 'sam0'],
+          reason: "Sam beats three players: Sam's challenger is the boss, Kim's the easiest",
+        );
+      });
+
+      test('order the stages', () {
+        final challengers = [
+          _challenger('sam0', DailyTheme.castle),
+          _challenger('robin0', DailyTheme.forest, subject: 'Robin', boost: 1),
+        ];
+        expect([for (final s in world(challengers, _noRates).stages) s.theme], [DailyTheme.castle, DailyTheme.forest]);
+        expect(
+          [for (final s in world(challengers, rates).stages) s.theme],
+          [DailyTheme.forest, DailyTheme.castle],
+          reason: "Sam's theme is harder with Sam's win rates, though its challenger has fewer stars",
+        );
+      });
+    });
+
     test('is the same every time it is generated', () {
       final again = generate();
       String fights(CampaignStage s) =>

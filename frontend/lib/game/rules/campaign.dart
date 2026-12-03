@@ -88,6 +88,29 @@ abstract final class Campaign {
   /// weakest fight first, up to [maxChallengers] and [maxStars] a fight and
   /// [lastStageStars] a stage. A world without any challenger has no
   /// stages.
+  /// How many more stars win rates give a challenger of each player's
+  /// against a full team ([FightSetup.maxFighters] heroes) than its heroes get
+  /// against it, on average, by player name: every hero meets every
+  /// challenger, so it's the win-rate stars the player's portraits get
+  /// against each other player's, less the ones each other player's get
+  /// against theirs, averaged over every player of [rates] and taken for each
+  /// hero of a full team.
+  static Map<String, double> netWinRates(List<WinRate> rates) {
+    final players = {
+      for (final r in rates) ...[r.player.name, r.against.name],
+    };
+    final net = {for (final p in players) p: 0};
+    for (final r in rates) {
+      net[r.player.name] = net[r.player.name]! + r.extraStars;
+      net[r.against.name] = net[r.against.name]! - r.extraStars;
+    }
+    return {for (final MapEntry(:key, :value) in net.entries) key: FightSetup.maxFighters * value / players.length};
+  }
+
+  /// How hard [foe] is to beat: its stars before win rates and its player's
+  /// net win-rate stars ([netWinRates]).
+  static double effectiveStars(CampaignFoe foe, Map<String, double> net) => foe.stars + (net[foe.card.subject] ?? 0);
+
   static CampaignWorld generate({
     required String id,
     required int week,
@@ -111,10 +134,11 @@ abstract final class Campaign {
     for (final f in all) {
       byTheme[f.card.scenery]!.add(f);
     }
-    // The best win-rate stars a challenger can get, against any player.
-    int bestWinRate(CampaignFoe f) =>
-        winRates.rates.where((r) => r.player.name == f.card.subject).fold(0, (best, r) => max(best, r.extraStars));
-    double difficulty(List<CampaignFoe> foes) => foes.fold(0, (sum, f) => sum + f.stars + bestWinRate(f)) / foes.length;
+    // How hard each is to beat, win rates in: see [effectiveStars].
+    final net = netWinRates(winRates.rates);
+    double effective(List<CampaignFoe> foes) => foes.fold(0.0, (sum, f) => sum + effectiveStars(f, net));
+    double fightEffective(CampaignFight fight) => effective(fight.foes);
+    double difficulty(List<CampaignFoe> foes) => effective(foes) / foes.length;
     // A theme without challengers counts as an average one.
     final average = all.isEmpty ? 0.0 : difficulty(all);
     double themeDifficulty(DailyTheme t) => byTheme[t]!.isEmpty ? average : difficulty(byTheme[t]!);
@@ -161,20 +185,24 @@ abstract final class Campaign {
       ];
       // Short of the stage's stars: more challengers, the weakest fight
       // first, the ones fitting what's missing first.
+      // Effective stars count towards the target, stars before win rates
+      // towards the limits, so a fight stays winnable.
       final target = stageStars(i, stageThemes.length);
       int total() => fights.fold(0, (sum, f) => sum + f.stars);
-      while (total() < target) {
-        final missing = target - total();
+      double totalEffective() => fights.fold(0.0, (sum, f) => sum + fightEffective(f));
+      while (totalEffective() < target) {
+        final missing = target - totalEffective();
         final fitting =
             [
               for (final f in all)
                 if (total() + f.stars <= lastStageStars) f,
             ]..sort((a, b) {
-              final byFit = (a.stars > missing ? 1 : 0).compareTo(b.stars > missing ? 1 : 0);
+              final ea = effectiveStars(a, net), eb = effectiveStars(b, net);
+              final byFit = (ea > missing ? 1 : 0).compareTo(eb > missing ? 1 : 0);
               if (byFit != 0) return byFit;
               final byUses = (uses[a.card.id] ?? 0).compareTo(uses[b.card.id] ?? 0);
               if (byUses != 0) return byUses;
-              return (a.stars - missing).abs().compareTo((b.stars - missing).abs());
+              return (ea - missing).abs().compareTo((eb - missing).abs());
             });
         CampaignFight? into;
         CampaignFoe? added;
@@ -186,7 +214,7 @@ abstract final class Campaign {
               ]..sort((a, b) {
                 // Not the same challenger twice in a fight, if it can be helped.
                 final bySame = (a.has(candidate) ? 1 : 0).compareTo(b.has(candidate) ? 1 : 0);
-                return bySame != 0 ? bySame : a.stars.compareTo(b.stars);
+                return bySame != 0 ? bySame : fightEffective(a).compareTo(fightEffective(b));
               });
           if (room.isNotEmpty) {
             into = room.first;
@@ -198,8 +226,12 @@ abstract final class Campaign {
         fights[fights.indexOf(into)] = CampaignFight([...into.foes, added]);
         use(added);
       }
-      // Weakest first: the last and hardest is the boss.
-      fightsOf[t] = fights..sort((a, b) => a.stars.compareTo(b.stars));
+      // Weakest first, win rates in: the last and hardest is the boss.
+      fightsOf[t] = fights
+        ..sort((a, b) {
+          final byEffective = fightEffective(a).compareTo(fightEffective(b));
+          return byEffective != 0 ? byEffective : a.stars.compareTo(b.stars);
+        });
     }
 
     final worldNames = [...names.worlds]..shuffle(random);

@@ -175,6 +175,27 @@ class Foe:
         return 1.0 if self.rating is None else self.rating
 
 
+def net_win_rates(rates: list[WinRate]) -> dict[str, float]:
+    """How many more stars win rates give a challenger of each player's
+    against a full team (`rules.MAX_FIGHTERS` heroes) than its heroes get
+    against it, on average: every hero meets every challenger, so it's the
+    win-rate stars the player's portraits get against each other player's,
+    less the ones each other player's get against theirs, averaged over
+    every player of `rates` and taken for each hero of a full team."""
+    players = sorted({r.player for r in rates} | {r.against for r in rates})
+    net = {p: 0 for p in players}
+    for r in rates:
+        net[r.player] += r.extra_stars
+        net[r.against] -= r.extra_stars
+    return {p: rules.MAX_FIGHTERS * n / len(players) for p, n in net.items()}
+
+
+def effective_stars(foe: Foe, net: dict[str, float]) -> float:
+    """How hard `foe` is to beat: its stars before win rates and its
+    player's net win-rate stars (`net_win_rates`)."""
+    return foe.total + net.get(foe.subject, 0.0)
+
+
 def _fight_stars(fight: list[Foe]) -> int:
     return sum(f.total for f in fight)
 
@@ -294,15 +315,17 @@ def generate(
     rates its Arena gave. Every theme of `themes` (the themes of the days its
     week had fights, `fight_themes`; all of them by default) is a stage,
     easiest first: the
-    average stars of its challengers (their own, boost, Arena and best
-    win-rate stars), a theme without any counting as an average one. A
+    average effective stars of its challengers (`effective_stars`: their
+    own, boost and Arena stars and their player's net win-rate stars), a
+    theme without any counting as an average one. A
     stage fights its theme's best-rated challengers first, one fight each,
     then for the fights it has too few for, the ones of other themes the
     least used in the world (never twice in a stage while another isn't in
-    it). While its fights are short of its stars, they take more
-    challengers, the weakest fight first, up to `MAX_CHALLENGERS` and
-    `MAX_STARS` a fight and `LAST_STAGE_STARS` a stage. Weakest fight
-    first, the boss last. No challengers, no stages."""
+    it). While its fights are short of its stars (effective ones), they take
+    more challengers, the weakest fight first, up to `MAX_CHALLENGERS` and
+    `MAX_STARS` a fight and `LAST_STAGE_STARS` a stage (stars before win
+    rates, so a fight stays winnable). Weakest fight first, the boss last,
+    by effective stars. No challengers, no stages."""
     rng = random.Random(seed)
     names = names or DEFAULT_NAMES
     world_names = list(names.worlds)
@@ -315,11 +338,16 @@ def generate(
     for f in ranked:
         by_theme.setdefault(f.theme, []).append(f)
 
-    def best_win_rate(f: Foe) -> int:
-        return max((r.extra_stars for r in rates if r.player == f.subject), default=0)
+    net = net_win_rates(rates)
+
+    def effective(fight: list[Foe]) -> float:
+        return sum(effective_stars(f, net) for f in fight)
+
+    def stage_effective(fights: list[list[Foe]]) -> float:
+        return sum(effective(f) for f in fights)
 
     def difficulty(group: list[Foe]) -> float:
-        return sum(f.total + best_win_rate(f) for f in group) / len(group)
+        return effective(group) / len(group)
 
     average = difficulty(ranked)
     themes = sorted(
@@ -358,14 +386,14 @@ def generate(
         fights = [[f] for f in stage]
         target = stage_stars(i, len(themes))
 
-        while _stage_stars(fights) < target:
-            missing = target - _stage_stars(fights)
+        while stage_effective(fights) < target:
+            missing = target - stage_effective(fights)
             fitting = sorted(
                 (f for f in ranked if _stage_stars(fights) + f.total <= LAST_STAGE_STARS),
                 key=lambda f: (
-                    f.total > missing,
+                    effective_stars(f, net) > missing,
                     uses.get(f.id, 0),
-                    abs(f.total - missing),
+                    abs(effective_stars(f, net) - missing),
                 ),
             )
             placed = False
@@ -379,7 +407,7 @@ def generate(
                     ),
                     key=lambda fight: (
                         any(f.id == candidate.id for f in fight),
-                        _fight_stars(fight),
+                        effective(fight),
                     ),
                 )
                 if room:
@@ -389,7 +417,7 @@ def generate(
                     break
             if not placed:
                 break
-        fights.sort(key=_fight_stars)
+        fights.sort(key=lambda fight: (effective(fight), _fight_stars(fight)))
 
         abilities = [a for a in Ability if _fight_stars(fights[-1]) <= a.max_boss_stars]
         ability = abilities[rng.randrange(len(abilities))]
