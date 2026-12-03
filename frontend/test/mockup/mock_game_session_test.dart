@@ -438,6 +438,21 @@ void main() {
     expect(game.challengers.map((c) => c.card.id), contains(drawn.id));
   });
 
+  test('without a title yesterday, you draw the premade one standing in for yours', () async {
+    final game = await launchedGame();
+    final hint = game.promptHint;
+    await game.advanceDay();
+    final toDraw = game.promptToDraw!;
+    expect((toDraw.author.isYou, toDraw.premade, toDraw.yourOwnPremade), (true, true, true));
+    expect(toDraw.subject.isYou, isFalse, reason: 'never of yourself');
+    expect(toDraw.hint, hint, reason: 'the title of the hint you got');
+    expect(toDraw.day, 1);
+    await game.submitPrompt('Written', game.promptCandidates.first);
+    await game.advanceDay();
+    expect(game.promptToDraw!.author.isYou, isFalse, reason: "with one, a friend's");
+    expect(game.promptToDraw!.yourOwnPremade, isFalse);
+  });
+
   test('the canned days are the same in every game', () async {
     Future<List<String>> dayFour(int seed) async {
       final game = await launchedGame(seed: seed);

@@ -172,6 +172,26 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('without a title yesterday, the drawing screen says why the premade one is yours', (tester) async {
+    _phone(tester);
+    final controller = await launchedGame();
+    await controller.advanceDay();
+    await _seenAll(controller);
+    await tester.pumpWidget(MaterialApp(home: DailyHubScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    if (find.text("Let's go").evaluate().isNotEmpty) {
+      await tester.tap(find.text("Let's go"));
+      await tester.pumpAndSettle();
+    }
+    await tester.ensureVisible(find.widgetWithText(HubTile, 'Draw a challenger'));
+    await tester.tap(find.widgetWithText(HubTile, 'Draw a challenger'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('About this prompt'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('You wrote no title yesterday, so you draw a premade one'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('after Done the drawing uploads first, then its recap shows, then the pull and stars are celebrated', (
     tester,
   ) async {

@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.56.0] - 2026-12-03
+
+### Changed
+- If you write no challenger title, you draw the premade one standing in
+  for yours the next day, instead of a title another player wrote: only
+  the titles players wrote are handed round, so skipping no longer costs
+  anyone else. The drawing screen tells you why you got a premade title.
+
 ## [0.55.0] - 2026-11-30
 
 ### Changed

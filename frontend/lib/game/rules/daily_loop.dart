@@ -296,6 +296,10 @@ class ChallengerPrompt {
 
   /// [author] wrote nothing that day, so a premade title stands in.
   final bool premade;
+
+  /// You wrote no title that day, so you draw the premade one standing in
+  /// for yours: only the titles players wrote go to someone else.
+  bool get yourOwnPremade => premade && author.isYou;
 }
 
 /// A character sent into a fight, with the effects it had at that time.
