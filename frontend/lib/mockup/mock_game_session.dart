@@ -737,10 +737,28 @@ class MockGameSession extends GameSession {
   bool _drawnOn(int day) => _promptsOn(day - 1);
 
   /// Like online, with the question the friend answered: the description
-  /// that comes with the canned title.
+  /// that comes with the canned title. If you wrote no title yesterday, you
+  /// draw the premade one standing in for yours: the title of the hint you
+  /// got, of a friend.
   @override
   ChallengerPrompt? get promptToDraw {
     if (!_drawnOn(_day) || sessionOver) return null;
+    if (_yourPrompts[_day - 1] == null) {
+      final theme = _days.themeOf(_day + 2);
+      final hints = _hintsOn(theme, _day - 1);
+      final hint = hints.isEmpty ? null : hints[(_day - 1) % hints.length].entry;
+      final friends = _days.friends;
+      return ChallengerPrompt(
+        id: 'prompt${_day - 1}-${you.id}',
+        author: you,
+        subject: friends[_day % friends.length],
+        theme: theme,
+        title: hint?.premadeTitle ?? 'The Mystery Challenger',
+        day: _day - 1,
+        hint: hint?.text,
+        premade: true,
+      );
+    }
     final prompt = _days.promptToDraw(_day);
     final hint = [
       for (final hints in _hints.values)

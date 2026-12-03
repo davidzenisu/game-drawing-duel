@@ -88,7 +88,7 @@ enum Tutorial {
             'Up to ${CharacterCard.maxTitleLength} characters, for ${StarRewards.prompt} stars, and '
             '${StarRewards.leastPicked} more for a friend with a +${StarRewards.leastPicked} ★ badge: '
             'one of the players picked least this week. Tomorrow another player, picked at random, '
-            'draws your challenger. If you skip, a premade title stands in.',
+            'draws your challenger. If you skip, you draw a premade title yourself tomorrow.',
       ),
     ],
     draw => [
@@ -97,7 +97,7 @@ enum Tutorial {
         title:
             '${challengerDrawTime.inMinutes}:${(challengerDrawTime.inSeconds % 60).toString().padLeft(2, '0')} to draw',
         text:
-            'Draw the title someone wrote for you yesterday. It becomes a ${_stars(Stars.challengerBase)} '
+            'Draw the title someone wrote for you yesterday, or a premade one if you wrote none. It becomes a ${_stars(Stars.challengerBase)} '
             'challenger for the others to fight, and earns you a pull and ${StarRewards.challenger} stars. '
             'Skip it, and you can\'t boost tomorrow.',
       ),

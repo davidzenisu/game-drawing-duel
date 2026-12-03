@@ -39,7 +39,9 @@ def unavoidable_clashes(subjects: dict[str, str]) -> int:
     return sum(not place(author, set()) for author in players)
 
 
-class ShuffleTests(unittest.TestCase):
+class HandoutTestCase(unittest.TestCase):
+    """A test database with servers of players who write prompts."""
+
     def setUp(self) -> None:
         self.engine = create_engine(
             "sqlite://",
@@ -104,6 +106,8 @@ class ShuffleTests(unittest.TestCase):
             out[drawer.name] = (prompt.author.name, prompt.subject.name)
         return out
 
+
+class ShuffleTests(HandoutTestCase):
     def test_nobody_draws_their_own_prompt_or_one_of_themselves(self) -> None:
         rng = random.Random(239)
         for players in range(5, 11):

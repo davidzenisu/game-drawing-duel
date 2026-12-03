@@ -56,6 +56,12 @@ class Server(Base):
     # running then; null keeps the roster order (speed sessions running
     # then, which were over within days).
     shuffled_from_day: Mapped[int | None] = mapped_column(Integer)
+    # The first day whose players who wrote no prompt draw the premade one
+    # standing in for theirs, the others handing round only the prompts
+    # written (`app.days.own_standins`): day 1 for games launched since, the
+    # day this went live for the ones running then; null hands the premade
+    # ones round too (speed sessions running then, over within days).
+    own_standins_from_day: Mapped[int | None] = mapped_column(Integer)
     # Speed mode: the latest day that started early, once everyone was done,
     # and when; later days follow on their timers (`app.speed`). Day 1 from
     # the launch on.

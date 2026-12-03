@@ -133,6 +133,19 @@ def shuffled(server: Server, prompt_day: int) -> bool:
     )
 
 
+def own_standins(server: Server, prompt_day: int) -> bool:
+    """Whether a player who wrote no prompt on `prompt_day` draws the premade
+    one standing in for theirs, instead of another player's: only the prompts
+    players wrote are handed round, so skipping costs nobody else. Servers
+    that were running when that came in keep handing the premade ones round
+    for what had started (`Server.own_standins_from_day`); sessions launched
+    since do it from day 1."""
+    return (
+        server.own_standins_from_day is not None
+        and prompt_day >= server.own_standins_from_day
+    )
+
+
 def _drawers(
     session: Session,
     server: Server,
@@ -140,24 +153,25 @@ def _drawers(
     written: dict[uuid.UUID, uuid.UUID] | None = None,
 ) -> dict[uuid.UUID, ServerSeat]:
     """Who draws the prompt each player wrote, or the premade one standing in,
-    on `prompt_day`, by the author's seat: a fresh random hand-out per day
-    (`shuffled`), never their own prompt and, where possible, never one of
-    themselves. Before, the next player in the roster drew it. The same
-    every time it's asked, once the day's prompts are in. `written` is the
-    day's prompts (their subject by author), if already loaded. Kept for
-    the request (`app.request_cache`)."""
+    on `prompt_day`, by the author's seat. The players who wrote one draw
+    each other's (`_hand_out`); the ones who wrote none draw the premade one
+    standing in for their own (`own_standins`), except that a lone prompt
+    goes to one of them picked by chance, who hands their premade one to
+    its author. The same every time it's asked, once the day's prompts are
+    in. `written` is the day's prompts (their subject by author), if already
+    loaded. Kept for the request (`app.request_cache`)."""
     if written is None:
         return dict(
             cached(
                 session,
                 ("drawers", server.id, prompt_day),
-                lambda: _hand_out(session, server, prompt_day, None),
+                lambda: _hand_out_day(session, server, prompt_day, None),
             )
         )
-    return _hand_out(session, server, prompt_day, written)
+    return _hand_out_day(session, server, prompt_day, written)
 
 
-def _hand_out(
+def _hand_out_day(
     session: Session,
     server: Server,
     prompt_day: int,
@@ -166,17 +180,67 @@ def _hand_out(
     seats = active_seats(server)
     if len(seats) < 2:
         return {}
-    if not shuffled(server, prompt_day):
-        return {a.id: seats[(i + 1) % len(seats)] for i, a in enumerate(seats)}
+    if not own_standins(server, prompt_day):
+        return _hand_out(server, prompt_day, seats, _subjects(session, server, prompt_day, seats, written))
     if written is None:
-        written = {
-            author_id: p.subject_seat_id
-            for author_id, p in _prompts_of(session, server, prompt_day).items()
-        }
-    subjects = {
+        written = _written_subjects(session, server, prompt_day)
+    writers = [s for s in seats if s.id in written]
+    skippers = [s for s in seats if s.id not in written]
+    drawers = {s.id: s for s in skippers}
+    if len(writers) == 1:
+        # Nobody else wrote one to swap with: a skipper picked by chance
+        # draws it, and its author draws that skipper's premade one.
+        (writer,) = writers
+        rng = random.Random(f"{server.id}:{prompt_day}:lone-drawer")
+        swap = rng.choice(skippers)
+        drawers[writer.id] = swap
+        drawers[swap.id] = writer
+    elif writers:
+        drawers |= _hand_out(
+            server, prompt_day, writers, {s.id: written[s.id] for s in writers}
+        )
+    return drawers
+
+
+def _written_subjects(
+    session: Session, server: Server, prompt_day: int
+) -> dict[uuid.UUID, uuid.UUID]:
+    """The subject of each prompt written on `prompt_day`, by author seat."""
+    return {
+        author_id: p.subject_seat_id
+        for author_id, p in _prompts_of(session, server, prompt_day).items()
+    }
+
+
+def _subjects(
+    session: Session,
+    server: Server,
+    prompt_day: int,
+    seats: list[ServerSeat],
+    written: dict[uuid.UUID, uuid.UUID] | None,
+) -> dict[uuid.UUID, uuid.UUID]:
+    """The subject of every seat's prompt of `prompt_day`: the one written,
+    or the premade one standing in."""
+    if written is None:
+        written = _written_subjects(session, server, prompt_day)
+    return {
         a.id: written.get(a.id) or premade_subject(server, prompt_day, a).id
         for a in seats
     }
+
+
+def _hand_out(
+    server: Server,
+    prompt_day: int,
+    seats: list[ServerSeat],
+    subjects: dict[uuid.UUID, uuid.UUID],
+) -> dict[uuid.UUID, ServerSeat]:
+    """Who of `seats` draws the prompt of which of `seats`, by author: a
+    fresh random hand-out per day (`shuffled`), never their own prompt and,
+    where possible, never one of themselves (`subjects`, by author). Before,
+    the next one in the roster drew it. Two seats at least."""
+    if not shuffled(server, prompt_day):
+        return {a.id: seats[(i + 1) % len(seats)] for i, a in enumerate(seats)}
     rng = random.Random(f"{server.id}:{prompt_day}:drawers")
     best: list[ServerSeat] | None = None
     best_clashes = len(seats) + 1

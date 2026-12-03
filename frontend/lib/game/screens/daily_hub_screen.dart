@@ -113,8 +113,11 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
         builder: (_) => DrawingScreen(
           subject: prompt.subject.name,
           prompt: '"${prompt.title}"',
-          // Who wrote no title stays between them and the game.
-          hint: prompt.premade
+          // Who wrote no title stays between them and the game, but you
+          // learn why you draw a premade title of your own.
+          hint: prompt.yourOwnPremade
+              ? 'You wrote no title yesterday, so you draw a premade one · ${prompt.theme.label}'
+              : prompt.premade
               ? prompt.theme.label
               : 'A challenger prompt by ${prompt.author.name} · ${prompt.theme.label}',
           rarity: Rarity.hero,
