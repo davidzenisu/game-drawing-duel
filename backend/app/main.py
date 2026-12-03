@@ -20,6 +20,7 @@ from app.routers import (
     achievements,
     admin,
     arena,
+    campaign,
     characters,
     content,
     gifts,
@@ -123,6 +124,7 @@ app.include_router(characters.router, dependencies=_authenticated)
 app.include_router(pool.router, dependencies=_authenticated)
 app.include_router(today.router, dependencies=_authenticated)
 app.include_router(arena.router, dependencies=_authenticated)
+app.include_router(campaign.router, dependencies=_authenticated)
 app.include_router(gifts.router, dependencies=_authenticated)
 app.include_router(suggestions.router, dependencies=_authenticated)
 app.include_router(achievements.router, dependencies=_authenticated)
