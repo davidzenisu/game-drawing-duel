@@ -652,10 +652,10 @@ class CampaignWorld {
   /// Your progress by stage number; stages missing from it aren't started.
   final Map<int, StageProgress> progress;
 
-  /// "Sam presents: The Realm of Unread Group Chats as Baron of The Lunch
+  /// "Sam presents: The Realm of Unread Group Chats with Baron of The Lunch
   /// Table"; just its name without an Arena winner.
   String get title => switch (presenter) {
-    final p? => '${p.subject} presents: $name as ${p.title}',
+    final p? => '${p.subject} presents: $name with ${p.title}',
     null => name,
   };
 
