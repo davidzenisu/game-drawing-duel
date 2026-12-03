@@ -1,13 +1,16 @@
 import json
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from sqlalchemy import select
 
 from app import arena, campaign, campaign_worlds, finale, rules
 from app.campaign import Ability, Foe, Hero, Medal, Twist, WinRate
 from app.models import CampaignWorld, Server
+from tests.helpers import bearer, make_token
 from tests.test_arena import ArenaTestCase
+from tests.test_fights import ADMIN
 
 PLAYERS = ["alex", "sam", "robin", "kim", "jo"]
 
@@ -226,3 +229,119 @@ class CampaignSharedRulesTests(unittest.TestCase):
         self.assertEqual([list(f) for f in campaign.FAVOURITES], shared["favourites"])
         self.assertEqual({a.value: a.max_boss_stars for a in Ability}, shared["max_boss_stars"])
         self.assertEqual([m.stars for m in Medal], shared["medal_stars"])
+
+
+ADMIN_PERMISSIONS = ["read:api", "manage:servers"]
+
+
+class CampaignApiTests(ArenaTestCase):
+    """The campaign's routes, see `app/routers/campaign.py`: only for
+    accounts that manage servers for now, without rewards."""
+
+    def admin(self) -> dict[str, str]:
+        return bearer(make_token(ADMIN, permissions=ADMIN_PERMISSIONS))
+
+    def campaign(self):
+        response = self.client.get(f"/servers/{self.code}/campaign", headers=self.admin())
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()
+
+    def fight(self, stage: int, fighters: list[str], week: int = 7):
+        return self.client.post(
+            f"/servers/{self.code}/campaign/{week}/stages/{stage}/fights",
+            json={"fighter_ids": fighters},
+            headers=self.admin(),
+        )
+
+    def retry(self, stage: int, week: int = 7):
+        return self.client.post(f"/servers/{self.code}/campaign/{week}/stages/{stage}/retry", headers=self.admin())
+
+    def to_the_first_world(self) -> dict:
+        self.pull_launch_bonus()
+        self.go_to_day(8)
+        self.vote_all_week()
+        self.next_day()
+        [world] = self.campaign()["worlds"]
+        return world
+
+    def test_only_accounts_that_manage_servers(self) -> None:
+        response = self.get(f"/servers/{self.code}/campaign")
+        self.assertEqual(response.status_code, 403, response.text)
+        self.assertEqual(self.campaign(), {"worlds": [], "rewards_given": False}, "no world before its Arena")
+
+    def test_a_world_its_challengers_win_rates_and_stages(self) -> None:
+        world = self.to_the_first_world()
+        self.assertEqual(world["week"], 7)
+        self.assertEqual(len(world["stages"]), 7)
+        challengers = {c["ranked"]["character"]["id"]: c for c in world["challengers"]}
+        self.assertEqual(len(challengers), 12 - 6, "the week's challengers but the crowned ones")
+        for c in challengers.values():
+            self.assertEqual(c["arena_stars"], campaign.arena_stars(c["rating"]))
+            self.assertIn("boosts", c["ranked"])
+        for stage in world["stages"]:
+            ids = {id for fight in stage["fights"] for id in fight} | set(stage["gallery"])
+            self.assertTrue(ids <= set(challengers))
+            self.assertIn(stage["ability"], [a.value for a in Ability])
+            self.assertEqual((stage["cleared"], stage["medals"], stage["attempt"]), (False, [], []))
+        for rate in world["win_rates"]:
+            self.assertEqual(
+                rate["extra_stars"],
+                rules.win_rate_extra_stars(rate["wins"], rate["matchups"], rate["voters"]),
+            )
+
+    def test_a_fight_each_hero_once_a_loss_ends_the_attempt_a_retry_starts_over(self) -> None:
+        self.to_the_first_world()
+        owned = self.owned()
+        self.assertEqual(self.fight(2, owned[:1]).status_code, 409, "stage 2 opens once stage 1 is cleared")
+        mine = set(owned)
+        stranger = next(
+            c["ranked"]["character"]["id"]
+            for c in self.campaign()["worlds"][0]["challengers"]
+            if c["ranked"]["character"]["id"] not in mine
+        )
+        self.assertEqual(self.fight(1, [stranger]).status_code, 409, "only characters you own")
+
+        response = self.fight(1, owned[:1])
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertEqual(result["rewards_given"], False)
+        fight = result["fight"]
+        stage = result["world"]["stages"][0]
+        self.assertEqual(fight["challenger_ids"], stage["fights"][0])
+        self.assertEqual([f["character"]["id"] for f in fight["fighters"]], owned[:1])
+        self.assertEqual(stage["attempt"], [fight])
+        again = self.fight(1, owned[:1])
+        self.assertEqual(again.status_code, 409)
+        self.assertIn(
+            again.json()["detail"],
+            ["Each hero fights once per stage.", "This attempt is over: try the stage again."],
+        )
+
+        retried = self.retry(1)
+        self.assertEqual(retried.status_code, 200, retried.text)
+        self.assertEqual(retried.json()["stages"][0]["attempt"], [])
+
+    def test_a_clear_records_medals_but_gives_no_pulls_or_stars_yet(self) -> None:
+        world = self.to_the_first_world()
+        stage = world["stages"][0]
+        owned = self.owned()
+        before = self.get(f"/servers/{self.code}/gacha").json()
+        # Every fight won, whoever fights.
+        with patch.object(campaign.FightResult, "fighters_win", property(lambda self: True)):
+            for i in range(len(stage["fights"])):
+                response = self.fight(1, owned[i : i + 1])
+                self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertTrue(result["cleared"])
+        self.assertEqual(result["pulls"], campaign.STAGE_PULLS, "a first clear's pull")
+        self.assertIn(Medal.THRIFTY.value, result["medals"], "one hero a fight")
+        after = self.get(f"/servers/{self.code}/gacha").json()
+        self.assertEqual(
+            (after["tickets"], after["stars"]),
+            (before["tickets"], before["stars"]),
+            "recorded, not given out yet",
+        )
+        cleared = result["world"]["stages"][0]
+        self.assertEqual((cleared["cleared"], cleared["attempt"]), (True, []))
+        self.assertEqual(cleared["medals"], sorted(result["medals"]))
+        self.assertEqual(self.fight(2, owned[:1]).status_code, 200, "stage 2 is open")

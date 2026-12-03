@@ -1,12 +1,20 @@
 """Responses built from models that several routers send."""
 
+import uuid
+from collections import defaultdict
 from typing import Literal
 
-from app import boost_balance, rules, speed
-from app.models import Character, Player, Server
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import boost_balance, days, finale, rules, speed
+from app.models import Boost, Character, Player, Server, WeeklyHero
 from app.schemas import (
     BoostBalanceResponse,
     CharacterResponse,
+    RankedBoost,
+    RankedChallenger,
+    RankedFight,
     SeatResponse,
     ServerResponse,
 )
@@ -79,3 +87,54 @@ def server_response(
             for s in server.seats
         ],
     )
+
+
+def ranked_challengers(
+    session: Session,
+    server: Server,
+    ranked: list[finale.Ranked],
+    heroes: dict[uuid.UUID, WeeklyHero],
+) -> list[RankedChallenger]:
+    """`ranked`, a week's ranking (or part of it) in order, with their
+    details: who wrote their prompts, their boosts and their fights; the
+    weekly `heroes` with the places they were crowned with."""
+    positions = {s.id: s.position for s in server.seats}
+    boosts: dict[uuid.UUID, list[Boost]] = defaultdict(list)
+    for boost in session.scalars(
+        select(Boost)
+        .where(Boost.challenger_id.in_([r.challenger.id for r in ranked]))
+        .order_by(Boost.by_chance, Boost.boosted_at)
+    ):
+        boosts[boost.challenger_id].append(boost)
+
+    entries = []
+    for place, r in enumerate(ranked, 1):
+        author, premade = days.prompt_author(session, server, r.challenger)
+        hero = heroes.get(r.challenger.id)
+        entries.append(
+            RankedChallenger(
+                character=character_response(r.challenger),
+                stars=r.stars,
+                place=place if hero is None else hero.place,
+                artist_boost_stars=r.artist_boost_stars,
+                hero_rarity=None if hero is None else hero.rarity,
+                fights=r.fights,
+                wins=r.wins,
+                prompt_author_position=author,
+                default_prompt=premade,
+                boosts=[
+                    RankedBoost(
+                        booster_position=positions[b.booster_seat_id],
+                        stars=b.stars,
+                        by_chance=b.by_chance,
+                    )
+                    for b in boosts[r.challenger.id]
+                    if b.stars > 0
+                ],
+                fought_by=[
+                    RankedFight(player_position=positions[seat], challenger_won=won)
+                    for seat, won in r.against
+                ],
+            )
+        )
+    return entries

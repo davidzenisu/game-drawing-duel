@@ -8,6 +8,16 @@ from app.schemas.arena import (
     ArenaStatus,
     ArenaVoteSubmit,
 )
+from app.schemas.campaign import (
+    CampaignChallenger,
+    CampaignFighter,
+    CampaignFightResponse,
+    CampaignFightResult,
+    CampaignFightSubmit,
+    CampaignResponse,
+    CampaignStageResponse,
+    CampaignWorldResponse,
+)
 from app.schemas.character import (
     ChallengerSubmit,
     CharacterResponse,
@@ -107,6 +117,14 @@ __all__ = [
     "BoostSubmit",
     "BoostTarget",
     "BuyPullsRequest",
+    "CampaignChallenger",
+    "CampaignFightResponse",
+    "CampaignFightResult",
+    "CampaignFightSubmit",
+    "CampaignFighter",
+    "CampaignResponse",
+    "CampaignStageResponse",
+    "CampaignWorldResponse",
     "ChallengerResponse",
     "ChallengerSubmit",
     "CharacterResponse",
