@@ -288,9 +288,12 @@ def generate(
     rates: list[WinRate],
     seed: str,
     names: CampaignNames | None = None,
+    themes: list[str] | None = None,
 ) -> World:
     """A world from its week's `foes` (crowned ones left out), with the win
-    rates its Arena gave. Every theme is a stage, easiest first: the
+    rates its Arena gave. Every theme of `themes` (the themes of the days its
+    week had fights, `fight_themes`; all of them by default) is a stage,
+    easiest first: the
     average stars of its challengers (their own, boost, Arena and best
     win-rate stars), a theme without any counting as an average one. A
     stage fights its theme's best-rated challengers first, one fight each,
@@ -320,7 +323,7 @@ def generate(
 
     average = difficulty(ranked)
     themes = sorted(
-        (t.value for t in rules.Theme),
+        themes if themes is not None else (t.value for t in rules.Theme),
         key=lambda t: (
             difficulty(by_theme[t]) if by_theme[t] else average,
             THEME_ORDER.index(rules.Theme(t)),

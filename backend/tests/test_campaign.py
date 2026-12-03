@@ -1,5 +1,6 @@
 import json
 import unittest
+from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -144,6 +145,18 @@ class CampaignRuleTests(unittest.TestCase):
             "every challenger is in the world",
         )
 
+    def test_a_world_of_some_themes_only(self) -> None:
+        foes = [
+            *(foe(f"forest{i}", "forest", boost=4) for i in range(6)),
+            *(foe(f"beach{i}", "beach") for i in range(3)),
+            foe("snow0", "snow", boost=1),
+        ]
+        world = campaign.generate(foes, [], seed="world", themes=["snow", "castle"])
+        self.assertEqual([s.theme for s in world.stages], ["snow", "castle"], "easiest first")
+        self.assertEqual([s.number for s in world.stages], [1, 2])
+        self.assertEqual([len(s.fights) for s in world.stages], campaign.fight_counts(2))
+        self.assertTrue(world.stages[1].fights, "castle has no challengers of its own: it borrows")
+
     def test_a_world_is_the_same_every_time(self) -> None:
         self.assertEqual(self.generate(), self.generate())
         self.assertEqual(campaign.generate([], [], seed="empty").stages, [])
@@ -167,7 +180,12 @@ class CampaignWorldTests(ArenaTestCase):
         self.assertEqual(world.week, 7)
         self.assertIn(world.name, campaign.DEFAULT_NAMES.worlds)
         stages = campaign_worlds.stages_of(world)
-        self.assertEqual(len(stages), 7)
+        self.assertEqual(
+            {s.theme for s in stages},
+            {"snow", "jungle", "space", "castle"},
+            "a stage for each day week 1 had fights: Thursday (day 4) to Sunday",
+        )
+        self.assertEqual([len(s.fights) for s in stages], campaign.fight_counts(4))
         with self.session_factory() as session:
             server = session.scalar(select(Server))
             crowned = set(finale.heroes_of(session, server, 7)) | {
@@ -191,6 +209,22 @@ class CampaignWorldTests(ArenaTestCase):
         worlds = sorted(self.worlds(), key=lambda w: w.week)
         self.assertEqual(worlds[0].id, world.id)
         self.assertEqual(worlds[0].data, world.data)
+
+    def test_the_themes_of_the_days_a_week_had_fights(self) -> None:
+        with self.session_factory() as session:
+            server = session.scalar(select(Server))
+            self.assertEqual(
+                campaign_worlds.fight_themes(server, 7), ["snow", "jungle", "space", "castle"]
+            )
+            self.assertEqual(campaign_worlds.fight_themes(server, 14), [t.value for t in rules.Theme])
+            # A server launched on a Saturday: week 1 is days 1 and 2 and has
+            # no fights; week 2's are from day 4, Tuesday, on.
+            server.launched_at = server.launched_at - timedelta(days=2)
+            self.assertEqual(campaign_worlds.fight_themes(server, 2), [])
+            self.assertEqual(
+                campaign_worlds.fight_themes(server, 9),
+                ["beach", "volcano", "snow", "jungle", "space", "castle"],
+            )
 
     def test_a_world_without_challengers_left_has_no_stages(self) -> None:
         with self.session_factory() as session:
@@ -285,7 +319,7 @@ class CampaignApiTests(ArenaTestCase):
     def test_a_world_its_challengers_win_rates_and_stages(self) -> None:
         world = self.to_the_first_world()
         self.assertEqual(world["week"], 7)
-        self.assertEqual(len(world["stages"]), 7)
+        self.assertEqual(len(world["stages"]), 4, "the first week's fight days")
         challengers = {c["ranked"]["character"]["id"]: c for c in world["challengers"]}
         self.assertEqual(len(challengers), 12 - 6, "the week's challengers but the crowned ones")
         for c in challengers.values():

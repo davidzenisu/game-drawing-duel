@@ -170,6 +170,23 @@ void main() {
       }
     });
 
+    test('makes only the themes it is given stages, when its week had fewer days of fights', () {
+      final short = Campaign.generate(
+        id: 'w',
+        week: 7,
+        number: 1,
+        challengers: challengers,
+        crowned: {'castle0'},
+        ratings: ratings,
+        winRates: _noRates,
+        seed: 1,
+        themes: [DailyTheme.castle, DailyTheme.snow],
+      );
+      expect([for (final s in short.stages) s.theme], [DailyTheme.snow, DailyTheme.castle], reason: 'easiest first');
+      expect([for (final s in short.stages) s.number], [1, 2]);
+      expect([for (final s in short.stages) s.fights.length], Campaign.fightCounts(2));
+    });
+
     test('is the same every time it is generated', () {
       final again = generate();
       String fights(CampaignStage s) =>
