@@ -304,13 +304,20 @@ class ChallengerPrompt {
 
 /// A character sent into a fight, with the effects it had at that time.
 class FighterEntry {
-  const FighterEntry({required this.card, this.effects = const [], this.element, this.extraStars = 0});
+  const FighterEntry({
+    required this.card,
+    this.effects = const [],
+    this.element,
+    this.extraStars = 0,
+    this.abilityStars = 0,
+  });
 
-  factory FighterEntry.fromOwned(OwnedCard owned, {int extraStars = 0}) => FighterEntry(
+  factory FighterEntry.fromOwned(OwnedCard owned, {int extraStars = 0, int abilityStars = 0}) => FighterEntry(
     card: owned.card,
     effects: List.unmodifiable(owned.shown),
     element: owned.element,
     extraStars: extraStars,
+    abilityStars: abilityStars,
   );
 
   final CharacterCard card;
@@ -319,6 +326,10 @@ class FighterEntry {
 
   /// Its [WinRates] extra stars against the challenger's player.
   final int extraStars;
+
+  /// The stars a campaign boss's ability takes from it (below 0); 0 in the
+  /// daily fights.
+  final int abilityStars;
 }
 
 /// Step 4 of the daily loop: up to four fighters against a challenger the
@@ -332,6 +343,11 @@ class FightSetup {
     required this.day,
     required this.boostStars,
     this.challengerExtraStars = 0,
+    this.arenaStars = 0,
+    this.companions = const [],
+    this.companionStarList = const [],
+    this.campaign = false,
+    this.bossAbilityStars = 0,
   }) : assert(fighters.isNotEmpty && fighters.length <= maxFighters);
 
   static const maxFighters = 4;
@@ -350,6 +366,35 @@ class FightSetup {
   /// The challenger's [WinRates] extra stars against the fighters' players.
   final int challengerExtraStars;
 
+  /// The challenger's extra stars as an Arena favourite, in a campaign
+  /// fight (`Campaign.arenaStars`); 0 in the daily fights.
+  final int arenaStars;
+
+  /// The challengers fighting beside [challenger] in a campaign fight, each
+  /// on its own standee; none in the daily fights.
+  final List<CharacterCard> companions;
+
+  /// Each of the [companions]' stars (their own, boost and Arena stars),
+  /// before win rates, in the same order.
+  final List<int> companionStarList;
+
+  /// The [companions]' stars, all together.
+  int get companionStars => companionStarList.fold(0, (a, b) => a + b);
+
+  /// Whether it's a campaign fight, where the challengers' stars are known:
+  /// they show on their nameplates.
+  final bool campaign;
+
+  /// The stars a campaign boss's ability takes from the fighters (below 0),
+  /// all together.
+  int get fighterAbilityStars => fighters.fold(0, (sum, f) => sum + f.abilityStars);
+
+  /// The stars a campaign boss's ability gives it; 0 in the daily fights.
+  final int bossAbilityStars;
+
+  /// Every challenger's stars before win rates, [challenger] first.
+  List<int> get challengerStarList => [challengerStars + arenaStars, ...companionStarList];
+
   /// The fighters' rarities' stars, without their extra stars.
   int get fighterStars => Stars.ofTeam(fighters.map((f) => f.card.rarity));
 
@@ -361,16 +406,11 @@ class FightSetup {
   int get challengerStars => Stars.ofChallenger(boostStars);
 
   /// Both sides' stars in the fight, extra stars included.
-  int get fighterTotal => fighterStars + fighterExtraStars;
-  int get challengerTotal => challengerStars + challengerExtraStars;
+  int get fighterTotal => fighterStars + fighterExtraStars + fighterAbilityStars;
+  int get challengerTotal => challengerStars + arenaStars + companionStars + challengerExtraStars + bossAbilityStars;
 
   /// Ties go to the challenger.
-  bool get fightersWin => Stars.fightersWin(
-    fighterStars,
-    boostStars,
-    fighterExtraStars: fighterExtraStars,
-    challengerExtraStars: challengerExtraStars,
-  );
+  bool get fightersWin => fighterTotal > challengerTotal;
 }
 
 /// Step 3 of the daily loop: one of yesterday's challengers you may boost,
