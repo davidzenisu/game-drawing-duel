@@ -80,12 +80,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(world.title));
     await tester.pumpAndSettle();
-    expect(find.text(world.name), findsOneWidget);
+    expect(find.text(world.title), findsOneWidget, reason: 'presented by its Arena winner');
     expect(find.text('Win rates of this world'), findsOneWidget);
     for (final rate in world.winRates.rates.where((r) => r.extraStars > 0)) {
       expect(find.text('${rate.player.name} +${rate.extraStars} ★ vs ${rate.against.name}'), findsOneWidget);
     }
-    expect(find.text(stage.bossLine), findsOneWidget);
+    expect(find.text(stage.subtitle), findsOneWidget);
     if (world.stages.length > 1) expect(find.text('Clear stage 1 first'), findsOneWidget);
 
     await tester.tap(find.text(stage.title));
@@ -94,6 +94,12 @@ void main() {
     expect(find.text('Photo Finish'), findsOneWidget);
     expect(find.text(stage.twist.label), findsOneWidget);
     expect(find.text('Thrifty'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Win rates of this world'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Win rates of this world'), findsOneWidget, reason: 'beneath the boss, to check against it');
 
     // The boss's ability.
     expect(find.text('Boss ability: ${stage.ability!.label}'), findsOneWidget);
@@ -141,6 +147,22 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Start over'), findsOneWidget);
+
+      // A hero that fought this attempt can't be picked again: tapping it
+      // says why.
+      await tester.tap(find.text('Fight 2 of ${stage.fights.length}'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Heroes'));
+      await tester.pumpAndSettle();
+      final used = team.first.card.title;
+      await tester.scrollUntilVisible(find.text('Fought this stage'), 200, scrollable: find.byType(Scrollable).last);
+      await tester.ensureVisible(find.text('Fought this stage').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Fought this stage').first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining("Can't pick"), findsOneWidget);
+      expect(find.textContaining('each hero fights once per stage'), findsOneWidget);
+      expect(used, isNotEmpty);
     }
   });
 }

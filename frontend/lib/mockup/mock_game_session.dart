@@ -1449,7 +1449,8 @@ class MockGameSession extends GameSession {
   /// A world is generated once the Arena of its challengers is decided,
   /// the Monday a week after their week is over (week 1's on day 15), with
   /// [arena]'s ratings and winners; its win rates are the sample table, like
-  /// the win rates that Arena gives. A stage for each day its week had
+  /// the win rates that Arena gives; its first winner presents it. A stage
+  /// for each day its week had
   /// fights (the challengers drawn two days before): fewer in the first
   /// week, whose first fights are on day 4.
   CampaignWorld _generateWorld(ArenaRanking arena) {
@@ -1467,6 +1468,7 @@ class MockGameSession extends GameSession {
       },
       winRates: WeekWinRates(fromDay: week + 1, toDay: week + 7, rates: _days.winRates(week + 15, you).rates),
       seed: week,
+      presenter: arena.winners.firstOrNull?.card,
       themes: [
         for (var day = max(week - 6, 1); day <= week; day++)
           if (_drawnOn(day - 2)) _days.themeOf(day),

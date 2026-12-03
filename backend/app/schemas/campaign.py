@@ -71,6 +71,9 @@ class CampaignWorldResponse(BaseModel):
     # The last day of its challengers' week.
     week: int
     name: str
+    # The week's first Arena winner, who presents it in its title; None
+    # without one.
+    presenter: CharacterResponse | None = None
     challengers: list[CampaignChallenger]
     # The win rates its Arena gave.
     win_rates: list[WinRate]

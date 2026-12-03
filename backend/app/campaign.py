@@ -36,6 +36,9 @@ MAX_HERO_STARS = rules.Rarity.LEGEND.stars
 MAX_STARS = rules.MAX_FIGHTERS * MAX_HERO_STARS - 1
 # The most challengers in one fight.
 MAX_CHALLENGERS = 3
+# The most different drawings of one player in a stage; one of them can
+# come again.
+MAX_DRAWINGS_PER_PLAYER = 3
 # What clearing a stage earns, the first time.
 STAGE_PULLS = 1
 # Whether clears and medals give out their pulls and stars yet: not while
@@ -91,13 +94,13 @@ class Ability(StrEnum):
     CROWD = "crowd"
     LEGEND_HUNTER = "legend_hunter"
     SHIELD = "shield"
-    HOME_TURF = "home_turf"
+    RIVAL = "rival"
 
     @property
     def max_boss_stars(self) -> int:
         """The most stars a boss with it has, so four heroes can still beat
         it without win rates."""
-        return 15 if self in (Ability.SHIELD, Ability.HOME_TURF) else 11
+        return 15 if self in (Ability.SHIELD, Ability.RIVAL) else 11
 
     @property
     def par_stars(self) -> int:
@@ -112,7 +115,8 @@ class Ability(StrEnum):
     ) -> int:
         """The stars it gives the boss against fighters of `fighters`'
         rarities portraying `fighter_subjects`, in a fight against
-        challengers portraying `subjects`."""
+        challengers portraying `subjects`. Rival's (its win-rate stars once
+        more) are counted in `fight`, which has the win rates."""
         match self:
             case Ability.MIMIC:
                 return min((r.stars for r in fighters), default=0)
@@ -120,8 +124,6 @@ class Ability(StrEnum):
                 return len(fighters)
             case Ability.LEGEND_HUNTER:
                 return 2 * sum(r == rules.Rarity.LEGEND for r in fighters)
-            case Ability.HOME_TURF:
-                return sum(s in subjects for s in fighter_subjects)
             case _:
                 return 0
 
@@ -130,7 +132,7 @@ class Twist(StrEnum):
     """A stage's 2 ★ medal, picked when its world is generated."""
 
     LONE_WOLF = "lone_wolf"
-    MIRROR_MATCH = "mirror_match"
+    RAINBOW = "rainbow"
     HUMBLE_BEGINNINGS = "humble_beginnings"
     WIN_RATE_WIZARD = "win_rate_wizard"
     NO_LEGENDS = "no_legends"
@@ -244,7 +246,8 @@ def reachable(twist: Twist, fights: list[list[Foe]], rates: list[WinRate]) -> bo
     match twist:
         case Twist.LONE_WOLF:
             return any(best(f, 1, MAX_HERO_STARS) > _fight_stars(f) for f in fights)
-        case Twist.MIRROR_MATCH:
+        case Twist.RAINBOW:
+            # A stage has 3 fights at least, for up to 4 heroes each.
             return True
         case Twist.HUMBLE_BEGINNINGS:
             return any(
@@ -321,7 +324,9 @@ def generate(
     stage fights its theme's best-rated challengers first, one fight each,
     then for the fights it has too few for, the ones of other themes the
     least used in the world (never twice in a stage while another isn't in
-    it). While its fights are short of its stars (effective ones), they take
+    it), never more than `MAX_DRAWINGS_PER_PLAYER` different drawings of a
+    player (lower-ranked ones or one again instead). While its fights are
+    short of its stars (effective ones), they take
     more challengers, the weakest fight first, up to `MAX_CHALLENGERS` and
     `MAX_STARS` a fight and `LAST_STAGE_STARS` a stage (stars before win
     rates, so a fight stays winnable). Weakest fight first, the boss last,
@@ -364,7 +369,19 @@ def generate(
     def use(f: Foe) -> None:
         uses[f.id] = uses.get(f.id, 0) + 1
 
-    leads = {t: by_theme[t][: counts[i]] for i, t in enumerate(themes)}
+    def allowed(stage: list[Foe], f: Foe) -> bool:
+        """Whether `f` can join `stage`'s challengers: its player has fewer
+        than `MAX_DRAWINGS_PER_PLAYER` other drawings in it."""
+        drawings = {s.id for s in stage if s.subject == f.subject}
+        return f.id in drawings or len(drawings) < MAX_DRAWINGS_PER_PLAYER
+
+    leads: dict[str, list[Foe]] = {}
+    for i, t in enumerate(themes):
+        group: list[Foe] = []
+        for f in by_theme[t]:
+            if len(group) < counts[i] and allowed(group, f):
+                group.append(f)
+        leads[t] = group
     for group in leads.values():
         for f in group:
             use(f)
@@ -374,7 +391,7 @@ def generate(
         while len(stage) < counts[i]:
             stage.append(
                 min(
-                    ranked,
+                    (f for f in ranked if allowed(stage, f)),
                     key=lambda f: (
                         sum(s.id == f.id for s in stage),
                         uses.get(f.id, 0),
@@ -389,7 +406,12 @@ def generate(
         while stage_effective(fights) < target:
             missing = target - stage_effective(fights)
             fitting = sorted(
-                (f for f in ranked if _stage_stars(fights) + f.total <= LAST_STAGE_STARS),
+                (
+                    f
+                    for f in ranked
+                    if _stage_stars(fights) + f.total <= LAST_STAGE_STARS
+                    and allowed([s for fight in fights for s in fight], f)
+                ),
                 key=lambda f: (
                     effective_stars(f, net) > missing,
                     uses.get(f.id, 0),
@@ -422,7 +444,7 @@ def generate(
         abilities = [a for a in Ability if _fight_stars(fights[-1]) <= a.max_boss_stars]
         ability = abilities[rng.randrange(len(abilities))]
         twists = [t for t in Twist if reachable(t, fights, rates)]
-        twist = twists[rng.randrange(len(twists))] if twists else Twist.MIRROR_MATCH
+        twist = twists[rng.randrange(len(twists))] if twists else Twist.RAINBOW
         stage_names = names.stages.get(theme, [])
         fought = {f.id for fight in fights for f in fight}
         world.stages.append(
@@ -495,6 +517,13 @@ def fight(
         # The first of the rarest.
         ignored = max(range(len(heroes)), key=lambda i: (heroes[i].rarity.stars, -i))
 
+    challenger_extra = sum(
+        extra_stars(rates, s, h.subject)
+        for s in subjects
+        for i, h in enumerate(heroes)
+        if i != ignored
+    )
+
     def hero_gets(i: int) -> int:
         if ability == Ability.SHIELD or i == ignored:
             return 0
@@ -505,14 +534,11 @@ def fight(
         fighter_ability=[
             -h.rarity.stars if i == ignored else 0 for i, h in enumerate(heroes)
         ],
-        challenger_extra=sum(
-            extra_stars(rates, s, h.subject)
-            for s in subjects
-            for i, h in enumerate(heroes)
-            if i != ignored
-        ),
+        challenger_extra=challenger_extra,
         boss_ability=0
         if ability is None
+        else challenger_extra
+        if ability == Ability.RIVAL
         else ability.boss_stars(
             [h.rarity for h in heroes], subjects, [h.subject for h in heroes]
         ),
@@ -529,11 +555,9 @@ def twist_met(
     match twist:
         case Twist.LONE_WOLF:
             return any(len(heroes) == 1 for _, heroes, _ in fights)
-        case Twist.MIRROR_MATCH:
-            return any(
-                h.subject in {f.subject for f in foes}
-                for foes, heroes, _ in fights
-                for h in heroes
+        case Twist.RAINBOW:
+            return {h.rarity for _, heroes, _ in fights for h in heroes} == set(
+                rules.Rarity
             )
         case Twist.HUMBLE_BEGINNINGS:
             return any(
@@ -569,11 +593,15 @@ class FightRejected(Exception):
 
 
 def problem(
-    stage: Stage, attempt: list[dict], used: set[str], heroes: list[Hero]
+    stage: Stage,
+    attempt: list[dict],
+    used: set[str],
+    heroes: list[Hero],
+    challengers: set[str],
 ) -> str | None:
     """Why `heroes` can't fight the next fight of `stage`, with the current
-    `attempt` (its fights so far) and the heroes it `used`; None if they
-    can."""
+    `attempt` (its fights so far), the heroes it `used` and the players of
+    the next fight's `challengers`; None if they can."""
     if attempt and not attempt[-1]["won"]:
         return "This attempt is over: try the stage again."
     if len(attempt) >= len(stage.fights):
@@ -584,6 +612,8 @@ def problem(
         return "Pick every fighter once."
     if len({h.subject for h in heroes}) < len(heroes):
         return "Pick fighters of different players."
+    if any(h.subject in challengers for h in heroes):
+        return "Pick fighters of other players than the challengers'."
     if any(h.id in used for h in heroes):
         return "Each hero fights once per stage."
     return None
@@ -666,6 +696,12 @@ DEFAULT_NAMES = CampaignNames(
 )
 
 
+# What worlds generated before they were replaced keep: Home turf and
+# Mirror Match needed heroes of a challenger's player, which a team can't
+# have any more.
+_RENAMED = {"home_turf": Ability.RIVAL.value, "mirror_match": Twist.RAINBOW.value}
+
+
 def stage_from(data: dict) -> Stage:
     return Stage(
         number=data["number"],
@@ -673,8 +709,8 @@ def stage_from(data: dict) -> Stage:
         name=data["name"],
         fights=data["fights"],
         gallery=data["gallery"],
-        ability=Ability(data["ability"]),
-        twist=Twist(data["twist"]),
+        ability=Ability(_RENAMED.get(data["ability"], data["ability"])),
+        twist=Twist(_RENAMED.get(data["twist"], data["twist"])),
         hero_par=data["hero_par"],
     )
 

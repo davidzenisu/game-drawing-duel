@@ -114,7 +114,11 @@ void main() {
         expect(stars, [...stars]..sort(), reason: '${stage.title}: weakest first');
         expect(stage.boss, same(stage.fights.last));
       }
-      expect(world.stages.first.bossLine, startsWith('Boss: '));
+      final first = world.stages.first;
+      expect(first.title, '${first.boss.lead.card.subject}, ${first.boss.lead.card.title} in ${first.name}');
+      expect(first.subtitle, 'Stage 1 · ${first.theme.label}');
+      expect(world.title, world.name, reason: 'no Arena winner to present it');
+      expect(world.subtitle, 'Week 1');
     });
 
     test('a theme fights its own challengers first, then borrows, with as much variety as it can', () {
@@ -260,6 +264,39 @@ void main() {
       });
     });
 
+    test('never has more than 3 drawings of a player in a stage', () {
+      // Sam drew five of the forest's six, the best-rated ones; the forest
+      // is the harder stage, with 7 fights.
+      final short = Campaign.generate(
+        id: 'w',
+        week: 7,
+        number: 1,
+        challengers: [
+          for (var i = 0; i < 5; i++) _challenger('sam$i', DailyTheme.forest, boost: 4),
+          _challenger('kim0', DailyTheme.forest, subject: 'Kim'),
+          _challenger('jo0', DailyTheme.beach, subject: 'Jo'),
+        ],
+        crowned: const {},
+        ratings: {for (var i = 0; i < 5; i++) 'sam$i': 9.0 - i},
+        winRates: _noRates,
+        seed: 1,
+        themes: [DailyTheme.forest, DailyTheme.beach],
+      );
+      final forest = short.stages.last;
+      expect((forest.theme, forest.fights.length), (DailyTheme.forest, 7));
+      final drawings = {
+        for (final f in forest.fights)
+          for (final foe in f.foes) foe.card.id,
+      };
+      expect(drawings.where((id) => id.startsWith('sam')).toSet(), {
+        'sam0',
+        'sam1',
+        'sam2',
+      }, reason: "Sam's best three");
+      expect(drawings, contains('kim0'), reason: 'a lower-ranked drawing instead');
+      expect([for (final g in forest.gallery) g.card.id], ['sam3', 'sam4']);
+    });
+
     test('is the same every time it is generated', () {
       final again = generate();
       String fights(CampaignStage s) =>
@@ -269,7 +306,7 @@ void main() {
         [for (final s in again.stages) (s.name, s.twist, fights(s))],
         [for (final s in world.stages) (s.name, s.twist, fights(s))],
       );
-      expect(world.title, startsWith('Week 1 · '));
+      expect(world.subtitle, 'Week 1');
     });
 
     test('opens a stage once the one before is cleared', () {
@@ -341,6 +378,10 @@ void main() {
       final basic = _hero('b', 'Alex', Rarity.basic);
       expect(Campaign.problem(stage, StageProgress.none, [legend, basic]), 'Pick fighters of different players.');
       expect(Campaign.problem(stage, StageProgress.none, [legend]), isNull);
+      expect(
+        Campaign.problem(stage, StageProgress.none, [_hero('s', 'Sam', Rarity.legend)]),
+        "Pick fighters of other players than the challengers'.",
+      );
       // 4 + 1 ★ against 3 + 1.
       final first = fight([legend, _hero('k', 'Kim', Rarity.basic)]);
       expect(first.fightersWin, isTrue);
@@ -408,27 +449,12 @@ void main() {
       expect(f.challengerTotal, 13 + 2);
       expect(f.fighterTotal, 12);
       expect(f.fightersWin, isFalse);
-      expect(
-        CampaignTwist.mirrorMatch.met([
-          Campaign.fight(
-            id: 'm',
-            owner: const Player(id: 'you', name: 'Pat', isYou: true),
-            day: 15,
-            world: world,
-            fight: pair,
-            fighters: [_hero('kim', 'Kim', Rarity.legend)],
-          ),
-        ]),
-        isTrue,
-        reason: 'Kim against a companion portraying Kim',
-      );
     });
 
     test("a boss's ability changes its fight", () {
       final legend = _hero('l', 'Alex', Rarity.legend);
       final adventurer = _hero('a', 'Kim', Rarity.adventurer);
       final basic = _hero('b', 'Jo', Rarity.basic);
-      final samHero = _hero('s', 'Sam', Rarity.hero);
       final robin = _hero('r', 'Robin', Rarity.legend);
       FightSetup against(CampaignAbility ability, List<OwnedCard> team) => Campaign.fight(
         id: 'f',
@@ -448,7 +474,10 @@ void main() {
       expect(against(CampaignAbility.mimic, [legend, adventurer, basic]).bossAbilityStars, 1);
       expect(against(CampaignAbility.crowd, [legend, adventurer, basic]).bossAbilityStars, 3);
       expect(against(CampaignAbility.legendHunter, [legend, robin, basic]).bossAbilityStars, 4);
-      expect(against(CampaignAbility.homeTurf, [samHero, basic]).bossAbilityStars, 1);
+      final rival = against(CampaignAbility.rival, [robin, basic]);
+      expect((rival.challengerExtraStars, rival.bossAbilityStars), (1, 1), reason: 'its win-rate stars twice');
+      expect(against(CampaignAbility.rival, [basic]).bossAbilityStars, 0);
+      expect(CampaignAbility.rival.heroStars(robin.card, theirs: 1), -1);
       final shielded = against(CampaignAbility.shield, [robin]);
       expect((shielded.fighterExtraStars, shielded.challengerExtraStars), (0, 1));
       expect(against(CampaignAbility.crowd, [legend, adventurer, basic]).challengerTotal, 4 + 3);
@@ -479,14 +508,16 @@ void main() {
 
     test('the twists', () {
       final lone = fight([_hero('l', 'Alex', Rarity.legend)]);
-      final pair = fight([_hero('l', 'Alex', Rarity.legend), _hero('s', 'Sam', Rarity.basic)]);
+      final pair = fight([_hero('l', 'Alex', Rarity.legend), _hero('s', 'Kim', Rarity.basic)]);
+      final rest = fight([_hero('h', 'Jo', Rarity.hero), _hero('a', 'Robin', Rarity.adventurer)]);
       final basics = fight([
         for (final p in ['Alex', 'Kim', 'Jo', 'Robin']) _hero(p, p, Rarity.basic),
       ]);
       expect(CampaignTwist.loneWolf.met([pair, lone]), isTrue);
       expect(CampaignTwist.loneWolf.met([pair]), isFalse);
-      expect(CampaignTwist.mirrorMatch.met([pair]), isTrue, reason: 'Sam against Sam');
-      expect(CampaignTwist.mirrorMatch.met([lone]), isFalse);
+      expect(CampaignTwist.rainbow.met([pair, rest]), isTrue, reason: 'all four rarities over the stage');
+      expect(CampaignTwist.rainbow.met([pair]), isFalse);
+      expect(CampaignTwist.rainbow.reachable([single], _noRates), isTrue);
       expect(CampaignTwist.humbleBeginnings.met([lone, basics]), isTrue);
       expect(CampaignTwist.noLegends.met([basics]), isTrue);
       expect(CampaignTwist.noLegends.met([basics, lone]), isFalse);

@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import campaign, campaign_worlds, fights, finale, speed, upgrades
+from app import arena, campaign, campaign_worlds, fights, finale, speed, upgrades
 from app.auth import CurrentPlayer, require_server_admin
 from app.deps import Code, DbSession, running_game
 from app.models import CampaignProgress, CampaignWorld, Character, Server, ServerSeat
@@ -136,9 +136,11 @@ def _world_response(
     }
     characters = _characters(session, hero_ids)
     positions = {str(s.id): s.position for s in server.seats}
+    winners = arena.winners_of(session, server, world.week)
     return CampaignWorldResponse(
         week=world.week,
         name=world.name,
+        presenter=character_response(winners[0].character) if winners else None,
         challengers=[
             CampaignChallenger(
                 ranked=entry,
@@ -261,10 +263,14 @@ def fight(
     )
     heroes = _heroes(characters, ids)
     used = {id for r in current.attempt for id in r["heroes"]}
-    if problem := campaign.problem(stage, current.attempt, used, heroes):
+    foes = campaign_worlds.foes_of(world)
+    upcoming = stage.fights[len(current.attempt) :][:1]
+    challengers = {foes[id].subject for fight in upcoming for id in fight}
+    if problem := campaign.problem(
+        stage, current.attempt, used, heroes, challengers
+    ):
         raise HTTPException(status.HTTP_409_CONFLICT, detail=problem)
     index = len(current.attempt)
-    foes = campaign_worlds.foes_of(world)
     rates = campaign_worlds.rates_of(world)
     last = index == len(stage.fights) - 1
     result = campaign.fight(

@@ -144,6 +144,7 @@ class _WorldCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Text(world.subtitle, style: text.labelSmall),
                         Text(world.title, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                         Text(
                           '${world.stagesCleared} of ${world.stages.length} stages cleared · '
@@ -214,7 +215,7 @@ class _WorldScreenState extends State<WorldScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    world.name,
+                    world.title,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900),
                   ),
@@ -260,7 +261,7 @@ class _StageCard extends StatelessWidget {
       child: InkWell(
         onTap: open ? onTap : null,
         child: SizedBox(
-          height: 112,
+          height: 124,
           child: ThemedBackground(
             theme: stage.theme,
             child: Container(
@@ -274,17 +275,12 @@ class _StageCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
+                        Text(stage.subtitle, style: text.labelSmall?.copyWith(color: Colors.white70)),
                         Text(
                           stage.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: text.titleMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
-                        ),
-                        Text(
-                          stage.bossLine,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.bodySmall?.copyWith(color: Colors.white),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -495,12 +491,16 @@ class _StageScreenState extends State<StageScreen> {
         body: ListView(
           children: [
             SizedBox(
-              height: 260,
+              height: 290,
               child: ThemedBackground(
                 theme: stage.theme,
                 child: Column(
                   children: [
                     const SizedBox(height: 12),
+                    Text(
+                      stage.subtitle,
+                      style: text.labelMedium?.copyWith(color: Colors.white, shadows: const [Shadow(blurRadius: 6)]),
+                    ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Text(
@@ -591,6 +591,9 @@ class _StageScreenState extends State<StageScreen> {
                           ),
                         ),
                       ],
+                      // To check against the challengers ahead.
+                      const SizedBox(height: 8),
+                      WorldWinRates(world: _world),
                       const SizedBox(height: 24),
                       Text('Medals', style: text.titleMedium),
                       for (final medal in CampaignMedal.values)
@@ -772,17 +775,49 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
     final subjects = [for (final f in _foe.foes) f.card.subject];
     final winRates = subjects.fold(0, (sum, s) => sum + rates.extraStars(mine, s) - rates.extraStars(s, mine));
     final theirs = subjects.fold(0, (sum, s) => sum + rates.extraStars(s, mine));
-    return (_ability == CampaignAbility.shield ? -theirs : winRates) + (_ability?.heroStars(owned.card, subjects) ?? 0);
+    return (_ability == CampaignAbility.shield ? -theirs : winRates) +
+        (_ability?.heroStars(owned.card, theirs: theirs) ?? 0);
   }
 
-  /// Why [owned] can't be picked right now, or null.
-  String? _blocked(OwnedCard owned) {
+  /// Why [owned] can't be picked right now, or null: a short label for its
+  /// card and the reason, shown when it's tapped.
+  ({String label, String reason})? _blocked(OwnedCard owned) {
     if (_picked.contains(owned)) return null;
-    if (_progress.used.contains(owned.card.id)) return 'Fought this stage';
-    if (_picked.any((o) => o.card.subject == owned.card.subject)) return '${owned.card.subject} is in your team';
-    if (_picked.length >= _maxFighters) return 'Team full';
+    final subject = owned.card.subject;
+    if (_progress.used.contains(owned.card.id)) {
+      return (
+        label: 'Fought this stage',
+        reason:
+            '${owned.card.title} already fought in this attempt: each hero fights once per stage. Start over to '
+            'have every hero back.',
+      );
+    }
+    if (_foe.foes.any((f) => f.card.subject == subject)) {
+      return (
+        label: '$subject is a challenger',
+        reason: "$subject is a challenger of this fight: your heroes can't portray the challengers' players.",
+      );
+    }
+    if (_picked.any((o) => o.card.subject == subject)) {
+      return (
+        label: '$subject is in your team',
+        reason: 'Your team already has a hero portraying $subject: pick heroes of different players.',
+      );
+    }
+    if (_picked.length >= _maxFighters) {
+      return (label: 'Team full', reason: 'Your team has $_maxFighters heroes already: take one out first.');
+    }
     return null;
   }
+
+  Future<void> _explain(BuildContext context, OwnedCard owned, String reason) => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text("Can't pick ${owned.card.title}"),
+      content: Text(reason),
+      actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK'))],
+    ),
+  );
 
   Future<void> _openRoster() async {
     await showModalBottomSheet<void>(
@@ -826,7 +861,7 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
                       final blocked = _blocked(owned);
                       return InkWell(
                         borderRadius: BorderRadius.circular(12),
-                        onTap: blocked == null ? () => toggle(owned) : null,
+                        onTap: blocked == null ? () => toggle(owned) : () => _explain(context, owned, blocked.reason),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 200),
                           padding: const EdgeInsets.all(6),
@@ -858,7 +893,7 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
                                 ),
                                 Text(owned.card.subject, overflow: TextOverflow.ellipsis),
                                 Text(
-                                  blocked ?? owned.card.title,
+                                  blocked?.label ?? owned.card.title,
                                   overflow: TextOverflow.ellipsis,
                                   style: Theme.of(context).textTheme.labelSmall,
                                 ),

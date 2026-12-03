@@ -284,10 +284,11 @@
     "last_stage_stars": 50,
     "max_fight_stars": 15,
     "max_challengers": 3,
+    "max_drawings_per_player": 3,
     "stage_pulls": 1,
     "rewards_given": false,
     "favourites": [[0.85, 2], [0.7, 1]],
-    "max_boss_stars": {"giant_slayer": 11, "mimic": 11, "crowd": 11, "legend_hunter": 11, "shield": 15, "home_turf": 15},
+    "max_boss_stars": {"giant_slayer": 11, "mimic": 11, "crowd": 11, "legend_hunter": 11, "shield": 15, "rival": 15},
     "medal_stars": [1, 2, 3]
   }
 }
