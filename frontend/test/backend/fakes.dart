@@ -175,6 +175,13 @@ class FakeBackend {
   /// each fighter's. Fights without any have none; tests set them up.
   final Map<String, ({int challenger, List<int> fighters})> extraStars = {};
 
+  /// The campaign by server code, as `GET campaign` returns it, and what a
+  /// campaign fight and a retry answer; tests set them up. Only accounts
+  /// that manage servers reach them, like the API.
+  final Map<String, Map<String, Object?>> campaign = {};
+  final Map<String, Map<String, Object?>> campaignFights = {};
+  final Map<String, Map<String, Object?>> campaignRetries = {};
+
   /// This week's win rates by server code, as `GET win-rates` returns them;
   /// tests set them up.
   final Map<String, Map<String, Object?>> winRates = {};
@@ -597,6 +604,14 @@ class FakeBackend {
           element: next == UpgradeEffect.element ? body!['element'] as String : done.element,
         );
         return _json(200, _owned(code, myId, character, copies));
+      }
+      if (path.length >= 3 && path[2] == 'campaign') {
+        if (!serverManagers.contains(token)) return _json(403, {'detail': 'Missing permission manage:servers'});
+        if (request.method == 'GET' && path.length == 3) {
+          return _json(200, campaign[code] ?? {'worlds': const [], 'rewards_given': false});
+        }
+        if (request.method == 'POST' && path.last == 'fights') return _json(200, campaignFights[code]!);
+        if (request.method == 'POST' && path.last == 'retry') return _json(200, campaignRetries[code]!);
       }
       if (request.method == 'GET' && path.length == 3 && path[2] == 'win-rates') {
         if (speedServers.contains(code)) return _json(409, {'detail': 'Speed mode sessions have no win rates'});

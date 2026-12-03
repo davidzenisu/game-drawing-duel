@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import '../game/game_session.dart';
 import '../game/rules/achievements.dart';
+import '../game/rules/campaign.dart';
 import '../game/rules/content.dart';
 import '../game/rules/daily_loop.dart';
 import '../game/rules/gacha.dart';
@@ -1649,6 +1650,253 @@ class ApiGameSession extends GameSession {
     };
   }
 
+  // The campaign --------------------------------------------------------------
+
+  /// Online, only accounts that manage servers try the campaign out, and
+  /// speed mode has none.
+  @override
+  bool get hasCampaign => _canManageServers && !server.isSpeed;
+
+  @override
+  Future<List<CampaignWorld>> campaignWorlds() async {
+    final server = this.server;
+    return switch (await _get('/servers/${server.code}/campaign')) {
+      {'worlds': List worlds} => [for (final world in worlds) await _campaignWorld(server, world)],
+      _ => throw const FormatException('Unexpected campaign.'),
+    };
+  }
+
+  @override
+  Future<CampaignFightResult> campaignFight(CampaignWorld world, CampaignStage stage, List<OwnedCard> fighters) async {
+    final server = this.server;
+    final json = await _post('/servers/${server.code}/campaign/${world.week}/stages/${stage.number}/fights', {
+      'fighter_ids': [for (final o in fighters) o.card.id],
+    });
+    return switch (json) {
+      {
+        'world': final worldJson,
+        'fight': final fightJson,
+        'cleared': bool cleared,
+        'pulls': int pulls,
+        'medals': List medals,
+      } =>
+        await () async {
+          final after = await _campaignWorld(server, worldJson);
+          final foes = {
+            for (final s in after.stages)
+              for (final f in s.fights)
+                for (final foe in f.foes) foe.card.id: foe,
+          };
+          return CampaignFightResult(
+            world: after,
+            fight: await _campaignFight(server, fightJson, foes, after.stages[stage.number - 1]),
+            cleared: cleared,
+            pulls: pulls,
+            medals: {for (final m in medals) _byWireName(CampaignMedal.values, m)},
+          );
+        }(),
+      _ => throw const FormatException('Unexpected campaign fight.'),
+    };
+  }
+
+  @override
+  Future<CampaignWorld> campaignRetry(CampaignWorld world, CampaignStage stage) async {
+    final server = this.server;
+    return _campaignWorld(
+      server,
+      await _post('/servers/${server.code}/campaign/${world.week}/stages/${stage.number}/retry'),
+    );
+  }
+
+  /// The value of [values] whose name is [wire] in snake case: "giant_slayer"
+  /// for `giantSlayer`.
+  static T _byWireName<T extends Enum>(List<T> values, Object? wire) {
+    String snake(String name) => name.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}');
+    return values.firstWhere((v) => snake(v.name) == wire, orElse: () => throw FormatException('Unknown $wire.'));
+  }
+
+  Future<CampaignWorld> _campaignWorld(ServerSession server, Object? json) async {
+    if (json case {
+      'week': int week,
+      'name': String name,
+      'challengers': List challengers,
+      'win_rates': List rates,
+      'stages': List stages,
+    }) {
+      final foes = <String, CampaignFoe>{};
+      for (final entry in challengers) {
+        if (entry case {'ranked': final ranked, 'arena_stars': int arenaStars}) {
+          final rankedChallenger = await _rankedChallenger(server, ranked);
+          foes[rankedChallenger.card.id] = CampaignFoe(
+            entry: rankedChallenger,
+            rating: (entry['rating'] as num?)?.toDouble(),
+            arenaStars: arenaStars,
+          );
+        } else {
+          throw const FormatException('Unexpected campaign challenger.');
+        }
+      }
+      CampaignFoe foe(Object? id) => foes[id] ?? (throw FormatException('Unknown challenger $id.'));
+      final parsed = <CampaignStage>[];
+      final progress = <int, StageProgress>{};
+      for (final stage in stages) {
+        if (stage case {
+          'number': int number,
+          'theme': String theme,
+          'name': String stageName,
+          'fights': List fights,
+          'gallery': List gallery,
+          'ability': final ability,
+          'twist': final twist,
+          'hero_par': int heroPar,
+          'cleared': bool cleared,
+          'medals': List medals,
+          'attempt': List attempt,
+        }) {
+          final campaignStage = CampaignStage(
+            number: number,
+            theme: DailyTheme.values.byName(theme),
+            name: stageName,
+            fights: [
+              for (final fight in fights) CampaignFight([for (final id in fight as List) foe(id)]),
+            ],
+            gallery: [for (final id in gallery) foe(id).entry],
+            twist: _byWireName(CampaignTwist.values, twist),
+            heroPar: heroPar,
+            ability: _byWireName(CampaignAbility.values, ability),
+          );
+          parsed.add(campaignStage);
+          progress[number] = StageProgress(
+            cleared: cleared,
+            medals: {for (final m in medals) _byWireName(CampaignMedal.values, m)},
+            attempt: [for (final fight in attempt) await _campaignFight(server, fight, foes, campaignStage)],
+          );
+        } else {
+          throw const FormatException('Unexpected campaign stage.');
+        }
+      }
+      return CampaignWorld(
+        id: 'world-$week',
+        week: week,
+        number: weekOf(week),
+        name: name,
+        stages: parsed,
+        winRates: WeekWinRates(
+          fromDay: week + 1,
+          toDay: week + 7,
+          rates: [
+            for (final rate in rates)
+              if (rate case {
+                'player_position': int player,
+                'against_position': int against,
+                'matchups': int matchups,
+                'wins': int wins,
+                'voters': int voters,
+              })
+                WinRate(
+                  player: _seat(server, player),
+                  against: _seat(server, against),
+                  matchups: matchups,
+                  wins: wins,
+                  voters: voters,
+                ),
+          ],
+        ),
+        progress: progress,
+      );
+    }
+    throw const FormatException('Unexpected campaign world.');
+  }
+
+  /// A fight of [stage], its challengers among [foes].
+  Future<FightSetup> _campaignFight(
+    ServerSession server,
+    Object? json,
+    Map<String, CampaignFoe> foes,
+    CampaignStage stage,
+  ) async {
+    if (json case {
+      'challenger_ids': List ids,
+      'fighters': List fighters,
+      'challenger_extra_stars': int challengerExtraStars,
+      'boss_ability_stars': int bossAbilityStars,
+    }) {
+      final challengers = [for (final id in ids) foes[id] ?? (throw FormatException('Unknown challenger $id.'))];
+      final lead = challengers.first;
+      return FightSetup(
+        id: 'campaign-${stage.number}-${ids.join('-')}-${fighters.length}',
+        owner: you,
+        challenger: lead.card,
+        fighters: [
+          for (final fighter in fighters)
+            if (fighter case {
+              'character': final character,
+              'upgrades': List upgrades,
+              'extra_stars': int extraStars,
+              'ability_stars': int abilityStars,
+            })
+              FighterEntry(
+                card: await _card(server, character),
+                effects: [
+                  for (final effect in upgrades)
+                    UpgradeEffect.values.asNameMap()[effect] ?? (throw FormatException('Unknown upgrade $effect.')),
+                ],
+                element: switch (fighter['element']) {
+                  final String element => ElementKind.values.asNameMap()[element],
+                  _ => null,
+                },
+                extraStars: extraStars,
+                abilityStars: abilityStars,
+              )
+            else
+              throw const FormatException('Unexpected campaign fighter.'),
+        ],
+        day: day,
+        boostStars: lead.entry.boostStars,
+        challengerExtraStars: challengerExtraStars,
+        arenaStars: lead.arenaStars,
+        companions: [for (final c in challengers.skip(1)) c.card],
+        companionStarList: [for (final c in challengers.skip(1)) c.stars],
+        campaign: true,
+        bossAbilityStars: bossAbilityStars,
+      );
+    }
+    throw const FormatException('Unexpected campaign fight.');
+  }
+
+  /// A challenger of a week's ranking, with its details.
+  Future<RankedChallenger> _rankedChallenger(ServerSession server, Object? entry) async => switch (entry) {
+    {'character': final character, 'stars': int stars, 'fights': int fights, 'wins': int wins} && final Map entry =>
+      RankedChallenger(
+        card: await _card(server, character),
+        stars: stars,
+        fights: fights,
+        wins: wins,
+        place: entry['place'] as int? ?? 1,
+        artistBoostStars: entry['artist_boost_stars'] as int? ?? 0,
+        heroRarity: switch (entry['hero_rarity']) {
+          final String rarity => Rarity.values.byName(rarity),
+          _ => null,
+        },
+        promptAuthor: switch (entry['prompt_author_position']) {
+          final int position => _seat(server, position),
+          _ => null,
+        },
+        defaultPrompt: entry['default_prompt'] == true,
+        boosts: [
+          for (final boost in entry['boosts'] as List? ?? const [])
+            if (boost case {'booster_position': int booster, 'stars': int stars, 'by_chance': bool byChance})
+              ChallengerBoost(booster: _seat(server, booster), stars: stars, byChance: byChance),
+        ],
+        foughtBy: [
+          for (final fight in entry['fought_by'] as List? ?? const [])
+            if (fight case {'player_position': int player, 'challenger_won': bool won})
+              ChallengerFight(player: _seat(server, player), challengerWon: won),
+        ],
+      ),
+    _ => throw const FormatException('Unexpected ranked challenger.'),
+  };
+
   @override
   Future<WeekRanking?> weekRanking({bool refresh = false, bool reveal = false}) async {
     final server = this.server;
@@ -1663,39 +1911,7 @@ class ApiGameSession extends GameSession {
       null => null,
       {'day': int day, 'challengers': List challengers} => WeekRanking(
         day: day,
-        challengers: [
-          for (final entry in challengers)
-            if (entry case {'character': final character, 'stars': int stars, 'fights': int fights, 'wins': int wins})
-              RankedChallenger(
-                card: await _card(server, character),
-                stars: stars,
-                fights: fights,
-                wins: wins,
-                place: entry['place'] as int? ?? 1,
-                artistBoostStars: entry['artist_boost_stars'] as int? ?? 0,
-                heroRarity: switch (entry['hero_rarity']) {
-                  final String rarity => Rarity.values.byName(rarity),
-                  _ => null,
-                },
-                promptAuthor: switch (entry['prompt_author_position']) {
-                  final int position => _seat(server, position),
-                  _ => null,
-                },
-                defaultPrompt: entry['default_prompt'] == true,
-                boosts: [
-                  for (final boost in entry['boosts'] as List? ?? const [])
-                    if (boost case {'booster_position': int booster, 'stars': int stars, 'by_chance': bool byChance})
-                      ChallengerBoost(booster: _seat(server, booster), stars: stars, byChance: byChance),
-                ],
-                foughtBy: [
-                  for (final fight in entry['fought_by'] as List? ?? const [])
-                    if (fight case {'player_position': int player, 'challenger_won': bool won})
-                      ChallengerFight(player: _seat(server, player), challengerWon: won),
-                ],
-              )
-            else
-              throw const FormatException('Unexpected ranked challenger.'),
-        ],
+        challengers: [for (final entry in challengers) await _rankedChallenger(server, entry)],
       ),
       _ => throw const FormatException('Unexpected ranking.'),
     };

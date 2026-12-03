@@ -9,6 +9,7 @@ import 'package:frontend/backend/auth_client.dart';
 import 'package:frontend/backend/sketch_json.dart';
 import 'package:frontend/game/game_session.dart';
 import 'package:frontend/game/rules/achievements.dart';
+import 'package:frontend/game/rules/campaign.dart';
 import 'package:frontend/game/rules/content.dart';
 import 'package:frontend/game/rules/daily_loop.dart';
 import 'package:frontend/game/rules/gacha.dart';
@@ -1106,6 +1107,128 @@ void main() {
       expect(replays.single.id, fight.id);
       expect(replays.single.owner.name, 'Alex');
       expect(replays.single.fightersWin, fight.fightersWin);
+    });
+
+    test('the campaign, for players who manage servers: its worlds, a fight and a retry', () async {
+      backend.serverManagers.add('alex');
+      admin = await signedUpAgain('alex');
+      await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
+      await admin.startSetup();
+      await drawAll(admin);
+      await admin.launch();
+      expect(admin.hasCampaign, isTrue);
+      expect(await admin.campaignWorlds(), isEmpty);
+      expect(backend.requests.last.url.path, '/servers/123456/campaign');
+
+      final [a, b, c, ...] = [for (final d in backend.drawings.values) d.character];
+      final ids = [
+        for (final x in [a, b, c]) (x as Map)['id'],
+      ];
+      Map<String, Object?> ranked(Object? character, int stars) => {
+        'character': character,
+        'stars': stars,
+        'fights': 1,
+        'wins': 0,
+        'place': 1,
+      };
+      final fightJson = {
+        'challenger_ids': [ids[1], ids[2]],
+        'fighters': [
+          {'character': a, 'upgrades': const [], 'element': null, 'extra_stars': 1, 'ability_stars': -1},
+        ],
+        'challenger_extra_stars': 2,
+        'boss_ability_stars': 3,
+        'fighters_win': false,
+      };
+      Map<String, Object?> world({List attempt = const [], bool cleared = false, List medals = const []}) => {
+        'week': 7,
+        'name': 'The Duchy of Lost Socks',
+        'challengers': [
+          {'ranked': ranked(a, 4), 'rating': 3.0, 'arena_stars': 1},
+          {'ranked': ranked(b, 3), 'rating': null, 'arena_stars': 0},
+          {'ranked': ranked(c, 5), 'rating': null, 'arena_stars': 0},
+        ],
+        'win_rates': [
+          {
+            'player_position': 1,
+            'against_position': 2,
+            'matchups': 4,
+            'wins': 4,
+            'voters': 3,
+            'wins_needed': 4,
+            'extra_stars': 1,
+          },
+        ],
+        'stages': [
+          {
+            'number': 1,
+            'theme': 'volcano',
+            'name': 'Mount Burnt Toast',
+            'fights': [
+              [ids[0]],
+              [ids[1], ids[2]],
+            ],
+            'gallery': const [],
+            'ability': 'giant_slayer',
+            'twist': 'lone_wolf',
+            'hero_par': 5,
+            'cleared': cleared,
+            'medals': medals,
+            'attempt': attempt,
+          },
+        ],
+      };
+      backend.campaign['123456'] = {
+        'worlds': [world()],
+        'rewards_given': false,
+      };
+      final [parsed] = await admin.campaignWorlds();
+      expect((parsed.week, parsed.number, parsed.name), (7, admin.weekOf(7), 'The Duchy of Lost Socks'));
+      final stage = parsed.stages.single;
+      expect(
+        (stage.theme, stage.name, stage.ability, stage.twist, stage.heroPar),
+        (DailyTheme.volcano, 'Mount Burnt Toast', CampaignAbility.giantSlayer, CampaignTwist.loneWolf, 5),
+      );
+      expect([for (final f in stage.fights) f.stars], [4 + 1, 3 + 5]);
+      expect(stage.fights.first.lead.rating, 3.0);
+      expect(parsed.winRates.extraStars('Sam', 'Robin'), 1);
+      expect(parsed.progressOf(stage).attempt, isEmpty);
+
+      backend.campaignFights['123456'] = {
+        'world': world(attempt: [fightJson]),
+        'fight': fightJson,
+        'cleared': false,
+        'pulls': 0,
+        'medals': const [],
+        'rewards_given': false,
+      };
+      final hero = admin.collection.first;
+      final result = await admin.campaignFight(parsed, stage, [hero]);
+      final post = backend.requests.last;
+      expect(post.url.path, '/servers/123456/campaign/7/stages/1/fights');
+      expect(jsonDecode(post.body), {
+        'fighter_ids': [hero.card.id],
+      });
+      final fight = result.fight;
+      expect(fight.challenger.id, ids[1]);
+      expect([for (final c in fight.companions) c.id], [ids[2]]);
+      expect((fight.campaign, fight.challengerTotal), (true, 3 + 5 + 2 + 3));
+      expect((fight.fighters.single.extraStars, fight.fighters.single.abilityStars), (1, -1));
+      expect(result.world.progressOf(result.world.stages.single).attempt.single.challenger.id, ids[1]);
+
+      backend.campaignRetries['123456'] = world(cleared: true, medals: ['thrifty']);
+      final after = await admin.campaignRetry(parsed, stage);
+      expect(backend.requests.last.url.path, '/servers/123456/campaign/7/stages/1/retry');
+      final progress = after.progressOf(after.stages.single);
+      expect(progress.cleared, isTrue);
+      expect(progress.medals, {CampaignMedal.thrifty});
+      expect(progress.attempt, isEmpty);
+    });
+
+    test("players who don't manage servers have no campaign", () async {
+      await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
+      expect(admin.canManageServers, isFalse);
+      expect(admin.hasCampaign, isFalse);
     });
 
     test('the finale: the weekly heroes and the week ranking', () async {
