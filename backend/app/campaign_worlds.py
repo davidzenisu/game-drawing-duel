@@ -1,0 +1,142 @@
+"""Campaign worlds in the database (`app.campaign`): one per week, generated
+once the Arena of its challengers is decided (`app.arena.settle`), frozen
+with its challengers' stars and ratings and its win rates."""
+
+import uuid
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app import arena, campaign, finale, speed, win_rates
+from app.models import ArenaHero, CampaignWorld, Server
+
+
+def snapshot(
+    session: Session, server: Server, week: int
+) -> tuple[list[campaign.Foe], list[campaign.WinRate]]:
+    """The challengers of `week` a world fights (its weekly heroes and
+    Arena winners left out), with their stars and Arena ratings, and the win
+    rates its Arena gave (the ones of the week after its votes)."""
+    heroes = finale.heroes_of(session, server, week)
+    winners = arena.winners_of(session, server, week)
+    crowned = set(heroes) | {w.character_id for w in winners}
+    ratings = {
+        s.challenger.id: s.rating
+        for s in arena.ranking(session, server, week, winners)
+        if s.qualified
+    }
+    foes = [
+        campaign.Foe(
+            id=str(r.challenger.id),
+            subject=str(r.challenger.subject_seat_id),
+            theme=r.challenger.theme or campaign.THEME_ORDER[0].value,
+            stars=r.stars,
+            rating=ratings.get(r.challenger.id),
+        )
+        for r in finale.ranking(session, server, week)
+        if r.challenger.id not in crowned
+    ]
+    rates = [
+        campaign.WinRate(
+            player=str(r.player),
+            against=str(r.against),
+            matchups=r.matchups,
+            wins=r.wins,
+            voters=r.voters,
+        )
+        for r in win_rates.records(session, server, arena.ends_on(week) + 1)
+    ]
+    return foes, rates
+
+
+def generate(session: Session, server: Server, week: int) -> CampaignWorld:
+    """The world of `week`, generated now (not saved)."""
+    foes, rates = snapshot(session, server, week)
+    world = campaign.generate(foes, rates, seed=f"{server.id}:{week}")
+    return CampaignWorld(
+        server_id=server.id,
+        week=week,
+        name=world.name,
+        data={
+            "stages": [campaign.stage_data(s) for s in world.stages],
+            "foes": {
+                f.id: {
+                    "subject": f.subject,
+                    "theme": f.theme,
+                    "stars": f.stars,
+                    "rating": f.rating,
+                }
+                for f in foes
+            },
+            "win_rates": [
+                {
+                    "player": r.player,
+                    "against": r.against,
+                    "matchups": r.matchups,
+                    "wins": r.wins,
+                    "voters": r.voters,
+                }
+                for r in rates
+            ],
+        },
+    )
+
+
+def settle(session: Session, server: Server) -> None:
+    """Generates the world of every decided Arena that has none yet.
+    Commits. Speed mode sessions have no weeks."""
+    if speed.is_speed(server):
+        return
+    decided = set(
+        session.scalars(select(ArenaHero.week).where(ArenaHero.server_id == server.id))
+    )
+    generated = set(
+        session.scalars(
+            select(CampaignWorld.week).where(CampaignWorld.server_id == server.id)
+        )
+    )
+    worlds = [generate(session, server, week) for week in sorted(decided - generated)]
+    if not worlds:
+        return
+    session.add_all(worlds)
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()  # Someone else generated them at the same time.
+
+
+def worlds(session: Session, server: Server) -> list[CampaignWorld]:
+    """The server's worlds, newest first."""
+    return list(
+        session.scalars(
+            select(CampaignWorld)
+            .where(CampaignWorld.server_id == server.id)
+            .order_by(CampaignWorld.week.desc())
+        )
+    )
+
+
+def foes_of(world: CampaignWorld) -> dict[str, campaign.Foe]:
+    return {
+        id: campaign.Foe(
+            id=id,
+            subject=f["subject"],
+            theme=f["theme"],
+            stars=f["stars"],
+            rating=f["rating"],
+        )
+        for id, f in world.data["foes"].items()
+    }
+
+
+def rates_of(world: CampaignWorld) -> list[campaign.WinRate]:
+    return [campaign.WinRate(**r) for r in world.data["win_rates"]]
+
+
+def stages_of(world: CampaignWorld) -> list[campaign.Stage]:
+    return [campaign.stage_from(s) for s in world.data["stages"]]
+
+
+def character_ids(world: CampaignWorld) -> list[uuid.UUID]:
+    return [uuid.UUID(id) for id in world.data["foes"]]

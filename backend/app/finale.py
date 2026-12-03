@@ -190,6 +190,10 @@ def settle(session: Session, server: Server) -> None:
     from app import arena
 
     arena.settle(session, server)
+    # A decided Arena's challengers become a campaign world.
+    from app import campaign_worlds
+
+    campaign_worlds.settle(session, server)
     # Everything over by yesterday is decided now, by this request or
     # another at the same time. Only ever moves up.
     session.execute(
