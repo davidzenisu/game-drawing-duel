@@ -157,6 +157,51 @@ class CampaignRuleTests(unittest.TestCase):
         self.assertEqual([len(s.fights) for s in world.stages], campaign.fight_counts(2))
         self.assertTrue(world.stages[1].fights, "castle has no challengers of its own: it borrows")
 
+    def test_net_win_rates_against_a_full_team(self) -> None:
+        # Sam beats everyone; Robin and Jo beat Kim.
+        rates = [
+            WinRate(player=a, against=b, matchups=4, wins=4, voters=3)
+            for a, b in [("sam", "robin"), ("sam", "kim"), ("sam", "jo"), ("robin", "kim"), ("jo", "kim")]
+        ]
+        net = campaign.net_win_rates(rates)
+        # Sam: +3 over 4 players, for each of 4 heroes.
+        self.assertEqual(net, {"sam": 3.0, "robin": 0.0, "jo": 0.0, "kim": -3.0})
+        self.assertEqual(campaign.effective_stars(foe("s", "forest", "sam"), net), 6.0)
+        self.assertEqual(campaign.effective_stars(foe("a", "forest", "alex"), net), 3.0, "no win rates")
+        self.assertEqual(campaign.net_win_rates([]), {})
+
+    def test_win_rates_order_the_fights_and_the_stages(self) -> None:
+        rates = [
+            WinRate(player=a, against=b, matchups=4, wins=4, voters=3)
+            for a, b in [("sam", "robin"), ("sam", "kim"), ("sam", "jo"), ("robin", "kim"), ("jo", "kim")]
+        ]
+        foes = [
+            foe("sam0", "castle", "sam"),
+            foe("kim0", "castle", "kim", boost=1),
+            foe("jo0", "castle", "jo", boost=1),
+            foe("robin0", "forest", "robin", boost=1),
+        ]
+        plain = campaign.generate(foes, [], seed="w", themes=["castle", "forest"])
+        self.assertEqual(plain.stages[0].theme, "castle")
+        self.assertEqual(plain.stages[0].fights[0], ["sam0"], "the fewest stars first")
+        world = campaign.generate(foes, rates, seed="w", themes=["castle", "forest"])
+        castle = next(s for s in world.stages if s.theme == "castle")
+        self.assertEqual(
+            [f[0] for f in castle.fights[:3]],
+            ["kim0", "jo0", "sam0"],
+            "Sam beats three players: Sam's challenger is the boss, Kim's the easiest",
+        )
+        sam_only = [foe("sam0", "castle", "sam"), foe("robin0", "forest", "robin", boost=1)]
+        self.assertEqual(
+            [s.theme for s in campaign.generate(sam_only, [], seed="w", themes=["castle", "forest"]).stages],
+            ["castle", "forest"],
+        )
+        self.assertEqual(
+            [s.theme for s in campaign.generate(sam_only, rates, seed="w", themes=["castle", "forest"]).stages],
+            ["forest", "castle"],
+            "Sam's theme is harder with Sam's win rates, though its challenger has fewer stars",
+        )
+
     def test_a_world_is_the_same_every_time(self) -> None:
         self.assertEqual(self.generate(), self.generate())
         self.assertEqual(campaign.generate([], [], seed="empty").stages, [])
