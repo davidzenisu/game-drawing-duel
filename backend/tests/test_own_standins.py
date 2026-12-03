@@ -4,8 +4,10 @@ handed round, so skipping costs nobody else (#384)."""
 
 import random
 import unittest
+from datetime import UTC, datetime
+from pathlib import Path
 
-from app import days, setup
+from app import days
 from app.models import Server
 from tests.test_shuffle import HandoutTestCase, unavoidable_clashes
 
@@ -15,10 +17,11 @@ class OwnStandinTests(HandoutTestCase):
         self,
         players: int,
         shuffled_from_day: int | None = 1,
-        own_standins_from_day: int | None = 1,
+        launched: datetime = datetime(2026, 12, 7, tzinfo=UTC),
     ) -> Server:
+        """Launched after `days.OWN_STANDINS_FROM` unless told otherwise."""
         server = super().server(players, shuffled_from_day)
-        server.own_standins_from_day = own_standins_from_day
+        server.launched_at = launched
         self.session.commit()
         return server
 
@@ -105,22 +108,30 @@ class OwnStandinTests(HandoutTestCase):
             self.assertEqual(prompt.author.name, drawer)
             self.assertTrue(prompt.premade)
 
-    def test_running_servers_hand_the_premade_ones_round_until_their_switch_day(self) -> None:
-        for own_standins_from_day in (3, None):
-            server = self.server(6, own_standins_from_day=own_standins_from_day)
-            for day in range(1, 8):
-                self.write(server, day, {0: 1, 1: 0})
-                own = any(p.author.name == d for d, p in self.drawn(server, day).items())
-                self.assertEqual(
-                    own,
-                    own_standins_from_day is not None and day >= own_standins_from_day,
-                    (own_standins_from_day, day),
-                )
+    def test_servers_hand_the_premade_ones_round_before_the_switch_date(self) -> None:
+        # Launched on Monday 30 November: day 4 is 3 December.
+        server = self.server(6, launched=datetime(2026, 11, 30, tzinfo=UTC))
+        self.assertEqual(days.date_of_day(server, 4), days.OWN_STANDINS_FROM)
+        for day in range(1, 8):
+            self.write(server, day, {0: 1, 1: 0})
+            own = any(p.author.name == d for d, p in self.drawn(server, day).items())
+            self.assertEqual(own, day >= 4, day)
 
-    def test_games_launched_from_now_on_do_it_from_day_1(self) -> None:
-        server = self.server(5, None, None)
-        setup.launch(self.session, server)
-        self.assertEqual(server.own_standins_from_day, 1)
+    def test_speed_sessions_go_by_their_launch_date(self) -> None:
+        for launched, own in (
+            (datetime(2026, 12, 2, 20, tzinfo=UTC), False),
+            (datetime(2026, 12, 3, 8, tzinfo=UTC), True),
+        ):
+            server = self.server(4, launched=launched)
+            server.is_test, server.mode = False, "speed"
+            self.session.commit()
+            self.assertEqual(days.own_standins(server, 2), own, launched)
+
+    def test_the_switch_date_is_the_release_date(self) -> None:
+        """It must be the day it goes live: a later one would change days
+        already played. The release notes date it the same way."""
+        changelog = (Path(__file__).resolve().parents[2] / "CHANGELOG.md").read_text()
+        self.assertIn(f"## [0.56.0] - {days.OWN_STANDINS_FROM.isoformat()}", changelog)
 
 
 if __name__ == "__main__":

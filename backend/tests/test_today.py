@@ -353,18 +353,15 @@ class ThemeTests(TodayTestCase):
         )
         self.assertEqual(tuesday["prompt"]["hint"], "a freezer fan")
 
-        # Saturday's space has no hints. Nobody wrote a title on Tuesday, so
-        # each draws their own premade one: Alex the title of Friday's
-        # jungle's only hint, and Sam, who got none, the fallback.
+        # Saturday's space has no hints. Nobody wrote a title on Tuesday, and
+        # Sam got none of Friday's jungle, as Alex got its only hint.
         self.post("days/next")
         wednesday = self.today()
         self.assertEqual(wednesday["theme"], "volcano")
         self.assertEqual(wednesday["prompt"]["theme"], "space")
         self.assertIsNone(wednesday["prompt"]["hint"])
-        self.assertEqual(wednesday["to_draw"]["title"], "The Freezer Door Holder")
-        self.assertEqual(wednesday["to_draw"]["hint"], "a freezer fan")
+        self.assertEqual(wednesday["to_draw"]["title"], days.FALLBACK_TITLE)
         self.assertEqual(wednesday["to_draw"]["theme"], "jungle")
-        self.assertEqual(self.today(SAM)["to_draw"]["title"], days.FALLBACK_TITLE)
 
     def test_a_server_uses_every_hint_once(self) -> None:
         monday = {s: self.today(s)["prompt"]["hint"] for s in (ADMIN, SAM)}

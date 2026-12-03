@@ -133,17 +133,20 @@ def shuffled(server: Server, prompt_day: int) -> bool:
     )
 
 
+# The first day whose players who wrote no prompt draw the premade one
+# standing in for theirs (`own_standins`): the day it went live, so the
+# hand-outs players had already seen stay as they were.
+OWN_STANDINS_FROM = date(2026, 12, 3)
+
+
 def own_standins(server: Server, prompt_day: int) -> bool:
     """Whether a player who wrote no prompt on `prompt_day` draws the premade
     one standing in for theirs, instead of another player's: only the prompts
-    players wrote are handed round, so skipping costs nobody else. Servers
-    that were running when that came in keep handing the premade ones round
-    for what had started (`Server.own_standins_from_day`); sessions launched
-    since do it from day 1."""
-    return (
-        server.own_standins_from_day is not None
-        and prompt_day >= server.own_standins_from_day
-    )
+    players wrote are handed round, so skipping costs nobody else. From the
+    prompts of `OWN_STANDINS_FROM` on; before, the premade ones were handed
+    round too. Speed sessions go by their launch date (`calendar_date`), so
+    the ones running then kept the old hand-out to their end."""
+    return calendar_date(server, prompt_day) >= OWN_STANDINS_FROM
 
 
 def _drawers(

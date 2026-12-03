@@ -325,10 +325,10 @@ class FinaleTests(FinaleTestCase):
         authors = [e["prompt_author_position"] for e in others]
         self.assertEqual(sorted(authors), [0, 1, 2], "everyone's prompt drawn once")
         for entry in others:
-            self.assertEqual(
+            self.assertNotEqual(
                 entry["prompt_author_position"],
                 entry["character"]["artist_position"],
-                "who wrote none draws their own premade one (#384)",
+                "nobody draws their own prompt",
             )
         for entry in entries.values():
             self.assertEqual(
