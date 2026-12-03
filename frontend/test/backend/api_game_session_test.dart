@@ -1187,7 +1187,7 @@ void main() {
       expect((parsed.week, parsed.number, parsed.name), (7, admin.weekOf(7), 'The Duchy of Lost Socks'));
       final presenter = parsed.presenter!;
       expect(presenter.id, ids[2], reason: "the week's first Arena winner");
-      expect(parsed.title, '${presenter.subject} presents: The Duchy of Lost Socks as ${presenter.title}');
+      expect(parsed.title, '${presenter.subject} presents: The Duchy of Lost Socks with ${presenter.title}');
       final stage = parsed.stages.single;
       expect(
         (stage.theme, stage.name, stage.ability, stage.twist, stage.heroPar),

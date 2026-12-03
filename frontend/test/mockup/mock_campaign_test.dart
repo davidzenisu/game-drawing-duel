@@ -97,7 +97,7 @@ void main() {
     expect(world.subtitle, 'Week 1');
     final winner = game.arenaWinners.first.card;
     expect(world.presenter?.id, winner.id, reason: "the week's first Arena winner presents it");
-    expect(world.title, '${winner.subject} presents: ${world.name} as ${winner.title}');
+    expect(world.title, '${winner.subject} presents: ${world.name} with ${winner.title}');
     expect(
       {for (final s in world.stages) s.theme},
       {DailyTheme.snow, DailyTheme.jungle, DailyTheme.space, DailyTheme.castle},
