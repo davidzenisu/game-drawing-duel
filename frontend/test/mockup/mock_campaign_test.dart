@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/campaign.dart';
 import 'package:frontend/game/rules/models.dart';
+import 'package:frontend/game/rules/themes.dart';
 import 'package:frontend/game/rules/upgrades.dart';
 import 'package:frontend/mockup/mock_game_session.dart';
 
@@ -93,8 +94,11 @@ void main() {
     final world = worlds.single;
     expect(world.number, 1);
     expect(world.title, startsWith('Week 1 · '));
-    expect(world.stages, isNotEmpty);
-    expect(world.stages.length, lessThanOrEqualTo(7));
+    expect(
+      {for (final s in world.stages) s.theme},
+      {DailyTheme.snow, DailyTheme.jungle, DailyTheme.space, DailyTheme.castle},
+      reason: 'a stage for each day week 1 had fights: Thursday (day 4) to Sunday',
+    );
     final fought = {
       for (final stage in world.stages) ...[
         for (final f in stage.fights)
@@ -119,6 +123,7 @@ void main() {
     }
     final later = await game.campaignWorlds();
     expect(later.map((w) => w.number), [2, 1], reason: 'newest first');
+    expect(later.first.stages, hasLength(7), reason: 'week 2 had fights every day');
     expect(later.last.name, world.name);
     expect(
       [for (final s in later.last.stages) s.fights.map((f) => f.foes.map((foe) => foe.card.id).join('+')).join(', ')],
@@ -133,7 +138,7 @@ void main() {
     expect(game.arenaWinners, isNotEmpty);
     final worlds = await game.campaignWorlds();
     expect(worlds.map((w) => w.number), [1]);
-    expect(worlds.single.stages, hasLength(7), reason: 'every theme, borrowing where it has too few');
+    expect(worlds.single.stages, hasLength(4), reason: "week 1's fights are on days 4 to 7");
   });
 
   test('speed mode has no campaign', () async {

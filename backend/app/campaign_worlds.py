@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import arena, campaign, finale, speed, win_rates
+from app import arena, campaign, days, finale, speed, win_rates
 from app.models import ArenaHero, CampaignWorld, Server
 
 
@@ -50,10 +50,21 @@ def snapshot(
     return foes, rates
 
 
+def fight_themes(server: Server, week: int) -> list[str]:
+    """The themes of the days of `week` (its last day) that had fights: all
+    seven, but the first week's start on day 4 (the first prompts' fights)
+    and may start before day 1, so it has fewer."""
+    first = max(week - 6, 1 + days.FIGHT_DAY_OFFSET)
+    return [days.theme_of(server, d).value for d in range(first, week + 1)]
+
+
 def generate(session: Session, server: Server, week: int) -> CampaignWorld:
-    """The world of `week`, generated now (not saved)."""
+    """The world of `week`, generated now (not saved): a stage for each day
+    its week had fights."""
     foes, rates = snapshot(session, server, week)
-    world = campaign.generate(foes, rates, seed=f"{server.id}:{week}")
+    world = campaign.generate(
+        foes, rates, seed=f"{server.id}:{week}", themes=fight_themes(server, week)
+    )
     return CampaignWorld(
         server_id=server.id,
         week=week,

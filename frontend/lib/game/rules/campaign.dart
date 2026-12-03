@@ -77,7 +77,9 @@ abstract final class Campaign {
   /// its challengers by id (missing: not enough matchups) and the
   /// [winRates] its Arena gave. [seed] picks the names and the twists.
   ///
-  /// Every theme is a stage, easiest first, with its [fightCounts] fights:
+  /// Every theme of [themes] (the themes of the days its week had fights;
+  /// all of them by default) is a stage, easiest first, with its
+  /// [fightCounts] fights:
   /// a fight for each of its best challengers, then for the ones of other
   /// themes no stage has, the least fought first: once every challenger is
   /// in a stage, the same ones come again, never twice in a stage while
@@ -96,6 +98,7 @@ abstract final class Campaign {
     required WeekWinRates winRates,
     CampaignNames names = CampaignNames.defaults,
     int? seed,
+    List<DailyTheme>? themes,
   }) {
     final random = Random(seed ?? id.hashCode);
     CampaignFoe foe(RankedChallenger entry) =>
@@ -116,13 +119,13 @@ abstract final class Campaign {
     final average = all.isEmpty ? 0.0 : difficulty(all);
     double themeDifficulty(DailyTheme t) => byTheme[t]!.isEmpty ? average : difficulty(byTheme[t]!);
     // Easiest theme first; ties in weekday order.
-    final themes = all.isEmpty
+    final stageThemes = all.isEmpty
         ? const <DailyTheme>[]
-        : (DailyTheme.values.toList()..sort((a, b) {
+        : ((themes ?? DailyTheme.values).toList()..sort((a, b) {
             final byDifficulty = themeDifficulty(a).compareTo(themeDifficulty(b));
             return byDifficulty != 0 ? byDifficulty : a.index.compareTo(b.index);
           }));
-    final counts = fightCounts(themes.length);
+    final counts = fightCounts(stageThemes.length);
 
     // How often each challenger is in the world so far, for variety.
     final uses = <String, int>{};
@@ -130,13 +133,13 @@ abstract final class Campaign {
     // Each theme's best first, so none is borrowed before its own stage has
     // it.
     final leads = <DailyTheme, List<CampaignFoe>>{
-      for (final (i, t) in themes.indexed) t: byTheme[t]!.take(counts[i]).toList(),
+      for (final (i, t) in stageThemes.indexed) t: byTheme[t]!.take(counts[i]).toList(),
     };
     for (final foes in leads.values) {
       foes.forEach(use);
     }
     final fightsOf = <DailyTheme, List<CampaignFight>>{};
-    for (final (i, t) in themes.indexed) {
+    for (final (i, t) in stageThemes.indexed) {
       final stage = leads[t]!;
       int inStage(CampaignFoe f) => stage.where((s) => s.card.id == f.card.id).length;
       while (stage.length < counts[i]) {
@@ -158,7 +161,7 @@ abstract final class Campaign {
       ];
       // Short of the stage's stars: more challengers, the weakest fight
       // first, the ones fitting what's missing first.
-      final target = stageStars(i, themes.length);
+      final target = stageStars(i, stageThemes.length);
       int total() => fights.fold(0, (sum, f) => sum + f.stars);
       while (total() < target) {
         final missing = target - total();
@@ -207,7 +210,7 @@ abstract final class Campaign {
       name: worldNames.firstOrNull ?? 'The Unnamed Realm',
       winRates: winRates,
       stages: [
-        for (final (i, theme) in themes.indexed)
+        for (final (i, theme) in stageThemes.indexed)
           () {
             final fights = fightsOf[theme]!;
             final stageNames = names.stages[theme] ?? const [];

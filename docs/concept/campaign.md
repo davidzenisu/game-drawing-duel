@@ -21,7 +21,7 @@ For now, the campaign is being tried out: only players who manage servers (`mana
 
 # Stages
 
-- **One stage per theme**: a world always has 7 stages, one per theme; a challenger belongs to the stage of the theme it was drawn in.
+- **One stage per day of fights**: a world has a stage for each day its week had fights, one per theme; a challenger belongs to the stage of the theme it was drawn in. That's 7 stages, except in the first world: week 1 starts on launch day and its first fights are on day 4, so it only has the days from then to Sunday (4 stages for a server launched on a Monday, fewer for a later launch). The fights and stars below rise evenly over however many stages a world has.
 - **Order by difficulty**: the stages go from the easiest theme to the hardest: the average stars of its challengers (their own, boost, Arena and best win-rate ☆ against any player); a theme without challengers counts as an average one; ties in weekday order.
 - **3 to 7 fights**: the easiest stage has **3** fights, the hardest **7**, the ones between rising evenly (3, 4, 4, 5, 6, 6, 7).
 - **Stars in all**: every stage has a target for all its fights' stars together, rising evenly from **10 ★** for the easiest stage to **50 ★** for the hardest (10, 17, 23, 30, 37, 43, 50). No stage has more than 50 ★, and no fight more than **15 ★** (four legends win it without win rates).
