@@ -810,14 +810,15 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
     return null;
   }
 
-  Future<void> _explain(BuildContext context, OwnedCard owned, String reason) => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text("Can't pick ${owned.card.title}"),
-      content: Text(reason),
-      actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK'))],
-    ),
-  );
+  /// Says why [owned] can't be picked in a message that goes away by
+  /// itself, or with the next tap anywhere, like a sent hurry's.
+  void _explain(BuildContext context, String reason) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(reason), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 3)),
+      );
+  }
 
   Future<void> _openRoster() async {
     await showModalBottomSheet<void>(
@@ -837,79 +838,96 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
             ...widget.controller.collection.where((o) => !used.contains(o.card.id)),
             ...widget.controller.collection.where((o) => used.contains(o.card.id)),
           ];
+          // Its own messenger, so the messages show above the sheet; any tap
+          // dismisses the one showing.
           return SizedBox(
             height: MediaQuery.sizeOf(context).height * 0.7,
-            child: Column(
-              children: [
-                Text(
-                  'Your heroes · ${_picked.length}/$_maxFighters picked',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                Expanded(
-                  child: GridView.builder(
-                    padding: const EdgeInsets.all(16),
-                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 130,
-                      mainAxisExtent: 210,
-                      crossAxisSpacing: 8,
-                      mainAxisSpacing: 8,
-                    ),
-                    itemCount: roster.length,
-                    itemBuilder: (context, index) {
-                      final owned = roster[index];
-                      final selected = _picked.contains(owned);
-                      final blocked = _blocked(owned);
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: blocked == null ? () => toggle(owned) : () => _explain(context, owned, blocked.reason),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: selected ? Theme.of(context).colorScheme.primary : Colors.transparent,
-                              width: 3,
+            child: ScaffoldMessenger(
+              child: Builder(
+                builder: (context) => Listener(
+                  onPointerDown: (_) => ScaffoldMessenger.of(context).hideCurrentSnackBar(),
+                  child: Scaffold(
+                    backgroundColor: Colors.transparent,
+                    body: Column(
+                      children: [
+                        Text(
+                          'Your heroes · ${_picked.length}/$_maxFighters picked',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Expanded(
+                          child: GridView.builder(
+                            padding: const EdgeInsets.all(16),
+                            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: 130,
+                              mainAxisExtent: 210,
+                              crossAxisSpacing: 8,
+                              mainAxisSpacing: 8,
                             ),
-                          ),
-                          child: Opacity(
-                            opacity: blocked == null ? 1 : 0.4,
-                            child: Column(
-                              children: [
-                                Standee(card: owned.card, width: 90, effects: owned.shown, element: owned.element),
-                                const SizedBox(height: 4),
-                                FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      StarRow(rarity: owned.card.rarity, size: 12),
-                                      if (_starChange(owned) case final change when change != 0) ...[
-                                        const SizedBox(width: 4),
-                                        StarChangeBadge(change: change),
+                            itemCount: roster.length,
+                            itemBuilder: (context, index) {
+                              final owned = roster[index];
+                              final selected = _picked.contains(owned);
+                              final blocked = _blocked(owned);
+                              return InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: blocked == null ? () => toggle(owned) : () => _explain(context, blocked.reason),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: selected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                                      width: 3,
+                                    ),
+                                  ),
+                                  child: Opacity(
+                                    opacity: blocked == null ? 1 : 0.4,
+                                    child: Column(
+                                      children: [
+                                        Standee(
+                                          card: owned.card,
+                                          width: 90,
+                                          effects: owned.shown,
+                                          element: owned.element,
+                                        ),
+                                        const SizedBox(height: 4),
+                                        FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              StarRow(rarity: owned.card.rarity, size: 12),
+                                              if (_starChange(owned) case final change when change != 0) ...[
+                                                const SizedBox(width: 4),
+                                                StarChangeBadge(change: change),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
+                                        Text(owned.card.subject, overflow: TextOverflow.ellipsis),
+                                        Text(
+                                          blocked?.label ?? owned.card.title,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: Theme.of(context).textTheme.labelSmall,
+                                        ),
                                       ],
-                                    ],
+                                    ),
                                   ),
                                 ),
-                                Text(owned.card.subject, overflow: TextOverflow.ellipsis),
-                                Text(
-                                  blocked?.label ?? owned.card.title,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.labelSmall,
-                                ),
-                              ],
-                            ),
+                              );
+                            },
                           ),
                         ),
-                      );
-                    },
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done')),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done')),
-                ),
-              ],
+              ),
             ),
           );
         },
