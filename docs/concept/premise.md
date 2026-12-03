@@ -43,6 +43,8 @@ Below it, a **Heroes** button opens the heroes menu with the same big buttons:
 | Rewards | Win rates |
 | Fight replay (past days' fights) | Week ranking |
 
+For players who manage servers (`manage:servers`), and in the mockup (not in speed mode), the hub also has a **Campaign** button below Heroes: past weeks' challengers as worlds of stages to clear (see [Campaign](./campaign.md)).
+
 **Challengers** lists the challengers you drew (for now only your own, not the ones you fought or boosted), each with its record in its decided fights.
 
 **Rewards** lists your achievements, each with your progress (e.g. "2/5"), its reward in stars and, once reached, a **Collect** button; each is collected once, and celebrated like other stars. Ready ones come first, collected ones last. Wins, streaks, close calls and King Slayer have levels, of which only the next one shows: the lowest not collected yet (reached or not), or the top one once every level is collected. Collecting a level brings up the next. The Rewards button, and the Heroes button on the hub, count the ones to collect among those shown.
