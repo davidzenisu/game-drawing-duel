@@ -208,6 +208,8 @@ class _AnimatedFightState extends State<AnimatedFight> with TickerProviderStateM
         theme: fight.challenger.scenery,
         challenger: fight.challenger,
         fighters: fight.fighters,
+        companions: fight.companions,
+        challengerStars: fight.campaign ? fight.challengerStarList : null,
         wrapChallenger: (context, standee) => _animated(FightBeat.challenger, standee),
         wrapFighter: (context, index, standee) => _animated(index, standee),
         wrapNameplate: (context, index, plate) => AnimatedBuilder(

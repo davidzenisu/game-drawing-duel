@@ -181,6 +181,7 @@ class Nameplate extends StatelessWidget {
     this.compact = false,
     this.nameFirst = false,
     this.large = false,
+    this.enemyStars,
   });
 
   final String name;
@@ -193,6 +194,10 @@ class Nameplate extends StatelessWidget {
 
   /// Extra large text for the challenger in a fight.
   final bool large;
+
+  /// A challenger's stars when they're known (a campaign fight), shown in
+  /// red instead of its [rarity], on as many rows as they take.
+  final int? enemyStars;
 
   @override
   Widget build(BuildContext context) {
@@ -233,7 +238,15 @@ class Nameplate extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (rarity != null) StarRow(rarity: rarity!, size: compact ? 12 : 16),
+            if (enemyStars case final stars?)
+              Wrap(
+                children: [
+                  for (var i = 0; i < stars; i++)
+                    Icon(Icons.star_rounded, size: compact ? 13 : 17, color: AppPalette.enemyStar),
+                ],
+              )
+            else if (rarity != null)
+              StarRow(rarity: rarity!, size: compact ? 12 : 16),
             if (!nameFirst) Text(title, style: titleStyle, maxLines: 2, overflow: TextOverflow.ellipsis),
             if (large)
               FittedBox(

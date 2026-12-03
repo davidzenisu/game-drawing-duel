@@ -147,6 +147,8 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                                     detail: [
                                       '${fight.fighters.length} fighter${fight.fighters.length == 1 ? '' : 's'}',
                                       if (fight.fighterExtraStars > 0) '+${fight.fighterExtraStars} from win rates',
+                                      if (fight.fighterAbilityStars != 0)
+                                        '−${fight.fighterAbilityStars.abs()} ignored by the boss',
                                     ].join(' · '),
                                     wins: fightersWin,
                                     standOut: standOut,
@@ -158,14 +160,18 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                                 ),
                                 Expanded(
                                   child: _StarTally(
-                                    label: fight.challenger.subject,
+                                    label: [fight.challenger, ...fight.companions].map((c) => c.subject).join(' & '),
                                     stars: (fight.challengerTotal * challengerCount).round(),
                                     detail: [
                                       fight.boostStars == 0
                                           ? 'No boosts'
                                           : '${Stars.challengerBase} + ${fight.boostStars} from boosts',
+                                      if (fight.arenaStars > 0) '+${fight.arenaStars} from the Arena',
+                                      if (fight.companions.isNotEmpty)
+                                        '+${fight.companionStars} from ${fight.companions.map((c) => c.subject).join(' & ')}',
                                       if (fight.challengerExtraStars > 0)
                                         '+${fight.challengerExtraStars} from win rates',
+                                      if (fight.bossAbilityStars > 0) '+${fight.bossAbilityStars} from its ability',
                                     ].join(' · '),
                                     wins: !fightersWin,
                                     standOut: standOut,
@@ -182,7 +188,11 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                                   children: [
                                     const Icon(Icons.emoji_events_rounded, size: 56, color: AppPalette.rarityLegend),
                                     Text(
-                                      fightersWin ? 'The fighters win!' : '${fight.challenger.subject} wins!',
+                                      fightersWin
+                                          ? 'The fighters win!'
+                                          : fight.companions.isEmpty
+                                          ? '${fight.challenger.subject} wins!'
+                                          : 'The challengers win!',
                                       textAlign: TextAlign.center,
                                       style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w900),
                                     ),
