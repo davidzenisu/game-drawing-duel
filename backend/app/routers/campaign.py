@@ -43,8 +43,12 @@ def _game(
         raise HTTPException(
             status.HTTP_409_CONFLICT, detail="Speed mode has no campaign"
         )
-    # Worlds are generated once their Arena is decided.
+    # Worlds are generated once their Arena is decided. The daily settle
+    # does it, but only once a day, so a world whose Arena was decided
+    # before it could be (a server that settled the day before the campaign
+    # came) is generated here.
     finale.settle(session, server)
+    campaign_worlds.settle(session, server)
     return server, seat
 
 

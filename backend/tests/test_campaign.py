@@ -264,6 +264,19 @@ class CampaignApiTests(ArenaTestCase):
         [world] = self.campaign()["worlds"]
         return world
 
+    def test_a_world_decided_before_today_s_settle_still_comes(self) -> None:
+        # The first Arena is decided and today is settled, but its world
+        # isn't there: the campaign came after today's settle.
+        self.to_the_first_world()
+        with self.session_factory() as session:
+            for world in session.scalars(select(CampaignWorld)):
+                session.delete(world)
+            session.commit()
+            server = session.scalar(select(Server))
+            self.assertEqual(server.settled_through_day, 14, "today's settle is done")
+        [world] = self.campaign()["worlds"]
+        self.assertEqual(world["week"], 7)
+
     def test_only_accounts_that_manage_servers(self) -> None:
         response = self.get(f"/servers/{self.code}/campaign")
         self.assertEqual(response.status_code, 403, response.text)
