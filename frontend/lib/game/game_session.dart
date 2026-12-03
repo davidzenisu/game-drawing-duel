@@ -571,8 +571,9 @@ abstract class GameSession extends ChangeNotifier {
   /// unless [refresh].
   Future<WeekWinRates?> winRates({bool refresh = false});
 
-  /// Whether this game has the campaign (`docs/concept/campaign.md`): only
-  /// the mockup, for now.
+  /// Whether this game has the campaign (`docs/concept/campaign.md`): the
+  /// mockup, and online only for players who manage servers, for now; never
+  /// in speed mode.
   bool get hasCampaign => false;
 
   /// The campaign's worlds, newest first, with your progress.
@@ -588,7 +589,7 @@ abstract class GameSession extends ChangeNotifier {
   Future<CampaignWorld> campaignRetry(CampaignWorld world, CampaignStage stage) =>
       Future.error(UnsupportedError(_noCampaign));
 
-  static const _noCampaign = 'The campaign is only in the mockup for now.';
+  static const _noCampaign = 'This game has no campaign.';
 
   /// Loads how far another [player]'s collection has come, per rarity: only
   /// the totals, not which characters they own. Yours is worked out from
