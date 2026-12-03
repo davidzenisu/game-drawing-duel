@@ -160,9 +160,19 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Fought this stage').first);
       await tester.pumpAndSettle();
-      expect(find.textContaining("Can't pick"), findsOneWidget);
-      expect(find.textContaining('each hero fights once per stage'), findsOneWidget);
-      expect(used, isNotEmpty);
+      expect(find.byType(AlertDialog), findsNothing, reason: 'no popup to close');
+      expect(
+        find.widgetWithText(
+          SnackBar,
+          '$used already fought in this attempt: each hero fights once per stage. '
+          'Start over to have every hero back.',
+        ),
+        findsOneWidget,
+      );
+      // Gone with the next tap anywhere.
+      await tester.tap(find.textContaining('Your heroes ·'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
     }
   });
 }
