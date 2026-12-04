@@ -944,7 +944,7 @@ enum PlayerStatKind {
     'Days in a row, across weeks, they did every step they could: title, drawing, boost and fight',
     'days',
   ),
-  mostHurried('most-hurried', 'Hurry Crew', 'Hurries they received, on the day each hit', 'hurries'),
+  mostHurried('most-hurried', 'Hurry Crew', 'Hurries they received, each once it hit', 'hurries'),
   mostPrompted(
     'most-prompted',
     'Prompt Engineer',

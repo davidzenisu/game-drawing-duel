@@ -4,6 +4,9 @@ class LocalCache {
 
   void write(String key, String value) {}
 
+  /// Forgets what was kept under [key].
+  void remove(String key) {}
+
   /// Forgets everything this cache kept.
   void clear() {}
 }

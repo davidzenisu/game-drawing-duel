@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.58.0] - 2026-12-04
+
+### Changed
+- **Hurry Crew** in the week ranking no longer gives away the hurries
+  waiting for you: today's hurries count once their target drew today's
+  challenger (or from tomorrow if they don't draw), so they stay a surprise
+  until they hit. The ranking says so under **Hurry Crew**.
+
 ## [0.57.0] - 2026-12-04
 
 ### Added

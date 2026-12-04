@@ -22,6 +22,14 @@ class LocalCache {
     }
   }
 
+  void remove(String key) {
+    try {
+      web.window.localStorage.removeItem('$_prefix$key');
+    } catch (_) {
+      // Nothing kept.
+    }
+  }
+
   void clear() {
     try {
       final storage = web.window.localStorage;

@@ -63,6 +63,9 @@ class FakeLocalCache implements LocalCache {
   void write(String key, String value) => entries[key] = value;
 
   @override
+  void remove(String key) => entries.remove(key);
+
+  @override
   void clear() => entries.clear();
 }
 
