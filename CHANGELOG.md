@@ -9,6 +9,21 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.57.0] - 2026-12-04
+
+### Added
+- The **Campaign**, below Heroes on the hub: every finished week becomes a
+  world once its Arena is decided, presented by its Arena winner, with a
+  stage per day of fights against that week's challengers. Clear a stage by
+  winning all its fights in a row with your heroes, up to 4 a fight, no two
+  of the same player, none of the challengers' players and each once per
+  stage; its boss has an ability that changes the last fight.
+- A stage's first clear earns 1 pull, and its three medals earn stars once
+  each: Photo Finish (every fight won by exactly 1 ★) 1 ★, its twist 2 ★
+  and Thrifty (few heroes) 3 ★.
+- An intro to the campaign the first time you open it, also under **How to
+  play**.
+
 ## [0.56.0] - 2026-12-03
 
 ### Changed

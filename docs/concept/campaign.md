@@ -8,7 +8,9 @@ category: concept
 ---
 The campaign lets players revisit the drawings of past weeks, outside the daily loop: every finished week becomes a **world**, a gauntlet of stages against that week's challengers. A stage is a puzzle, as **each hero fights only once per stage**. Worlds stay open for good, so past weeks' worlds can still be cleared later.
 
-For now, the campaign is being tried out: only players who manage servers (`manage:servers`) see it, with the **Campaign** button on the daily hub, below Heroes, and only they can reach its routes (`/servers/{code}/campaign`). The mockup has it too (**Start on day 15** on the sign-up screen starts with week 1's world open). Clears and medals are recorded but **give no pulls or stars yet** ("Being tried out" on the campaign screen, "Recorded, but not given out yet" with a clear). Speed mode has no campaign, as it has no weeks.
+Every player of a server has it, with the **Campaign** button on the daily hub, below Heroes; its routes (`/servers/{code}/campaign`) take any player of the game. The mockup has it too (**Start on day 15** on the sign-up screen starts with week 1's world open). Speed mode has no campaign, as it has no weeks.
+
+The first time a player opens it, an intro shows (replayable under **How to play**, like the others): *A world a week*, *Clear the stages*, *Pick your team* (the team rules), *The boss* (its ability, e.g. Crowd) and *Pulls and medals* (the rewards below).
 
 # Worlds
 
@@ -62,8 +64,8 @@ In the boss fight, a hero's "−N ★" in the roster and on the stage counts wha
 
 # Rewards
 
-- **A stage clear**: **1 pull**, the first time (not given out yet, see above).
-- **3 medals per stage**, each earned once, with any clear of the stage (their stars not given out yet):
+- **A stage clear**: **1 pull**, the first time.
+- **3 medals per stage**, each earned once, with any clear of the stage:
 
 | Medal | Goal | Reward |
 |---|---|---|
@@ -71,5 +73,6 @@ In the boss fight, a hero's "−N ★" in the roster and on the stage counts wha
 | A twist (silver), one per stage, picked when the world is generated among the ones its fights allow (a legend brings 4 ★ at most, plus a win-rate star if its player isn't one of the challengers': e.g. Humble Beginnings only with a fight four basics can beat), counting the boss ability in the boss fight (e.g. no No Legends against an 8 ★ Crowd boss, which four heroes only tie, and no Win-Rate Wizard from a Shield boss's fight) | *Lone Wolf*: beat a challenger with a single hero. *Rainbow*: clear the stage with heroes of all four rarities (always possible, so also the twist of a stage no other one fits). *Humble Beginnings*: win a fight with basics only. *Win-Rate Wizard*: get 2 ★ or more from win rates in one fight. *No Legends*: clear the stage without a ★★★★ legend. | 2 ⭐ |
 | Thrifty (gold) | Clear the stage with at most **N heroes** in total: as few as legends alone could win each fight with (4 ★ more for a Giant slayer, Mimic or Crowd boss), and one to spare | 3 ⭐ |
 
-- A clear shows "Stage cleared!" with the pull and the new medals; the stars and pulls are celebrated like others.
+- A clear shows "Stage cleared!" with the pull and the new medals, given out with it: the pulls and stars at the top of the screen go up right away.
+- Each reward is given once per player: a stage whose progress was deleted (e.g. by an admin resetting a world) and cleared again shows its pull and medals again, but gives nothing twice.
 - A world gives up to 7 pulls and 42 ⭐: the numbers are to be balanced.

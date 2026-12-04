@@ -78,13 +78,6 @@ class _CampaignScreenState extends State<CampaignScreen> {
                         'stage by stage. In a stage, each hero fights once.',
                         style: text.bodyMedium,
                       ),
-                      if (!Campaign.rewardsGiven) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          'Being tried out: clears and medals are recorded, but give no pulls or stars yet.',
-                          style: text.bodySmall,
-                        ),
-                      ],
                       const SizedBox(height: 16),
                       if (worlds.isEmpty)
                         const Card(
@@ -451,14 +444,6 @@ class _StageScreenState extends State<StageScreen> {
               trailing: Text('+${medal.stars} ★'),
             ),
           if (result.pulls == 0 && result.medals.isEmpty) const Text('No new medals this time.'),
-          if (!Campaign.rewardsGiven && (result.pulls > 0 || result.medals.isNotEmpty)) ...[
-            const SizedBox(height: 8),
-            Text(
-              "Recorded, but not given out yet: the campaign is still being tried out.",
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
         ],
       ),
       actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK'))],

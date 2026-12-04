@@ -374,15 +374,13 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
                                 _controller.achievementsToCollect,
                             onTap: () => _open(HeroesMenuScreen(controller: _controller)),
                           ),
-                          // For now, only players who manage servers try the
-                          // campaign out.
-                          if (_controller.hasCampaign && _controller.canManageServers) ...[
+                          if (_controller.hasCampaign) ...[
                             const SizedBox(height: 12),
                             HubTile(
                               icon: Icons.map_rounded,
                               title: 'Campaign',
                               height: 112,
-                              onTap: () => _open(CampaignScreen(controller: _controller)),
+                              onTap: () => _open(CampaignScreen(controller: _controller), Tutorial.campaign),
                             ),
                           ],
                         ],

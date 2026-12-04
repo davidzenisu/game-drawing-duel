@@ -1652,10 +1652,9 @@ class ApiGameSession extends GameSession {
 
   // The campaign --------------------------------------------------------------
 
-  /// Online, only accounts that manage servers try the campaign out, and
-  /// speed mode has none.
+  /// Speed mode has no campaign.
   @override
-  bool get hasCampaign => _canManageServers && !server.isSpeed;
+  bool get hasCampaign => !server.isSpeed;
 
   @override
   Future<List<CampaignWorld>> campaignWorlds() async {
@@ -1679,9 +1678,15 @@ class ApiGameSession extends GameSession {
         'cleared': bool cleared,
         'pulls': int pulls,
         'medals': List medals,
+        'tickets': int tickets,
+        'stars': int stars,
       } =>
         await () async {
           final after = await _campaignWorld(server, worldJson);
+          // The clear's pull and medal stars, given out with it.
+          _tickets = tickets;
+          _stars = stars;
+          notifyListeners();
           final foes = {
             for (final s in after.stages)
               for (final f in s.fights)

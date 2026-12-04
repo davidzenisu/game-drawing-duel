@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app import arena, campaign, campaign_worlds, finale, rules
 from app.campaign import Ability, Foe, Hero, Medal, Twist, WinRate
-from app.models import CampaignWorld, Server
+from app.models import CampaignProgress, CampaignWorld, Server
 from tests.helpers import bearer, make_token
 from tests.test_arena import ArenaTestCase
 from tests.test_fights import ADMIN
@@ -352,7 +352,6 @@ class CampaignSharedRulesTests(unittest.TestCase):
                 campaign.MAX_CHALLENGERS,
                 campaign.MAX_DRAWINGS_PER_PLAYER,
                 campaign.STAGE_PULLS,
-                campaign.REWARDS_GIVEN,
             ),
             (
                 shared["min_fights"],
@@ -363,7 +362,6 @@ class CampaignSharedRulesTests(unittest.TestCase):
                 shared["max_challengers"],
                 shared["max_drawings_per_player"],
                 shared["stage_pulls"],
-                shared["rewards_given"],
             ),
         )
         self.assertEqual([list(f) for f in campaign.FAVOURITES], shared["favourites"])
@@ -371,15 +369,12 @@ class CampaignSharedRulesTests(unittest.TestCase):
         self.assertEqual([m.stars for m in Medal], shared["medal_stars"])
 
 
-ADMIN_PERMISSIONS = ["read:api", "manage:servers"]
-
-
 class CampaignApiTests(ArenaTestCase):
-    """The campaign's routes, see `app/routers/campaign.py`: only for
-    accounts that manage servers for now, without rewards."""
+    """The campaign's routes, see `app/routers/campaign.py`, played by a
+    player who doesn't manage servers."""
 
     def admin(self) -> dict[str, str]:
-        return bearer(make_token(ADMIN, permissions=ADMIN_PERMISSIONS))
+        return bearer(make_token(ADMIN))
 
     def campaign(self):
         response = self.client.get(f"/servers/{self.code}/campaign", headers=self.admin())
@@ -425,10 +420,10 @@ class CampaignApiTests(ArenaTestCase):
         [world] = self.campaign()["worlds"]
         self.assertEqual(world["week"], 7)
 
-    def test_only_accounts_that_manage_servers(self) -> None:
-        response = self.get(f"/servers/{self.code}/campaign")
-        self.assertEqual(response.status_code, 403, response.text)
-        self.assertEqual(self.campaign(), {"worlds": [], "rewards_given": False}, "no world before its Arena")
+    def test_every_player_of_the_server(self) -> None:
+        self.assertEqual(self.campaign(), {"worlds": []}, "no world before its Arena")
+        response = self.client.get(f"/servers/{self.code}/campaign", headers=bearer(make_token("stranger")))
+        self.assertIn(response.status_code, (403, 404), "only the server's players")
 
     def test_a_world_its_challengers_win_rates_and_stages(self) -> None:
         world = self.to_the_first_world()
@@ -469,7 +464,6 @@ class CampaignApiTests(ArenaTestCase):
         response = self.fight(1, owned[:1])
         self.assertEqual(response.status_code, 200, response.text)
         result = response.json()
-        self.assertEqual(result["rewards_given"], False)
         fight = result["fight"]
         stage = result["world"]["stages"][0]
         self.assertEqual(fight["challenger_ids"], stage["fights"][0])
@@ -486,7 +480,7 @@ class CampaignApiTests(ArenaTestCase):
         self.assertEqual(retried.status_code, 200, retried.text)
         self.assertEqual(retried.json()["stages"][0]["attempt"], [])
 
-    def test_a_clear_records_medals_but_gives_no_pulls_or_stars_yet(self) -> None:
+    def test_a_clear_gives_its_pull_and_medals_once(self) -> None:
         world = self.to_the_first_world()
         stage = world["stages"][0]
         before = self.get(f"/servers/{self.code}/gacha").json()
@@ -503,12 +497,29 @@ class CampaignApiTests(ArenaTestCase):
         self.assertEqual(result["pulls"], campaign.STAGE_PULLS, "a first clear's pull")
         self.assertIn(Medal.THRIFTY.value, result["medals"], "one hero a fight")
         after = self.get(f"/servers/{self.code}/gacha").json()
+        medal_stars = sum(Medal(m).stars for m in result["medals"])
         self.assertEqual(
             (after["tickets"], after["stars"]),
-            (before["tickets"], before["stars"]),
-            "recorded, not given out yet",
+            (before["tickets"] + campaign.STAGE_PULLS, before["stars"] + medal_stars),
         )
+        self.assertEqual((result["tickets"], result["stars"]), (after["tickets"], after["stars"]))
         cleared = result["world"]["stages"][0]
         self.assertEqual((cleared["cleared"], cleared["attempt"]), (True, []))
         self.assertEqual(cleared["medals"], sorted(result["medals"]))
         self.assertEqual(self.fight(2, self.free(world, 2)[:1]).status_code, 200, "stage 2 is open")
+
+        # Its progress deleted by hand, the stage cleared again gives nothing twice.
+        with self.session_factory() as session:
+            for progress in session.scalars(select(CampaignProgress)):
+                session.delete(progress)
+            session.commit()
+        with patch.object(campaign.FightResult, "fighters_win", property(lambda self: True)):
+            used = set()
+            for i in range(len(stage["fights"])):
+                hero = next(id for id in self.free(world, 1, i) if id not in used)
+                used.add(hero)
+                response = self.fight(1, [hero])
+                self.assertEqual(response.status_code, 200, response.text)
+        again = response.json()
+        self.assertEqual(again["pulls"], campaign.STAGE_PULLS, "shown as a first clear")
+        self.assertEqual((again["tickets"], again["stars"]), (after["tickets"], after["stars"]), "but given once")

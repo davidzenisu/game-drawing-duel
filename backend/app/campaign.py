@@ -12,8 +12,8 @@ the same rules (`frontend/lib/game/rules/campaign.dart`), both checked
 against `shared/rules.json`; the mockup generates its own worlds, the
 server's are the ones that count online.
 
-For now, only players who manage servers try it out, and clears and medals
-are recorded but give no pulls or stars (`REWARDS_GIVEN`).
+A stage's first clear gives its pull, and each medal its stars, once
+(`app.routers.campaign`).
 """
 
 import math
@@ -41,9 +41,6 @@ MAX_CHALLENGERS = 3
 MAX_DRAWINGS_PER_PLAYER = 3
 # What clearing a stage earns, the first time.
 STAGE_PULLS = 1
-# Whether clears and medals give out their pulls and stars yet: not while
-# the campaign is being tried out. They're recorded anyway.
-REWARDS_GIVEN = False
 # A challenger that beats an average drawing at least this often in the
 # Arena is a crowd favourite, with these extra stars (best first).
 FAVOURITES = ((0.85, 2), (0.70, 1))

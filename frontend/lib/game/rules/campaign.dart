@@ -41,11 +41,6 @@ abstract final class Campaign {
   /// What clearing a stage earns, the first time.
   static const stagePulls = 1;
 
-  /// Whether clears and medals give out their pulls and stars yet: not
-  /// while the campaign is being tried out (by admins only, see
-  /// `docs/concept/campaign.md`). Clears and medals are recorded anyway.
-  static const rewardsGiven = false;
-
   /// A challenger that beats an average drawing at least this often in the
   /// Arena is a crowd favourite, with these extra stars (best first).
   static const favourites = [(share: 0.85, stars: 2), (share: 0.70, stars: 1)];
