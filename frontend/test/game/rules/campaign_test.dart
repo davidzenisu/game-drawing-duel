@@ -170,7 +170,7 @@ void main() {
 
     test('picks only twists a stage can meet', () {
       for (final stage in world.stages) {
-        expect(stage.twist.reachable(stage.fights, _noRates), isTrue);
+        expect(stage.twist.reachable(stage.fights, _noRates, ability: stage.ability), isTrue);
       }
     });
 
@@ -335,6 +335,60 @@ void main() {
       );
       expect(empty.stages, isEmpty);
     });
+  });
+
+  test('twists count the boss ability', () {
+    // A boss of Robin's with [stars] stars.
+    CampaignFight boss(int stars, {String subject = 'Robin'}) => CampaignFight([
+      CampaignFoe(
+        entry: _challenger('b', DailyTheme.forest, subject: subject),
+        rating: null,
+        arenaStars: stars - Stars.ofChallenger(0),
+      ),
+    ]);
+    final eight = [boss(8)];
+    expect(CampaignTwist.noLegends.reachable(eight, _noRates), isTrue, reason: 'four heroes win 12 to 8');
+    expect(
+      CampaignTwist.noLegends.reachable(eight, _noRates, ability: CampaignAbility.crowd),
+      isFalse,
+      reason: 'but not 12 to 12',
+    );
+    expect(CampaignTwist.noLegends.reachable(eight, _noRates, ability: CampaignAbility.shield), isTrue);
+    expect(CampaignTwist.noLegends.reachable([boss(9)], _noRates, ability: CampaignAbility.giantSlayer), isFalse);
+    expect(CampaignTwist.humbleBeginnings.reachable([boss(3)], _noRates, ability: CampaignAbility.mimic), isFalse);
+    expect(CampaignTwist.humbleBeginnings.reachable([boss(3)], _noRates), isTrue);
+    expect(CampaignTwist.loneWolf.reachable([boss(2)], _noRates, ability: CampaignAbility.legendHunter), isTrue);
+    expect(CampaignTwist.loneWolf.reachable([boss(3)], _noRates, ability: CampaignAbility.legendHunter), isFalse);
+    expect(
+      CampaignTwist.loneWolf.reachable([boss(3), boss(3)], _noRates, ability: CampaignAbility.legendHunter),
+      isTrue,
+      reason: 'a legend wins the fight before the boss',
+    );
+
+    final rates = WeekWinRates(
+      fromDay: 8,
+      toDay: 14,
+      rates: [
+        for (final p in ['Sam', 'Kim'])
+          WinRate(
+            player: Player(id: p, name: p),
+            against: const Player(id: 'Robin', name: 'Robin'),
+            matchups: 4,
+            wins: 4,
+            voters: 3,
+          ),
+      ],
+    );
+    expect(CampaignTwist.winRateWizard.reachable(eight, rates), isTrue);
+    expect(CampaignTwist.winRateWizard.reachable(eight, rates, ability: CampaignAbility.shield), isFalse);
+    expect(CampaignTwist.winRateWizard.reachable([boss(3), boss(8)], rates, ability: CampaignAbility.shield), isTrue);
+    final withSam = CampaignFight([...boss(8).foes, ...boss(1, subject: 'Sam').foes]);
+    expect(
+      CampaignTwist.winRateWizard.reachable([withSam], rates),
+      isFalse,
+      reason: "the challengers' players can't fight",
+    );
+    expect(CampaignTwist.noLegends.reachable([boss(12)], rates), isTrue, reason: 'win rates help');
   });
 
   group('fights and medals', () {
@@ -519,6 +573,7 @@ void main() {
       expect(CampaignTwist.rainbow.met([pair]), isFalse);
       expect(CampaignTwist.rainbow.reachable([single], _noRates), isTrue);
       expect(CampaignTwist.humbleBeginnings.met([lone, basics]), isTrue);
+
       expect(CampaignTwist.noLegends.met([basics]), isTrue);
       expect(CampaignTwist.noLegends.met([basics, lone]), isFalse);
       expect(CampaignTwist.winRateWizard.met([basics]), isFalse);

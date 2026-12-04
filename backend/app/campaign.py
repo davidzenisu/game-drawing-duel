@@ -229,37 +229,75 @@ def extra_stars(rates: list[WinRate], player: str, against: str) -> int:
     )
 
 
-def reachable(twist: Twist, fights: list[list[Foe]], rates: list[WinRate]) -> bool:
-    """Whether `twist` can be met against `fights` at all: a hero brings
-    `MAX_HERO_STARS` at most, plus a win-rate star when its player has one
-    against a challenger's."""
+def reachable(
+    twist: Twist,
+    fights: list[list[Foe]],
+    rates: list[WinRate],
+    ability: Ability | None = None,
+) -> bool:
+    """Whether `twist` can be met against `fights` at all, the last one
+    the boss's with its `ability`: the best team the twist allows, of one
+    rarity, wins a fight when its stars, plus a win-rate star for each hero
+    whose player has one against a challenger's (none of the challengers'
+    players), beat the fight's and what the ability gives the boss against
+    it."""
+    last = len(fights) - 1
 
     def bonus(fight: list[Foe]) -> int:
         subjects = {f.subject for f in fight}
         return len(
-            {r.player for r in rates if r.against in subjects and r.extra_stars > 0}
+            {
+                r.player
+                for r in rates
+                if r.against in subjects
+                and r.player not in subjects
+                and r.extra_stars > 0
+            }
         )
 
-    def best(fight: list[Foe], heroes: int, hero_stars: int) -> int:
-        return heroes * hero_stars + min(heroes, bonus(fight))
+    def wins(i: int, heroes: int, rarities: list[rules.Rarity]) -> bool:
+        fight = fights[i]
+        boss = ability if i == last else None
 
+        def margin(rarity: rules.Rarity) -> int:
+            # Giant slayer ignores one of them; Shield their win rates.
+            counted = heroes - 1 if boss == Ability.GIANT_SLAYER else heroes
+            extra = 0 if boss == Ability.SHIELD else min(counted, bonus(fight))
+            against = _fight_stars(fight) + (
+                0
+                if boss is None
+                else boss.boss_stars([rarity] * heroes, [f.subject for f in fight], [])
+            )
+            return counted * rarity.stars + extra - against
+
+        return any(margin(r) > 0 for r in rarities)
+
+    every = list(range(len(fights)))
     match twist:
         case Twist.LONE_WOLF:
-            return any(best(f, 1, MAX_HERO_STARS) > _fight_stars(f) for f in fights)
+            return any(wins(i, 1, list(rules.Rarity)) for i in every)
         case Twist.RAINBOW:
             # A stage has 3 fights at least, for up to 4 heroes each.
             return True
         case Twist.HUMBLE_BEGINNINGS:
             return any(
-                best(f, rules.MAX_FIGHTERS, rules.Rarity.BASIC.stars) > _fight_stars(f)
-                for f in fights
+                wins(i, rules.MAX_FIGHTERS, [rules.Rarity.BASIC]) for i in every
             )
         case Twist.WIN_RATE_WIZARD:
-            return any(bonus(f) >= 2 for f in fights)
+            # Heroes' win-rate stars don't count against a Shield boss.
+            return any(
+                bonus(fights[i]) >= 2
+                and not (i == last and ability == Ability.SHIELD)
+                for i in every
+            )
         case Twist.NO_LEGENDS:
             return all(
-                best(f, rules.MAX_FIGHTERS, rules.Rarity.HERO.stars) > _fight_stars(f)
-                for f in fights
+                wins(
+                    i,
+                    rules.MAX_FIGHTERS,
+                    [r for r in rules.Rarity if r != rules.Rarity.LEGEND],
+                )
+                for i in every
             )
 
 
@@ -443,7 +481,7 @@ def generate(
 
         abilities = [a for a in Ability if _fight_stars(fights[-1]) <= a.max_boss_stars]
         ability = abilities[rng.randrange(len(abilities))]
-        twists = [t for t in Twist if reachable(t, fights, rates)]
+        twists = [t for t in Twist if reachable(t, fights, rates, ability)]
         twist = twists[rng.randrange(len(twists))] if twists else Twist.RAINBOW
         stage_names = names.stages.get(theme, [])
         fought = {f.id for fight in fights for f in fight}
