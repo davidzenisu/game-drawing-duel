@@ -606,9 +606,8 @@ class FakeBackend {
         return _json(200, _owned(code, myId, character, copies));
       }
       if (path.length >= 3 && path[2] == 'campaign') {
-        if (!serverManagers.contains(token)) return _json(403, {'detail': 'Missing permission manage:servers'});
         if (request.method == 'GET' && path.length == 3) {
-          return _json(200, campaign[code] ?? {'worlds': const [], 'rewards_given': false});
+          return _json(200, campaign[code] ?? {'worlds': const []});
         }
         if (request.method == 'POST' && path.last == 'fights') return _json(200, campaignFights[code]!);
         if (request.method == 'POST' && path.last == 'retry') return _json(200, campaignRetries[code]!);

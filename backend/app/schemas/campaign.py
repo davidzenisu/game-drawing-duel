@@ -84,8 +84,6 @@ class CampaignResponse(BaseModel):
     """The campaign's worlds, newest first."""
 
     worlds: list[CampaignWorldResponse]
-    # Whether clears and medals give out their pulls and stars yet.
-    rewards_given: bool
 
 
 class CampaignFightSubmit(BaseModel):
@@ -95,11 +93,13 @@ class CampaignFightSubmit(BaseModel):
 class CampaignFightResult(BaseModel):
     """What a campaign fight did: the world after it, the fight, and, once
     it cleared the stage, the pulls of a first clear and the medals earned
-    for the first time (given out only once `rewards_given`)."""
+    for the first time, given out with it; `tickets` and `stars` are the
+    pulls and stars you have after it."""
 
     world: CampaignWorldResponse
     fight: CampaignFightResponse
     cleared: bool
     pulls: int
     medals: list[str]
-    rewards_given: bool
+    tickets: int
+    stars: int

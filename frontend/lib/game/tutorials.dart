@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'game_session.dart';
+import 'rules/campaign.dart';
 import 'rules/daily_loop.dart';
 import 'rules/gacha.dart';
 import 'rules/models.dart';
@@ -30,7 +31,8 @@ enum Tutorial {
   finale('finale', 'The weekly ranking', Icons.emoji_events_rounded),
   arena('arena', 'The Arena', Icons.stadium_rounded),
   gacha('gacha', 'Summoning', Icons.auto_awesome_rounded),
-  upgrades('upgrades', 'Duplicates and upgrades', Icons.collections_rounded);
+  upgrades('upgrades', 'Duplicates and upgrades', Icons.collections_rounded),
+  campaign('campaign', 'The campaign', Icons.map_rounded);
 
   const Tutorial(this.key, this.title, this.icon);
 
@@ -268,6 +270,46 @@ enum Tutorial {
         text:
             '${UpgradeEffect.values.map((e) => e.label).join(', ')}: each rarity unlocks more of them, in '
             'that order, and for the element you choose fire, ice or storm.',
+      ),
+    ],
+    campaign => [
+      const TutorialPage(
+        icon: Icons.public_rounded,
+        title: 'A world a week',
+        text:
+            'Every finished week becomes a world once its Arena is decided: a stage per day of fights, against '
+            "that week's challengers, presented by its Arena winner. Your heroes take them on, any time.",
+      ),
+      const TutorialPage(
+        icon: Icons.flag_rounded,
+        title: 'Clear the stages',
+        text:
+            'A stage is a row of fights, harder stage by stage. Win them all in a row to clear it and open the '
+            'next. Ties go to the challengers, and a lost fight means trying the stage again, every hero back.',
+      ),
+      TutorialPage(
+        icon: Icons.groups_rounded,
+        title: 'Pick your team',
+        text:
+            'Up to ${FightSetup.maxFighters} heroes a fight, no two portraying the same player, none a player '
+            "the challengers portray, and each hero once per stage. The world's win rates count. Tap a "
+            'greyed-out hero to see why it can\'t fight.',
+      ),
+      const TutorialPage(
+        icon: Icons.whatshot_rounded,
+        title: 'The boss',
+        text:
+            "A stage's last fight is its boss's, with an ability that changes it: Crowd, for one, gets +1 ★ for "
+            'each hero you send. The stage page shows it, and the win rates, before you start.',
+      ),
+      TutorialPage(
+        icon: Icons.military_tech_rounded,
+        title: 'Pulls and medals',
+        text:
+            "A stage's first clear earns ${Campaign.stagePulls} pull. Its three medals earn stars once each: "
+            'Photo Finish, every fight won by exactly 1 ★ (${CampaignMedal.photoFinish.stars} ★), its twist '
+            '(${CampaignMedal.twist.stars} ★) and Thrifty, few heroes (${CampaignMedal.thrifty.stars} ★). Play a '
+            'cleared stage again for the ones missing.',
       ),
     ],
   };

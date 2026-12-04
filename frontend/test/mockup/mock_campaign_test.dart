@@ -194,10 +194,9 @@ void main() {
     }
     expect(result.cleared, isTrue);
     expect(result.pulls, Campaign.stagePulls);
-    // Not given out yet, while the campaign is being tried out.
-    expect(Campaign.rewardsGiven, isFalse);
-    expect(game.tickets, pulls);
-    expect(game.stars, stars);
+    // Given out with the clear.
+    expect(game.tickets, pulls + Campaign.stagePulls);
+    expect(game.stars, stars + result.stars);
     expect(world.progressOf(stage).cleared, isTrue);
     expect(world.progressOf(stage).attempt, isEmpty, reason: 'ready to play again');
     if (world.stages.length > 1) expect(world.isOpen(world.stages[1]), isTrue);

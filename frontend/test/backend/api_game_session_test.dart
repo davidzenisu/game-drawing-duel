@@ -1109,8 +1109,7 @@ void main() {
       expect(replays.single.fightersWin, fight.fightersWin);
     });
 
-    test('the campaign, for players who manage servers: its worlds, a fight and a retry', () async {
-      backend.serverManagers.add('alex');
+    test('the campaign, for every player: its worlds, a fight and a retry', () async {
       admin = await signedUpAgain('alex');
       await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
       await admin.startSetup();
@@ -1181,7 +1180,6 @@ void main() {
       };
       backend.campaign['123456'] = {
         'worlds': [world()],
-        'rewards_given': false,
       };
       final [parsed] = await admin.campaignWorlds();
       expect((parsed.week, parsed.number, parsed.name), (7, admin.weekOf(7), 'The Duchy of Lost Socks'));
@@ -1204,7 +1202,8 @@ void main() {
         'cleared': false,
         'pulls': 0,
         'medals': const [],
-        'rewards_given': false,
+        'tickets': 7,
+        'stars': 12,
       };
       final hero = admin.collection.first;
       final result = await admin.campaignFight(parsed, stage, [hero]);
@@ -1213,6 +1212,7 @@ void main() {
       expect(jsonDecode(post.body), {
         'fighter_ids': [hero.card.id],
       });
+      expect((admin.tickets, admin.stars), (7, 12), reason: "the pulls and stars you have after it");
       final fight = result.fight;
       expect(fight.challenger.id, ids[1]);
       expect([for (final c in fight.companions) c.id], [ids[2]]);
@@ -1229,10 +1229,10 @@ void main() {
       expect(progress.attempt, isEmpty);
     });
 
-    test("players who don't manage servers have no campaign", () async {
+    test("players who don't manage servers have the campaign too", () async {
       await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
       expect(admin.canManageServers, isFalse);
-      expect(admin.hasCampaign, isFalse);
+      expect(admin.hasCampaign, isTrue);
     });
 
     test('the finale: the weekly heroes and the week ranking', () async {

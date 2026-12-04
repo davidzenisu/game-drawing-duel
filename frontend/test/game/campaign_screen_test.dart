@@ -36,24 +36,26 @@ void main() {
       find.text('The first world opens once the Arena of week 1 is decided, on the Monday of week 3.'),
       findsOneWidget,
     );
-    expect(
-      find.text('Being tried out: clears and medals are recorded, but give no pulls or stars yet.'),
-      findsOneWidget,
-    );
   });
 
-  testWidgets('only players who manage servers see the campaign', (tester) async {
+  testWidgets('every player sees the campaign, with its intro the first time', (tester) async {
     tester.view.physicalSize = const Size(400, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final game = await launchedGame(create: _NoAdmin.new, day: 2);
-    for (final key in Tutorial.values.map((t) => t.key)) {
-      await game.markTutorialSeen(key);
+    for (final tutorial in Tutorial.values) {
+      if (tutorial != Tutorial.campaign) await game.markTutorialSeen(tutorial.key);
     }
     await tester.pumpWidget(MaterialApp(home: DailyHubScreen(controller: game)));
     await tester.pumpAndSettle();
-    expect(find.text('Heroes'), findsOneWidget);
-    expect(find.text('Campaign'), findsNothing);
+    tester.widget<HubTile>(find.widgetWithText(HubTile, 'Campaign')).onTap!();
+    await tester.pumpAndSettle();
+    expect(find.text(Tutorial.campaign.pages.first.title), findsOneWidget);
+    expect(tester.takeException(), isNull, reason: 'the intro fits a phone');
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(game.tutorialsSeen, contains(Tutorial.campaign.key));
+    expect(find.byType(CampaignScreen), findsOneWidget);
   });
 
   testWidgets('the heroes menu has no campaign button any more', (tester) async {

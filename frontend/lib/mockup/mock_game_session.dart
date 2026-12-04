@@ -1520,11 +1520,8 @@ class MockGameSession extends GameSession {
       pulls: pulls,
       medals: medals,
     );
-    // Recorded, but not given out while the campaign is being tried out.
-    if (Campaign.rewardsGiven) {
-      _tickets += pulls;
-      _stars += result.stars;
-    }
+    _tickets += pulls;
+    _stars += result.stars;
     notifyListeners();
     return result;
   }

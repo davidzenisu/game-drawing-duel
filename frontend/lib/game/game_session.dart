@@ -571,8 +571,7 @@ abstract class GameSession extends ChangeNotifier {
   /// unless [refresh].
   Future<WeekWinRates?> winRates({bool refresh = false});
 
-  /// Whether this game has the campaign (`docs/concept/campaign.md`): the
-  /// mockup, and online only for players who manage servers, for now; never
+  /// Whether this game has the campaign (`docs/concept/campaign.md`): never
   /// in speed mode.
   bool get hasCampaign => false;
 

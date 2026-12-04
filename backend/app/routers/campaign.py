@@ -1,19 +1,37 @@
 """The campaign (`app.campaign`): every finished week's world with your
-progress, a stage's next fight, and a retry. For now only for accounts that
-manage servers, while it's being tried out; clears and medals are recorded
-but give out no pulls or stars (`app.campaign.REWARDS_GIVEN`)."""
+progress, a stage's next fight, and a retry. A stage's first clear gives
+its pull, and each medal its stars, once: grants named after the stage
+(`campaign:<week>:<stage>:pull:<n>`, `campaign:<week>:<stage>:<medal>`), so a stage
+cleared again after its progress was reset gives nothing twice."""
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import arena, campaign, campaign_worlds, fights, finale, speed, upgrades
-from app.auth import CurrentPlayer, require_server_admin
+from app import (
+    arena,
+    campaign,
+    campaign_worlds,
+    fights,
+    finale,
+    pulls,
+    speed,
+    stars,
+    upgrades,
+)
+from app.auth import CurrentPlayer
 from app.deps import Code, DbSession, running_game
-from app.models import CampaignProgress, CampaignWorld, Character, Server, ServerSeat
+from app.models import (
+    CampaignProgress,
+    CampaignWorld,
+    Character,
+    PullGrant,
+    Server,
+    ServerSeat,
+)
 from app.responses import character_response, ranked_challengers
 from app.rules import Rarity, win_rate_wins_needed
 from app.schemas import (
@@ -28,11 +46,7 @@ from app.schemas import (
     WinRate,
 )
 
-router = APIRouter(
-    prefix="/servers",
-    tags=["campaign"],
-    dependencies=[Depends(require_server_admin)],
-)
+router = APIRouter(prefix="/servers", tags=["campaign"])
 
 
 def _game(
@@ -217,8 +231,40 @@ def get_campaign(
         worlds=[
             _world_response(session, server, w, seat)
             for w in campaign_worlds.worlds(session, server)
-        ],
-        rewards_given=campaign.REWARDS_GIVEN,
+        ]
+    )
+
+
+def _reward(
+    session: Session,
+    seat: ServerSeat,
+    week: int,
+    number: int,
+    stage_pulls: int,
+    medals: list[str],
+) -> None:
+    """Gives a clear's pulls and its new medals' stars, unless the stage
+    already gave them (its progress reset since)."""
+    stage = f"campaign:{week}:{number}"
+    pull_reasons = [f"{stage}:pull:{n}" for n in range(1, stage_pulls + 1)]
+    given = set(
+        session.scalars(
+            select(PullGrant.reason).where(
+                PullGrant.seat_id == seat.id, PullGrant.reason.in_(pull_reasons)
+            )
+        )
+    )
+    session.add_all(
+        PullGrant(seat_id=seat.id, reason=reason)
+        for reason in pull_reasons
+        if reason not in given
+    )
+    reasons = {f"{stage}:{m}": campaign.Medal(m).stars for m in medals}
+    already = stars.granted(session, seat.id, list(reasons))
+    session.add_all(
+        stars.grant(seat.id, reason, count)
+        for reason, count in reasons.items()
+        if reason not in already
     )
 
 
@@ -294,7 +340,7 @@ def fight(
     response = _fight_response(world, stage, index, record, characters)
     cleared = result.fighters_win and last
     medals: list[str] = []
-    pulls = 0
+    stage_pulls = 0
     if cleared:
         played = [
             (
@@ -311,9 +357,8 @@ def fight(
         ]
         earned = campaign.medals(stage, played)
         medals = sorted(m.value for m in earned if m.value not in current.medals)
-        pulls = 0 if current.cleared else campaign.STAGE_PULLS
-        # Recorded, but not given out while the campaign is being tried out
-        # (`campaign.REWARDS_GIVEN`).
+        stage_pulls = 0 if current.cleared else campaign.STAGE_PULLS
+        _reward(session, seat, world.week, stage.number, stage_pulls, medals)
         current.cleared = True
         current.medals = sorted({*current.medals, *medals})
         current.attempt = []
@@ -331,9 +376,10 @@ def fight(
         world=_world_response(session, server, world, seat),
         fight=response,
         cleared=cleared,
-        pulls=pulls,
+        pulls=stage_pulls,
         medals=medals,
-        rewards_given=campaign.REWARDS_GIVEN,
+        tickets=pulls.tickets(session, seat.id),
+        stars=stars.balance(session, seat.id),
     )
 
 
