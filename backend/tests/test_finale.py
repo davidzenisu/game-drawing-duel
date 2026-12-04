@@ -130,6 +130,19 @@ class FinaleTests(FinaleTestCase):
         self.boost(first, 5)
         self.boost(second, 3)
         self.boost(third, 1)
+        # The 1st portrays a player with a starter legend: the test setup
+        # draws random players of the roster, so not every one has one.
+        with self.session_factory() as session:
+            hero = session.get(Character, uuid.UUID(first))
+            legend = session.scalar(
+                select(Character).where(
+                    Character.server_id == hero.server_id,
+                    Character.assignment_id.is_not(None),
+                    Character.rarity == rules.Rarity.LEGEND.value,
+                )
+            )
+            hero.subject_seat_id = legend.subject_seat_id
+            session.commit()
         self.go_to_day(7)
         self.assertIsNone(self.ranking(), "not before the week is over")
         self.assertEqual(self.today()["weekly_heroes"], [])
@@ -172,7 +185,6 @@ class FinaleTests(FinaleTestCase):
                     )
                 )
             }
-        self.assertTrue(legends, "the setup drew a legend of every player")
         rate_up = self.get(f"/servers/{self.code}/gacha").json()["rate_up"]
         self.assertEqual(set(rate_up), {first} | legends)
         for subject in PLAYERS:
