@@ -24,6 +24,7 @@ import 'boost_screen.dart';
 import 'drawing_recap_screen.dart';
 import 'drawing_screen.dart';
 import 'fight_setup_screen.dart';
+import 'campaign_screen.dart';
 import 'heroes_menu_screen.dart';
 import 'how_to_play_screen.dart';
 import 'prompt_screen.dart';
@@ -113,8 +114,11 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
         builder: (_) => DrawingScreen(
           subject: prompt.subject.name,
           prompt: '"${prompt.title}"',
-          // Who wrote no title stays between them and the game.
-          hint: prompt.premade
+          // Who wrote no title stays between them and the game, but you
+          // learn why you draw a premade title of your own.
+          hint: prompt.yourOwnPremade
+              ? 'You wrote no title yesterday, so you draw a premade one · ${prompt.theme.label}'
+              : prompt.premade
               ? prompt.theme.label
               : 'A challenger prompt by ${prompt.author.name} · ${prompt.theme.label}',
           rarity: Rarity.hero,
@@ -370,6 +374,15 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
                                 _controller.achievementsToCollect,
                             onTap: () => _open(HeroesMenuScreen(controller: _controller)),
                           ),
+                          if (_controller.hasCampaign) ...[
+                            const SizedBox(height: 12),
+                            HubTile(
+                              icon: Icons.map_rounded,
+                              title: 'Campaign',
+                              height: 112,
+                              onTap: () => _open(CampaignScreen(controller: _controller), Tutorial.campaign),
+                            ),
+                          ],
                         ],
                       ),
                     ),

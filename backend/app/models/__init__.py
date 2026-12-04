@@ -1,4 +1,5 @@
 from app.models.arena import ArenaHero, ArenaVote
+from app.models.campaign import CampaignProgress, CampaignWorld
 from app.models.character import Character
 from app.models.day import ChallengerPrompt, DayEnd, HintAssignment
 from app.models.fight import Boost, BoostBalanceWeek, Fight, Fighter
@@ -19,6 +20,8 @@ __all__ = [
     "Boost",
     "BoostBalanceWeek",
     "BusyStreakDay",
+    "CampaignProgress",
+    "CampaignWorld",
     "ChallengerPrompt",
     "Character",
     "DayEnd",

@@ -20,6 +20,7 @@ from app.routers import (
     achievements,
     admin,
     arena,
+    campaign,
     characters,
     content,
     gifts,
@@ -33,7 +34,7 @@ from app.routers import (
 )
 
 # The docs page is served by `configure_docs_page`, with the game's logo.
-app = FastAPI(title="Game Drawing Duel API", version="0.55.0", docs_url=None)
+app = FastAPI(title="Game Drawing Duel API", version="0.58.0", docs_url=None)
 
 # The backend deployment writes the commit it deploys into this file; local
 # runs and tests have none.
@@ -123,6 +124,7 @@ app.include_router(characters.router, dependencies=_authenticated)
 app.include_router(pool.router, dependencies=_authenticated)
 app.include_router(today.router, dependencies=_authenticated)
 app.include_router(arena.router, dependencies=_authenticated)
+app.include_router(campaign.router, dependencies=_authenticated)
 app.include_router(gifts.router, dependencies=_authenticated)
 app.include_router(suggestions.router, dependencies=_authenticated)
 app.include_router(achievements.router, dependencies=_authenticated)

@@ -103,9 +103,18 @@ class _SignupScreenState extends State<SignupScreen> {
                           icon: const Icon(Icons.fast_forward_rounded),
                           label: const Text('Start on day 8'),
                         ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: canContinue
+                              ? () => runGameAction(context, () => widget.controller.startOnDayFifteen(_name.text))
+                              : null,
+                          icon: const Icon(Icons.fast_forward_rounded),
+                          label: const Text('Start on day 15'),
+                        ),
                         const SizedBox(height: 4),
                         Text(
-                          'Skips ahead: a regular server with 5 simulated friends, its first week already played.',
+                          'Skips ahead: a regular server with 5 simulated friends, its first week (or two) already '
+                          'played. Day 15 has the first Arena decided and the first campaign world.',
                           style: textTheme.bodySmall,
                           textAlign: TextAlign.center,
                         ),

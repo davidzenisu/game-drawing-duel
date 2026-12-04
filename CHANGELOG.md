@@ -9,13 +9,44 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
-## [0.55.0] - 2026-11-30
+## [0.58.0] - 2026-12-04
 
 ### Changed
 - **Hurry Crew** in the week ranking no longer gives away the hurries
   waiting for you: today's hurries count once their target drew today's
   challenger (or from tomorrow if they don't draw), so they stay a surprise
   until they hit. The ranking says so under **Hurry Crew**.
+
+## [0.57.0] - 2026-12-04
+
+### Added
+- The **Campaign**, below Heroes on the hub: every finished week becomes a
+  world once its Arena is decided, presented by its Arena winner, with a
+  stage per day of fights against that week's challengers. Clear a stage by
+  winning all its fights in a row with your heroes, up to 4 a fight, no two
+  of the same player, none of the challengers' players and each once per
+  stage; its boss has an ability that changes the last fight.
+- A stage's first clear earns 1 pull, and its three medals earn stars once
+  each: Photo Finish (every fight won by exactly 1 ★) 1 ★, its twist 2 ★
+  and Thrifty (few heroes) 3 ★.
+- An intro to the campaign the first time you open it, also under **How to
+  play**.
+
+## [0.56.0] - 2026-12-03
+
+### Changed
+- If you write no challenger title, you draw the premade one standing in
+  for yours the next day, instead of a title another player wrote: only
+  the titles players wrote are handed round, so skipping no longer costs
+  anyone else. The drawing screen tells you why you got a premade title.
+
+## [0.55.0] - 2026-11-30
+
+### Changed
+- In the **Arena** ranking, every player's say counts the same: each player
+  weighs as much as a week of daily packs (70 votes) at most, so voting more
+  spreads your say over more matchups without adding to it. The matchups
+  and records shown still count every vote.
 
 ## [0.54.0] - 2026-11-30
 

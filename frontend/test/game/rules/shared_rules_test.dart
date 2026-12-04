@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/achievements.dart';
+import 'package:frontend/game/rules/campaign.dart';
 import 'package:frontend/game/rules/daily_loop.dart';
 import 'package:frontend/game/rules/gacha.dart';
 import 'package:frontend/game/rules/models.dart';
@@ -177,6 +178,25 @@ void main() {
     for (final [int pairsLeft, int daysLeft, int cap] in (arena['cap_cases'] as List).cast<List>()) {
       expect(Arena.cap(pairsLeft, daysLeft), cap, reason: '$pairsLeft pairs, $daysLeft days');
     }
+  });
+
+  test('campaign', () {
+    final campaign = rules['campaign'] as Map<String, dynamic>;
+    expect((Campaign.minFights, Campaign.maxFights), (campaign['min_fights'], campaign['max_fights']));
+    expect(
+      (Campaign.stageStars(0, 7), Campaign.stageStars(6, 7)),
+      (campaign['first_stage_stars'], campaign['last_stage_stars']),
+    );
+    expect((Campaign.maxStars, Campaign.maxChallengers), (campaign['max_fight_stars'], campaign['max_challengers']));
+    expect(Campaign.maxDrawingsPerPlayer, campaign['max_drawings_per_player']);
+    expect(Campaign.stagePulls, campaign['stage_pulls']);
+    expect([
+      for (final f in Campaign.favourites) [f.share, f.stars],
+    ], campaign['favourites']);
+    // Snake case there, camel case here.
+    String snake(String name) => name.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}');
+    expect({for (final a in CampaignAbility.values) snake(a.name): a.maxBossStars}, campaign['max_boss_stars']);
+    expect([for (final m in CampaignMedal.values) m.stars], campaign['medal_stars']);
   });
 
   test('stars', () {

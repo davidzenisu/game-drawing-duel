@@ -13,7 +13,9 @@ import 'themed_background.dart';
 typedef StandeeWrapper = Widget Function(BuildContext context, Widget standee);
 
 /// The fight layout from `docs/images`: the challenger stands large at the
-/// top next to its nameplate, up to four smaller fighters line up below.
+/// top next to its nameplate, up to four smaller fighters line up below. In
+/// a campaign fight ([challengerStars]), the challengers stand side by side
+/// at the top instead, each with its nameplate below it.
 class FightStage extends StatelessWidget {
   const FightStage({
     super.key,
@@ -26,6 +28,8 @@ class FightStage extends StatelessWidget {
     this.wrapFighter,
     this.wrapNameplate,
     this.starChanges,
+    this.companions = const [],
+    this.challengerStars,
   });
 
   final DailyTheme theme;
@@ -46,6 +50,14 @@ class FightStage extends StatelessWidget {
   /// it gets extra stars, negative when the challenger gets them against it.
   /// Shown as a badge on its standee unless zero.
   final List<int>? starChanges;
+
+  /// Challengers fighting beside [challenger] in a campaign fight.
+  final List<CharacterCard> companions;
+
+  /// In a campaign fight, every challenger's stars, [challenger] first, then
+  /// the [companions]: they stand side by side, each with its nameplate
+  /// below it, its stars in red on it. Null in the daily fights.
+  final List<int>? challengerStars;
 
   /// Height of a standee relative to its width (card plus base).
   static const _standeeHeight = 1 / cardAspectRatio + 0.62 * 0.32;
@@ -71,27 +83,30 @@ class FightStage extends StatelessWidget {
           final challengerStandee = Standee(card: challenger, width: challengerWidth);
           return Column(
             children: [
-              SizedBox(
-                height: topHeight,
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 12,
-                      child: Center(child: wrapChallenger?.call(context, challengerStandee) ?? challengerStandee),
-                    ),
-                    Expanded(
-                      flex: 8,
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 16),
-                        child: Align(
-                          alignment: const Alignment(0, -0.35),
-                          child: SizedBox(width: double.infinity, child: _nameplate(context, width)),
+              if (challengerStars case final stars?)
+                SizedBox(height: topHeight, child: _lineup(context, width, stars))
+              else
+                SizedBox(
+                  height: topHeight,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 12,
+                        child: Center(child: wrapChallenger?.call(context, challengerStandee) ?? challengerStandee),
+                      ),
+                      Expanded(
+                        flex: 8,
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 16),
+                          child: Align(
+                            alignment: const Alignment(0, -0.35),
+                            child: SizedBox(width: double.infinity, child: _nameplate(context, width)),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
               SizedBox(
                 height: bottomHeight,
                 child: Padding(
@@ -120,6 +135,59 @@ class FightStage extends StatelessWidget {
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// The challengers side by side, each with its nameplate and stars
+  /// below it; the first one is [challenger], wrapped like it.
+  Widget _lineup(BuildContext context, double width, List<int> stars) {
+    final all = [challenger, ...companions];
+    final columnWidth = (width - 16) / all.length;
+    final compact = all.length > 1;
+    return Padding(
+      // Room above for the HP bar.
+      padding: const EdgeInsets.fromLTRB(8, 28, 8, 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, card) in all.indexed)
+            SizedBox(
+              width: columnWidth,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: () {
+                          final standee = Standee(card: card, width: min(columnWidth * 0.85, width * 0.42));
+                          return i == 0 ? wrapChallenger?.call(context, standee) ?? standee : standee;
+                        }(),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      // A lone challenger's nameplate keeps to a card's width.
+                      width: compact ? double.infinity : min(columnWidth, 300),
+                      child: () {
+                        final plate = Nameplate(
+                          name: card.subject,
+                          title: card.title,
+                          nameFirst: true,
+                          compact: compact,
+                          enemyStars: i < stars.length ? stars[i] : null,
+                        );
+                        return i == 0 ? wrapNameplate?.call(context, FightBeat.challenger, plate) ?? plate : plate;
+                      }(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

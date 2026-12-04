@@ -17,7 +17,8 @@ final firstMonday = DateTime.utc(2026, 10, 5, 12);
 /// setup drawings done, launched and moved on to [day]: its canned demo day,
 /// with nothing done on the days before, or only your challenger drawn each
 /// day with [drawing]. Your drawings are titled "Title", or "Drawing 0",
-/// "Drawing 1"… with [numberedTitles].
+/// "Drawing 1"… with [numberedTitles]. [create] makes the game, e.g. a
+/// subclass for a test.
 Future<MockGameSession> launchedGame({
   List<String> others = const ['Alex', 'Sam', 'Robin', 'Kim', 'Jo'],
   int seed = 1,
@@ -26,8 +27,9 @@ Future<MockGameSession> launchedGame({
   bool numberedTitles = false,
   int day = 1,
   bool drawing = false,
+  MockGameSession Function()? create,
 }) async {
-  final game = MockGameSession(seed: seed, launchDate: launchDate);
+  final game = create?.call() ?? MockGameSession(seed: seed, launchDate: launchDate);
   await game.signUp('Pat');
   await game.createServer(others, speed: speed);
   while (!game.server.everyoneJoined) {

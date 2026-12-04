@@ -429,6 +429,11 @@ ARENA_PRIOR_DRAWS = 1
 # crowned; the others are left unranked. All votes count for the ratings,
 # also the ones against those left out.
 ARENA_MIN_MATCHUPS = 5
+# A voter weighs this many votes at most in an Arena's ratings: one with more
+# has each vote weighted down to that total (`arena_voter_weight`), so voting
+# more spreads your say over more matchups but doesn't add to it. A week of
+# daily packs.
+ARENA_VOTER_WEIGHT_CAP = 70
 
 
 def arena_daily_cap(pairs_left: int, days_left: int) -> int:
@@ -443,24 +448,38 @@ def arena_daily_cap(pairs_left: int, days_left: int) -> int:
     return min(pairs_left, max(ARENA_PACK, spare))
 
 
+def arena_voter_weight(votes: int) -> float:
+    """The weight of each of a voter's votes in an Arena's ratings, with
+    `votes` votes in it: 1, or less so that they weigh
+    `ARENA_VOTER_WEIGHT_CAP` votes in all."""
+    return min(1.0, ARENA_VOTER_WEIGHT_CAP / votes) if votes > 0 else 1.0
+
+
 def arena_ratings(
-    count: int, matchups: list[tuple[int, int, float]], iterations: int = 500
+    count: int,
+    matchups: list[tuple[int, int, float]],
+    iterations: int = 500,
+    weights: list[float] | None = None,
 ) -> list[float]:
     """The Bradley–Terry strengths of `count` challengers from `matchups` of
     (i, j, i's score: 1 a win, 0.5 a draw, 0 a loss), computed from all of
-    them at once, so their order doesn't matter. Each challenger also has
-    `ARENA_PRIOR_DRAWS` draws against a virtual one of strength 1.
+    them at once, so their order doesn't matter. Each matchup counts as much
+    as its weight in `weights` (`arena_voter_weight`), 1 without them. Each
+    challenger also has `ARENA_PRIOR_DRAWS` draws against a virtual one of
+    strength 1.
 
     Each iteration goes through the pairs that met (with how often), not
     every vote, until no strength moves by more than a 1e-10 share."""
+    if weights is None:
+        weights = [1.0] * len(matchups)
     wins = [ARENA_PRIOR_DRAWS * 0.5] * count
-    met: dict[tuple[int, int], int] = {}
-    for i, j, score in matchups:
-        wins[i] += score
-        wins[j] += 1 - score
+    met: dict[tuple[int, int], float] = {}
+    for (i, j, score), weight in zip(matchups, weights, strict=True):
+        wins[i] += weight * score
+        wins[j] += weight * (1 - score)
         pair = (i, j) if i < j else (j, i)
-        met[pair] = met.get(pair, 0) + 1
-    opponents: list[list[tuple[int, int]]] = [[] for _ in range(count)]
+        met[pair] = met.get(pair, 0.0) + weight
+    opponents: list[list[tuple[int, float]]] = [[] for _ in range(count)]
     for (i, j), times in sorted(met.items()):
         opponents[i].append((j, times))
         opponents[j].append((i, times))
