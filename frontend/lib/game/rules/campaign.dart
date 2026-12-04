@@ -278,7 +278,7 @@ abstract final class Campaign {
             final ability = abilities[random.nextInt(abilities.length)];
             final twists = [
               for (final twist in CampaignTwist.values)
-                if (twist.reachable(fights, winRates)) twist,
+                if (twist.reachable(fights, winRates, ability: ability)) twist,
             ];
             return CampaignStage(
               number: i + 1,
@@ -476,23 +476,49 @@ enum CampaignTwist {
   final String label;
   final String goal;
 
-  /// Whether it can be met against [fights] at all, with [rates]: a hero
-  /// brings [Campaign.maxHeroStars] at most, plus a win-rate star when its
-  /// player has one against the challenger's.
-  bool reachable(List<CampaignFight> fights, WeekWinRates rates) {
-    int bonus(CampaignFight f) => {
-      for (final foe in f.foes)
+  /// Whether it can be met against [fights] at all, the last one the
+  /// boss's with its [ability]: the best team the twist allows, of one
+  /// rarity, wins a fight when its stars, plus a win-rate star for each hero
+  /// whose player has one against a challenger's (none of the challengers'
+  /// players), beat the fight's and what the ability gives the boss against
+  /// it.
+  bool reachable(List<CampaignFight> fights, WeekWinRates rates, {CampaignAbility? ability}) {
+    int bonus(CampaignFight f) {
+      final subjects = {for (final foe in f.foes) foe.card.subject};
+      return {
         for (final r in rates.rates)
-          if (r.against.name == foe.card.subject && r.extraStars > 0) r.player.name,
-    }.length;
-    int best(CampaignFight f, int heroes, int heroStars) => heroes * heroStars + min(heroes, bonus(f));
+          if (subjects.contains(r.against.name) && !subjects.contains(r.player.name) && r.extraStars > 0) r.player.name,
+      }.length;
+    }
+
+    bool wins(int i, int heroes, Iterable<Rarity> rarities) {
+      final f = fights[i];
+      final boss = i == fights.length - 1 ? ability : null;
+      // Giant slayer ignores one of them; Shield their win rates.
+      final counted = boss == CampaignAbility.giantSlayer ? heroes - 1 : heroes;
+      final extra = boss == CampaignAbility.shield ? 0 : min(counted, bonus(f));
+      int against(Rarity rarity) =>
+          f.stars +
+          switch (boss) {
+            CampaignAbility.mimic => rarity.stars,
+            CampaignAbility.crowd => heroes,
+            CampaignAbility.legendHunter => rarity == Rarity.legend ? 2 * heroes : 0,
+            _ => 0,
+          };
+      return rarities.any((r) => counted * r.stars + extra > against(r));
+    }
+
+    final every = List.generate(fights.length, (i) => i);
     return switch (this) {
-      loneWolf => fights.any((f) => best(f, 1, Campaign.maxHeroStars) > f.stars),
+      loneWolf => every.any((i) => wins(i, 1, Rarity.values)),
       // A stage has 3 fights at least, for up to 4 heroes each.
       rainbow => true,
-      humbleBeginnings => fights.any((f) => best(f, FightSetup.maxFighters, Rarity.basic.stars) > f.stars),
-      winRateWizard => fights.any((f) => bonus(f) >= 2),
-      noLegends => fights.every((f) => best(f, FightSetup.maxFighters, Rarity.hero.stars) > f.stars),
+      humbleBeginnings => every.any((i) => wins(i, FightSetup.maxFighters, [Rarity.basic])),
+      // Heroes' win-rate stars don't count against a Shield boss.
+      winRateWizard => every.any(
+        (i) => bonus(fights[i]) >= 2 && !(i == fights.length - 1 && ability == CampaignAbility.shield),
+      ),
+      noLegends => every.every((i) => wins(i, FightSetup.maxFighters, Rarity.values.where((r) => r != Rarity.legend))),
     };
   }
 

@@ -111,6 +111,31 @@ class CampaignRuleTests(unittest.TestCase):
         self.assertFalse(campaign.twist_met(Twist.RAINBOW, played[:1]))
         self.assertTrue(campaign.reachable(Twist.RAINBOW, [[sam]], []))
 
+    def test_twists_count_the_boss_ability(self) -> None:
+        def boss(stars: int, subject: str = "robin") -> Foe:
+            return Foe(id="b", subject=subject, theme="forest", stars=stars, rating=None)
+
+        eight = [[boss(8)]]
+        self.assertTrue(campaign.reachable(Twist.NO_LEGENDS, eight, []), "four heroes win 12 to 8")
+        self.assertFalse(campaign.reachable(Twist.NO_LEGENDS, eight, [], Ability.CROWD), "but not 12 to 12")
+        self.assertTrue(campaign.reachable(Twist.NO_LEGENDS, eight, [], Ability.SHIELD))
+        self.assertFalse(campaign.reachable(Twist.NO_LEGENDS, [[boss(9)]], [], Ability.GIANT_SLAYER))
+        self.assertFalse(campaign.reachable(Twist.HUMBLE_BEGINNINGS, [[boss(3)]], [], Ability.MIMIC))
+        self.assertTrue(campaign.reachable(Twist.HUMBLE_BEGINNINGS, [[boss(3)]], []))
+        self.assertTrue(campaign.reachable(Twist.LONE_WOLF, [[boss(2)]], [], Ability.LEGEND_HUNTER), "a hero beats it")
+        self.assertFalse(campaign.reachable(Twist.LONE_WOLF, [[boss(3)]], [], Ability.LEGEND_HUNTER))
+        self.assertTrue(campaign.reachable(Twist.LONE_WOLF, [[boss(3)], [boss(3)]], [], Ability.LEGEND_HUNTER))
+
+        rates = [WinRate(player=p, against="robin", matchups=4, wins=4, voters=3) for p in ("sam", "kim")]
+        self.assertTrue(campaign.reachable(Twist.WIN_RATE_WIZARD, eight, rates))
+        self.assertFalse(campaign.reachable(Twist.WIN_RATE_WIZARD, eight, rates, Ability.SHIELD))
+        self.assertTrue(campaign.reachable(Twist.WIN_RATE_WIZARD, [[boss(3)], [boss(8)]], rates, Ability.SHIELD))
+        self.assertFalse(
+            campaign.reachable(Twist.WIN_RATE_WIZARD, [[boss(8), boss(1, "sam")]], rates),
+            "the challengers' players can't fight",
+        )
+        self.assertTrue(campaign.reachable(Twist.NO_LEGENDS, [[boss(12)]], rates), "win rates help")
+
     def test_worlds_from_before_keep_working(self) -> None:
         stage = campaign.Stage(1, "forest", "Test", [["s"]], [], Ability.RIVAL, Twist.RAINBOW, 4)
         old = campaign.stage_data(stage) | {"ability": "home_turf", "twist": "mirror_match"}
