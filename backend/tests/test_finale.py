@@ -123,9 +123,7 @@ class FinaleTests(FinaleTestCase):
     def pool(self) -> set[str]:
         return {c["id"] for c in self.get(f"/servers/{self.code}/pool").json()}
 
-    def test_the_top_three_join_the_pool_as_a_legend_a_hero_and_an_adventurer(
-        self,
-    ) -> None:
+    def test_the_first_place_joins_the_pool_as_a_hero(self) -> None:
         # 3 + 3 from chance each, and more for three of them.
         first, second = self.challengers(3)[:2]
         third = self.challengers(2)[0]
@@ -144,56 +142,87 @@ class FinaleTests(FinaleTestCase):
                 (h["character"]["id"], h["place"], h["stars"], h["character"]["rarity"])
                 for h in heroes
             ],
-            [
-                (first, 1, 11, "legend"),
-                (second, 2, 9, "hero"),
-                (third, 3, 7, "adventurer"),
-            ],
+            [(first, 1, 11, "hero")],
         )
-        self.assertEqual({h["day"] for h in heroes}, {7})
+        self.assertEqual(heroes[0]["day"], 7)
         pool = {
             c["id"]: c["rarity"] for c in self.get(f"/servers/{self.code}/pool").json()
         }
-        self.assertEqual(
-            [pool.get(c) for c in (first, second, third)],
-            ["legend", "hero", "adventurer"],
-            "pulled with their new rarities",
-        )
-        # The other challengers stay out of the pool.
+        self.assertEqual(pool.get(first), "hero")
+        # The other challengers stay out of the pool, the 2nd and 3rd too.
         week = set(self.challengers(2)) | set(self.challengers(3))
-        self.assertFalse(pool.keys() & (week - {first, second, third}))
+        self.assertFalse(pool.keys() & (week - {first}))
 
         ranking = self.ranking()
         self.assertEqual(
             [(r["place"], r["hero_rarity"]) for r in ranking["challengers"]],
-            [(1, "legend"), (2, "hero"), (3, "adventurer")]
-            + [(place, None) for place in range(4, 7)],
+            [(1, "hero")] + [(place, None) for place in range(2, 7)],
         )
-        # Only the heroes are rate-up: no starter legend joins them.
+        # Rate-up: the hero and the pool's legends of the player it portrays.
+        with self.session_factory() as session:
+            hero = session.get(Character, uuid.UUID(first))
+            legends = {
+                str(c.id)
+                for c in session.scalars(
+                    select(Character).where(
+                        Character.server_id == hero.server_id,
+                        Character.assignment_id.is_not(None),
+                        Character.rarity == rules.Rarity.LEGEND.value,
+                        Character.subject_seat_id == hero.subject_seat_id,
+                    )
+                )
+            }
+        self.assertTrue(legends, "the setup drew a legend of every player")
         rate_up = self.get(f"/servers/{self.code}/gacha").json()["rate_up"]
-        self.assertEqual(set(rate_up), {first, second, third})
+        self.assertEqual(set(rate_up), {first} | legends)
         for subject in PLAYERS:
             gacha = self.get(f"/servers/{self.code}/gacha", subject).json()
             self.assertEqual(set(gacha["rate_up"]), set(rate_up))
 
-    def test_every_week_crowns_three_whatever_their_stars(self) -> None:
+    def test_every_week_crowns_one_whatever_its_stars(self) -> None:
         # 6 stars each: the tiebreaks decide.
         self.go_to_day(8)
         heroes = self.today()["weekly_heroes"]
         ranked = self.ranking()["challengers"]
         self.assertEqual(
             [
-                (h["character"]["id"], h["place"], h["character"]["rarity"])
+                (h["character"]["id"], h["place"], h["stars"], h["character"]["rarity"])
                 for h in heroes
             ],
-            [
-                (r["character"]["id"], place, rarity)
-                for r, place, rarity in zip(
-                    ranked, (1, 2, 3), ("legend", "hero", "adventurer")
-                )
-            ],
+            [(ranked[0]["character"]["id"], 1, 6, "hero")],
         )
-        self.assertEqual({h["stars"] for h in heroes}, {6})
+
+    def test_finales_from_before_keep_their_three_heroes(self) -> None:
+        self.go_to_day(8)
+        ranked = [r["character"]["id"] for r in self.ranking()["challengers"]]
+        # Week 1 as a finale from before crowned it: its top 3, 4★ to 2★.
+        with self.session_factory() as session:
+            hero = session.scalar(select(WeeklyHero))
+            for place, rarity in ((2, "legend"), (3, "adventurer")):
+                character = session.get(Character, uuid.UUID(ranked[place - 1]))
+                character.rarity = rarity
+                session.add(
+                    WeeklyHero(
+                        server_id=hero.server_id,
+                        day=hero.day,
+                        character_id=character.id,
+                        stars=6,
+                        place=place,
+                        rarity=rarity,
+                    )
+                )
+            session.commit()
+        self.next_day()
+        self.assertEqual(
+            [
+                (h["character"]["id"], h["place"])
+                for h in self.today()["weekly_heroes"]
+            ],
+            [(c, place) for place, c in enumerate(ranked[:3], 1)],
+            "settling again leaves them as they are",
+        )
+        rate_up = set(self.get(f"/servers/{self.code}/gacha").json()["rate_up"])
+        self.assertLessEqual(set(ranked[:3]), rate_up)
 
     def test_ties_go_to_artists_not_ranked_yet_then_the_most_boosted(
         self,

@@ -18,10 +18,11 @@ from app.models.character import Character
 
 class WeeklyHero(Base):
     """A weekly hero, crowned by its week's finale once the week is over:
-    the top `rules.FINALE_MAX_HEROES` of the week's ranking join the server's
-    gacha pool, each with the rarity of its place (`app.finale`). A week
-    without challengers has one row without a character (`character_id`
-    null), so it counts as decided."""
+    the top `rules.FINALE_MAX_HEROES` of the week's ranking (the 1st place;
+    earlier finales crowned up to 3) join the server's gacha pool, each with
+    the rarity of its place (`app.finale`). A week without challengers has
+    one row without a character (`character_id` null), so it counts as
+    decided."""
 
     __tablename__ = "weekly_hero"
     __table_args__ = (

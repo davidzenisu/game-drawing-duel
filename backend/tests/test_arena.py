@@ -78,10 +78,10 @@ class ArenaTests(ArenaTestCase):
 
         self.next_day()
         heroes = {h["character"]["id"] for h in self.today()["weekly_heroes"]}
-        self.assertEqual(len(heroes), 3)
+        self.assertEqual(len(heroes), rules.FINALE_MAX_HEROES)
         status = self.today()["arena"]
         self.assertEqual((status["week"], status["ends_on"]), (7, 14))
-        self.assertEqual(status["challengers"], 12 - 3, "all but the weekly heroes")
+        self.assertEqual(status["challengers"], 12 - 1, "all but the weekly hero")
         self.assertEqual((status["votes_today"], status["pack"]), (0, rules.ARENA_PACK))
         state = self.arena()
         matchup = state["matchup"]
@@ -110,7 +110,7 @@ class ArenaTests(ArenaTestCase):
         revealed = response.json()
         self.assertEqual((revealed["week"], revealed["ends_on"]), (7, 14))
         ranked = revealed["challengers"]
-        self.assertEqual(len(ranked), 9, "all but the weekly heroes")
+        self.assertEqual(len(ranked), 11, "all but the weekly hero")
         self.assertTrue(all(r["hero_rarity"] is None for r in ranked))
         self.assertEqual(ranked[0]["character"]["id"], matchup[1]["id"], "it won")
         self.assertEqual((ranked[0]["score"], ranked[0]["matchups"]), (1, 1))
@@ -130,7 +130,7 @@ class ArenaTests(ArenaTestCase):
     def test_votes_earn_the_pack_stars_once_and_stop_at_the_cap(self) -> None:
         self.go_to_day(8)
         before = self.stars()
-        # 9 challengers, 3 of them Alex's: 15 pairs to vote on in 7 days,
+        # 11 challengers, 4 of them Alex's: 21 pairs to vote on in 7 days,
         # so today's cap is the pack.
         self.assertEqual(self.arena()["status"]["cap"], 10)
         seen = set()
@@ -158,11 +158,11 @@ class ArenaTests(ArenaTestCase):
         )
         self.assertEqual(response.status_code, 409)
 
-        # Tomorrow: the 5 pairs left over 6 days, all of them today.
+        # Tomorrow: 11 pairs left over 6 days, a pack of them today.
         self.next_day()
         status = self.arena()["status"]
         self.assertEqual(
-            (status["cap"], status["pack"], status["votes_today"]), (5, 5, 0)
+            (status["cap"], status["pack"], status["votes_today"]), (10, 10, 0)
         )
 
     def test_the_next_matchup_comes_along_to_show_below(self) -> None:
@@ -232,7 +232,7 @@ class ArenaTests(ArenaTestCase):
         for v in votes:
             for c in (v.first_id, v.second_id):
                 counts[c] = counts.get(c, 0) + 1
-        self.assertEqual(len(counts), 9, "every challenger met one already")
+        self.assertEqual(len(counts), 11, "every challenger met one already")
         # Nobody votes on their own drawings, so it can't always be even.
         self.assertLessEqual(max(counts.values()) - min(counts.values()), 2)
 
@@ -277,7 +277,7 @@ class ArenaTests(ArenaTestCase):
         )
         ranking = self.arena_ranking()
         self.assertEqual((ranking["week"], ranking["ends_on"]), (7, 14))
-        self.assertEqual(len(ranking["challengers"]), 9)
+        self.assertEqual(len(ranking["challengers"]), 11)
         self.assertEqual(
             [(r["place"], r["hero_rarity"]) for r in ranking["challengers"][:4]],
             [(1, "legend"), (2, "hero"), (3, "adventurer"), (4, None)],
@@ -319,7 +319,7 @@ class ArenaTests(ArenaTestCase):
         self.assertEqual(self.today()["arena_heroes"], [])
         ranking = self.arena_ranking()
         self.assertEqual(ranking["min_matchups"], rules.ARENA_MIN_MATCHUPS)
-        self.assertEqual(len(ranking["challengers"]), 9)
+        self.assertEqual(len(ranking["challengers"]), 11)
         self.assertFalse(any(r["qualified"] for r in ranking["challengers"]))
         self.assertFalse(any(r["hero_rarity"] for r in ranking["challengers"]))
         gacha = self.get(f"/servers/{self.code}/gacha").json()
@@ -434,7 +434,7 @@ class ArenaUnitTests(ArenaTestCase):
             server = session.scalar(select(Server).where(Server.code == self.code))
             ranked = [r.challenger.id for r in arena.finale.ranking(session, server, 7)]
             entries = [c.id for c in arena.challengers(session, server, 7)]
-            self.assertEqual(entries, ranked[3:])
+            self.assertEqual(entries, ranked[rules.FINALE_MAX_HEROES :])
             self.assertTrue(
                 all(session.get(Character, c).rarity == "hero" for c in entries),
                 "not crowned (yet)",

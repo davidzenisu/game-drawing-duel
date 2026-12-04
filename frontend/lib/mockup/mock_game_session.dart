@@ -93,9 +93,17 @@ class MockGameSession extends GameSession {
   @override
   GachaStatus get gachaStatus => _gacha.status;
 
-  /// Like online: the latest finale's heroes.
+  /// Like online: the latest finale's hero, and the legends of the pool
+  /// portraying the same player.
   @override
-  Set<String> get rateUp => {for (final hero in _weeklyHeroes) hero.card.id};
+  Set<String> get rateUp {
+    final subjects = {for (final hero in _weeklyHeroes) hero.card.subject};
+    return {
+      for (final hero in _weeklyHeroes) hero.card.id,
+      for (final card in _pool)
+        if (card.rarity == Rarity.legend && subjects.contains(card.subject)) card.id,
+    };
+  }
 
   @override
   bool get isMockup => true;

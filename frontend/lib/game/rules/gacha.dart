@@ -26,7 +26,7 @@ enum GachaBanner {
   standard('Standard'),
 
   /// From the first finale on: the same pool, with this week's rate-up,
-  /// the latest weekly heroes.
+  /// the latest weekly hero and the legends of the player it portrays.
   weekly('Weekly'),
 
   /// From the first Arena's winners on: the same pool, with the latest Arena

@@ -265,11 +265,10 @@ void main() {
     final hero = ranking.challengers.first;
     expect(find.text(hero.card.title), findsWidgets, reason: 'in its nameplate');
     expect(find.text('${hero.stars} ★').first, findsOneWidget);
-    expect(find.textContaining('The top 3 became weekly heroes'), findsOneWidget);
-    expect(find.text('#1 · Weekly hero · ★★★★'), findsOneWidget, reason: 'the heroes on bigger cards');
-    expect(find.text('#2 · Weekly hero · ★★★'), findsOneWidget);
-    expect(find.text('#3 · Weekly hero · ★★'), findsOneWidget);
-    expect(find.text('${ranking.challengers[3].place}'), findsWidgets, reason: 'the others numbered below');
+    expect(find.textContaining('The top one became the weekly hero, a ★★★.'), findsOneWidget);
+    expect(find.text('#1 · Weekly hero · ★★★'), findsOneWidget, reason: 'the hero on a bigger card');
+    expect(find.textContaining('#2 · Weekly hero'), findsNothing, reason: 'only the 1st is crowned');
+    expect(find.text('${ranking.challengers[1].place}'), findsWidgets, reason: 'the others numbered below');
     expect(find.textContaining('Drawn by'), findsNothing, reason: 'details are on their own screen');
 
     expect(find.text('Boost balance'), findsNothing, reason: "it's in this week's overview");
@@ -287,15 +286,15 @@ void main() {
     // The refresh button asks again, and keeps the ranking shown.
     await tester.tap(find.byTooltip('Refresh'));
     await tester.pumpAndSettle();
-    expect(find.text('#1 · Weekly hero · ★★★★'), findsOneWidget);
+    expect(find.text('#1 · Weekly hero · ★★★'), findsOneWidget);
 
     // The details of the weekly hero.
-    await tester.ensureVisible(find.text('#1 · Weekly hero · ★★★★'));
+    await tester.ensureVisible(find.text('#1 · Weekly hero · ★★★'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('#1 · Weekly hero · ★★★★'));
+    await tester.tap(find.text('#1 · Weekly hero · ★★★'));
     await tester.pumpAndSettle();
     expect(find.byType(RankingDetailScreen), findsOneWidget);
-    expect(find.text('Weekly hero (Legend) with ${hero.stars} ★'), findsOneWidget);
+    expect(find.text('Weekly hero (Hero) with ${hero.stars} ★'), findsOneWidget);
     expect(find.text('Drawn by'), findsOneWidget);
     expect(find.text(hero.card.artist), findsOneWidget);
     // What its place was decided by after its boost stars.

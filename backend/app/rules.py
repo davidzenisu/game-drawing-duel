@@ -362,9 +362,9 @@ def fighters_win(
     )
 
 
-# The weekly finale (`app.finale`) crowns the top 3 of the week's ranking as
-# weekly heroes: 1st place a legend, 2nd a hero, 3rd an adventurer.
-FINALE_RARITIES = (Rarity.LEGEND, Rarity.HERO, Rarity.ADVENTURER)
+# The weekly finale (`app.finale`) crowns the 1st place of the week's
+# ranking as its weekly hero, a hero.
+FINALE_RARITIES = (Rarity.HERO,)
 FINALE_MAX_HEROES = len(FINALE_RARITIES)
 
 
@@ -415,9 +415,9 @@ def finale_order(entries: list[FinaleEntry]) -> list[int]:
 
 # The Arena (`app.arena`): every player votes on matchups of two of the week
 # before's challengers that the finale didn't crown. Once the week of votes
-# is over, the top 3 by their rating are crowned Arena winners, with the
-# finale's rarities by place.
-ARENA_RARITIES = FINALE_RARITIES
+# is over, the top 3 by their rating are crowned Arena winners: 1st place a
+# legend, 2nd a hero, 3rd an adventurer.
+ARENA_RARITIES = (Rarity.LEGEND, Rarity.HERO, Rarity.ADVENTURER)
 # A day's first matchups earn these stars once all are voted on; voting goes
 # on after them, unrewarded, up to the day's cap (`arena_daily_cap`).
 ARENA_PACK = 10

@@ -378,7 +378,7 @@ class _RateUpBanner extends StatelessWidget {
             Text(
               'When a pull lands on their rarity, it\'s one of them ${GachaMachine.rateUp}% of the time, or every '
               'time if they\'re the only one. '
-              '${banner == GachaBanner.arena ? 'New Arena winners' : 'New weekly heroes'} take over every Monday.',
+              '${banner == GachaBanner.arena ? 'New Arena winners take' : 'A new weekly hero takes'} over every Monday.',
               style: textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
