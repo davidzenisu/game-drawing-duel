@@ -174,22 +174,29 @@ class SpeedDayTests(SpeedTestCase):
         # Day 4: the fights.
         while self.today()["day"] < 4:
             self.post("days/next")
-        gacha = self.get(f"/servers/{self.code}/gacha").json()
+        # Someone whose challenger doesn't portray the only player they own
+        # a portrait of: theirs.
+        for player in PLAYERS:
+            against = self.today(player)["fight"]["challenger"]["subject_position"]
+            owned = [
+                o["character"]["id"]
+                for o in self.get(f"/servers/{self.code}/collection", player).json()
+                if o["character"]["subject_position"] != against
+            ]
+            if owned:
+                break
+        gacha = self.get(f"/servers/{self.code}/gacha", player).json()
         tickets, stars = gacha["tickets"], gacha["stars"]
-        owned = [
-            o["character"]["id"]
-            for o in self.get(f"/servers/{self.code}/collection").json()
-        ]
         with patch.object(rules, "team_stars", lambda team: 99):
             response = self.client.put(
                 f"/servers/{self.code}/today/fighters",
                 json={"character_ids": owned[:1]},
-                headers=bearer(make_token(ADMIN)),
+                headers=bearer(make_token(player)),
             )
         outcome = response.json()["fight"]["yours"]["outcome"]
         self.assertTrue(outcome["fighters_win"])
         self.assertGreater(outcome["challenger_stars"], 3, "boosted")
-        gacha = self.get(f"/servers/{self.code}/gacha").json()
+        gacha = self.get(f"/servers/{self.code}/gacha", player).json()
         self.assertEqual(gacha["tickets"], tickets + outcome["challenger_stars"])
         self.assertEqual(gacha["stars"], stars + outcome["challenger_stars"])
 
@@ -262,9 +269,12 @@ class SpeedDayTests(SpeedTestCase):
         self.assertEqual(len(ranked), 5, "everyone's challenger")
         stars = [r["stars"] for r in ranked]
         self.assertEqual(stars, sorted(stars, reverse=True))
-        # Chance spread every boost star and picked every fighter.
+        # Chance spread every boost star and picked every fighter it could:
+        # a player who only owns portraits of the challenger's player has
+        # nobody to send, and that challenger goes unfought.
         self.assertEqual(sum(stars), 5 * 3 + 5 * 3)
-        self.assertEqual([r["fights"] for r in ranked], [1] * 5)
+        fights = [r["fights"] for r in ranked]
+        self.assertTrue(set(fights) <= {0, 1}, fights)
         for subject in PLAYERS:
             self.assertEqual(
                 self.get(f"/servers/{self.code}/ranking", subject).json(), ranking

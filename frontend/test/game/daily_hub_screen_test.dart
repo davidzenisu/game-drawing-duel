@@ -81,7 +81,8 @@ void main() {
 
     // Prompts on days 1 to 3, drawn on 2 to 4, boosted on 3 to 5, fought on 4 to 6.
     expect(await onDay(4), _steps.skip(1), reason: 'no prompts after day 3');
-    expect(await onDay(5), _steps.skip(2));
+    // Day 5's challenger portrays the player your only hero does: no fight.
+    expect(await onDay(5), _steps.skip(2).take(1));
     expect(await onDay(6), _steps.skip(3));
   });
 

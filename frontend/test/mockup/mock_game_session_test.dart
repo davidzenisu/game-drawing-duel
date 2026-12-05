@@ -50,9 +50,12 @@ void main() {
     expect(game.boostTargets, hasLength(Boost.challengers));
     expect(game.fightChallenger, isNotNull);
     expect(game.yourFight, isNull);
-    // Sunday's fighters rest: the rarest a few days, a basic one until
-    // tomorrow.
-    expect(game.restDays.values.toSet(), {1, Rarity.legend.restDays});
+    // Sunday's fighters rest: the rarest a few days, the plainest of
+    // another player (not the challenger's) less.
+    final rest = game.restDays.values.toList()..sort();
+    expect(rest, hasLength(2));
+    expect(rest.last, Rarity.legend.restDays);
+    expect(rest.first, lessThan(Rarity.legend.restDays));
     expect(game.availableFighters, isNotEmpty);
   });
 
@@ -428,12 +431,13 @@ void main() {
     await expectLater(game.submitFighters(game.collection.take(5).toList()), throwsArgumentError);
     final ticketsBefore = game.tickets;
     final starsBefore = game.stars;
-    await game.submitFighters(oneEach(game.collection));
+    final team = oneEach(game.availableFighters);
+    await game.submitFighters(team);
     final fight = game.yourFight!;
     // A win earns a pull and the challenger's stars.
     expect(game.tickets, ticketsBefore + (fight.fightersWin ? 1 : 0));
     expect(game.stars - starsBefore, fight.fightersWin ? fight.challengerStars : 0);
-    expect(fight.fighters, hasLength(4));
+    expect(fight.fighters, hasLength(team.length));
     expect(fight.fighterStars, Stars.ofTeam(fight.fighters.map((f) => f.card.rarity)));
     expect(fight.fightersWin, fight.fighterStars > Stars.ofChallenger(fight.boostStars));
     expect(game.challengers.map((c) => c.card.id), contains(drawn.id));
@@ -506,7 +510,7 @@ void main() {
     // Day 4: nor the one you fight. Yours is fought too; its record counts
     // once the day is over.
     await game.advanceDay();
-    await game.submitFighters(oneEach(game.collection, 2));
+    await game.submitFighters(oneEach(game.availableFighters, 2));
     expect(game.challengers.map((c) => c.card), [yours]);
     expect(game.challengers.single.winRate, isNull, reason: 'counts tomorrow');
 
@@ -548,7 +552,7 @@ void main() {
     expect(game.restDays, isEmpty);
   });
 
-  test('the fighters of a team each portray a different player', () async {
+  test("the fighters of a team each portray a different player, none of them the challenger's", () async {
     final game = await launchedGame(launchDate: firstMonday);
     for (var day = 1; day < LoopStep.fight; day++) {
       await game.advanceDay();
@@ -557,6 +561,9 @@ void main() {
     final first = ready.firstWhere((o) => ready.where((t) => t.card.subject == o.card.subject).length > 1);
     final twin = ready.firstWhere((o) => o != first && o.card.subject == first.card.subject);
     await expectLater(game.submitFighters([first, twin]), throwsArgumentError);
+    final theirs = game.collection.firstWhere(game.portraysChallenger);
+    expect(game.availableFighters, isNot(contains(theirs)));
+    await expectLater(game.submitFighters([theirs]), throwsArgumentError);
     expect(game.yourFight, isNull);
     await game.submitFighters(oneEach(game.availableFighters));
 
@@ -566,6 +573,7 @@ void main() {
       for (final fight in await game.fightsOn(game.day - 1)) {
         final subjects = [for (final f in fight.fighters) f.card.subject];
         expect(subjects.toSet(), hasLength(subjects.length), reason: 'day ${fight.day}');
+        expect(subjects, isNot(contains(fight.challenger.subject)), reason: 'day ${fight.day}');
       }
     }
   });

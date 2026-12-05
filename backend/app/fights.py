@@ -451,7 +451,16 @@ def _complete_fights(session: Session, server: Server, day: int) -> None:
         if challenger is None or not owned:
             continue
         rng = _rng(server.id, day, seat.id, "fighters")
-        fighters = _chance_fighters(rng, characters(session, owned))
+        fighters = _chance_fighters(
+            rng,
+            [
+                c
+                for c in characters(session, owned)
+                if c.subject_seat_id != challenger.subject_seat_id
+            ],
+        )
+        if not fighters:
+            continue
         try:
             with session.begin_nested():
                 new_fight(session, seat, day, challenger, fighters, by_chance=True)
@@ -463,7 +472,9 @@ def _complete_fights(session: Session, server: Server, day: int) -> None:
 
 def _chance_fighters(rng: random.Random, owned: list[Character]) -> list[Character]:
     """Chance's team out of the `owned` characters: 1 to `MAX_FIGHTERS` of
-    them, each portraying a different player."""
+    them, each portraying a different player; none if there are none."""
+    if not owned:
+        return []
     by_subject: dict[uuid.UUID, list[Character]] = {}
     for character in owned:
         by_subject.setdefault(character.subject_seat_id, []).append(character)

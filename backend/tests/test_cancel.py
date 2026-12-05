@@ -129,7 +129,7 @@ class CancelRunningGameTests(CancelTestMixin, FightTestCase):
         # Day 4: boosts, fights, a hurry and an ended day on top of the
         # setup, challengers and pulls.
         self.next_day()
-        self.pick(self.owned()[:2])
+        self.pick(self.team(2))
         self.post("today/hurry", json={"target_position": 1})
         self.post("today/end", SAM)
         self.next_day()

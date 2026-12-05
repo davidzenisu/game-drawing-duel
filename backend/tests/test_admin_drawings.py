@@ -75,7 +75,7 @@ class AdminDrawingTests(FightTestCase):
         boosted = target["challenger"]["id"]
         self.assertEqual(self.boost({boosted: 2}).status_code, 200)
         self.next_day()
-        self.assertEqual(self.pick(self.owned()[:2]).status_code, 200)
+        self.assertEqual(self.pick(self.team(2)).status_code, 200)
 
         listed = self.manage(f"servers/{self.code}/drawings").json()
         response = self.manage(f"servers/{self.code}/drawings/export")

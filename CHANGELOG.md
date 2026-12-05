@@ -12,14 +12,18 @@ the game is in early development (0.x), versions stay below 1.0.
 ## [0.65.0] - 2026-12-05
 
 ### Changed
-- The fighters of a team each portray a different player: no more sending
-  four portraits of the one player whose win rate gives an extra ☆ against
-  today's challenger. In the roster, once you pick a character of a player,
-  the others of that player are greyed out ("Sam is already in your team").
-  Your own portrait counts like any other player's, and one of the
-  challenger's player is still fine. Chance picks its fighters the same way,
-  in speed mode too, and sends fewer if your ready characters portray fewer
-  than 4 players. Fights from before stay as they were.
+- The fighters of a team each portray a different player, and none of them
+  the challenger's player, like in the campaign: no more sending four
+  portraits of the one player whose win rate gives an extra ☆ against
+  today's challenger. Your own portrait counts like any other player's.
+  Chance picks its fighters the same way, in speed mode too, and sends fewer
+  if your ready characters portray fewer other players; if they all portray
+  the challenger's player, there's no fight that day. Fights from before stay
+  as they were.
+- In the roster, a character you can't pick is greyed out with a short
+  reason ("Challenger", "In your team", "Team full", "Resting…"), and
+  tapping it explains why in full. The reasons and names no longer get cut
+  off on small phones or with larger text.
 
 ## [0.64.0] - 2026-12-05
 

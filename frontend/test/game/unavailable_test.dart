@@ -4,6 +4,7 @@ import 'package:frontend/game/screens/daily_hub_screen.dart';
 import 'package:frontend/game/screens/heroes_menu_screen.dart';
 import 'package:frontend/game/tutorials.dart';
 import 'package:frontend/game/unavailable.dart';
+import 'package:frontend/game/rules/models.dart';
 import 'package:frontend/mockup/mock_game_session.dart';
 
 import '../helpers.dart';
@@ -66,6 +67,31 @@ void main() {
     );
   });
 
+  test("with only heroes of the challenger's player, fighting is greyed out", () async {
+    // In speed mode you start with only your basic one; today's challenger
+    // portrays the same player.
+    final game = await launchedGame(
+      others: ['Alex', 'Sam', 'Robin', 'Kim'],
+      launchDate: firstMonday,
+      speed: true,
+      day: 4,
+      create: () => _PortraysYou(seed: 1, launchDate: firstMonday),
+    );
+    // A day with nothing resting after a fight by chance.
+    while (game.restDays.isNotEmpty || game.fightChallenger == null) {
+      expect(game.sessionOver, isFalse);
+      await game.advanceDay();
+    }
+    expect(game.collection.map((o) => o.card.subject).toSet(), hasLength(1), reason: 'only your basic one');
+    expect(game.availableFighters, isEmpty);
+    expect(
+      Unavailable.fight(game),
+      "No heroes are available for fighting today: they all portray ${game.fightChallenger!.subject}, today's "
+      'challenger.',
+    );
+    await expectLater(game.submitFighters(game.collection), throwsArgumentError);
+  });
+
   testWidgets('tapping a greyed out button tells why', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
@@ -90,4 +116,26 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpWidget(const SizedBox());
   });
+}
+
+/// A mockup whose challenger to fight always portrays the player your first
+/// character portrays.
+class _PortraysYou extends MockGameSession {
+  _PortraysYou({super.seed, super.launchDate});
+
+  @override
+  CharacterCard? get fightChallenger => switch (super.fightChallenger) {
+    final c? when collection.isNotEmpty => CharacterCard(
+      id: c.id,
+      subject: collection.first.card.subject,
+      title: c.title,
+      rarity: c.rarity,
+      prompt: c.prompt,
+      artist: c.artist,
+      sketch: c.sketch,
+      day: c.day,
+      theme: c.theme,
+    ),
+    final c => c,
+  };
 }
