@@ -257,7 +257,7 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: FilledButton.icon(
+                              child: BusyButton(
                                 onPressed: _picked.isEmpty
                                     ? null
                                     : () async {
@@ -278,7 +278,7 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                                         );
                                       },
                                 icon: const Icon(Icons.lock_rounded),
-                                label: Text(
+                                child: Text(
                                   'Lock in ${_picked.length}/${FightSetup.maxFighters} · '
                                   '${Stars.ofTeam(_picked.map((o) => o.card.rarity)) + _yourExtraStars(fighters)} ★',
                                 ),

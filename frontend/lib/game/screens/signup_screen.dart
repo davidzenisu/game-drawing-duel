@@ -87,29 +87,29 @@ class _SignupScreenState extends State<SignupScreen> {
                             canContinue ? runGameAction(context, () => widget.controller.signUp(_name.text)) : null,
                       ),
                       const SizedBox(height: 24),
-                      FilledButton.icon(
+                      BusyButton(
                         onPressed: canContinue
                             ? () => runGameAction(context, () => widget.controller.signUp(_name.text))
                             : null,
                         icon: const Icon(Icons.arrow_forward_rounded),
-                        label: const Text('Finish account'),
+                        child: const Text('Finish account'),
                       ),
                       if (widget.controller.isMockup) ...[
                         const SizedBox(height: 8),
-                        OutlinedButton.icon(
+                        BusyButton.outlined(
                           onPressed: canContinue
                               ? () => runGameAction(context, () => widget.controller.startOnDayEight(_name.text))
                               : null,
                           icon: const Icon(Icons.fast_forward_rounded),
-                          label: const Text('Start on day 8'),
+                          child: const Text('Start on day 8'),
                         ),
                         const SizedBox(height: 8),
-                        OutlinedButton.icon(
+                        BusyButton.outlined(
                           onPressed: canContinue
                               ? () => runGameAction(context, () => widget.controller.startOnDayFifteen(_name.text))
                               : null,
                           icon: const Icon(Icons.fast_forward_rounded),
-                          label: const Text('Start on day 15'),
+                          child: const Text('Start on day 15'),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -121,7 +121,7 @@ class _SignupScreenState extends State<SignupScreen> {
                       ],
                       if (!widget.controller.isMockup) ...[
                         const SizedBox(height: 8),
-                        TextButton(
+                        BusyButton.text(
                           onPressed: () => runGameAction(context, widget.controller.signOut),
                           child: const Text('Use a different account'),
                         ),

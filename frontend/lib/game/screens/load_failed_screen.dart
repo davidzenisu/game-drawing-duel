@@ -49,16 +49,16 @@ class LoadFailedScreen extends StatelessWidget {
                         ),
                       ],
                       const SizedBox(height: 24),
-                      FilledButton.icon(
+                      BusyButton(
                         onPressed: () => runGameAction(context, controller.retryLoading),
                         icon: const Icon(Icons.refresh_rounded),
-                        label: const Text('Try again'),
+                        child: const Text('Try again'),
                       ),
                       const SizedBox(height: 8),
-                      TextButton.icon(
+                      BusyButton.text(
                         onPressed: () => runGameAction(context, controller.signOut),
                         icon: const Icon(Icons.logout_rounded),
-                        label: const Text('Sign out'),
+                        child: const Text('Sign out'),
                       ),
                     ],
                   ),

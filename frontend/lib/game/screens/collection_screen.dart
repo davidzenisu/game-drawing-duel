@@ -594,11 +594,11 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                     Text('Change it any time, for free.', style: Theme.of(context).textTheme.bodySmall),
                   if (isNext) ...[
                     const SizedBox(height: 8),
-                    FilledButton.icon(
+                    BusyButton(
                       onPressed: !widget.controller.canUpgrade(owned) ? null : () => _unlock(context),
                       style: FilledButton.styleFrom(backgroundColor: AppPalette.victory),
                       icon: const Icon(Icons.lock_open_rounded),
-                      label: Text(switch (owned.costs[index]) {
+                      child: Text(switch (owned.costs[index]) {
                         final cost when owned.upgradePoints >= cost =>
                           'Unlock ($cost ${cost == 1 ? 'duplicate' : 'duplicates'})',
                         final cost when widget.controller.isMockup => 'Unlock on credit ($cost)',

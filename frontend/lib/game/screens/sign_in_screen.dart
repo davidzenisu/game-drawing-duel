@@ -47,18 +47,18 @@ class SignInScreen extends StatelessWidget {
                         ),
                       ],
                       const SizedBox(height: 24),
-                      FilledButton.icon(
+                      BusyButton(
                         onPressed: () => runGameAction(context, controller.signIn),
                         icon: const Icon(Icons.login_rounded),
-                        label: const Text('Sign in'),
+                        child: const Text('Sign in'),
                       ),
                       const SizedBox(height: 8),
                       // Errors never sign you out; when the sign-in keeps
                       // being rejected, signing out starts over.
-                      TextButton.icon(
+                      BusyButton.text(
                         onPressed: () => runGameAction(context, controller.signOut),
                         icon: const Icon(Icons.logout_rounded),
-                        label: const Text('Sign out'),
+                        child: const Text('Sign out'),
                       ),
                     ],
                   ),

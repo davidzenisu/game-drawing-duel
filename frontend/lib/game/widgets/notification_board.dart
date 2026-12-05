@@ -66,10 +66,10 @@ class NotificationBoard extends StatelessWidget {
                     children: [
                       Expanded(child: Text('Notifications', style: textTheme.titleLarge)),
                       if (gifts.length > 1)
-                        TextButton.icon(
+                        BusyButton.text(
                           onPressed: () => _acceptAll(context),
                           icon: const Icon(Icons.done_all_rounded),
-                          label: const Text('Accept all'),
+                          child: const Text('Accept all'),
                         ),
                     ],
                   ),
@@ -135,7 +135,7 @@ class _GiftCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            FilledButton(
+            BusyButton(
               onPressed: () => runGameAction(context, () => session.acceptGift(gift)),
               child: Text(gift.justMessage ? 'OK' : 'Accept'),
             ),

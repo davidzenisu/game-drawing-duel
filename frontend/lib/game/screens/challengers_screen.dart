@@ -54,7 +54,7 @@ class _ChallengerTile extends StatelessWidget {
   const _ChallengerTile({required this.record, required this.onCollect});
 
   final ChallengerRecord record;
-  final VoidCallback onCollect;
+  final Future<void> Function() onCollect;
 
   /// E.g. "Won 2 of 3 · 67%".
   static String recordLabel(ChallengerRecord record) => switch (record.winRate) {
@@ -78,10 +78,10 @@ class _ChallengerTile extends StatelessWidget {
         if (record.starsToCollect > 0)
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: FilledButton.icon(
+            child: BusyButton(
               onPressed: onCollect,
               icon: const Icon(Icons.star_rounded, color: AppPalette.star),
-              label: Text('Collect ${record.starsToCollect}'),
+              child: Text('Collect ${record.starsToCollect}'),
             ),
           )
         else if (record.starsCollected > 0)

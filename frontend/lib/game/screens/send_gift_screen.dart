@@ -24,7 +24,6 @@ class SendGiftScreen extends StatefulWidget {
 class _SendGiftScreenState extends State<SendGiftScreen> {
   List<GiftServer>? _servers;
   bool _loading = true;
-  bool _sending = false;
 
   bool _allServers = true;
   String? _serverCode;
@@ -85,7 +84,6 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
     final pulls = _pullCount;
     final stars = _starCount;
     if (pulls == null || stars == null || !_valid) return;
-    setState(() => _sending = true);
     final messenger = ScaffoldMessenger.of(context);
     final sent = await runGameQuery(
       context,
@@ -96,9 +94,9 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
         serverCode: _allServers ? null : _serverCode,
         positions: _allServers || _allPlayers ? null : (_positions.toList()..sort()),
       ),
+      sends: true,
     );
     if (!mounted) return;
-    setState(() => _sending = false);
     if (sent == null) return;
     messenger.showSnackBar(
       SnackBar(content: Text('Sent ${_what(pulls, stars)} to $sent ${sent == 1 ? 'player' : 'players'}.')),
@@ -237,10 +235,10 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                FilledButton.icon(
-                  onPressed: _valid && !_sending ? _send : null,
+                BusyButton(
+                  onPressed: _valid ? _send : null,
                   icon: const Icon(Icons.send_rounded),
-                  label: Text(_pullCount == 0 && _starCount == 0 ? 'Send message' : 'Send gift'),
+                  child: Text(_pullCount == 0 && _starCount == 0 ? 'Send message' : 'Send gift'),
                 ),
               ],
             ),
