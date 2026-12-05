@@ -9,7 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
-## [0.59.0] - 2026-12-04
+## [0.59.1] - 2026-12-05
+
+### Fixed
+- This week's weekly banner features last week's three heroes alone again,
+  without the legends of their players. The legends of the weekly hero's
+  player only join from the next finale on, which crowns a single hero.
+
+## [0.59.0] - 2026-12-05
 
 ### Changed
 - Each week's finale crowns a single weekly hero again: its 1st place, as a
