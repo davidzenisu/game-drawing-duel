@@ -46,7 +46,7 @@ For bootstrapping, the following GitHub secrets are required:
 | `validation.yml` | Every pull request | Checks that every image, sound and font is stored with Git LFS, then runs only the checks for the parts a pull request touches. **Frontend:** `flutter analyze` and `flutter test`. **Backend:** `ruff check` and the unit tests. **Migrations:** applies all migrations to a fresh PostgreSQL, runs `alembic check` to make sure no migration is missing, then downgrades and upgrades again. Ends with the `Validation passed` check |
 | `azure-swa-deployment.yml` | Pull requests and pushes to `main` touching `frontend/` | Builds the web app and deploys it to Azure Static Web Apps (pull requests get a preview environment with the gameplay mockup enabled) |
 | `azure-functions-deployment.yml` | Pushes to `main` touching `backend/` | Runs the database migrations, stops if `alembic check` finds the models and the migrated schema out of sync, then deploys the Function App |
-| `load-test.yml` | Saturdays at 03:00 UTC, or by hand | Load-tests the production API and checks that it reaches the database only through Supabase's connection pooler (see "Load test") |
+| `load-test.yml` | Saturdays at 03:00 UTC, or by hand | Load-tests the production API and checks that it reaches the database only through Supabase's connection pooler; keeps a report of each run and adds it to the results board (see "Load test") |
 
 Pull requests can only be merged when `Validation passed` succeeds. It is a
 required status check in the branch ruleset for `main`; skipped jobs count as
@@ -83,6 +83,21 @@ response, or if the connections of the API's role (`postgres`) that don't
 show as `Supavisor` grow by more than `max_growth`. The job summary shows the
 latency percentiles, the responses, and the connections per application and
 role before, at the peak and after.
+
+Every run, failed ones included, also keeps:
+
+- **A report:** the artifact `load-test-report` (kept 90 days) holds the run's
+  `results.json` and `report.html` (`.github/scripts/load_test_report.py`), a
+  self-contained page with the outcome, the key numbers, requests per second
+  over the run, the latency distribution, and the database connections over
+  time. Download it from the run's page and open `report.html` in a browser.
+- **A row on the results board:** `.github/scripts/load_test_board.py` adds the
+  run at the top of the table in the open issue titled **Load test results**
+  (labels `testing` and `performance`), newest first: date, trigger, load,
+  requests per second, p50, p99, slowest, failed requests, the pooler's peak,
+  direct connections and the result, with a link to the run. The first run
+  creates the issue; pin it to keep it at the top of the issues. When the table
+  outgrows GitHub's limit for an issue body, the oldest rows go.
 
 ### API authentication
 

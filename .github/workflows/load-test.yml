@@ -3,6 +3,8 @@ name: Load test
 permissions:
   id-token: write
   contents: read
+  # Adds each run to the "Load test results" issue.
+  issues: write
 
 # Checks that the API reaches the database only through Supabase's connection
 # pooler, even when Flex Consumption scales out: see .github/scripts/load_test.py.
@@ -72,4 +74,24 @@ jobs:
           DURATION: ${{ inputs.duration || '60' }}
           LOAD_PATH: ${{ inputs.path || '/health' }}
           MAX_GROWTH: ${{ inputs.max_growth || '0' }}
+          RESULTS_DIR: load-test
         run: python3 .github/scripts/load_test.py
+
+      # The rest also runs after a failed load test, as long as it got results.
+      - name: Render the report
+        if: always() && hashFiles('load-test/results.json') != ''
+        run: python3 .github/scripts/load_test_report.py load-test/results.json load-test/report.html
+
+      - name: Upload the report
+        if: always() && hashFiles('load-test/results.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: load-test-report
+          path: load-test/
+          retention-days: 90
+
+      - name: Add the run to the results board
+        if: always() && hashFiles('load-test/results.json') != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/load_test_board.py load-test/results.json
