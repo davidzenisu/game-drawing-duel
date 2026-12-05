@@ -204,7 +204,7 @@ enum Tutorial {
         icon: Icons.stadium_rounded,
         title: "Last week's challengers",
         text:
-            "Every week, the Arena holds last week's challengers, all but its weekly heroes. Pick the better "
+            "Every week, the Arena holds last week's challengers, all but its weekly hero. Pick the better "
             'drawing of two, whatever their boosts were: drag the card toward it and let go. Can\'t decide? '
             "That's a draw.",
       ),

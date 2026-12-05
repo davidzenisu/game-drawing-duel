@@ -37,21 +37,29 @@ def in_pool():
 
 
 def rate_up(session: Session, server_id: uuid.UUID) -> set[uuid.UUID]:
-    """This week's rate-up characters: the heroes of the latest finale
-    (`app.finale`). They rotate every Monday with the finale; a week
-    without heroes has none."""
+    """This week's rate-up characters: the hero of the latest finale
+    (`app.finale`; up to 3 for finales from before), and the legends of the
+    pool drawn of the same player. They rotate every Monday with the finale;
+    a week without a hero has none."""
     day = session.scalar(
         select(func.max(WeeklyHero.day)).where(WeeklyHero.server_id == server_id)
     )
-    return set(
-        session.scalars(
-            select(WeeklyHero.character_id).where(
-                WeeklyHero.server_id == server_id,
-                WeeklyHero.day == day,
-                WeeklyHero.character_id.is_not(None),
-            )
+    heroes = session.execute(
+        select(Character.id, Character.subject_seat_id)
+        .join(WeeklyHero, WeeklyHero.character_id == Character.id)
+        .where(WeeklyHero.server_id == server_id, WeeklyHero.day == day)
+    ).all()
+    if not heroes:
+        return set()
+    legends = session.scalars(
+        select(Character.id).where(
+            Character.server_id == server_id,
+            in_pool(),
+            Character.rarity == Rarity.LEGEND.value,
+            Character.subject_seat_id.in_({subject for _, subject in heroes}),
         )
     )
+    return {hero_id for hero_id, _ in heroes} | set(legends)
 
 
 def grant_launch_bonus(session: Session, seats: list[ServerSeat]) -> None:

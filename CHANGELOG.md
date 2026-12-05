@@ -9,6 +9,15 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.59.0] - 2026-12-04
+
+### Changed
+- Each week's finale crowns a single weekly hero again: its 1st place, as a
+  ★★★ hero. The 2nd and 3rd places go into the Arena with the other
+  challengers. Weeks that already crowned three heroes keep them.
+- The weekly banner features the weekly hero and the ★★★★ legends of the
+  player it portrays again.
+
 ## [0.58.0] - 2026-12-04
 
 ### Changed

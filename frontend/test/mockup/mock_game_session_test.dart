@@ -716,7 +716,7 @@ void main() {
     expect(game.hurryMessage, isNull, reason: 'a new day');
   });
 
-  test('once a week is over, its challengers are ranked and up to 3 join the pool by their stars', () async {
+  test('once a week is over, its challengers are ranked and the 1st joins the pool as a hero', () async {
     // A Monday: day 7 is the Sunday the week ends on.
     final game = await launchedGame(launchDate: DateTime.utc(2026, 10, 5, 12));
     for (var day = 1; day <= 7; day++) {
@@ -744,27 +744,24 @@ void main() {
     }
     expect(ranked.first.stars, greaterThan(Stars.challengerBase), reason: 'everyone spreads their stars');
 
-    // The top 3 are crowned: a legend, a hero and an adventurer.
+    // The 1st place is crowned, a hero.
     final heroes = game.weeklyHeroes;
     expect(
       [for (final h in heroes) (h.card.id, h.day, h.stars, h.place, h.card.rarity)],
-      [
-        (ranked[0].card.id, 7, 11, 1, Rarity.legend),
-        (ranked[1].card.id, 7, 9, 2, Rarity.hero),
-        (ranked[2].card.id, 7, ranked[2].stars, 3, Rarity.adventurer),
-      ],
+      [(ranked[0].card.id, 7, 11, 1, Rarity.hero)],
     );
-    expect(
-      [for (final r in ranking.heroes) (r.card.id, r.heroRarity)],
-      [for (final h in heroes) (h.card.id, h.card.rarity)],
-    );
-    expect(ranked.skip(3).every((r) => !r.isWeeklyHero), isTrue);
+    expect([for (final r in ranking.heroes) (r.card.id, r.heroRarity)], [(ranked[0].card.id, Rarity.hero)]);
+    expect(ranked.skip(1).every((r) => !r.isWeeklyHero), isTrue);
     final pool = {for (final c in game.pool) c.id: c.rarity};
-    expect(pool[ranked[0].card.id], Rarity.legend, reason: 'pulled with its new rarity');
-    expect(pool[ranked[1].card.id], Rarity.hero);
-    expect(pool[ranked[2].card.id], Rarity.adventurer);
-    // Only they are rate-up.
-    expect(game.rateUp, {for (final h in heroes) h.card.id});
+    expect(pool[ranked[0].card.id], Rarity.hero, reason: 'pulled as a hero');
+    expect(pool.keys, isNot(contains(ranked[1].card.id)), reason: 'the 2nd stays out');
+    // Rate-up: the hero and the legends of the player it portrays.
+    expect(game.rateUp, {
+      ranked[0].card.id,
+      for (final c in game.pool)
+        if (c.rarity == Rarity.legend && c.subject == ranked[0].card.subject) c.id,
+    });
+    expect(game.rateUp.length, greaterThan(1));
     expect(pool.keys, isNot(contains(ranked.last.card.id)));
   });
 

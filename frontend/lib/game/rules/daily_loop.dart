@@ -543,16 +543,16 @@ abstract final class FightScript {
 /// day they were drawn. A challenger counts for the week of its fight, two days after
 /// it was drawn (titled on Monday, it's fought on Thursday; titled on
 /// Friday, it's fought on Monday and counts for the next week). Once the
-/// week is over (Sunday, UTC), its top [maxHeroes] are crowned weekly heroes
-/// and join the gacha pool, with the [rarities] of their places.
+/// week is over (Sunday, UTC), its top [maxHeroes] (its 1st place) are
+/// crowned weekly heroes and join the gacha pool, with the [rarities] of
+/// their places. Finales from before crowned their top 3, and keep them.
 abstract final class Finale {
   /// Whether [date] (UTC) is the last day of its week, the finale's.
   static bool isFinaleDate(DateTime date) => date.weekday == DateTime.sunday;
 
-  /// The rarities of the weekly heroes: 1st place a legend, 2nd a hero, 3rd
-  /// an adventurer.
-  static const rarities = [Rarity.legend, Rarity.hero, Rarity.adventurer];
-  static const maxHeroes = 3;
+  /// The rarities of the weekly heroes by place: the 1st place a hero.
+  static const rarities = [Rarity.hero];
+  static const maxHeroes = 1;
 
   /// The indexes of a week's challengers, each (artist, boost stars, its
   /// artist's boost stars, fights won, fights, day), best first, picked one
@@ -602,7 +602,7 @@ class WeeklyHero {
   /// Its own stars plus its boost stars.
   final int stars;
 
-  /// Its place in the week's ranking, 1 to [Finale.maxHeroes].
+  /// Its place in the week's ranking: 1, or up to 3 for finales from before.
   final int place;
 }
 
@@ -719,7 +719,8 @@ class WeekRanking {
 /// The Arena: everyone votes on matchups of two of the week before's
 /// challengers that its finale didn't crown, never their own drawings, and
 /// once that week of votes is over its top [maxWinners] become Arena
-/// winners, for the Arena banner, with the finale's [rarities] by place.
+/// winners, for the Arena banner, with the [rarities] of their places: 1st a
+/// legend, 2nd a hero, 3rd an adventurer.
 ///
 /// Week X's challengers are fought in week X; the Arena of week X opens once
 /// its finale is decided (on Monday of week X+1) and is decided once week
@@ -728,8 +729,8 @@ class WeekRanking {
 /// (`backend/app/arena.py`); both sides check these numbers against
 /// `shared/rules.json`.
 abstract final class Arena {
-  static const rarities = Finale.rarities;
-  static const maxWinners = Finale.maxHeroes;
+  static const rarities = [Rarity.legend, Rarity.hero, Rarity.adventurer];
+  static const maxWinners = 3;
 
   /// A day's first matchups earn [packStars] stars once all are voted on;
   /// voting goes on after them, unrewarded, up to the day's cap ([cap]).

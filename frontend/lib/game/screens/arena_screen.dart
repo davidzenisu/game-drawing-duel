@@ -209,7 +209,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
         title: 'The Arena opens next week',
         text: controller.server.isSpeed
             ? 'Speed mode has no Arena.'
-            : "Once this week is over, the Arena opens with this week's challengers, but its weekly heroes: "
+            : "Once this week is over, the Arena opens with this week's challengers, but its weekly hero: "
                   'everyone votes on them for a week, and the top ${Arena.maxWinners} become Arena winners.',
       );
     }

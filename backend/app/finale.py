@@ -1,4 +1,4 @@
-"""Once a week, the finale: the week's challengers ranked, its top 3 crowned.
+"""Once a week, the finale: the week's challengers ranked, its 1st crowned.
 
 A challenger counts for the week of its fight, once its whole lifecycle
 is through: title, drawing the day after, boosting the next day and the
@@ -11,9 +11,9 @@ whether its artist has no drawing ranked above it yet, then the boost stars
 all of its artist's challengers got that week, then its win rate, then the
 latest day it was drawn; everyone can see the ranking.
 
-Once the week is over, its top `rules.FINALE_MAX_HEROES` are crowned weekly
-heroes and join the server's gacha pool: 1st place as a legend, 2nd as a
-hero, 3rd as an adventurer (`rules.FINALE_RARITIES`).
+Once the week is over, its 1st place is crowned weekly hero and joins the
+server's gacha pool as a hero (`rules.FINALE_RARITIES`). Finales from before
+crowned their top 3 as a legend, a hero and an adventurer, and keep them.
 """
 
 import uuid

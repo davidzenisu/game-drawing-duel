@@ -5,8 +5,8 @@ Week X's challengers are drawn, boosted and fought in week X (they count for
 the week of their fight, like in the finale). Once week X is over, its
 finale crowns its weekly heroes; the Arena of week X opens with all the
 others, and everyone votes on it through week X+1. Once week X+1 is over,
-the Arena's top 3 are crowned Arena winners and join the gacha pool, with the
-finale's rarities by place; the other challengers leave the Arena. So the
+the Arena's top 3 are crowned Arena winners and join the gacha pool as a
+legend, a hero and an adventurer by place; the other challengers leave the Arena. So the
 Arena only ever holds a past week's challengers, never the present one's,
 and the first one opens in a server's second week.
 

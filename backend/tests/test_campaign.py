@@ -296,7 +296,7 @@ class CampaignWorldTests(ArenaTestCase):
                 w.character_id for w in arena.winners_of(session, server, 7)
             }
             ranked = finale.ranking(session, server, 7)
-        self.assertEqual(len(crowned), 6, "3 weekly heroes and 3 Arena winners")
+        self.assertEqual(len(crowned), 4, "the weekly hero and 3 Arena winners")
         foes = campaign_worlds.foes_of(world)
         self.assertEqual(set(foes), {str(r.challenger.id) for r in ranked} - {str(c) for c in crowned})
         fought = {id for s in stages for f in s.fights for id in f}
@@ -434,7 +434,7 @@ class CampaignApiTests(ArenaTestCase):
             self.assertEqual(world["presenter"]["id"], str(first.character_id), "the first Arena winner")
             self.assertEqual(world["presenter"]["title"], first.character.title)
         challengers = {c["ranked"]["character"]["id"]: c for c in world["challengers"]}
-        self.assertEqual(len(challengers), 12 - 6, "the week's challengers but the crowned ones")
+        self.assertEqual(len(challengers), 12 - 4, "the week's challengers but the crowned ones")
         for c in challengers.values():
             self.assertEqual(c["arena_stars"], campaign.arena_stars(c["rating"]))
             self.assertIn("boosts", c["ranked"])

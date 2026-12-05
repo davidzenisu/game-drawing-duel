@@ -20,30 +20,31 @@ Future<MockGameSession> _afterTheFinale() async {
 Finder _bannerArt(GachaBanner banner) => find.byWidgetPredicate((w) => w is BannerArt && w.banner == banner);
 
 void main() {
-  testWidgets('the weekly heroes are rate-up, on summon and in the pool', (tester) async {
+  testWidgets('the weekly hero and its player\'s legends are rate-up, on summon and in the pool', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final controller = await _afterTheFinale();
     final heroes = [for (final hero in controller.weeklyHeroes) hero.card];
-    expect([for (final hero in heroes) hero.rarity], [Rarity.legend, Rarity.hero, Rarity.adventurer]);
-    // A legend among them: no starter legend joins them.
-    expect(controller.rateUp, {for (final hero in heroes) hero.id});
-    final hero = heroes[1];
+    expect([for (final hero in heroes) hero.rarity], [Rarity.hero]);
+    final hero = heroes.single;
+    // The starter legends of the player it portrays join it.
+    final legends = [
+      for (final card in controller.pool)
+        if (card.rarity == Rarity.legend && card.subject == hero.subject) card,
+    ];
+    expect(legends, isNotEmpty);
+    expect(controller.rateUp, {hero.id, for (final card in legends) card.id});
+    final featured = [hero, ...legends];
     final chances = GachaMachine.characterChances(controller.pool, controller.rateUp);
 
     await tester.pumpWidget(MaterialApp(home: GachaScreen(controller: controller)));
     await tester.pump();
     final banner = find.ancestor(of: find.text('Rate up this week'), matching: find.byType(Card));
     expect(banner, findsOneWidget);
-    for (final subject in heroes.map((card) => card.subject).toSet()) {
-      expect(
-        find.descendant(of: banner, matching: find.text(subject)),
-        findsNWidgets(heroes.where((card) => card.subject == subject).length),
-      );
-    }
+    expect(find.descendant(of: banner, matching: find.text(hero.subject)), findsNWidgets(featured.length));
     // Titles can repeat: the premade ones of a description are shared.
-    final titles = heroes.map((card) => card.title);
+    final titles = featured.map((card) => card.title);
     for (final title in titles.toSet()) {
       expect(
         find.descendant(of: banner, matching: find.text(title)),
@@ -69,7 +70,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Rate up'), findsNWidgets(controller.rateUp.length));
-    expect(find.text('Weekly hero'), findsNWidgets(heroes.length));
+    expect(find.text('Weekly hero'), findsOneWidget);
     expect(chances[hero.id], greaterThan(chances[controller.pool.firstWhere((c) => c.rarity == Rarity.basic).id]!));
     await tester.pumpWidget(const SizedBox());
   });

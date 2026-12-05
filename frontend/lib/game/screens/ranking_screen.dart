@@ -266,7 +266,7 @@ class _RankingScreenState extends State<RankingScreen> {
                       'challengers with their boosts and fights up to now, $order Everyone else sees it once the '
                       'week is over.'
                 : 'Week ${widget.controller.weekOf(ranking.day)}: ${ranking.challengers.length} challengers, '
-                      '$order The top ${Finale.maxHeroes} became weekly heroes: ★★★★, ★★★ and ★★.',
+                      '$order ${ranking.heroes.length > 1 ? 'The top ${ranking.heroes.length} became weekly heroes: ★★★★, ★★★ and ★★.' : 'The top one became the weekly hero, a ★★★.'}',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 12),
@@ -312,7 +312,7 @@ extension on _RankingScreenState {
       if (status == null) return null;
       return Text(
         "Week ${controller.weekOf(status.week)}'s ${status.challengers} challengers are in the Arena until Sunday, "
-        "all but that week's weekly heroes. Their ratings stay secret until the Arena is decided on Monday; then "
+        "all but the ones its finale crowned. Their ratings stay secret until the Arena is decided on Monday; then "
         'the top ${Arena.maxWinners} become Arena winners.',
         style: textTheme.bodyMedium,
       );
