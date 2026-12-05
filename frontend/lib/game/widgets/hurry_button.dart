@@ -47,7 +47,7 @@ class HurryButton extends StatelessWidget {
       builder: (_) => HurryMessageDialog(target: target),
     );
     if (message == null || !context.mounted) return;
-    final sent = await runGameQuery(context, () => controller.sendHurry(target, message: message));
+    final sent = await runGameQuery(context, () => controller.sendHurry(target, message: message), sends: true);
     if (sent == true && context.mounted) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()

@@ -73,7 +73,7 @@ class _ContentScreenState extends State<ContentScreen> {
   Future<void> _add() async {
     final draft = HintDraft(text: _description.text.trim(), premadeTitle: _title.text.trim());
     setState(() => _busy = true);
-    final result = await runGameQuery(context, () => widget.controller.addContent(_theme, [draft]));
+    final result = await runGameQuery(context, () => widget.controller.addContent(_theme, [draft]), sends: true);
     if (!mounted) return;
     setState(() => _busy = false);
     if (result == null) return;
@@ -100,7 +100,7 @@ class _ContentScreenState extends State<ContentScreen> {
   Future<void> _addSetup() async {
     final text = _starter.text.trim();
     setState(() => _busy = true);
-    final result = await runGameQuery(context, () => widget.controller.addSetupHints(_prompt, [text]));
+    final result = await runGameQuery(context, () => widget.controller.addSetupHints(_prompt, [text]), sends: true);
     if (!mounted) return;
     setState(() => _busy = false);
     if (result == null) return;
@@ -220,10 +220,10 @@ class _ContentScreenState extends State<ContentScreen> {
                 ),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
+                  child: BusyButton(
                     onPressed: _canAdd ? _add : null,
                     icon: const Icon(Icons.add_rounded),
-                    label: const Text('Add'),
+                    child: const Text('Add'),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -292,10 +292,10 @@ class _ContentScreenState extends State<ContentScreen> {
       ),
       Align(
         alignment: Alignment.centerRight,
-        child: FilledButton.icon(
+        child: BusyButton(
           onPressed: !_busy && _starter.text.trim().isNotEmpty ? _addSetup : null,
           icon: const Icon(Icons.add_rounded),
-          label: const Text('Add'),
+          child: const Text('Add'),
         ),
       ),
       const SizedBox(height: 16),

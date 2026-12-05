@@ -81,7 +81,7 @@ class AchievementTile extends StatelessWidget {
   const AchievementTile({super.key, required this.achievement, required this.onCollect});
 
   final Achievement achievement;
-  final VoidCallback onCollect;
+  final Future<void> Function() onCollect;
 
   static IconData _icon(AchievementKind kind) => switch (kind) {
     AchievementKind.artist => Icons.brush_rounded,
@@ -133,10 +133,10 @@ class AchievementTile extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             if (a.collectable)
-              FilledButton.icon(
+              BusyButton(
                 onPressed: onCollect,
                 icon: const Icon(Icons.star_rounded, color: AppPalette.star),
-                label: Text('Collect ${a.stars}'),
+                child: Text('Collect ${a.stars}'),
               )
             else
               Row(

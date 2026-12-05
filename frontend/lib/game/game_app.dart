@@ -12,6 +12,7 @@ import 'screens/setup_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/signup_screen.dart';
+import 'widgets/game_action.dart';
 import 'widgets/key_controls.dart';
 
 /// The game for a [GameSession], e.g. the offline mockup enabled through
@@ -50,7 +51,8 @@ class _GameAppState extends State<GameApp> {
 
   Future<void> _onBack() async {
     final navigator = _navigator.currentState;
-    if (navigator == null || await navigator.maybePop() || _asking || !navigator.mounted) return;
+    // While something is sent, its screen waits ([GameBusy]).
+    if (navigator == null || GameBusy.isBusy || await navigator.maybePop() || _asking || !navigator.mounted) return;
     _asking = true;
     final leave = await showDialog<bool>(
       context: navigator.context,
@@ -74,7 +76,9 @@ class _GameAppState extends State<GameApp> {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       navigatorKey: _navigator,
-      builder: (context, child) => EscapeGoesBack(navigator: _navigator, child: child!),
+      builder: (context, child) => GameBusyBarrier(
+        child: EscapeGoesBack(navigator: _navigator, child: child!),
+      ),
       home: GameRoot(session: widget.session, splash: widget.splash),
     );
   }

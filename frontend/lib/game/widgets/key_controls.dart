@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'game_action.dart';
+
 /// Keyboard controls for a screen that swipes left and right, for players on
 /// a computer: ← / → page like a swipe, ↑ / ↓ add or take away, Enter or
 /// Space does the screen's main thing. Keys without a callback do nothing;
@@ -87,7 +89,7 @@ class EscapeGoesBack extends StatelessWidget {
     final focused = FocusManager.instance.primaryFocus;
     if (focused?.context?.findAncestorWidgetOfExactType<EditableText>() != null) {
       focused!.unfocus();
-    } else {
+    } else if (!GameBusy.isBusy) {
       navigator.currentState?.maybePop();
     }
     return KeyEventResult.handled;

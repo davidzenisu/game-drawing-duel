@@ -107,10 +107,10 @@ class _PromptScreenState extends State<PromptScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      FilledButton.icon(
+                      BusyButton(
                         onPressed: _ready ? _submit : null,
                         icon: const Icon(Icons.send_rounded),
-                        label: const Text('Send prompt'),
+                        child: const Text('Send prompt'),
                       ),
                     ],
                   ),
