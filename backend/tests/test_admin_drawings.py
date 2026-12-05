@@ -75,9 +75,7 @@ class AdminDrawingTests(FightTestCase):
         boosted = target["challenger"]["id"]
         self.assertEqual(self.boost({boosted: 2}).status_code, 200)
         self.next_day()
-        fought = self.today()["fight"]["challenger"]["id"]
-        fighters = self.owned()[:2]
-        self.assertEqual(self.pick(fighters).status_code, 200)
+        self.assertEqual(self.pick(self.owned()[:2]).status_code, 200)
 
         listed = self.manage(f"servers/{self.code}/drawings").json()
         response = self.manage(f"servers/{self.code}/drawings/export")
@@ -117,18 +115,8 @@ class AdminDrawingTests(FightTestCase):
             [("Alex", 3, 2)],
         )
 
-        [against] = [
-            f for f in drawings[fought]["fights"] if f["owner"]["name"] == "Alex"
-        ]
-        self.assertEqual(against["role"], "challenger")
-        self.assertEqual(against["day"], 4)
-        self.assertEqual([f["character_id"] for f in against["fighters"]], fighters)
-        self.assertIsNotNone(against["won"], "decided right away")
-        for fighter in fighters:
-            [fight] = [f for f in drawings[fighter]["fights"] if f["day"] == 4]
-            self.assertEqual(fight["role"], "fighter")
-            self.assertEqual(fight["challenger_id"], fought)
-            self.assertEqual(fight["won"], not against["won"])
+        # Fights stay out of the export.
+        self.assertTrue(all("fights" not in d for d in export["drawings"]))
 
         self.assertNotIn("auth0", response.text, "no account details")
         self.assertNotIn("player_id", response.text)

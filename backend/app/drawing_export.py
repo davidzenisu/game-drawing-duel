@@ -2,16 +2,15 @@
 server admins to download (`GET /manage/servers/{code}/drawings/export`).
 
 Players appear by their name on the server and roster position only, never
-by their account. Each section (prompts, boosts, fights, heroes, Arena
-votes, trophies) is one query for the whole server."""
+by their account. Each section (prompts, boosts, heroes, Arena votes,
+trophies) is one query for the whole server."""
 
 import uuid
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from typing import Literal
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, aliased, selectinload
+from sqlalchemy.orm import Session, aliased
 
 from app import days, fights, finale
 from app.database import utc_now
@@ -21,7 +20,6 @@ from app.models import (
     Boost,
     ChallengerPrompt,
     Character,
-    Fight,
     Server,
     ServerSeat,
     Trophy,
@@ -33,8 +31,6 @@ from app.schemas.admin_drawing import (
     ExportArenaVote,
     ExportBoost,
     ExportDrawing,
-    ExportFight,
-    ExportFighter,
     ExportPlayer,
     ExportTrophy,
     ExportWeeklyHero,
@@ -61,7 +57,6 @@ def export(session: Session, server: Server) -> DrawingExport:
     by_id = {c.id: c for c in drawings}
     prompts = _prompts(session, drawings)
     boosts = _boosts(session, server, seats)
-    fought = _fights(session, server, seats, by_id)
     heroes = _weekly_heroes(session, server)
     arena_heroes = _arena_heroes(session, server)
     votes = _arena_votes(session, server, seats, by_id)
@@ -89,7 +84,6 @@ def export(session: Session, server: Server) -> DrawingExport:
             # Challengers drawn without a stored prompt had none of their own.
             premade_prompt=c.day is not None and author is None,
             boosts=boosts[c.id],
-            fights=fought[c.id],
             weekly_hero=heroes.get(c.id),
             arena_votes=votes[c.id],
             arena_hero=arena_heroes.get(c.id),
@@ -163,75 +157,6 @@ def _boosts(
             )
         )
     return boosts
-
-
-def _fights(
-    session: Session, server: Server, seats: Seats, by_id: Drawings
-) -> defaultdict[uuid.UUID, list[ExportFight]]:
-    """Every fight, by drawing: once for its challenger and once for each of
-    its fighters, each from that side."""
-    fought: defaultdict[uuid.UUID, list[ExportFight]] = defaultdict(list)
-    for fight in session.scalars(
-        select(Fight)
-        .join(Character, Character.id == Fight.challenger_id)
-        .where(Character.server_id == server.id)
-        .order_by(Fight.day, Fight.created_at)
-        .options(selectinload(Fight.fighters))
-    ):
-        fighters = [
-            ExportFighter(
-                character_id=f.character_id,
-                title=by_id[f.character_id].title,
-                subject=seats[by_id[f.character_id].subject_seat_id].name,
-                upgrades=[e for e in f.upgrades.split(",") if e],
-                element=f.element,
-            )
-            for f in fight.fighters
-        ]
-        challenger = by_id[fight.challenger_id]
-        decided = fight.fighters_win
-        fought[challenger.id].append(
-            _side(
-                server,
-                seats,
-                fight,
-                challenger,
-                fighters,
-                "challenger",
-                None if decided is None else not decided,
-            )
-        )
-        for f in fight.fighters:
-            fought[f.character_id].append(
-                _side(server, seats, fight, challenger, fighters, "fighter", decided)
-            )
-    return fought
-
-
-def _side(
-    server: Server,
-    seats: Seats,
-    fight: Fight,
-    challenger: Character,
-    fighters: list[ExportFighter],
-    role: Literal["challenger", "fighter"],
-    won: bool | None,
-) -> ExportFight:
-    """`fight` from one side, and whether that side won."""
-    return ExportFight(
-        role=role,
-        day=fight.day,
-        date=days.calendar_date(server, fight.day),
-        owner=seats[fight.owner_seat_id],
-        by_chance=fight.by_chance,
-        challenger_id=challenger.id,
-        challenger_title=challenger.title,
-        fighters=fighters,
-        boosts=fight.boosts,
-        fighter_stars=fight.fighter_stars,
-        challenger_stars=fight.challenger_stars,
-        won=won,
-    )
 
 
 def _weekly_heroes(

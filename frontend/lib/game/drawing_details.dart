@@ -41,11 +41,6 @@ abstract final class DrawingDetails {
     final subject = nameOf(drawing['subject']);
     final title = drawing['title'] as String;
     final day = drawing['day'] as int?;
-    final fights = [for (final fight in drawing['fights'] as List? ?? const []) fight as Map];
-    String fightsWhere(bool? won) {
-      final picked = fights.where((f) => f['won'] == won).toList();
-      return picked.isEmpty ? '' : '${picked.length}: ${picked.map(_fight).join('; ')}';
-    }
 
     return {
       'Title': _title(subject, title),
@@ -73,9 +68,6 @@ abstract final class DrawingDetails {
       'Date': drawing['date'] as String? ?? '',
       'Server': export.code,
       'Boosts': _boosts(drawing['boosts'] as List? ?? const []),
-      'Fights won': fightsWhere(true),
-      'Fights lost': fightsWhere(false),
-      'Fights undecided': fightsWhere(null),
       'Weekly hero': switch (drawing['weekly_hero']) {
         final Map hero => [
           if (hero['place'] case final int place) '${_ordinal(place)} place',
@@ -128,13 +120,6 @@ abstract final class DrawingDetails {
     ];
     return '$total★: ${each.join(', ')}';
   }
-
-  /// E.g. "day 4 against Alex's fighters" or "day 4 as Alex's fighter
-  /// against Baron of the Brunch Table".
-  static String _fight(Map fight) => switch (fight['role']) {
-    'challenger' => "day ${fight['day']} against ${nameOf(fight['owner'])}'s fighters",
-    _ => "day ${fight['day']} as ${nameOf(fight['owner'])}'s fighter against ${fight['challenger_title']}",
-  };
 
   /// E.g. "3 won, 1 lost, 1 draw".
   static String _arena(List votes) {

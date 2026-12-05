@@ -42,40 +42,6 @@ class ExportBoost(BaseModel):
     boosted_at: datetime
 
 
-class ExportFighter(BaseModel):
-    """A character sent into a fight, with the upgrades it had then."""
-
-    character_id: uuid.UUID
-    title: str
-    subject: str
-    # `app.rules.UpgradeEffect`s, in path order, and its `app.rules.Element`.
-    upgrades: list[str]
-    element: str | None
-
-
-class ExportFight(BaseModel):
-    """A fight the drawing took part in, as the challenger the fighters were
-    sent against or as one of the fighters."""
-
-    role: Literal["challenger", "fighter"]
-    # The day the fighters were picked, and its calendar day (UTC).
-    day: int
-    date: date
-    # Who sent the fighters, and whether chance picked them.
-    owner: ExportPlayer
-    by_chance: bool
-    challenger_id: uuid.UUID
-    challenger_title: str
-    fighters: list[ExportFighter]
-    # The stored result: the challenger's boost stars and both sides' stars;
-    # null while the fight isn't decided.
-    boosts: int | None
-    fighter_stars: int | None
-    challenger_stars: int | None
-    # Whether the drawing's side won; null while the fight isn't decided.
-    won: bool | None
-
-
 class ExportWeeklyHero(BaseModel):
     """The drawing was crowned a weekly hero by its week's finale."""
 
@@ -138,7 +104,6 @@ class ExportDrawing(BaseModel):
     prompt_author: ExportPlayer | None
     premade_prompt: bool
     boosts: list[ExportBoost]
-    fights: list[ExportFight]
     weekly_hero: ExportWeeklyHero | None
     arena_votes: list[ExportArenaVote]
     arena_hero: ExportArenaHero | None

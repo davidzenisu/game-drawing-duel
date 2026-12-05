@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.64.0] - 2026-12-05
+
+### Removed
+- Downloaded drawings no longer list the fights they won or lost: neither
+  the zip's file nor the details inside the PNGs from the admins'
+  **Drawings** screen. Their boosts, weekly hero and Arena results stay.
+
 ## [0.63.0] - 2026-12-05
 
 ### Added
