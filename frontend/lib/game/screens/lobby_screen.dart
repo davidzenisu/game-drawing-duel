@@ -119,10 +119,10 @@ class LobbyScreen extends StatelessWidget {
                     style: textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 16),
-                  FilledButton.icon(
+                  BusyButton(
                     onPressed: server.canStart ? () => runGameAction(context, controller.startSetup) : null,
                     icon: const Icon(Icons.draw_rounded),
-                    label: Text(switch (server) {
+                    child: Text(switch (server) {
                       ServerSession(canStart: true) => 'Start drawing',
                       ServerSession(isAdmin: true) => 'Waiting for everyone…',
                       _ => 'Waiting for the admin to start…',

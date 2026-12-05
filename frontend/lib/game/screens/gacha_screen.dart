@@ -120,7 +120,11 @@ class _GachaScreenState extends State<GachaScreen> {
       builder: (context) => PullConfirmDialog(count: count, buy: buy),
     );
     if (confirmed != true || !context.mounted) return;
-    final outcomes = await runGameQuery(context, () => controller.pull(count, banner: banner, topUp: buy > 0));
+    final outcomes = await runGameQuery(
+      context,
+      () => controller.pull(count, banner: banner, topUp: buy > 0),
+      sends: true,
+    );
     if (outcomes == null || !context.mounted) return;
     await Navigator.of(context).push(
       PageRouteBuilder<void>(

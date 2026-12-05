@@ -273,7 +273,7 @@ class _CreateServerState extends State<_CreateServer> {
           style: textTheme.bodySmall,
         ),
         const SizedBox(height: 16),
-        FilledButton.icon(
+        BusyButton(
           onPressed: valid && (_speed || !widget.controller.atServerLimit)
               ? () => runGameAction(
                   context,
@@ -281,7 +281,7 @@ class _CreateServerState extends State<_CreateServer> {
                 )
               : null,
           icon: const Icon(Icons.rocket_launch_rounded),
-          label: const Text('Create server'),
+          child: const Text('Create server'),
         ),
       ],
     );
@@ -406,12 +406,12 @@ class _JoinServerState extends State<_JoinServer> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    FilledButton.icon(
+                    BusyButton(
                       onPressed: _seat == null
                           ? null
                           : () => runGameAction(context, () => widget.controller.joinServer(_preview!, _seat!)),
                       icon: const Icon(Icons.group_add_rounded),
-                      label: const Text('Join server'),
+                      child: const Text('Join server'),
                     ),
                   ],
                 ),

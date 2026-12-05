@@ -9,6 +9,16 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.62.0] - 2026-12-05
+
+### Changed
+- Buttons that send something to the server (a prompt, a drawing, boosts, a
+  fight, a summon, collected stars, a gift, a suggestion…) show a spinner
+  while it's on their way, and a light veil covers the screen until the
+  server answers. Tapping again does nothing, so nothing is sent twice, and
+  the screen can't be left in the meantime. If it takes longer than about
+  10 seconds, "Still sending…" shows, so it doesn't look frozen.
+
 ## [0.61.0] - 2026-12-05
 
 ### Changed

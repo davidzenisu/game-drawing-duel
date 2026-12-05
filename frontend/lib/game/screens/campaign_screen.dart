@@ -423,7 +423,7 @@ class _StageScreenState extends State<StageScreen> {
   }
 
   Future<void> _retry() async {
-    final world = await runGameQuery(context, () => widget.controller.campaignRetry(_world, _stage));
+    final world = await runGameQuery(context, () => widget.controller.campaignRetry(_world, _stage), sends: true);
     if (world != null && mounted) setState(() => _world = world);
   }
 
@@ -535,10 +535,10 @@ class _StageScreenState extends State<StageScreen> {
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 8),
-                        FilledButton.icon(
+                        BusyButton(
                           onPressed: _retry,
                           icon: const Icon(Icons.replay_rounded),
-                          label: const Text('Try again'),
+                          child: const Text('Try again'),
                         ),
                       ] else ...[
                         Text(
@@ -563,7 +563,7 @@ class _StageScreenState extends State<StageScreen> {
                         ),
                         if (progress.attempt.isNotEmpty) ...[
                           const SizedBox(height: 4),
-                          TextButton(onPressed: _retry, child: const Text('Start over')),
+                          BusyButton.text(onPressed: _retry, child: const Text('Start over')),
                         ],
                       ],
                       if (stage.ability case final ability?) ...[
@@ -920,7 +920,7 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
 
   Future<void> _lockIn() async {
     final c = widget.controller;
-    final result = await runGameQuery(context, () => c.campaignFight(widget.world, widget.stage, _picked));
+    final result = await runGameQuery(context, () => c.campaignFight(widget.world, widget.stage, _picked), sends: true);
     if (result == null || !mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FightReplayScreen(fight: result.fight)));
     if (mounted) Navigator.of(context).pop(result);
@@ -994,10 +994,10 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: FilledButton.icon(
+                        child: BusyButton(
                           onPressed: _picked.isEmpty ? null : _lockIn,
                           icon: const Icon(Icons.lock_rounded),
-                          label: Text('Fight ${_picked.length}/$_maxFighters'),
+                          child: Text('Fight ${_picked.length}/$_maxFighters'),
                         ),
                       ),
                     ],

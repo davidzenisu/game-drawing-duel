@@ -55,19 +55,27 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
   }
 
   Future<Suggestion?> _vote(Suggestion suggestion) async {
-    final updated = await runGameQuery(context, () => widget.session.voteOn(suggestion, up: !suggestion.voted));
+    final updated = await runGameQuery(
+      context,
+      () => widget.session.voteOn(suggestion, up: !suggestion.voted),
+      sends: true,
+    );
     if (updated != null && mounted) _replace(updated);
     return updated;
   }
 
   Future<Suggestion?> _setStatus(Suggestion suggestion, SuggestionStatus status) async {
-    final updated = await runGameQuery(context, () => widget.session.setSuggestionStatus(suggestion, status));
+    final updated = await runGameQuery(
+      context,
+      () => widget.session.setSuggestionStatus(suggestion, status),
+      sends: true,
+    );
     if (updated != null && mounted) _replace(updated);
     return updated;
   }
 
   Future<Suggestion?> _confirmFixed(Suggestion suggestion) async {
-    final updated = await runGameQuery(context, () => widget.session.confirmFixed(suggestion));
+    final updated = await runGameQuery(context, () => widget.session.confirmFixed(suggestion), sends: true);
     if (updated == null || !mounted) return null;
     _replace(updated);
     ScaffoldMessenger.of(context)
@@ -87,6 +95,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
     final posted = await runGameQuery(
       context,
       () => widget.session.suggest(kind: draft.kind, title: draft.title, description: draft.description),
+      sends: true,
     );
     if (posted == null || !mounted) return;
     // New ones have no upvotes yet: after the upvoted ones, first of the rest.
