@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     DateTime,
     ForeignKey,
     Integer,
@@ -9,6 +10,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    false,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -19,7 +21,9 @@ from app.models.theme import ThemeHint
 
 class ChallengerPrompt(Base):
     """Step 1 of the daily loop: a challenger title a seat wrote for a day's
-    theme and a character; the next seat draws it the day after."""
+    theme and a character, drawn by another seat the day after. A seat that
+    wrote none gets a premade one standing in (`premade`), stored once the
+    day is over (`app.days`)."""
 
     __tablename__ = "challenger_prompt"
     __table_args__ = (UniqueConstraint("author_seat_id", "day"),)
@@ -38,6 +42,10 @@ class ChallengerPrompt(Base):
     # The description the author chose the person and wrote the title for,
     # if the theme had any.
     hint: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Nobody wrote it: the premade title of the author's hint stands in.
+    premade: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

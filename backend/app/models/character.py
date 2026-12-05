@@ -57,6 +57,10 @@ class Character(Base):
     # The day a challenger was drawn and its prompt's `app.rules.Theme`.
     day: Mapped[int | None] = mapped_column(Integer)
     theme: Mapped[str | None] = mapped_column(String(20))
+    # The prompt a challenger was drawn from, written or premade.
+    prompt_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("challenger_prompt.id", ondelete="SET NULL"), index=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

@@ -42,17 +42,16 @@ class QueryCountTests(FinaleTestCase):
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()
 
-    def test_the_ranking_reads_the_prompts_once_a_day(self) -> None:
+    def test_the_ranking_reads_the_prompts_together(self) -> None:
         self.get_ok("ranking")  # Settles the week first.
         with self.queries() as statements:
             ranked = self.get_ok("ranking")["challengers"]
         prompt_days = {r["character"]["day"] - 1 for r in ranked}
         self.assertGreater(len(ranked), len(prompt_days), "several a day")
-        for table in ("challenger_prompt", "hint_assignment"):
-            with self.subTest(table):
-                read = len(self.reading(statements, table))
-                self.assertGreater(read, 0)
-                self.assertLessEqual(read, len(prompt_days))
+        # Each challenger links to its prompt, written or premade (#431):
+        # one query for all of them, and no hand-out worked out again.
+        self.assertEqual(len(self.reading(statements, "challenger_prompt")), 1)
+        self.assertEqual(self.reading(statements, "hint_assignment"), [])
 
     def test_the_fights_of_a_day_load_together(self) -> None:
         self.get_ok("fights/8")

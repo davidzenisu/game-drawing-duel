@@ -123,7 +123,9 @@ def _today(session: Session, server: Server, seat: ServerSeat) -> TodayResponse:
     finale.settle(session, server)
     written = session.scalar(
         select(ChallengerPrompt).where(
-            ChallengerPrompt.author_seat_id == seat.id, ChallengerPrompt.day == day
+            ChallengerPrompt.author_seat_id == seat.id,
+            ChallengerPrompt.day == day,
+            ChallengerPrompt.premade.is_(False),
         )
     )
     to_draw = days.prompt_to_draw(session, server, day, seat)
@@ -363,6 +365,7 @@ def draw_challenger(
         prompt="challenger",
         day=day,
         theme=prompt.theme.value,
+        prompt_id=prompt.prompt_id,
     )
 
     def reward() -> None:
