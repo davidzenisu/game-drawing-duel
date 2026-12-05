@@ -604,11 +604,9 @@ class _StageScreenState extends State<StageScreen> {
                             for (final entry in stage.gallery)
                               InkWell(
                                 borderRadius: BorderRadius.circular(12),
-                                onTap: () => Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => RankingDetailScreen(entry: entry, dayTheme: stage.theme),
-                                  ),
-                                ),
+                                onTap: () => Navigator.of(
+                                  context,
+                                ).push(MaterialPageRoute<void>(builder: (_) => RankingDetailScreen(entry: entry))),
                                 child: SizedBox(
                                   width: 96,
                                   child: Column(

@@ -297,8 +297,21 @@ void main() {
     expect(find.text('Weekly hero (Hero) with ${hero.stars} ★'), findsOneWidget);
     expect(find.text('Drawn by'), findsOneWidget);
     expect(find.text(hero.card.artist), findsOneWidget);
+    expect(find.text('Day ${hero.card.day}'), findsOneWidget);
+    expect(find.text('Theme'), findsOneWidget);
+    expect(
+      find.text(hero.card.scenery.label),
+      findsOneWidget,
+      reason: 'the theme of its prompt, not of the day it was drawn',
+    );
+    expect(hero.card.theme, isNotNull);
+    expect(
+      controller.themeOfDay(hero.card.day),
+      isNot(hero.card.theme),
+      reason: "it's fought two days after it's drawn",
+    );
+    expect(find.text(controller.themeOfDay(hero.card.day).label), findsNothing);
     // What its place was decided by after its boost stars.
-    expect(find.text('Day ${hero.card.day} · ${controller.themeOfDay(hero.card.day).label}'), findsOneWidget);
     expect(find.text("${hero.card.artist}'s challengers this week"), findsOneWidget);
     expect(find.text('+${hero.artistBoostStars} ★ boosted'), findsOneWidget);
     expect(find.text('${hero.winPercent}% · won ${hero.wins} of ${hero.fights}'), findsOneWidget);
