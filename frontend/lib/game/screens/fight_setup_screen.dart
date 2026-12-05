@@ -123,7 +123,9 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                       final full = _picked.length >= FightSetup.maxFighters;
                       final restDays = controller.restDaysLeft(owned);
                       final resting = restDays > 0;
-                      final pickable = !resting && (selected || !full);
+                      // One fighter per portrayed player.
+                      final taken = !selected && _picked.any((p) => p.card.subject == owned.card.subject);
+                      final pickable = !resting && !taken && (selected || !full);
                       return InkWell(
                         borderRadius: BorderRadius.circular(12),
                         onTap: pickable ? () => toggle(owned) : null,
@@ -165,7 +167,11 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                                 ),
                                 Text(owned.card.subject, overflow: TextOverflow.ellipsis),
                                 Text(
-                                  resting ? 'Resting, ${backIn(restDays)}' : owned.card.title,
+                                  resting
+                                      ? 'Resting, ${backIn(restDays)}'
+                                      : taken
+                                      ? '${owned.card.subject} is already in your team'
+                                      : owned.card.title,
                                   overflow: TextOverflow.ellipsis,
                                   style: Theme.of(context).textTheme.labelSmall,
                                 ),

@@ -236,6 +236,53 @@ class FightTests(FightTestCase):
         self.assertEqual(self.pick([]).status_code, 422)
         self.assertEqual(self.pick(mine * 2).status_code, 422, "four at most")
 
+    def subjects(self, subject: str = ADMIN) -> dict[str, int]:
+        """Your characters, with the position of the player they portray."""
+        collection = self.get(f"/servers/{self.code}/collection", subject).json()
+        return {
+            o["character"]["id"]: o["character"]["subject_position"] for o in collection
+        }
+
+    def test_fighters_must_portray_different_players(self) -> None:
+        self.pull_launch_bonus()
+        self.next_day()
+        by_subject: dict[int, list[str]] = {}
+        for character, position in self.subjects().items():
+            by_subject.setdefault(position, []).append(character)
+        twins = next(c for c in by_subject.values() if len(c) > 1)
+        response = self.pick(twins[:2])
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(
+            response.json()["detail"], "Pick fighters of different players"
+        )
+        # One per player is fine, the challenger's player included.
+        one_each = [characters[0] for characters in by_subject.values()][:4]
+        self.assertEqual(self.pick(one_each).status_code, 200)
+
+    def test_chance_picks_fighters_of_different_players(self) -> None:
+        self.pull_launch_bonus()
+        with self.without_rest():
+            for _ in range(6):
+                self.next_day()
+                self.today()
+        subjects = {
+            character: position
+            for player in PLAYERS
+            for character, position in self.subjects(player).items()
+        }
+        with self.session_factory() as session:
+            teams: dict[uuid.UUID, list[str]] = {}
+            for fight_id, character in session.execute(
+                select(Fighter.fight_id, Fighter.character_id)
+                .join(Fight, Fight.id == Fighter.fight_id)
+                .where(Fight.by_chance.is_(True))
+            ):
+                teams.setdefault(fight_id, []).append(str(character))
+        self.assertTrue(teams)
+        for team in teams.values():
+            portrayed = [subjects[c] for c in team]
+            self.assertEqual(len(set(portrayed)), len(portrayed), team)
+
     def test_a_win_earns_a_pull_and_the_challengers_stars(self) -> None:
         self.next_day()
         gacha = self.get(f"/servers/{self.code}/gacha").json()

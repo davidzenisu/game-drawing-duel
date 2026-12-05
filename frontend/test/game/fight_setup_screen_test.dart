@@ -63,6 +63,49 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('once a player is in your team, their other characters are greyed out', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = await launchedGame(launchDate: firstMonday, numberedTitles: true);
+    for (var day = 1; day < LoopStep.fight; day++) {
+      await controller.advanceDay();
+    }
+    final bySubject = <String, List<OwnedCard>>{};
+    for (final owned in controller.availableFighters) {
+      bySubject.putIfAbsent(owned.card.subject, () => []).add(owned);
+    }
+    final [first, twin, ...] = bySubject.values.firstWhere((cards) => cards.length > 1);
+    final subject = first.card.subject;
+
+    await tester.pumpWidget(MaterialApp(home: FightSetupScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Roster'));
+    await tester.pumpAndSettle();
+    final scrollable = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(find.text(first.card.title), 200, scrollable: scrollable);
+    await tester.tap(find.text(first.card.title));
+    await tester.pumpAndSettle();
+    expect(find.text('Your roster · 1/${FightSetup.maxFighters} picked'), findsOneWidget);
+
+    // The twin can't be picked, and says why.
+    final hint = find.text('$subject is already in your team', skipOffstage: false);
+    expect(hint, findsNWidgets(bySubject[subject]!.length - 1));
+    expect(find.text(twin.card.title, skipOffstage: false), findsNothing);
+    await tester.scrollUntilVisible(hint.first, 200, scrollable: scrollable);
+    await tester.tap(hint.first, warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('Your roster · 1/${FightSetup.maxFighters} picked'), findsOneWidget);
+
+    // Freeing the slot makes them pickable again.
+    await tester.scrollUntilVisible(find.text(first.card.title), 200, scrollable: scrollable);
+    await tester.tap(find.text(first.card.title));
+    await tester.pumpAndSettle();
+    expect(find.text('$subject is already in your team', skipOffstage: false), findsNothing);
+    expect(tester.takeException(), isNull, reason: 'fits a phone');
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('resting characters show the days until they are back, last in the roster', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
@@ -72,7 +115,9 @@ void main() {
       await controller.advanceDay();
     }
     final legend = controller.collection.firstWhere((o) => o.card.rarity == Rarity.legend);
-    final basic = controller.collection.firstWhere((o) => o.card.rarity == Rarity.basic);
+    final basic = controller.collection.firstWhere(
+      (o) => o.card.rarity == Rarity.basic && o.card.subject != legend.card.subject,
+    );
     await controller.submitFighters([legend, basic]);
     await controller.advanceDay();
 

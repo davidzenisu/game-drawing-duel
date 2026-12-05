@@ -392,7 +392,8 @@ def pick_fighters(
     code: Code, body: FightersSubmit, player: CurrentPlayer, session: DbSession
 ) -> TodayResponse:
     """Step 4: sends up to four of your characters against today's
-    challenger, boosted yesterday. The stars decide right away: a win earns
+    challenger, boosted yesterday, each portraying a different player. The
+    stars decide right away: a win earns
     a pull (`fight:day-N`), or in speed mode one per challenger star
     (`fight:day-N:1`, …), and the challenger's stars as stars (`app.stars`).
     Once a day, with characters that don't rest after a fight
@@ -420,6 +421,11 @@ def pick_fighters(
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             detail="A character rests for a few days after a fight",
+        )
+    if len({f.subject_seat_id for f in fighters}) < len(fighters):
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Pick fighters of different players",
         )
     fight = fights.new_fight(session, seat, day, challenger, fighters)
     if fight.fighters_win:

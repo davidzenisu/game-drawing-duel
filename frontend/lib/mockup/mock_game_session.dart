@@ -231,7 +231,9 @@ class MockGameSession extends GameSession {
       // Monday: one is back tomorrow, the other a few days later.
       if (day == target - 1 && fightChallenger != null) {
         final byRarity = [...collection]..sort((a, b) => b.card.rarity.stars.compareTo(a.card.rarity.stars));
-        await submitFighters({byRarity.first, byRarity.last}.toList());
+        final rarest = byRarity.first;
+        final basic = byRarity.lastWhere((o) => o.card.subject != rarest.card.subject, orElse: () => rarest);
+        await submitFighters({rarest, basic}.toList());
       }
       await advanceDay();
     }
@@ -1797,7 +1799,7 @@ class MockGameSession extends GameSession {
 
   /// A friend's (or chance's) fighters from the pool against [challenger]:
   /// too weak to beat it if it was drawn on a [challengerWins] day, strong
-  /// enough if not.
+  /// enough if not. Each fighter portrays a different player.
   FightSetup _cannedFight(int day, CharacterCard challenger, Player owner) {
     final challengerStars = Stars.ofChallenger(_boostStars(challenger));
     final win = !challengerWins(challenger.day);
@@ -1814,6 +1816,7 @@ class MockGameSession extends GameSession {
       if (team.length == FightSetup.maxFighters) break;
       final stars = Stars.ofTeam(team.map((c) => c.rarity));
       if (win ? stars > challengerStars : team.isNotEmpty && stars + card.rarity.stars > challengerStars) break;
+      if (team.any((c) => c.subject == card.subject)) continue;
       team.add(card);
     }
     return FightSetup(
@@ -1900,8 +1903,8 @@ class MockGameSession extends GameSession {
     notifyListeners();
   }
 
-  /// Step 4: lock in up to four fighters against today's challenger, decided
-  /// right away with both sides' win rate extra stars.
+  /// Step 4: lock in up to four fighters of different players against
+  /// today's challenger, decided right away with both sides' win rate extra stars.
   @override
   Future<void> submitFighters(List<OwnedCard> fighters) async {
     final challenger = fightChallenger;
@@ -1910,6 +1913,9 @@ class MockGameSession extends GameSession {
       throw ArgumentError('Pick between 1 and ${FightSetup.maxFighters} fighters.');
     }
     if (fighters.any(isResting)) throw ArgumentError('A character rests for a few days after a fight.');
+    if (!FightSetup.differentPlayers(fighters.map((o) => o.card))) {
+      throw ArgumentError('Pick fighters of different players.');
+    }
     final rates = _days.winRates(_day, you);
     final against = challenger.subject;
     final fight = _yourFights[_day] = FightSetup(
