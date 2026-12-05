@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/backend/api_client.dart';
 import 'package:frontend/backend/api_game_session.dart';
 import 'package:frontend/backend/auth_client.dart';
-import 'package:frontend/backend/sketch_json.dart';
+import 'package:frontend/game/sketch_json.dart';
 import 'package:frontend/game/game_session.dart';
 import 'package:frontend/game/rules/achievements.dart';
 import 'package:frontend/game/rules/campaign.dart';
@@ -715,9 +715,15 @@ void main() {
       // From an admin who isn't on that server.
       backend.serverManagers.add('kim');
       final viewer = await signedUp('kim', 'Kim');
-      final sketch = await viewer.drawingSketch(drawings.first);
+      final sketch = await viewer.drawingSketch(drawings.first.id);
       expect(backend.requests.last.url.path, '/manage/characters/${drawings.first.id}/sketch');
       expect(sketch.strokes, isNotEmpty);
+
+      final export = await viewer.drawingExport('123456');
+      expect(backend.requests.last.url.path, '/manage/servers/123456/drawings/export');
+      expect(export.code, '123456');
+      expect([for (final d in export.drawings) d['id']], unorderedEquals([for (final d in drawings) d.id]));
+      expect((export.drawings.first['artist']! as Map)['name'], isA<String>());
     });
 
     test('admins list servers and send gifts, which can reach themselves', () async {
@@ -1233,6 +1239,21 @@ void main() {
       await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
       expect(admin.canManageServers, isFalse);
       expect(admin.hasCampaign, isTrue);
+    });
+
+    test('the pool and collection say who wrote a challenger\'s prompt', () async {
+      await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
+      await admin.startSetup();
+      await drawAll(admin);
+      final [written, premade, ...] = [for (final d in backend.drawings.values) d.character];
+      written['prompt_author_position'] = 2;
+      premade['default_prompt'] = true;
+      await admin.launch();
+      final cards = {for (final card in admin.pool) card.id: card};
+      expect((cards[written['id']]!.promptAuthor, cards[written['id']]!.premadePrompt), ('Robin', false));
+      expect((cards[premade['id']]!.promptAuthor, cards[premade['id']]!.premadePrompt), (null, true));
+      final owned = admin.collection.firstWhere((o) => o.card.id == written['id']);
+      expect(owned.card.promptAuthor, 'Robin');
     });
 
     test('the finale: the weekly heroes and the week ranking', () async {

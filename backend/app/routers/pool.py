@@ -1,12 +1,13 @@
 """The characters of a running game: the pool, pulls and your collection."""
 
 import uuid
+from collections.abc import Sequence
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app import finale, progress, pulls, stars, upgrades
+from app import days, finale, progress, pulls, stars, upgrades
 from app.auth import CurrentPlayer
 from app.deps import (
     Code,
@@ -17,7 +18,7 @@ from app.deps import (
     your_seat,
 )
 from app.gacha import Banner
-from app.models import Character, ServerSeat
+from app.models import Character, Server, ServerSeat
 from app.responses import character_response
 from app.schemas import (
     BuyPullsRequest,
@@ -37,14 +38,27 @@ from app.schemas import (
 router = APIRouter(prefix="/servers", tags=["pool"])
 
 
-def _characters(session: DbSession, *conditions) -> list[CharacterResponse]:
+def _characters(
+    session: DbSession, server: Server, *conditions
+) -> list[CharacterResponse]:
+    """With who wrote the challengers' prompts."""
     characters = session.scalars(
         select(Character)
         .where(*conditions)
         .options(selectinload(Character.artist), selectinload(Character.subject))
         .order_by(Character.created_at)
+    ).all()
+    authors = _prompt_authors(session, server, characters)
+    return [character_response(c, authors.get(c.id)) for c in characters]
+
+
+def _prompt_authors(
+    session: Session, server: Server, characters: Sequence[Character]
+) -> dict[uuid.UUID, tuple[int | None, bool]]:
+    """Who wrote the prompts of the challengers among `characters`."""
+    return days.prompt_authors(
+        session, server, [c for c in characters if c.day is not None]
     )
-    return [character_response(c) for c in characters]
 
 
 @router.get("/{code}/pool", response_model=list[CharacterResponse])
@@ -58,7 +72,9 @@ def get_pool(
     your_seat(server, player.id)
     require_launched(server)
     finale.settle(session, server)
-    return _characters(session, Character.server_id == server.id, pulls.in_pool())
+    return _characters(
+        session, server, Character.server_id == server.id, pulls.in_pool()
+    )
 
 
 def _gacha(session: Session, seat: ServerSeat) -> GachaResponse:
@@ -192,10 +208,11 @@ def _collection(
         .where(Character.id.in_(ids or owned))
         .options(selectinload(Character.artist), selectinload(Character.subject))
         .order_by(Character.created_at)
-    )
+    ).all()
+    authors = _prompt_authors(session, seat.server, characters)
     return [
         OwnedCharacterResponse(
-            character=character_response(c),
+            character=character_response(c, authors.get(c.id)),
             copies=owned[c.id],
             upgrades=[e.value for e in done[c.id].effects],
             element=done[c.id].element,

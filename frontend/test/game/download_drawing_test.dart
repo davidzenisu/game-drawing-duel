@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/game/drawing_details.dart';
+import 'package:frontend/game/png_text.dart';
 import 'package:frontend/game/rules/models.dart';
 import 'package:frontend/game/widgets/download_drawing_button.dart';
 import 'package:frontend/game/widgets/sketch_canvas.dart';
@@ -47,8 +51,8 @@ void main() {
   });
 
   test('downloads are named after the character', () {
-    expect(DownloadDrawingButton.fileName('Kim', 'Baron of the Brunch Table'), 'Kim - Baron of the Brunch Table.png');
-    expect(DownloadDrawingButton.fileName('Kim', 'AC/DC: "Live"?'), 'Kim - ACDC Live.png');
+    expect(drawingFileName('Kim', 'Baron of the Brunch Table'), 'Kim - Baron of the Brunch Table.png');
+    expect(drawingFileName('Kim', 'AC/DC: "Live"?'), 'Kim - ACDC Live.png');
   });
 
   testWidgets('the button only shows where the browser can download', (tester) async {
@@ -61,5 +65,35 @@ void main() {
     expect(find.byTooltip('Download drawing'), findsNothing, reason: 'not on the test VM');
     await tester.pumpWidget(app(true));
     expect(find.byTooltip('Download drawing'), findsOneWidget);
+  });
+
+  testWidgets("a character's download carries its details", (tester) async {
+    final saved = Completer<(Uint8List, String)>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(
+            actions: [
+              DownloadDrawingButton(
+                sketch: doodle,
+                subject: 'Kim',
+                title: 'Baron of the Brunch Table',
+                details: () => {'Author': 'Robin', 'Prompt author': 'Sam'},
+                available: true,
+                save: (bytes, {required name, required mimeType}) async => saved.complete((bytes, name)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Download drawing'));
+    for (var i = 0; i < 500 && !saved.isCompleted; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    final (png, name) = await saved.future;
+    expect(name, 'Kim - Baron of the Brunch Table.png');
+    expect(PngText.read(png), {'Author': 'Robin', 'Prompt author': 'Sam'});
   });
 }

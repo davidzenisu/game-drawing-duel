@@ -538,6 +538,19 @@ def decide_fights(session: Session, server: Server) -> None:
     session.commit()
 
 
+def complete_through_yesterday(session: Session, server: Server) -> None:
+    """Completes the boosts and fights chance gives for the days up to
+    yesterday and stores the results of fights picked before results were
+    stored, like `GET /servers/{code}/today` does. Commits. Nothing before
+    the launch."""
+    if server.launched_at is None:
+        return
+    yesterday = days.current_day(server) - 1
+    complete_boosts(session, server, yesterday)
+    complete_fights(session, server, yesterday)
+    decide_fights(session, server)
+
+
 def owned_characters(
     session: Session, seat: ServerSeat, ids: list[uuid.UUID]
 ) -> list[Character] | None:

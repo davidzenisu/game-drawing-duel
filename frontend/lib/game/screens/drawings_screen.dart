@@ -1,5 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
+import '../../platform/download.dart';
+import '../drawing_details.dart';
+import '../drawings_zip.dart';
 import '../game_session.dart';
 import '../rules/models.dart';
 import '../widgets/card_art.dart';
@@ -10,11 +15,18 @@ import 'fight_history_screen.dart';
 
 /// Admin screen to look at any drawing of any server, picked by server, day
 /// (or the initial setup) and drawing: shown as drawn, without upgrade
-/// effects, with a download button. For players who manage servers.
+/// effects, with a download button. A server's drawings also download all
+/// at once, as a zip with their details ([drawingsZip]). For players who
+/// manage servers.
 class DrawingsScreen extends StatefulWidget {
-  const DrawingsScreen({super.key, required this.controller});
+  const DrawingsScreen({super.key, required this.controller, this.available = canDownload, this.save = downloadFile});
 
   final GameSession controller;
+
+  /// Whether downloads work here, and how they're saved: [canDownload] and
+  /// [downloadFile] unless a test says otherwise.
+  final bool available;
+  final Future<void> Function(Uint8List bytes, {required String name, required String mimeType}) save;
 
   @override
   State<DrawingsScreen> createState() => _DrawingsScreenState();
@@ -33,6 +45,13 @@ class _DrawingsScreenState extends State<DrawingsScreen> {
   AdminDrawing? _drawing;
   Sketch? _sketch;
   bool _loading = false;
+
+  /// The picked server's drawings with their details, once a download needed
+  /// them.
+  Future<DrawingExport>? _export;
+
+  /// How far downloading all drawings has come, while it runs.
+  ({int done, int total})? _zipping;
 
   @override
   void initState() {
@@ -58,6 +77,7 @@ class _DrawingsScreenState extends State<DrawingsScreen> {
       _day = null;
       _drawing = null;
       _sketch = null;
+      _export = null;
       _loading = code != null;
     });
     if (code == null) return;
@@ -83,12 +103,53 @@ class _DrawingsScreenState extends State<DrawingsScreen> {
       _loading = drawing != null;
     });
     if (drawing == null) return;
-    final sketch = await runGameQuery(context, () => widget.controller.drawingSketch(drawing));
+    final sketch = await runGameQuery(context, () => widget.controller.drawingSketch(drawing.id));
     if (!mounted || drawing != _drawing) return;
     setState(() {
       _sketch = sketch;
       _loading = false;
     });
+  }
+
+  Future<DrawingExport> _loadExport(String code) {
+    final export = _export ??= widget.controller.drawingExport(code);
+    // Tried again next time if it failed.
+    export.catchError((Object _) {
+      if (_export == export) _export = null;
+      return const DrawingExport({});
+    });
+    return export;
+  }
+
+  /// The details of [drawing] for its PNG ([DrawingDetails.ofExport]).
+  Future<Map<String, String>> _details(String code, AdminDrawing drawing) async {
+    final export = await _loadExport(code);
+    return DrawingDetails.ofExport(export, export.drawings.firstWhere((d) => d['id'] == drawing.id));
+  }
+
+  /// Every drawing of the picked server as a zip, with their details.
+  Future<void> _downloadAll() async {
+    final code = _serverCode;
+    final drawings = _drawings;
+    if (code == null || drawings == null) return;
+    setState(() => _zipping = (done: 0, total: drawings.length));
+    try {
+      final export = await _loadExport(code);
+      final zip = await drawingsZip(
+        export,
+        widget.controller.drawingSketch,
+        onProgress: (done, total) {
+          if (mounted && code == _serverCode) setState(() => _zipping = (done: done, total: total));
+        },
+      );
+      await widget.save(zip, name: 'Drawing Duel $code drawings.zip', mimeType: 'application/zip');
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Couldn't download the drawings.")));
+      }
+    } finally {
+      if (mounted) setState(() => _zipping = null);
+    }
   }
 
   /// The days with drawings, setup first.
@@ -126,8 +187,15 @@ class _DrawingsScreenState extends State<DrawingsScreen> {
       appBar: AppBar(
         title: const Text('Drawings'),
         actions: [
-          if (drawing != null && sketch != null)
-            DownloadDrawingButton(sketch: sketch, subject: drawing.subject, title: drawing.title),
+          if ((drawing, sketch, _serverCode) case (final drawing?, final sketch?, final code?))
+            DownloadDrawingButton(
+              sketch: sketch,
+              subject: drawing.subject,
+              title: drawing.title,
+              details: () => _details(code, drawing),
+              available: widget.available,
+              save: widget.save,
+            ),
         ],
       ),
       body: ListView(
@@ -160,8 +228,26 @@ class _DrawingsScreenState extends State<DrawingsScreen> {
                           ),
                         ),
                     ],
-                    onChanged: _pickServer,
+                    onChanged: _zipping == null ? _pickServer : null,
                   ),
+                  if (widget.available && drawings != null && drawings.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    if (_zipping case (:final done, :final total))
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          LinearProgressIndicator(value: total == 0 ? null : done / total),
+                          const SizedBox(height: 4),
+                          Text('Preparing $done of $total drawings…', style: textTheme.bodySmall),
+                        ],
+                      )
+                    else
+                      OutlinedButton.icon(
+                        onPressed: _downloadAll,
+                        icon: const Icon(Icons.folder_zip_outlined),
+                        label: Text('Download all ${drawings.length} drawings'),
+                      ),
+                  ],
                   const SizedBox(height: 12),
                   DropdownButtonFormField<int>(
                     key: ValueKey(('day', _serverCode, drawings == null)),

@@ -1,5 +1,5 @@
 from app.schemas.achievement import AchievementResponse
-from app.schemas.admin_drawing import AdminDrawing
+from app.schemas.admin_drawing import AdminDrawing, DrawingExport
 from app.schemas.arena import (
     ArenaHeroResponse,
     ArenaRanked,
@@ -132,6 +132,7 @@ __all__ = [
     "ContentAdd",
     "ContentAdded",
     "ContentItem",
+    "DrawingExport",
     "DrawingSubmit",
     "EffectsRequest",
     "ElementRequest",

@@ -263,6 +263,22 @@ class AdminDrawing {
   final Rarity rarity;
 }
 
+/// Every drawing of a server with every detail the game has on it so far
+/// ([GameSession.drawingExport]), for server admins to download: [json] as
+/// the API sends it (`GET /manage/servers/{code}/drawings/export`).
+class DrawingExport {
+  const DrawingExport(this.json);
+
+  final Map<String, Object?> json;
+
+  String get code => json['code'] as String;
+
+  /// The drawings, in the order of [GameSession.serverDrawings].
+  List<Map<String, Object?>> get drawings => [
+    for (final drawing in json['drawings'] as List) (drawing as Map).cast<String, Object?>(),
+  ];
+}
+
 class PullOutcome {
   const PullOutcome({required this.card, required this.isNew, required this.copies});
 
@@ -839,8 +855,13 @@ abstract class GameSession extends ChangeNotifier {
   Future<List<AdminDrawing>> serverDrawings(String serverCode) =>
       Future.error(UnsupportedError('Only server admins can see every drawing.'));
 
-  /// The strokes of any server's [drawing], for server admins.
-  Future<Sketch> drawingSketch(AdminDrawing drawing) =>
+  /// Every drawing of the server with [serverCode] with all its details,
+  /// for server admins to download.
+  Future<DrawingExport> drawingExport(String serverCode) =>
+      Future.error(UnsupportedError('Only server admins can see every drawing.'));
+
+  /// The strokes of any server's drawing with [id], for server admins.
+  Future<Sketch> drawingSketch(String id) =>
       Future.error(UnsupportedError('Only server admins can see every drawing.'));
 
   /// Sends today's free hurry, against [target]'s drawing tomorrow, with an

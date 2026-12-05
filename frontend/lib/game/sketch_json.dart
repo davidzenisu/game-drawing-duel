@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import '../game/rules/models.dart';
+import 'rules/models.dart';
 
 /// The JSON form of a [Sketch] the API stores, see `SketchData` in the backend:
 /// `{"strokes": [{"color": 0xFF000000, "width": 0.016, "points": [x, y, …]}]}`.

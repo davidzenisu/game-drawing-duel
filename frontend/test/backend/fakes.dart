@@ -427,6 +427,52 @@ class FakeBackend {
             },
         ]);
       }
+      if (request.method == 'GET' &&
+          managed.length == 5 &&
+          managed[1] == 'servers' &&
+          managed[3] == 'drawings' &&
+          managed[4] == 'export') {
+        final code = managed[2];
+        final server = servers[code];
+        if (server == null) return _json(404, {'detail': 'No server with this code'});
+        Map<String, Object?> player(Object? position) => {
+          'position': position,
+          'name': server.seats[position! as int]['name'],
+        };
+        return _json(200, {
+          'code': code,
+          'mode': 'regular',
+          'is_test': true,
+          'created_at': '2026-10-04T10:00:00Z',
+          'launched_at': '2026-10-04T11:00:00Z',
+          'exported_at': '2026-10-06T12:00:00Z',
+          'players': [for (var i = 0; i < server.seats.length; i++) player(i)],
+          'trophies': const <Object?>[],
+          'drawings': [
+            for (final c in _characters(code))
+              {
+                'id': c['id'],
+                'title': c['title'],
+                'rarity': c['rarity'],
+                'prompt': c['prompt'],
+                'day': c['day'],
+                'date': null,
+                'created_at': '2026-10-04T10:30:00Z',
+                'artist': player(c['artist_position']),
+                'subject': player(c['subject_position']),
+                'theme': c['theme'],
+                'hint': null,
+                'prompt_author': null,
+                'premade_prompt': false,
+                'boosts': const <Object?>[],
+                'fights': const <Object?>[],
+                'weekly_hero': null,
+                'arena_votes': const <Object?>[],
+                'arena_hero': null,
+              },
+          ],
+        });
+      }
       if (request.method == 'GET' && managed.length == 4 && managed[1] == 'characters' && managed[3] == 'sketch') {
         final drawing = drawings.values.where((d) => d.character['id'] == managed[2]).firstOrNull;
         return drawing == null ? _json(404, {'detail': 'No such character'}) : _json(200, drawing.sketch);

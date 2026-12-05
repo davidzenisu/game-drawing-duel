@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import aliased, selectinload
 
-from app import days, fights, gifts, speed
+from app import drawing_export, fights, gifts, speed
 from app.auth import Auth0Subject, require_server_admin
 from app.database import utc_now
 from app.days import calendar_date
@@ -26,6 +26,7 @@ from app.schemas import (
     AdminPlayer,
     AdminServer,
     CleanupResponse,
+    DrawingExport,
     GiftSend,
     GiftSent,
     RecalculateResponse,
@@ -158,11 +159,8 @@ def recalculate(
         )
     )
     session.commit()
-    if complete and server.launched_at is not None:
-        day = days.current_day(server)
-        fights.complete_boosts(session, server, day - 1)
-        fights.complete_fights(session, server, day - 1)
-        fights.decide_fights(session, server)
+    if complete:
+        fights.complete_through_yesterday(session, server)
     return RecalculateResponse(
         boosts_completed_through=server.boosts_completed_through,
         fights_completed_through=server.fights_completed_through,
@@ -203,6 +201,19 @@ def list_drawings(code: str, session: DbSession) -> list[AdminDrawing]:
         )
         for character, artist_name, subject_name in rows
     ]
+
+
+@router.get("/servers/{code}/drawings/export", response_model=DrawingExport)
+def export_drawings(code: str, session: DbSession) -> DrawingExport:
+    """Every drawing of a server, in the order of `list_drawings`, with every
+    detail the game has on it so far: who drew it and who it shows, who wrote
+    its prompt, its theme, boosts, fights, weekly hero and Arena; and the
+    server's players and trophies. For downloading them all; the strokes are
+    at `GET /manage/characters/{id}/sketch`. Completes what chance gives for
+    the days that are over first, like the players' requests do."""
+    server = load_server(session, code)
+    drawing_export.bring_up_to_date(session, server)
+    return drawing_export.export(session, server)
 
 
 @router.get(

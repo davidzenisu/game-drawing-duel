@@ -9,6 +9,21 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.63.0] - 2026-12-05
+
+### Added
+- Admins who manage servers can download all drawings of a server at once,
+  from the **Drawings** screen: a zip with every drawing as a PNG, and a file
+  with their original strokes and all their details: when each was drawn, by
+  whom, who wrote its prompt, its theme, the boosts it got and the fights it
+  won or lost, and its weekly hero and Arena results so far.
+
+### Changed
+- A downloaded drawing carries its details inside the PNG, which image
+  viewers show: from the **Hero List**, its title, the player it shows, who
+  drew it, its rarity, prompt, theme, who wrote the prompt and the day; from
+  the admins' **Drawings** screen, all of its details.
+
 ## [0.62.0] - 2026-12-05
 
 ### Changed

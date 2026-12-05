@@ -1,7 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/backend/sketch_json.dart';
+import 'package:frontend/game/sketch_json.dart';
 import 'package:frontend/game/rules/models.dart';
 
 void main() {
