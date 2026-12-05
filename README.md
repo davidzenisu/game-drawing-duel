@@ -46,6 +46,7 @@ For bootstrapping, the following GitHub secrets are required:
 | `validation.yml` | Every pull request | Checks that every image, sound and font is stored with Git LFS, then runs only the checks for the parts a pull request touches. **Frontend:** `flutter analyze` and `flutter test`. **Backend:** `ruff check` and the unit tests. **Migrations:** applies all migrations to a fresh PostgreSQL, runs `alembic check` to make sure no migration is missing, then downgrades and upgrades again. Ends with the `Validation passed` check |
 | `azure-swa-deployment.yml` | Pull requests and pushes to `main` touching `frontend/` | Builds the web app and deploys it to Azure Static Web Apps (pull requests get a preview environment with the gameplay mockup enabled) |
 | `azure-functions-deployment.yml` | Pushes to `main` touching `backend/` | Runs the database migrations, stops if `alembic check` finds the models and the migrated schema out of sync, then deploys the Function App |
+| `load-test.yml` | Saturdays at 03:00 UTC, or by hand | Load-tests the production API and checks that it reaches the database only through Supabase's connection pooler (see "Load test") |
 
 Pull requests can only be merged when `Validation passed` succeeds. It is a
 required status check in the branch ruleset for `main`; skipped jobs count as
@@ -53,6 +54,35 @@ passing, so pull requests that only touch documentation can still be merged.
 
 The deployment reads the database connection for the migrations from the Key
 Vault secret `database-url`.
+
+### Load test
+
+`load-test.yml` checks that the API's database connections stay within
+Supabase's limits when Flex Consumption scales out to many instances. The API
+connects through Supabase's transaction pooler (Supavisor), which shares a few
+database connections among all instances; direct connections are the ones
+Supabase limits.
+
+It runs `.github/scripts/load_test.py` against the production API (Key Vault
+secret `api-custom-domain`), as there's no test environment yet: every
+Saturday at 03:00 UTC, or by hand from the Actions tab (**Run workflow**),
+with these inputs:
+
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `concurrency` | 100 | Requests sent at the same time |
+| `duration` | 60 | Seconds to send requests for |
+| `path` | `/health` | Public route to request: `/health` runs `SELECT 1`, so every request needs a database connection |
+| `max_growth` | 0 | How many direct database connections may be added during the run |
+
+Before, during (every 5 seconds) and after the run, it counts the database's
+client connections in `pg_stat_activity` through `database-url` (Supabase's
+direct host is IPv6-only, which GitHub's runners lack). Connections through the
+pooler show as `Supavisor`. The run fails if a request doesn't get a 2xx
+response, or if the connections of the API's role (`postgres`) that don't
+show as `Supavisor` grow by more than `max_growth`. The job summary shows the
+latency percentiles, the responses, and the connections per application and
+role before, at the peak and after.
 
 ### API authentication
 
