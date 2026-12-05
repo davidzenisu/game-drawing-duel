@@ -124,40 +124,13 @@ def active_seats(server: Server) -> list[ServerSeat]:
     )
 
 
-def shuffled(server: Server, prompt_day: int) -> bool:
-    """Whether the challengers of the prompts written on `prompt_day` are
-    handed round at random: who draws each prompt, then who boosts and who
-    fights the challenger. Servers that were running when that came in keep
-    the roster order for what had started (`Server.shuffled_from_day`);
-    sessions launched since shuffle from day 1."""
-    return (
-        server.shuffled_from_day is not None and prompt_day >= server.shuffled_from_day
-    )
-
-
-# The first day whose players who wrote no prompt draw the premade one
-# standing in for theirs (`own_standins`): the day it went live, so the
-# hand-outs players had already seen stay as they were.
-OWN_STANDINS_FROM = date(2026, 12, 3)
-
-
-def own_standins(server: Server, prompt_day: int) -> bool:
-    """Whether a player who wrote no prompt on `prompt_day` draws the premade
-    one standing in for theirs, instead of another player's: only the prompts
-    players wrote are handed round, so skipping costs nobody else. From the
-    prompts of `OWN_STANDINS_FROM` on; before, the premade ones were handed
-    round too. Speed sessions go by their launch date (`calendar_date`), so
-    the ones running then kept the old hand-out to their end."""
-    return calendar_date(server, prompt_day) >= OWN_STANDINS_FROM
-
-
 def _drawers(
     session: Session, server: Server, prompt_day: int
 ) -> dict[uuid.UUID, ServerSeat]:
     """Who draws the prompt each player wrote, or the premade one standing in,
     on `prompt_day`, by the author's seat. The players who wrote one draw
     each other's (`_hand_out`); the ones who wrote none draw the premade one
-    standing in for their own (`own_standins`), except that a lone prompt
+    standing in for their own, so skipping costs nobody else. A lone prompt
     goes to one of them picked by chance, who hands their premade one to
     its author. The same every time it's asked, once the day's prompts are
     in. Kept for the request (`app.request_cache`)."""
@@ -176,14 +149,6 @@ def _hand_out_day(
     seats = active_seats(server)
     if len(seats) < 2:
         return {}
-    if not own_standins(server, prompt_day):
-        prompts = prompts_of(session, server, prompt_day)
-        return _hand_out(
-            server,
-            prompt_day,
-            seats,
-            {a.id: prompts[a.id].subject_seat_id for a in seats},
-        )
     written = _written_subjects(session, server, prompt_day)
     writers = [s for s in seats if s.id in written]
     skippers = [s for s in seats if s.id not in written]
@@ -227,11 +192,9 @@ def _hand_out(
     subjects: dict[uuid.UUID, uuid.UUID],
 ) -> dict[uuid.UUID, ServerSeat]:
     """Who of `seats` draws the prompt of which of `seats`, by author: a
-    fresh random hand-out per day (`shuffled`), never their own prompt and,
-    where possible, never one of themselves (`subjects`, by author). Before,
-    the next one in the roster drew it. Two seats at least."""
-    if not shuffled(server, prompt_day):
-        return {a.id: seats[(i + 1) % len(seats)] for i, a in enumerate(seats)}
+    fresh random hand-out per day, never their own prompt and, where
+    possible, never one of themselves (`subjects`, by author). Two seats at
+    least."""
     rng = random.Random(f"{server.id}:{prompt_day}:drawers")
     best: list[ServerSeat] | None = None
     best_clashes = len(seats) + 1
@@ -515,12 +478,8 @@ def _premade_drawer(
     author: ServerSeat,
 ) -> ServerSeat:
     """Who draws the premade prompt standing in for `author`'s on `day`
-    (`_drawers`): the author themselves (`own_standins`), except the
-    skipper who draws a lone written prompt and hands theirs to its
-    author. Before `own_standins`, the premade ones were handed round with
-    the others, by their people: taken as the author."""
-    if not own_standins(server, day):
-        return author
+    (`_drawers`): the author themselves, except the skipper who draws a
+    lone written prompt and hands theirs to its author."""
     seats = active_seats(server)
     writers = [
         s for s in seats if s.id in prompts and not prompts[s.id].premade

@@ -107,7 +107,7 @@ class BackfillTests(HandoutTestCase):
         self,
     ) -> None:
         rng = random.Random(431)
-        servers = [self.server(5, shuffled_from_day=None), self.server(6)]
+        servers = [self.server(5), self.server(6)]
         expected = {}
         for server in servers:
             for day in range(1, 8):

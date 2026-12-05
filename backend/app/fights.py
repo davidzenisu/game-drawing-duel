@@ -65,11 +65,10 @@ def _fight_offset(server: Server, day: int, players: int) -> int:
 def _circle(server: Server, drawn_day: int) -> list[ServerSeat]:
     """The players in the order the boosts and fights of the challengers
     drawn on `drawn_day` go round: shuffled afresh for every day's
-    challengers (`days.shuffled`), the same for their boosts and their
-    fights, so nobody boosts the one they fight; the roster order before."""
+    challengers, the same for their boosts and their fights, so nobody
+    boosts the one they fight."""
     seats = days.active_seats(server)
-    if days.shuffled(server, drawn_day - 1):
-        _rng(server.id, drawn_day, "circle").shuffle(seats)
+    _rng(server.id, drawn_day, "circle").shuffle(seats)
     return seats
 
 

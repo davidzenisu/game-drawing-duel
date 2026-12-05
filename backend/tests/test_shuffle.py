@@ -12,7 +12,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app import days, fights, setup
+from app import days, fights
 from app.database import SCHEMA, Base
 from app.models import ChallengerPrompt, Character, Player, Server, ServerSeat
 
@@ -57,7 +57,7 @@ class HandoutTestCase(unittest.TestCase):
 
     servers = 0
 
-    def server(self, players: int, shuffled_from_day: int | None = 1) -> Server:
+    def server(self, players: int) -> Server:
         self.servers += 1
         n = self.servers
         accounts = [Player(auth0_id=f"auth0|{name}{n}", first_name=name) for name in NAMES[:players]]
@@ -71,7 +71,6 @@ class HandoutTestCase(unittest.TestCase):
             launched_at=datetime(2026, 11, 2, tzinfo=UTC),
             is_test=True,
             test_day=40,
-            shuffled_from_day=shuffled_from_day,
             seats=[
                 ServerSeat(id=uuid.UUID(int=n * 100 + i), position=i, name=a.first_name, player_id=a.id)
                 for i, a in enumerate(accounts)
@@ -113,14 +112,14 @@ class ShuffleTests(HandoutTestCase):
         for players in range(5, 11):
             server = self.server(players)
             for day in range(1, 15):
-                # Some write a prompt of anyone else; the others skip.
+                # Everyone writes a prompt of anyone else (skippers draw
+                # their own premade one: see `test_own_standins`).
                 self.write(
                     server,
                     day,
                     {
                         a: rng.choice([s for s in range(players) if s != a])
                         for a in range(players)
-                        if rng.random() < 0.7
                     },
                 )
                 handout = self.handout(server, day)
@@ -136,6 +135,8 @@ class ShuffleTests(HandoutTestCase):
 
     def test_the_handout_is_fresh_every_day(self) -> None:
         server = self.server(6)
+        for day in range(1, 21):
+            self.write(server, day, {a: (a + 1 + day % 5) % 6 for a in range(6)})
         handouts = [tuple(sorted(self.handout(server, day).items())) for day in range(1, 21)]
         self.assertGreaterEqual(len(set(handouts)), 18, "hardly any day repeats another")
         alexs = Counter(next(d for d, (a, _) in h if a == "Alex") for h in handouts)
@@ -151,25 +152,6 @@ class ShuffleTests(HandoutTestCase):
         self.write(server, 1, {0: 1, 1: 0, 2: 1, 3: 1, 4: 1})
         clashes = [d for d, (_, subject) in self.handout(server, 1).items() if d == subject]
         self.assertEqual(clashes, ["Sam"])
-
-    def test_running_servers_keep_the_roster_order_until_their_switch_day(self) -> None:
-        for shuffled_from_day in (5, None):
-            server = self.server(6, shuffled_from_day)
-            names = [s.name for s in days.active_seats(server)]
-            roster = {d: (names[(i - 1) % 6], "") for i, d in enumerate(names)}
-            for day in range(1, 5):
-                drawn = {d: (a, "") for d, (a, _) in self.handout(server, day).items()}
-                self.assertEqual(drawn, roster, "the previous player's, as before")
-            later = [
-                {d: (a, "") for d, (a, _) in self.handout(server, day).items()} != roster
-                for day in range(5, 12)
-            ]
-            self.assertEqual(any(later), shuffled_from_day is not None)
-
-    def test_games_launched_from_now_on_shuffle_from_day_1(self) -> None:
-        server = self.server(5, None)
-        setup.launch(self.session, server)
-        self.assertEqual(server.shuffled_from_day, 1)
 
     def test_every_challenger_is_fought_once_and_boosted_evenly_in_a_fresh_circle(self) -> None:
         players = 7
