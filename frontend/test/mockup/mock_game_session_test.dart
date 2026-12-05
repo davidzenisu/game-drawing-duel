@@ -6,6 +6,7 @@ import 'package:frontend/game/rules/content.dart';
 import 'package:frontend/game/rules/daily_loop.dart';
 import 'package:frontend/game/rules/gacha.dart';
 import 'package:frontend/game/rules/themes.dart';
+import 'package:frontend/mockup/demo_days.dart';
 import 'package:frontend/mockup/mock_game_session.dart';
 import 'package:frontend/game/rules/models.dart';
 import 'package:frontend/game/rules/setup_plan.dart';
@@ -451,6 +452,22 @@ void main() {
     await game.advanceDay();
     expect(game.promptToDraw!.author.isYou, isFalse, reason: "with one, a friend's");
     expect(game.promptToDraw!.yourOwnPremade, isFalse);
+  });
+
+  test("a premade prompt portrays a friend nobody's challenger portrays that day", () async {
+    final game = await launchedGame();
+    final friends = game.server.players.where((p) => !p.isYou).length;
+    expect(friends, greaterThan(DemoDays.slots), reason: 'always one left to pick');
+    for (var day = 1; day < 5; day++) {
+      await game.advanceDay();
+      final premade = game.promptToDraw!;
+      expect(premade.premade, isTrue);
+      await game.submitChallenger(doodle);
+      await game.advanceDay();
+      // The friends' challengers drawn the same day, which you boost now.
+      final portrayed = {for (final t in game.boostTargets) t.challenger.subject};
+      expect(portrayed, isNot(contains(premade.subject.name)), reason: 'day ${day + 1}');
+    }
   });
 
   test('the canned days are the same in every game', () async {

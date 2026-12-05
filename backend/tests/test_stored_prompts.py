@@ -44,9 +44,6 @@ class StoredPremadeTests(HandoutTestCase):
             if prompt.premade:
                 hint = days.assigned_hint(self.session, server, 1, seat)
                 self.assertEqual(
-                    prompt.subject_seat_id, days.premade_subject(server, 1, seat).id
-                )
-                self.assertEqual(
                     prompt.title, hint.premade_title if hint else days.FALLBACK_TITLE
                 )
                 self.assertEqual(prompt.theme, days.challenger_theme(server, 1).value)
@@ -69,7 +66,7 @@ class StoredPremadeTests(HandoutTestCase):
         server = self.server(4)
         days.prompts_of(self.session, server, 2)
         # Another request storing them at the same time as this one.
-        days._store_premade(self.session, server, 2, days.active_seats(server))
+        days._store_premade(self.session, server, 2, {}, days.active_seats(server))
         self.session.expire_all()
         self.assertEqual(len(self.stored(server, 2)), 4)
 
@@ -81,7 +78,13 @@ class StoredPremadeTests(HandoutTestCase):
         }
         request_cache.clear(self.session)  # Asked afresh, as a later request.
         anyone = days.active_seats(server)[0]
-        with mock.patch.object(days, "premade_subject", return_value=anyone):
+        with mock.patch.object(
+            days,
+            "premade_subjects",
+            lambda _session, _server, _day, _prompts, authors: {
+                a.id: anyone for a in authors
+            },
+        ):
             after = {
                 d.name: days.prompt_to_draw(self.session, server, 2, d)
                 for d in days.active_seats(server)
