@@ -9,6 +9,15 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.60.0] - 2026-12-05
+
+### Changed
+- When someone writes no challenger title, the premade one standing in now
+  portrays a player nobody picked that day yet, instead of anyone picked by
+  chance, so each day's challengers portray as many different players as
+  possible. If everyone is picked already, it goes to whoever was picked
+  least that day, then that week. It's never the player who draws it.
+
 ## [0.59.1] - 2026-12-05
 
 ### Fixed

@@ -731,8 +731,19 @@ class MockGameSession extends GameSession {
   /// one) and the one you were given to draw.
   @override
   Set<Player> get leastPicked {
-    final first = max(_days.weekStart(_day), 1);
     if (server.isSpeed || _day <= _days.weekStart(_day)) return {};
+    final players = server.players;
+    final picks = _weekPicks(_day);
+    return {
+      for (final i in StarRewards.leastPickedOf(picks))
+        if (!players[i].isYou) players[i],
+    };
+  }
+
+  /// How often the demo's prompts of [day]'s week before [day] picked each
+  /// player, by roster position: the friends' ones drawn the day after and
+  /// the one you were given to draw.
+  List<int> _weekPicks(int day) {
     final players = server.players;
     final picks = List.filled(players.length, 0);
     void pick(String name) {
@@ -740,17 +751,36 @@ class MockGameSession extends GameSession {
       if (i >= 0) picks[i]++;
     }
 
-    for (var day = first; day < _day; day++) {
-      if (!_promptsOn(day)) continue;
+    for (var d = max(_days.weekStart(day), 1); d < day; d++) {
+      if (!_promptsOn(d)) continue;
       for (var slot = 0; slot < DemoDays.slots; slot++) {
-        pick(_challenger(day + 1, slot).subject);
+        pick(_challenger(d + 1, slot).subject);
       }
-      pick(_days.promptToDraw(day + 1).subject.name);
+      pick(_days.promptToDraw(d + 1).subject.name);
     }
-    return {
-      for (final i in StarRewards.leastPickedOf(picks))
-        if (!players[i].isYou) players[i],
-    };
+    return picks;
+  }
+
+  /// Like online, the person of the premade prompt standing in for yours
+  /// when you wrote none yesterday: the friend that day's other prompts
+  /// (the friends' challengers drawn today) portray least, then the week
+  /// before (not in speed mode), then the first from a day's offset.
+  Player get _premadeSubject {
+    final players = server.players;
+    final friends = _days.friends;
+    final portrayed = {for (final f in friends) f.name: 0};
+    for (var slot = 0; slot < DemoDays.slots; slot++) {
+      final subject = _challenger(_day, slot).subject;
+      if (portrayed.containsKey(subject)) portrayed[subject] = portrayed[subject]! + 1;
+    }
+    final week = server.isSpeed ? List.filled(players.length, 0) : _weekPicks(_day - 1);
+    int weekOf(Player p) => week[players.indexWhere((q) => q.name == p.name)];
+    final order = [for (var i = 0; i < friends.length; i++) friends[(_day + i) % friends.length]];
+    return order.reduce((best, f) {
+      final (a, b) = (portrayed[f.name]!, portrayed[best.name]!);
+      if (a != b) return a < b ? f : best;
+      return weekOf(f) + a < weekOf(best) + b ? f : best;
+    });
   }
 
   bool _promptsOn(int day) => day >= 1 && (!server.isSpeed || day <= SpeedMode.lastPromptDay);
@@ -761,7 +791,7 @@ class MockGameSession extends GameSession {
   /// Like online, with the question the friend answered: the description
   /// that comes with the canned title. If you wrote no title yesterday, you
   /// draw the premade one standing in for yours: the title of the hint you
-  /// got, of a friend.
+  /// got, of the friend nobody picked that day yet (`_premadeSubject`).
   @override
   ChallengerPrompt? get promptToDraw {
     if (!_drawnOn(_day) || sessionOver) return null;
@@ -769,11 +799,10 @@ class MockGameSession extends GameSession {
       final theme = _days.themeOf(_day + 2);
       final hints = _hintsOn(theme, _day - 1);
       final hint = hints.isEmpty ? null : hints[(_day - 1) % hints.length].entry;
-      final friends = _days.friends;
       return ChallengerPrompt(
         id: 'prompt${_day - 1}-${you.id}',
         author: you,
-        subject: friends[_day % friends.length],
+        subject: _premadeSubject,
         theme: theme,
         title: hint?.premadeTitle ?? 'The Mystery Challenger',
         day: _day - 1,
