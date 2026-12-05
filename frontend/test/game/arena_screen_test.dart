@@ -197,7 +197,7 @@ void main() {
     await _settle(tester);
     expect(find.text(second.record), findsNothing);
 
-    // Tapping one shows who drew it, when, who wrote its prompt, its
+    // Tapping one shows who drew it, when, its theme, who wrote its prompt, its
     // rating, its record and how often its opponents won.
     await tester.tap(row);
     await _settle(tester);
@@ -206,7 +206,9 @@ void main() {
     final author = shown.promptAuthor!;
     Finder details(Finder finder) => find.descendant(of: find.byType(ArenaDetailScreen), matching: finder);
     expect(details(find.text(shown.card.artist)), findsWidgets);
-    expect(details(find.textContaining('Day ${shown.card.day} · ')), findsOneWidget);
+    expect(details(find.text('Day ${shown.card.day}')), findsOneWidget);
+    expect(details(find.text('Theme')), findsOneWidget);
+    expect(details(find.text(shown.card.scenery.label)), findsOneWidget, reason: 'the theme of its prompt');
     expect(details(find.text(shown.defaultPrompt ? '${author.name} (default)' : author.name)), findsOneWidget);
     expect(details(find.text(shown.beatsAverageText)), findsOneWidget);
     await tester.scrollUntilVisible(

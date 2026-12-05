@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.61.0] - 2026-12-05
+
+### Changed
+- A challenger's details in the week ranking, the Arena ranking and the
+  campaign gallery show the day it was drawn on its own, and its theme in a
+  row of its own: the theme its prompt was written for, the one of the day
+  it's fought, instead of the theme of the day it was drawn.
+
 ## [0.60.0] - 2026-12-05
 
 ### Changed

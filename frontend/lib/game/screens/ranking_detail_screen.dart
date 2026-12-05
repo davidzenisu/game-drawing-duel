@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../rules/daily_loop.dart';
 import '../rules/models.dart';
-import '../rules/themes.dart';
 import '../widgets/card_art.dart';
 import '../widgets/sketch_canvas.dart';
 
@@ -10,14 +9,11 @@ import '../widgets/sketch_canvas.dart';
 /// screen), who drew it and wrote its prompt, who boosted it with how many
 /// stars, and how its fight went; with what its place was decided by after
 /// its boost stars: its artist's boost stars that week, its win rate, and
-/// the day it was drawn, with that day's theme.
+/// the day it was drawn; and its theme.
 class RankingDetailScreen extends StatelessWidget {
-  const RankingDetailScreen({super.key, required this.entry, required this.dayTheme});
+  const RankingDetailScreen({super.key, required this.entry});
 
   final RankedChallenger entry;
-
-  /// The theme of the day it was drawn.
-  final DailyTheme dayTheme;
 
   static String _fight(ChallengerFight fight) =>
       "${fight.challengerWon ? 'Won' : 'Lost'} against ${fight.player.name}'s team of heroes";
@@ -61,11 +57,8 @@ class RankingDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   _Detail(icon: Icons.brush_rounded, label: 'Drawn by', value: card.artist),
-                  _Detail(
-                    icon: Icons.calendar_today_rounded,
-                    label: 'Drawn on',
-                    value: 'Day ${card.day} · ${dayTheme.label}',
-                  ),
+                  _Detail(icon: Icons.calendar_today_rounded, label: 'Drawn on', value: 'Day ${card.day}'),
+                  _Detail(icon: Icons.landscape_rounded, label: 'Theme', value: card.scenery.label),
                   _Detail(
                     icon: Icons.edit_note_rounded,
                     label: 'Prompt by',
@@ -116,16 +109,13 @@ class RankingDetailScreen extends StatelessWidget {
 }
 
 /// A challenger of the Arena ranking: its drawing, big (tap it for full
-/// screen), who drew it, when, and who wrote its prompt; how often it would
+/// screen), who drew it, when, its theme and who wrote its prompt; how often it would
 /// beat an average drawing, the rating that comes from, what places follow,
 /// its matchups won, and how often the challengers it met won.
 class ArenaDetailScreen extends StatelessWidget {
-  const ArenaDetailScreen({super.key, required this.entry, required this.dayTheme});
+  const ArenaDetailScreen({super.key, required this.entry});
 
   final ArenaRanked entry;
-
-  /// The theme of the day it was drawn.
-  final DailyTheme dayTheme;
 
   @override
   Widget build(BuildContext context) {
@@ -168,11 +158,8 @@ class ArenaDetailScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   _Detail(icon: Icons.brush_rounded, label: 'Drawn by', value: card.artist),
-                  _Detail(
-                    icon: Icons.calendar_today_rounded,
-                    label: 'Drawn on',
-                    value: 'Day ${card.day} · ${dayTheme.label}',
-                  ),
+                  _Detail(icon: Icons.calendar_today_rounded, label: 'Drawn on', value: 'Day ${card.day}'),
+                  _Detail(icon: Icons.landscape_rounded, label: 'Theme', value: card.scenery.label),
                   _Detail(
                     icon: Icons.edit_note_rounded,
                     label: 'Prompt by',

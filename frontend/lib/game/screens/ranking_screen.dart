@@ -6,7 +6,6 @@ import '../../theme/palette.dart';
 import '../game_session.dart';
 import '../rules/daily_loop.dart';
 import '../rules/models.dart';
-import '../rules/themes.dart';
 import '../widgets/card_art.dart';
 import '../widgets/game_action.dart';
 import '../widgets/sketch_canvas.dart';
@@ -272,12 +271,9 @@ class _RankingScreenState extends State<RankingScreen> {
           const SizedBox(height: 12),
           PlayersDashboard(weeks: PlayerWeek.ofRanking(players, ranking)),
           const SizedBox(height: 12),
-          for (final hero in ranking.heroes) ...[
-            _HeroCard(entry: hero, dayTheme: widget.controller.themeOfDay(hero.card.day)),
-            const SizedBox(height: 8),
-          ],
+          for (final hero in ranking.heroes) ...[_HeroCard(entry: hero), const SizedBox(height: 8)],
           for (final entry in ranking.challengers)
-            if (!entry.isWeeklyHero) _RankTile(entry: entry, dayTheme: widget.controller.themeOfDay(entry.card.day)),
+            if (!entry.isWeeklyHero) _RankTile(entry: entry),
         ],
       );
     }
@@ -336,13 +332,12 @@ extension on _RankingScreenState {
           ),
           const SizedBox(height: 12),
           for (final entry in arena.challengers)
-            if (entry.qualified) _ArenaTile(entry: entry, dayTheme: controller.themeOfDay(entry.card.day)),
+            if (entry.qualified) _ArenaTile(entry: entry),
           if (unranked.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text('Not enough matchups yet', style: textTheme.titleMedium),
             const SizedBox(height: 4),
-            for (final entry in unranked)
-              _ArenaTile(entry: entry, dayTheme: controller.themeOfDay(entry.card.day), minMatchups: arena.minMatchups),
+            for (final entry in unranked) _ArenaTile(entry: entry, minMatchups: arena.minMatchups),
           ],
         ],
       );
@@ -367,13 +362,9 @@ extension on _RankingScreenState {
               subtitle: Text('No challenger took part in ${arena.minMatchups} matchups.'),
             ),
           ),
-        for (final winner in arena.winners) ...[
-          _ArenaWinnerCard(entry: winner, dayTheme: controller.themeOfDay(winner.card.day)),
-          const SizedBox(height: 8),
-        ],
+        for (final winner in arena.winners) ...[_ArenaWinnerCard(entry: winner), const SizedBox(height: 8)],
         for (final entry in arena.challengers)
-          if (!entry.isWinner && entry.qualified)
-            _ArenaTile(entry: entry, dayTheme: controller.themeOfDay(entry.card.day)),
+          if (!entry.isWinner && entry.qualified) _ArenaTile(entry: entry),
         if (unranked.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text('Not enough matchups', style: textTheme.titleMedium),
@@ -382,8 +373,7 @@ extension on _RankingScreenState {
             style: textTheme.bodySmall,
           ),
           const SizedBox(height: 4),
-          for (final entry in unranked)
-            _ArenaTile(entry: entry, dayTheme: controller.themeOfDay(entry.card.day), minMatchups: arena.minMatchups),
+          for (final entry in unranked) _ArenaTile(entry: entry, minMatchups: arena.minMatchups),
         ],
       ],
     );
@@ -396,21 +386,17 @@ const _opponentsHint =
     'strong drawings counts for more; places follow it. Tap a challenger for its rating, its matchups and how '
     'often its opponents won.';
 
-void _openArenaDetails(BuildContext context, ArenaRanked entry, DailyTheme dayTheme) => Navigator.of(context).push(
-  MaterialPageRoute<void>(
-    builder: (_) => ArenaDetailScreen(entry: entry, dayTheme: dayTheme),
-  ),
-);
+void _openArenaDetails(BuildContext context, ArenaRanked entry) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ArenaDetailScreen(entry: entry)));
 
 /// An Arena winner, before and bigger than the other challengers, framed
 /// in the colour of the rarity it was crowned with; tap it for its details.
 class _ArenaWinnerCard extends StatelessWidget {
-  const _ArenaWinnerCard({required this.entry, required this.dayTheme});
+  const _ArenaWinnerCard({required this.entry});
 
   final ArenaRanked entry;
 
   /// The theme of the day it was drawn, for its details.
-  final DailyTheme dayTheme;
 
   @override
   Widget build(BuildContext context) {
@@ -424,7 +410,7 @@ class _ArenaWinnerCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _openArenaDetails(context, entry, dayTheme),
+        onTap: () => _openArenaDetails(context, entry),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -464,12 +450,11 @@ class _ArenaWinnerCard extends StatelessWidget {
 /// beat an average drawing, or, unranked without enough matchups, its
 /// matchups out of [minMatchups]; tap it for its details.
 class _ArenaTile extends StatelessWidget {
-  const _ArenaTile({required this.entry, required this.dayTheme, this.minMatchups});
+  const _ArenaTile({required this.entry, this.minMatchups});
 
   final ArenaRanked entry;
 
   /// The theme of the day it was drawn, for its details.
-  final DailyTheme dayTheme;
 
   /// The matchups it needed to be ranked; given for an unranked one.
   final int? minMatchups;
@@ -481,7 +466,7 @@ class _ArenaTile extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _openArenaDetails(context, entry, dayTheme),
+        onTap: () => _openArenaDetails(context, entry),
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Row(
@@ -556,11 +541,8 @@ class BoostBalanceCard extends StatelessWidget {
   }
 }
 
-void _openDetails(BuildContext context, RankedChallenger entry, DailyTheme dayTheme) => Navigator.of(context).push(
-  MaterialPageRoute<void>(
-    builder: (_) => RankingDetailScreen(entry: entry, dayTheme: dayTheme),
-  ),
-);
+void _openDetails(BuildContext context, RankedChallenger entry) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RankingDetailScreen(entry: entry)));
 
 /// How often a player was chosen as a challenger in a week: the challengers
 /// portraying them.
@@ -754,12 +736,11 @@ class _PiePainter extends CustomPainter {
 /// large, its place, its nameplate and its stars, framed in the colour of
 /// the rarity it was crowned with.
 class _HeroCard extends StatelessWidget {
-  const _HeroCard({required this.entry, required this.dayTheme});
+  const _HeroCard({required this.entry});
 
   final RankedChallenger entry;
 
   /// The theme of the day it was drawn, for its details.
-  final DailyTheme dayTheme;
 
   @override
   Widget build(BuildContext context) {
@@ -773,7 +754,7 @@ class _HeroCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _openDetails(context, entry, dayTheme),
+        onTap: () => _openDetails(context, entry),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -806,12 +787,11 @@ class _HeroCard extends StatelessWidget {
 }
 
 class _RankTile extends StatelessWidget {
-  const _RankTile({required this.entry, required this.dayTheme});
+  const _RankTile({required this.entry});
 
   final RankedChallenger entry;
 
   /// The theme of the day it was drawn, for its details.
-  final DailyTheme dayTheme;
 
   @override
   Widget build(BuildContext context) {
@@ -820,7 +800,7 @@ class _RankTile extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _openDetails(context, entry, dayTheme),
+        onTap: () => _openDetails(context, entry),
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Row(
