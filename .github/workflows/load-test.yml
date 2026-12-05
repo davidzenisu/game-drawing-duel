@@ -1,0 +1,75 @@
+name: Load test
+
+permissions:
+  id-token: write
+  contents: read
+
+# Checks that the API reaches the database only through Supabase's connection
+# pooler, even when Flex Consumption scales out: see .github/scripts/load_test.py.
+# Runs against production (there's no test environment yet), so it runs at a
+# quiet time or by hand.
+on:
+  schedule:
+    # Saturdays at 03:00 UTC.
+    - cron: '0 3 * * 6'
+  workflow_dispatch:
+    inputs:
+      concurrency:
+        description: Concurrent requests
+        default: '100'
+      duration:
+        description: Seconds to send requests for
+        default: '60'
+      path:
+        description: Path to request (public, no sign-in)
+        default: /health
+      max_growth:
+        description: How many direct database connections may be added during the run
+        default: '0'
+
+concurrency:
+  group: load-test
+  cancel-in-progress: false
+
+jobs:
+  load_test:
+    runs-on: ubuntu-latest
+    name: Load test
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Azure login
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # The pooler's URL: Supabase's direct host is IPv6-only, which runners lack.
+      - name: Get API address and database connection
+        uses: Azure/cli@v3
+        env:
+          AZURE_KEY_VAULT_NAME: ${{ secrets.AZURE_KEY_VAULT_NAME }}
+        with:
+          inlineScript: |
+            api_url=$(az keyvault secret show --vault-name "$AZURE_KEY_VAULT_NAME" --name "api-custom-domain" --query "value" -o tsv)
+            database_url=$(az keyvault secret show --vault-name "$AZURE_KEY_VAULT_NAME" --name "database-url" --query "value" -o tsv)
+            if [ -z "$api_url" ] || [ -z "$database_url" ]; then
+              echo "::error::The Key Vault secret api-custom-domain or database-url is missing or empty."
+              exit 1
+            fi
+            echo "::add-mask::$database_url"
+            echo "API_URL=$api_url" >> "$GITHUB_ENV"
+            echo "DATABASE_URL=$database_url" >> "$GITHUB_ENV"
+
+      # Scheduled runs have no inputs and use the defaults.
+      - name: Run the load test
+        env:
+          CONCURRENCY: ${{ inputs.concurrency || '100' }}
+          DURATION: ${{ inputs.duration || '60' }}
+          LOAD_PATH: ${{ inputs.path || '/health' }}
+          MAX_GROWTH: ${{ inputs.max_growth || '0' }}
+        run: python3 .github/scripts/load_test.py
