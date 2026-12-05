@@ -234,7 +234,7 @@ class FinaleTests(FinaleTestCase):
             "settling again leaves them as they are",
         )
         rate_up = set(self.get(f"/servers/{self.code}/gacha").json()["rate_up"])
-        self.assertLessEqual(set(ranked[:3]), rate_up)
+        self.assertEqual(rate_up, set(ranked[:3]), "the three alone, without legends")
 
     def test_ties_go_to_artists_not_ranked_yet_then_the_most_boosted(
         self,
