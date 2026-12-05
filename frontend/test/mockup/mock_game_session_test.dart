@@ -428,7 +428,7 @@ void main() {
     await expectLater(game.submitFighters(game.collection.take(5).toList()), throwsArgumentError);
     final ticketsBefore = game.tickets;
     final starsBefore = game.stars;
-    await game.submitFighters(game.collection.take(4).toList());
+    await game.submitFighters(oneEach(game.collection));
     final fight = game.yourFight!;
     // A win earns a pull and the challenger's stars.
     expect(game.tickets, ticketsBefore + (fight.fightersWin ? 1 : 0));
@@ -506,7 +506,7 @@ void main() {
     // Day 4: nor the one you fight. Yours is fought too; its record counts
     // once the day is over.
     await game.advanceDay();
-    await game.submitFighters(game.collection.take(2).toList());
+    await game.submitFighters(oneEach(game.collection, 2));
     expect(game.challengers.map((c) => c.card), [yours]);
     expect(game.challengers.single.winRate, isNull, reason: 'counts tomorrow');
 
@@ -524,7 +524,9 @@ void main() {
       await game.advanceDay();
     }
     final rare = game.collection.where((o) => o.card.rarity != Rarity.basic).first;
-    final basic = game.collection.firstWhere((o) => o.card.rarity == Rarity.basic);
+    final basic = game.collection.firstWhere(
+      (o) => o.card.rarity == Rarity.basic && o.card.subject != rare.card.subject,
+    );
     await game.submitFighters([rare, basic]);
     expect(game.restDays, {
       rare.card.id: rare.card.rarity.restDays + 1,
@@ -544,6 +546,28 @@ void main() {
       await game.advanceDay();
     }
     expect(game.restDays, isEmpty);
+  });
+
+  test('the fighters of a team each portray a different player', () async {
+    final game = await launchedGame(launchDate: firstMonday);
+    for (var day = 1; day < LoopStep.fight; day++) {
+      await game.advanceDay();
+    }
+    final ready = game.availableFighters;
+    final first = ready.firstWhere((o) => ready.where((t) => t.card.subject == o.card.subject).length > 1);
+    final twin = ready.firstWhere((o) => o != first && o.card.subject == first.card.subject);
+    await expectLater(game.submitFighters([first, twin]), throwsArgumentError);
+    expect(game.yourFight, isNull);
+    await game.submitFighters(oneEach(game.availableFighters));
+
+    // Friends' and chance's teams too, over a few weeks.
+    for (var day = LoopStep.fight; day < 22; day++) {
+      await game.advanceDay();
+      for (final fight in await game.fightsOn(game.day - 1)) {
+        final subjects = [for (final f in fight.fighters) f.card.subject];
+        expect(subjects.toSet(), hasLength(subjects.length), reason: 'day ${fight.day}');
+      }
+    }
   });
 
   test("today's description is one of the theme's hints", () async {
@@ -801,7 +825,7 @@ void main() {
 
     // Your fight gets them, each side against the other's player.
     final against = game.fightChallenger!.subject;
-    await game.submitFighters(game.availableFighters.take(4).toList());
+    await game.submitFighters(oneEach(game.availableFighters));
     final fight = game.yourFight!;
     expect(
       [for (final f in fight.fighters) f.extraStars],

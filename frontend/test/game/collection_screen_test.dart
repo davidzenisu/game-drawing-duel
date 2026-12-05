@@ -134,7 +134,9 @@ void main() {
       await game.advanceDay();
     }
     final legend = game.collection.firstWhere((o) => o.card.rarity == Rarity.legend);
-    final basic = game.collection.firstWhere((o) => o.card.rarity == Rarity.basic);
+    final basic = game.collection.firstWhere(
+      (o) => o.card.rarity == Rarity.basic && o.card.subject != legend.card.subject,
+    );
     await game.submitFighters([legend, basic]);
 
     Iterable<String> shownIds() => tester.widgetList<Standee>(find.byType(Standee)).map((s) => s.card.id);
@@ -267,13 +269,20 @@ void main() {
     final owned = game.collection.length;
     final ring = find.byType(CircularProgressIndicator);
     expect(
-      find.descendant(of: find.ancestor(of: ring, matching: find.byType(Stack)), matching: find.text('$owned/${game.pool.length}')),
+      find.descendant(
+        of: find.ancestor(of: ring, matching: find.byType(Stack)),
+        matching: find.text('$owned/${game.pool.length}'),
+      ),
       findsOneWidget,
       reason: 'the ring shows the collected ones out of the pool',
     );
     expect(tester.widget<CircularProgressIndicator>(ring).value, closeTo(owned / game.pool.length, 1e-9));
     final maxedOut = find.ancestor(of: find.text('Maxed out').first, matching: find.byType(Row)).first;
-    expect(find.descendant(of: maxedOut, matching: find.text('1/$owned')), findsOneWidget, reason: 'one maxed out');
+    expect(
+      find.descendant(of: maxedOut, matching: find.text('1/$owned')),
+      findsOneWidget,
+      reason: 'one maxed out',
+    );
     final spare = find.ancestor(of: find.text('Spare duplicates'), matching: find.byType(Row));
     expect(find.descendant(of: spare, matching: find.text('2')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());

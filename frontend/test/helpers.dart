@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:frontend/game/rules/models.dart';
+import 'package:frontend/game/rules/upgrades.dart';
 import 'package:frontend/mockup/mock_game_session.dart';
 
 /// A one-stroke drawing for tests that need any drawing at all.
@@ -71,4 +72,11 @@ Future<void> openAdminMenu(WidgetTester tester, String item) async {
   await tester.pumpAndSettle();
   await tester.tap(find.text(item));
   await tester.pumpAndSettle();
+}
+
+/// Up to [max] of [owned], each portraying a different player, as a team
+/// has to.
+List<OwnedCard> oneEach(Iterable<OwnedCard> owned, [int max = 4]) {
+  final seen = <String>{};
+  return owned.where((o) => seen.add(o.card.subject)).take(max).toList();
 }

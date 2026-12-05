@@ -71,26 +71,32 @@ void main() {
     for (var day = 1; day < LoopStep.fight; day++) {
       await controller.advanceDay();
     }
+    // Two of one player, each to find in the roster by its title.
     final bySubject = <String, List<OwnedCard>>{};
     for (final owned in controller.availableFighters) {
+      if (controller.collection.where((o) => o.card.title == owned.card.title).length != 1) continue;
       bySubject.putIfAbsent(owned.card.subject, () => []).add(owned);
     }
     final [first, twin, ...] = bySubject.values.firstWhere((cards) => cards.length > 1);
     final subject = first.card.subject;
+    final others = controller.availableFighters.where((o) => o.card.subject == subject).length - 1;
 
     await tester.pumpWidget(MaterialApp(home: FightSetupScreen(controller: controller)));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Roster'));
     await tester.pumpAndSettle();
     final scrollable = find.byType(Scrollable).last;
-    await tester.scrollUntilVisible(find.text(first.card.title), 200, scrollable: scrollable);
-    await tester.tap(find.text(first.card.title));
+    // Once picked, its title shows on the stage too.
+    Finder inRoster(String text) =>
+        find.descendant(of: find.byType(GridView), matching: find.text(text, skipOffstage: false));
+    await tester.scrollUntilVisible(inRoster(first.card.title), 200, scrollable: scrollable);
+    await tester.tap(inRoster(first.card.title));
     await tester.pumpAndSettle();
     expect(find.text('Your roster · 1/${FightSetup.maxFighters} picked'), findsOneWidget);
 
     // The twin can't be picked, and says why.
     final hint = find.text('$subject is already in your team', skipOffstage: false);
-    expect(hint, findsNWidgets(bySubject[subject]!.length - 1));
+    expect(hint, findsNWidgets(others));
     expect(find.text(twin.card.title, skipOffstage: false), findsNothing);
     await tester.scrollUntilVisible(hint.first, 200, scrollable: scrollable);
     await tester.tap(hint.first, warnIfMissed: false);
@@ -98,8 +104,8 @@ void main() {
     expect(find.text('Your roster · 1/${FightSetup.maxFighters} picked'), findsOneWidget);
 
     // Freeing the slot makes them pickable again.
-    await tester.scrollUntilVisible(find.text(first.card.title), 200, scrollable: scrollable);
-    await tester.tap(find.text(first.card.title));
+    await tester.scrollUntilVisible(inRoster(first.card.title), 200, scrollable: scrollable);
+    await tester.tap(inRoster(first.card.title));
     await tester.pumpAndSettle();
     expect(find.text('$subject is already in your team', skipOffstage: false), findsNothing);
     expect(tester.takeException(), isNull, reason: 'fits a phone');
