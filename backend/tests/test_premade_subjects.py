@@ -6,7 +6,6 @@ Never the author, nor the player who draws it (#240)."""
 import random
 import unittest
 from collections import Counter
-from datetime import UTC, datetime
 from unittest import mock
 
 from app import days
@@ -15,13 +14,6 @@ from tests.test_shuffle import HandoutTestCase
 
 
 class PremadeSubjectTests(HandoutTestCase):
-    def server(self, players: int, shuffled_from_day: int | None = 1) -> Server:
-        """Launched after `days.OWN_STANDINS_FROM`, on day 40."""
-        server = super().server(players, shuffled_from_day)
-        server.launched_at = datetime(2026, 12, 7, tzinfo=UTC)
-        self.session.commit()
-        return server
-
     def portrayed(self, server: Server, day: int) -> dict[str, tuple[str, bool]]:
         """Every player's prompt of `day`, by author: its person and whether
         it's premade."""
