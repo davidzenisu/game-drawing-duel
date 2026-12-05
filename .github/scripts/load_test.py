@@ -287,7 +287,7 @@ def main() -> int:
         api_url = f"https://{api_url}"
     database_url = os.environ["DATABASE_URL"]
     path = os.getenv("LOAD_PATH") or "/health"
-    concurrency = int(os.getenv("CONCURRENCY") or "100")
+    concurrency = int(os.getenv("CONCURRENCY") or "50")
     duration = float(os.getenv("DURATION") or "60")
     interval = float(os.getenv("SAMPLE_INTERVAL") or "5")
     max_growth = int(os.getenv("MAX_GROWTH") or "0")

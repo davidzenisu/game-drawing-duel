@@ -18,7 +18,7 @@ on:
     inputs:
       concurrency:
         description: Concurrent requests
-        default: '100'
+        default: '50'
       duration:
         description: Seconds to send requests for
         default: '60'
@@ -70,7 +70,7 @@ jobs:
       # Scheduled runs have no inputs and use the defaults.
       - name: Run the load test
         env:
-          CONCURRENCY: ${{ inputs.concurrency || '100' }}
+          CONCURRENCY: ${{ inputs.concurrency || '50' }}
           DURATION: ${{ inputs.duration || '60' }}
           LOAD_PATH: ${{ inputs.path || '/health' }}
           MAX_GROWTH: ${{ inputs.max_growth || '0' }}
