@@ -20,7 +20,12 @@ from app.schemas import (
 )
 
 
-def character_response(character: Character) -> CharacterResponse:
+def character_response(
+    character: Character, author: tuple[int | None, bool] | None = None
+) -> CharacterResponse:
+    """`author`: who wrote its prompt and whether a premade title stood in,
+    from `app.days.prompt_authors`, where the response shows it."""
+    position, premade = author or (None, False)
     return CharacterResponse(
         id=character.id,
         title=character.title,
@@ -30,6 +35,8 @@ def character_response(character: Character) -> CharacterResponse:
         subject_position=character.subject.position,
         day=character.day,
         theme=character.theme,
+        prompt_author_position=position,
+        default_prompt=premade,
     )
 
 

@@ -744,6 +744,13 @@ class ApiGameSession extends GameSession {
       };
 
   @override
+  Future<DrawingExport> drawingExport(String serverCode) async =>
+      switch (await _get('/manage/servers/$serverCode/drawings/export')) {
+        {'code': String _, 'drawings': List _} && final Map json => DrawingExport(json.cast<String, Object?>()),
+        _ => throw const FormatException('Unexpected drawing export.'),
+      };
+
+  @override
   Future<Sketch> drawingSketch(AdminDrawing drawing) async =>
       _sketches[drawing.id] ??= await _sketch(drawing.id, '/manage/characters/${drawing.id}/sketch');
 
@@ -1168,6 +1175,11 @@ class ApiGameSession extends GameSession {
           _ => 0,
         },
         theme: theme,
+        promptAuthor: switch (json['prompt_author_position']) {
+          final int position => _seat(server, position).name,
+          _ => null,
+        },
+        premadePrompt: json['default_prompt'] == true,
       );
     }
     throw const FormatException('Unexpected character response.');

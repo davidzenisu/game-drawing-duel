@@ -673,6 +673,60 @@ class MockGameSession extends GameSession {
     rarity: card.rarity,
   );
 
+  /// The mockup's drawings with what it knows of them: no boosts, fights or
+  /// heroes, which it doesn't keep per drawing.
+  @override
+  Future<DrawingExport> drawingExport(String serverCode) async {
+    final drawings = await serverDrawings(serverCode);
+    final players = [
+      for (final (i, p) in server.players.indexed) {'position': i, 'name': p.name},
+    ];
+    Map<String, Object?> player(String name) =>
+        players.firstWhere((p) => p['name'] == name, orElse: () => {'position': -1, 'name': name});
+    final cards = {for (final card in _allDrawings) card.id: card};
+    String date(DateTime? date) => date == null ? '' : date.toIso8601String().substring(0, 10);
+    return DrawingExport({
+      'code': server.code,
+      'mode': server.isSpeed ? 'speed' : 'regular',
+      'is_test': false,
+      'created_at': _days.dateOf(1).toIso8601String(),
+      'launched_at': _days.dateOf(1).toIso8601String(),
+      'exported_at': DateTime.now().toUtc().toIso8601String(),
+      'players': players,
+      'trophies': const <Object?>[],
+      'drawings': [
+        for (final d in drawings)
+          {
+            'id': d.id,
+            'title': d.title,
+            'rarity': d.rarity.name,
+            'prompt': d.day == null
+                ? SetupPrompt.values
+                      .firstWhere((p) => p.label == cards[d.id]!.prompt, orElse: () => SetupPrompt.basic)
+                      .name
+                : 'challenger',
+            'day': d.day,
+            'date': d.date == null ? null : date(d.date),
+            'created_at': (d.date ?? _days.dateOf(1)).toIso8601String(),
+            'artist': player(d.artist),
+            'subject': player(d.subject),
+            'theme': cards[d.id]!.theme?.name,
+            'hint': null,
+            'prompt_author': switch (cards[d.id]!.promptAuthor) {
+              final String name => player(name),
+              _ => null,
+            },
+            'premade_prompt': d.day != null && cards[d.id]!.promptAuthor == null,
+            'boosts': const <Object?>[],
+            'fights': const <Object?>[],
+            'weekly_hero': null,
+            'arena_votes': const <Object?>[],
+            'arena_hero': null,
+          },
+      ],
+    });
+  }
+
   @override
   Future<Sketch> drawingSketch(AdminDrawing drawing) async =>
       _allDrawings.firstWhere((c) => c.id == drawing.id, orElse: () => throw ArgumentError('No such drawing.')).sketch;

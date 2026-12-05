@@ -84,6 +84,8 @@ class CharacterCard {
     required this.sketch,
     this.day = 0,
     this.theme,
+    this.promptAuthor,
+    this.premadePrompt = false,
   });
 
   final String id;
@@ -103,6 +105,11 @@ class CharacterCard {
 
   /// The theme of the prompt a challenger was drawn from.
   final DailyTheme? theme;
+
+  /// The player who wrote the prompt a challenger was drawn from, where the
+  /// game says; [premadePrompt] if nobody did, so a premade title stood in.
+  final String? promptAuthor;
+  final bool premadePrompt;
 
   /// Scenery to show the character in.
   DailyTheme get scenery => theme ?? DailyTheme.forest;

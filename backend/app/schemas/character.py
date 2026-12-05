@@ -76,3 +76,8 @@ class CharacterResponse(BaseModel):
     # For challengers: the day they were drawn and their `app.rules.Theme`.
     day: int | None = None
     theme: str | None = None
+    # For challengers in the pool and your collection: who wrote the prompt
+    # it was drawn from, by roster position (`app.days.prompt_authors`);
+    # `default_prompt` if they wrote none, so a premade title stood in.
+    prompt_author_position: int | None = None
+    default_prompt: bool = False
