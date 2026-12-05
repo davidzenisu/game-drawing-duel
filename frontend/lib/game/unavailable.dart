@@ -42,10 +42,16 @@ abstract final class Unavailable {
     return _notYet(c, LoopStep.fight, 'Fighting') ??
         (c.fightChallenger == null
             ? 'No challenger to fight today.'
-            : switch (c.restDays.values) {
-                final days when days.isNotEmpty =>
+            : switch ((c.restDays.values, c.collection.any((o) => !c.isResting(o) && c.portraysChallenger(o)))) {
+                (final days, false) when days.isNotEmpty =>
                   "No heroes are available for fighting today: they're all resting after their fights. "
                       'The first one is ${backIn(days.reduce(min))}.',
+                (final days, true) when days.isNotEmpty =>
+                  'No heroes are available for fighting today: they rest after their fights or portray '
+                      "${c.fightChallenger!.subject}, today's challenger. The first one is ${backIn(days.reduce(min))}.",
+                (_, true) =>
+                  'No heroes are available for fighting today: '
+                      "they all portray ${c.fightChallenger!.subject}, today's challenger.",
                 _ => 'No heroes are available for fighting today.',
               });
   }

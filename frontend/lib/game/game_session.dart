@@ -661,8 +661,14 @@ abstract class GameSession extends ChangeNotifier {
   /// How many days [owned] still rests from today on: 0 when it can fight.
   int restDaysLeft(OwnedCard owned) => restDays[owned.card.id] ?? 0;
 
-  /// Your characters that can fight today.
-  List<OwnedCard> get availableFighters => collection.where((o) => !isResting(o)).toList();
+  /// Whether [owned] portrays the player today's challenger portrays: it
+  /// can't fight that challenger.
+  bool portraysChallenger(OwnedCard owned) => owned.card.subject == fightChallenger?.subject;
+
+  /// Your characters that can fight today: not resting, and not portraying
+  /// the challenger's player.
+  List<OwnedCard> get availableFighters =>
+      collection.where((o) => !isResting(o) && !portraysChallenger(o)).toList();
 
   /// The boost stars you give a day this week; one challenger takes all of
   /// them at most.

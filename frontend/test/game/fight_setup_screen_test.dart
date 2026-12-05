@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/daily_loop.dart';
 import 'package:frontend/game/rules/models.dart';
@@ -63,6 +64,90 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  for (final textScale in [1.0, 1.3]) {
+    testWidgets('the challenger\'s player and a player in your team are greyed out, saying why (text × $textScale)', (
+      tester,
+    ) async {
+      // A small Android phone.
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final controller = await launchedGame(launchDate: firstMonday, numberedTitles: true);
+      for (var day = 1; day < LoopStep.fight; day++) {
+        await controller.advanceDay();
+      }
+      final challenger = controller.fightChallenger!.subject;
+      // Two of one player, each to find in the roster by its title.
+      final bySubject = <String, List<OwnedCard>>{};
+      for (final owned in controller.availableFighters) {
+        if (controller.collection.where((o) => o.card.title == owned.card.title).length != 1) continue;
+        bySubject.putIfAbsent(owned.card.subject, () => []).add(owned);
+      }
+      final [first, twin, ...] = bySubject.values.firstWhere((cards) => cards.length > 1);
+      final subject = first.card.subject;
+      expect(subject, isNot(challenger));
+      final others = controller.availableFighters.where((o) => o.card.subject == subject).length - 1;
+      final challengers = controller.collection.where(controller.portraysChallenger).length;
+      expect(challengers, greaterThan(0), reason: 'you own a portrait of the challenger\'s player');
+
+      await tester.pumpWidget(MaterialApp(home: FightSetupScreen(controller: controller)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Roster'));
+      await tester.pumpAndSettle();
+      final scrollable = find.byType(Scrollable).last;
+      // Once picked, its title shows on the stage too.
+      Finder inRoster(String text) =>
+          find.descendant(of: find.byType(GridView), matching: find.text(text, skipOffstage: false));
+      Finder labelled(String text) => find.text(text, skipOffstage: false);
+      Future<void> tapLabel(String text) async {
+        await tester.scrollUntilVisible(inRoster(text).first, 200, scrollable: scrollable);
+        // All of the card in view, not only its edge.
+        await tester.ensureVisible(inRoster(text).first);
+        await tester.pumpAndSettle();
+        await tester.tap(inRoster(text).first);
+        await tester.pumpAndSettle();
+      }
+
+      String picked(int n) => 'Your roster · $n/${FightSetup.maxFighters} picked';
+
+      // The challenger's player can't be picked, from the start.
+      expect(labelled('Challenger'), findsNWidgets(challengers));
+      await tapLabel('Challenger');
+      expect(find.text(picked(0)), findsOneWidget);
+      expect(
+        find.text("Today's challenger portrays $challenger: your fighters can't portray the challenger's player."),
+        findsOneWidget,
+      );
+
+      await tapLabel(first.card.title);
+      expect(find.text(picked(1)), findsOneWidget);
+      // The twin can't be picked either, and says why.
+      expect(labelled('In your team'), findsNWidgets(others));
+      expect(labelled(twin.card.title), findsNothing);
+      await tapLabel('In your team');
+      expect(find.text(picked(1)), findsOneWidget);
+      expect(
+        find.text('Your team already has a fighter portraying $subject: pick fighters of different players.'),
+        findsOneWidget,
+      );
+
+      // Every label fits its card in full, even in the test font, wider than
+      // real ones: none is cut off.
+      for (final element in find.descendant(of: find.byType(GridView), matching: find.byType(Text)).evaluate()) {
+        final paragraph = element.renderObject! as RenderParagraph;
+        expect(paragraph.didExceedMaxLines, isFalse, reason: paragraph.text.toPlainText());
+      }
+
+      // Freeing the slot makes them pickable again.
+      await tapLabel(first.card.title);
+      expect(labelled('In your team'), findsNothing);
+      expect(tester.takeException(), isNull, reason: 'fits a phone');
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
   testWidgets('resting characters show the days until they are back, last in the roster', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
@@ -72,7 +157,9 @@ void main() {
       await controller.advanceDay();
     }
     final legend = controller.collection.firstWhere((o) => o.card.rarity == Rarity.legend);
-    final basic = controller.collection.firstWhere((o) => o.card.rarity == Rarity.basic);
+    final basic = controller.collection.firstWhere(
+      (o) => o.card.rarity == Rarity.basic && o.card.subject != legend.card.subject,
+    );
     await controller.submitFighters([legend, basic]);
     await controller.advanceDay();
 

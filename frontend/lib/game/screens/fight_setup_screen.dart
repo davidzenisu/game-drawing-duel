@@ -74,6 +74,51 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
     return 'Win rates: ${[if (yours > 0) 'your fighters +$yours ★', if (theirs > 0) 'the challenger +$theirs ★'].join(' · ')}';
   }
 
+  /// Why [owned] can't be picked right now, or null: a short label for its
+  /// card, below the player it portrays, and the reason, shown when it's
+  /// tapped, like the campaign's.
+  ({String label, String reason})? _blocked(OwnedCard owned) {
+    if (_picked.contains(owned)) return null;
+    final controller = widget.controller;
+    final subject = owned.card.subject;
+    final restDays = controller.restDaysLeft(owned);
+    if (restDays > 0) {
+      return (
+        label: 'Resting, ${backIn(restDays)}',
+        reason: '${owned.card.title} rests after its last fight: it is ${backIn(restDays)}.',
+      );
+    }
+    if (controller.portraysChallenger(owned)) {
+      return (
+        label: 'Challenger',
+        reason: "Today's challenger portrays $subject: your fighters can't portray the challenger's player.",
+      );
+    }
+    if (_picked.any((o) => o.card.subject == subject)) {
+      return (
+        label: 'In your team',
+        reason: 'Your team already has a fighter portraying $subject: pick fighters of different players.',
+      );
+    }
+    if (_picked.length >= FightSetup.maxFighters) {
+      return (
+        label: 'Team full',
+        reason: 'Your team has ${FightSetup.maxFighters} fighters already: take one out first.',
+      );
+    }
+    return null;
+  }
+
+  /// Says why [owned] can't be picked in a message that goes away by
+  /// itself, or with the next tap anywhere.
+  void _explain(BuildContext context, String reason) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(reason), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 3)),
+      );
+  }
+
   Future<void> _openRoster() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -82,106 +127,123 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
       builder: (context) => StatefulBuilder(
         builder: (context, setSheetState) {
           void toggle(OwnedCard owned) {
-            setState(() {
-              if (_picked.contains(owned)) {
-                _picked.remove(owned);
-              } else if (_picked.length < FightSetup.maxFighters) {
-                _picked.add(owned);
-              }
-            });
+            setState(() => _picked.contains(owned) ? _picked.remove(owned) : _picked.add(owned));
             setSheetState(() {});
           }
 
-          // The resting characters come last, the ones back soonest first.
+          // The ones that can't fight today come last: the challenger's
+          // player's first, then the resting ones, back soonest first.
           final controller = widget.controller;
+          final available = controller.availableFighters;
           final roster = [
-            ...controller.availableFighters,
-            ...controller.collection.where(controller.isResting).toList()
+            ...available,
+            ...controller.collection.where((o) => !available.contains(o)).toList()
               ..sort((a, b) => controller.restDaysLeft(a).compareTo(controller.restDaysLeft(b))),
           ];
+          // Its own messenger, so the messages show above the sheet; any tap
+          // dismisses the one showing.
           return SizedBox(
             height: MediaQuery.sizeOf(context).height * 0.7,
-            child: Column(
-              children: [
-                Text(
-                  'Your roster · ${_picked.length}/${FightSetup.maxFighters} picked',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                Expanded(
-                  child: GridView.builder(
-                    padding: const EdgeInsets.all(16),
-                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 130,
-                      mainAxisExtent: 210,
-                      crossAxisSpacing: 8,
-                      mainAxisSpacing: 8,
-                    ),
-                    itemCount: roster.length,
-                    itemBuilder: (context, index) {
-                      final owned = roster[index];
-                      final selected = _picked.contains(owned);
-                      final full = _picked.length >= FightSetup.maxFighters;
-                      final restDays = controller.restDaysLeft(owned);
-                      final resting = restDays > 0;
-                      final pickable = !resting && (selected || !full);
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: pickable ? () => toggle(owned) : null,
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: selected ? Theme.of(context).colorScheme.primary : Colors.transparent,
-                              width: 3,
+            child: ScaffoldMessenger(
+              child: Builder(
+                builder: (context) => Listener(
+                  onPointerDown: (_) => ScaffoldMessenger.of(context).hideCurrentSnackBar(),
+                  child: Scaffold(
+                    backgroundColor: Colors.transparent,
+                    body: Column(
+                      children: [
+                        Text(
+                          'Your roster · ${_picked.length}/${FightSetup.maxFighters} picked',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Expanded(
+                          child: GridView.builder(
+                            padding: const EdgeInsets.all(16),
+                            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: 130,
+                              // Room for a label over three lines, at larger font sizes too.
+                              mainAxisExtent: 176 + MediaQuery.textScalerOf(context).scale(72),
+                              crossAxisSpacing: 8,
+                              mainAxisSpacing: 8,
                             ),
-                          ),
-                          child: Opacity(
-                            opacity: pickable ? 1 : 0.4,
-                            child: Column(
-                              children: [
-                                Stack(
-                                  clipBehavior: Clip.none,
-                                  children: [
-                                    Standee(card: owned.card, width: 90, effects: owned.shown, element: owned.element),
-                                    if (resting) Positioned(top: 0, right: 0, child: RestBadge(days: restDays)),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                // Many stars and a badge shrink to fit the tile.
-                                FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      StarRow(rarity: owned.card.rarity, size: 12),
-                                      if (_starChange(owned.card) case final change when change != 0) ...[
-                                        const SizedBox(width: 4),
-                                        StarChangeBadge(change: change),
+                            itemCount: roster.length,
+                            itemBuilder: (context, index) {
+                              final owned = roster[index];
+                              final selected = _picked.contains(owned);
+                              final blocked = _blocked(owned);
+                              final restDays = controller.restDaysLeft(owned);
+                              return InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: blocked == null ? () => toggle(owned) : () => _explain(context, blocked.reason),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: selected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                                      width: 3,
+                                    ),
+                                  ),
+                                  child: Opacity(
+                                    opacity: blocked == null ? 1 : 0.4,
+                                    child: Column(
+                                      children: [
+                                        Stack(
+                                          clipBehavior: Clip.none,
+                                          children: [
+                                            Standee(
+                                              card: owned.card,
+                                              width: 90,
+                                              effects: owned.shown,
+                                              element: owned.element,
+                                            ),
+                                            if (restDays > 0)
+                                              Positioned(top: 0, right: 0, child: RestBadge(days: restDays)),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        // Many stars and a badge shrink to fit the tile.
+                                        FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              StarRow(rarity: owned.card.rarity, size: 12),
+                                              if (_starChange(owned.card) case final change when change != 0) ...[
+                                                const SizedBox(width: 4),
+                                                StarChangeBadge(change: change),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
+                                        // The player it portrays, in full: a long name shrinks.
+                                        FittedBox(fit: BoxFit.scaleDown, child: Text(owned.card.subject, maxLines: 1)),
+                                        // Why it can't be picked, in short; tapping it says more.
+                                        Text(
+                                          blocked?.label ?? owned.card.title,
+                                          maxLines: 3,
+                                          textAlign: TextAlign.center,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: Theme.of(context).textTheme.labelSmall,
+                                        ),
                                       ],
-                                    ],
+                                    ),
                                   ),
                                 ),
-                                Text(owned.card.subject, overflow: TextOverflow.ellipsis),
-                                Text(
-                                  resting ? 'Resting, ${backIn(restDays)}' : owned.card.title,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.labelSmall,
-                                ),
-                              ],
-                            ),
+                              );
+                            },
                           ),
                         ),
-                      );
-                    },
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done')),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done')),
-                ),
-              ],
+              ),
             ),
           );
         },

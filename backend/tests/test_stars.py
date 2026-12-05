@@ -54,7 +54,7 @@ class ChallengerStarTests(FightTestCase):
         challenger = self.today()["fight"]["challenger"]
         artist = PLAYERS[challenger["artist_position"]]
         with patch.object(rules, "team_stars", lambda team: 0):
-            fight = self.pick(self.owned()[:1]).json()["fight"]["yours"]
+            fight = self.pick(self.team(1)).json()["fight"]["yours"]
         self.assertFalse(fight["outcome"]["fighters_win"])
         won = fight["outcome"]["challenger_stars"]
 
@@ -87,7 +87,7 @@ class ChallengerStarTests(FightTestCase):
         challenger = self.today()["fight"]["challenger"]
         artist = PLAYERS[challenger["artist_position"]]
         with patch.object(rules, "team_stars", lambda team: 99):
-            self.pick(self.owned()[:1])
+            self.pick(self.team(1))
         self.next_day()
         entry = next(
             c for c in self.challengers(artist) if c["character"]["id"] == challenger["id"]

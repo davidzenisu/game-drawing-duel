@@ -9,6 +9,22 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.65.0] - 2026-12-05
+
+### Changed
+- The fighters of a team each portray a different player, and none of them
+  the challenger's player, like in the campaign: no more sending four
+  portraits of the one player whose win rate gives an extra ☆ against
+  today's challenger. Your own portrait counts like any other player's.
+  Chance picks its fighters the same way, in speed mode too, and sends fewer
+  if your ready characters portray fewer other players; if they all portray
+  the challenger's player, there's no fight that day. Fights from before stay
+  as they were.
+- In the roster, a character you can't pick is greyed out with a short
+  reason ("Challenger", "In your team", "Team full", "Resting…"), and
+  tapping it explains why in full. The reasons and names no longer get cut
+  off on small phones or with larger text.
+
 ## [0.64.0] - 2026-12-05
 
 ### Removed

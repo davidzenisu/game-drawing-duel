@@ -352,6 +352,11 @@ class FightSetup {
 
   static const maxFighters = 4;
 
+  /// Whether [cards] could fight in one team: each portrays a different
+  /// player, the challenger's player included.
+  static bool differentPlayers(Iterable<CharacterCard> cards) =>
+      cards.map((c) => c.subject).toSet().length == cards.length;
+
   final String id;
   final Player owner;
   final CharacterCard challenger;

@@ -451,8 +451,16 @@ def _complete_fights(session: Session, server: Server, day: int) -> None:
         if challenger is None or not owned:
             continue
         rng = _rng(server.id, day, seat.id, "fighters")
-        picks = rng.sample(owned, rng.randint(1, min(MAX_FIGHTERS, len(owned))))
-        fighters = characters(session, picks)
+        fighters = _chance_fighters(
+            rng,
+            [
+                c
+                for c in characters(session, owned)
+                if c.subject_seat_id != challenger.subject_seat_id
+            ],
+        )
+        if not fighters:
+            continue
         try:
             with session.begin_nested():
                 new_fight(session, seat, day, challenger, fighters, by_chance=True)
@@ -460,6 +468,19 @@ def _complete_fights(session: Session, server: Server, day: int) -> None:
             pass  # Someone else completed it at the same time.
     _mark_completed(session, server, "fights_completed_through", day)
     session.commit()
+
+
+def _chance_fighters(rng: random.Random, owned: list[Character]) -> list[Character]:
+    """Chance's team out of the `owned` characters: 1 to `MAX_FIGHTERS` of
+    them, each portraying a different player; none if there are none."""
+    if not owned:
+        return []
+    by_subject: dict[uuid.UUID, list[Character]] = {}
+    for character in owned:
+        by_subject.setdefault(character.subject_seat_id, []).append(character)
+    subjects = sorted(by_subject)
+    picked = rng.sample(subjects, rng.randint(1, min(MAX_FIGHTERS, len(subjects))))
+    return [rng.choice(by_subject[subject]) for subject in picked]
 
 
 def fights_on(session: Session, server: Server, day: int) -> list[Fight]:

@@ -6,7 +6,7 @@ from unittest.mock import patch
 from sqlalchemy import func, select
 
 from app import rules
-from app.models import Boost, Fight, Fighter, Server, ServerSeat
+from app.models import Boost, Character, Fight, Fighter, Server, ServerSeat
 from tests.helpers import bearer, make_token
 from tests.test_drawing_uploads import SKETCH
 from tests.test_launch import LaunchTestCase
@@ -88,6 +88,32 @@ class FightTestCase(LaunchTestCase):
     def owned(self, subject: str = ADMIN) -> list[str]:
         collection = self.get(f"/servers/{self.code}/collection", subject).json()
         return [o["character"]["id"] for o in collection]
+
+    def subjects(self, subject: str = ADMIN) -> dict[str, int]:
+        """Your characters, with the position of the player they portray."""
+        collection = self.get(f"/servers/{self.code}/collection", subject).json()
+        return {
+            o["character"]["id"]: o["character"]["subject_position"] for o in collection
+        }
+
+    def can_fight(self, ids: list[str], subject: str = ADMIN) -> list[str]:
+        """The characters of `ids` that don't portray today's challenger's
+        player, who can't fight it."""
+        against = self.today(subject)["fight"]["challenger"]["subject_position"]
+        subjects = self.subjects(subject)
+        return [i for i in ids if subjects[i] != against]
+
+    def team(self, size: int, subject: str = ADMIN) -> list[str]:
+        """Up to `size` of your characters that may fight today's challenger
+        together: of different players, none of them the challenger's."""
+        subjects = self.subjects(subject)
+        seen: set[int] = set()
+        picks = []
+        for character in self.can_fight(self.owned(subject), subject):
+            if subjects[character] not in seen:
+                seen.add(subjects[character])
+                picks.append(character)
+        return picks[:size]
 
     def boost_stars(self, challenger_id: str) -> int:
         with self.session_factory() as session:
@@ -185,7 +211,7 @@ class FightTests(FightTestCase):
 
         fight = self.today()["fight"]
         self.assertNotIn("stars", fight["challenger"], "secret until you picked")
-        response = self.pick(self.owned()[:2])
+        response = self.pick(self.team(2))
         self.assertEqual(response.status_code, 200, response.text)
         yours = response.json()["fight"]["yours"]
         self.assertEqual(len(yours["fighters"]), 2)
@@ -203,7 +229,7 @@ class FightTests(FightTestCase):
                 "fighters_win": stars > 6,
             },
         )
-        self.assertEqual(self.pick(self.owned()[:1]).status_code, 409, "once a day")
+        self.assertEqual(self.pick(self.team(1)).status_code, 409, "once a day")
 
         # The others picked nobody, so chance does once the day is over. The
         # next day, everyone sees the fights they fought and their
@@ -236,11 +262,76 @@ class FightTests(FightTestCase):
         self.assertEqual(self.pick([]).status_code, 422)
         self.assertEqual(self.pick(mine * 2).status_code, 422, "four at most")
 
+    def test_fighters_must_portray_different_players(self) -> None:
+        self.pull_launch_bonus()
+        self.next_day()
+        by_subject: dict[int, list[str]] = {}
+        for character, position in self.subjects().items():
+            by_subject.setdefault(position, []).append(character)
+        twins = next(c for c in by_subject.values() if len(c) > 1)
+        response = self.pick(twins[:2])
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(
+            response.json()["detail"], "Pick fighters of different players"
+        )
+        # Nor one of the challenger's player, as in the campaign: whoever owns
+        # one tries.
+        for player in PLAYERS:
+            against = self.today(player)["fight"]["challenger"]["subject_position"]
+            theirs = [c for c, s in self.subjects(player).items() if s == against]
+            if theirs:
+                break
+        self.assertTrue(theirs, "someone owns a portrait of their challenger's player")
+        response = self.pick(theirs[:1], player)
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(
+            response.json()["detail"],
+            "Pick fighters of other players than the challenger's",
+        )
+        # One per other player is fine.
+        self.assertEqual(self.pick(self.team(4)).status_code, 200)
+
+    def test_chance_picks_fighters_of_different_players_not_the_challengers(
+        self,
+    ) -> None:
+        self.pull_launch_bonus()
+        with self.without_rest():
+            for _ in range(6):
+                self.next_day()
+                self.today()
+        subjects = {
+            character: position
+            for player in PLAYERS
+            for character, position in self.subjects(player).items()
+        }
+        with self.session_factory() as session:
+            teams: dict[uuid.UUID, list[str]] = {}
+            against = {
+                fight_id: position
+                for fight_id, position in session.execute(
+                    select(Fight.id, ServerSeat.position)
+                    .join(Character, Character.id == Fight.challenger_id)
+                    .join(ServerSeat, ServerSeat.id == Character.subject_seat_id)
+                    .where(Fight.by_chance.is_(True))
+                )
+            }
+            for fight_id, character in session.execute(
+                select(Fighter.fight_id, Fighter.character_id)
+                .join(Fight, Fight.id == Fighter.fight_id)
+                .where(Fight.by_chance.is_(True))
+            ):
+                teams.setdefault(fight_id, []).append(str(character))
+        self.assertTrue(teams)
+        for fight_id, team in teams.items():
+            portrayed = [subjects[c] for c in team]
+            self.assertEqual(len(set(portrayed)), len(portrayed), team)
+            self.assertNotIn(against[fight_id], portrayed, "not the challenger's")
+
     def test_a_win_earns_a_pull_and_the_challengers_stars(self) -> None:
         self.next_day()
         gacha = self.get(f"/servers/{self.code}/gacha").json()
         with patch.object(rules, "team_stars", lambda team: 99):
-            won = self.pick(self.owned()[:1]).json()["fight"]["yours"]["outcome"]
+            won = self.pick(self.team(1)).json()["fight"]["yours"]["outcome"]
         self.assertTrue(won["fighters_win"])
         after = self.get(f"/servers/{self.code}/gacha").json()
         self.assertEqual(after["tickets"], gacha["tickets"] + 1, "a pull")
@@ -250,7 +341,7 @@ class FightTests(FightTestCase):
         # A loss earns nothing.
         before = self.get(f"/servers/{self.code}/gacha", SAM).json()
         with patch.object(rules, "team_stars", lambda team: 0):
-            lost = self.pick(self.owned(SAM)[:1], SAM).json()["fight"]["yours"]
+            lost = self.pick(self.team(1, SAM), SAM).json()["fight"]["yours"]
         self.assertFalse(lost["outcome"]["fighters_win"])
         self.assertEqual(self.get(f"/servers/{self.code}/gacha", SAM).json(), before)
 
@@ -274,7 +365,7 @@ class FightTests(FightTestCase):
         # on each challenger.
         self.assertEqual(self.boost_stars(challenger), 3)
         with patch.object(rules, "team_stars", lambda team: 6):
-            outcome = self.pick(self.owned()[:1]).json()["fight"]["yours"]["outcome"]
+            outcome = self.pick(self.team(1)).json()["fight"]["yours"]["outcome"]
         self.assertEqual(
             (outcome["fighter_stars"], outcome["challenger_stars"]), (6, 6)
         )
@@ -282,7 +373,7 @@ class FightTests(FightTestCase):
 
     def test_a_decided_fight_keeps_its_result_when_the_rules_change(self) -> None:
         self.next_day()
-        alex_fight = self.pick(self.owned()[:1]).json()["fight"]["yours"]
+        alex_fight = self.pick(self.team(1)).json()["fight"]["yours"]
         with self.session_factory() as session:
             stored = session.get(Fight, uuid.UUID(alex_fight["id"]))
             self.assertEqual(
@@ -322,7 +413,7 @@ class FightTests(FightTestCase):
 
     def test_fights_picked_before_results_were_stored_are_decided(self) -> None:
         self.next_day()
-        alex_fight = self.pick(self.owned()[:1]).json()["fight"]["yours"]
+        alex_fight = self.pick(self.team(1)).json()["fight"]["yours"]
         with self.session_factory() as session:
             stored = session.get(Fight, uuid.UUID(alex_fight["id"]))
             stored.boosts = stored.fighter_stars = stored.challenger_stars = None
@@ -375,7 +466,7 @@ class ChallengerListTests(FightTestCase):
 
         # Day 4: nor the one they fight. Theirs is fought too, and its record
         # counts from tomorrow.
-        self.pick(self.owned()[:2])
+        self.pick(self.team(2))
         self.assertEqual(set(self.challengers()), {drawn[ADMIN]})
         self.assertEqual(self.challengers()[drawn[ADMIN]]["fights"], 0)
         self.next_day()
@@ -437,12 +528,19 @@ class RestTests(FightTestCase):
         return {o["character"]["id"]: o["character"]["rarity"] for o in collection}
 
     def test_characters_rest_after_a_fight_by_rarity(self) -> None:
+        self.pull_launch_bonus()
         rarities = self.rarities()
-        rare = [c for c, r in rarities.items() if r != "basic"][:2]
-        basic = next(c for c, r in rarities.items() if r == "basic")
-        self.assertEqual(len(rare), 2)
-        rest = rules.REST_DAYS[rules.Rarity(rarities[rare[0]])]
         self.next_day()
+        # Of other players than today's challenger's, and of two players.
+        ready = self.can_fight(list(rarities))
+        subjects = self.subjects()
+        rare = [c for c in ready if rarities[c] != "basic"]
+        basic = next(
+            c
+            for c in ready
+            if rarities[c] == "basic" and subjects[c] != subjects[rare[0]]
+        )
+        rest = rules.REST_DAYS[rules.Rarity(rarities[rare[0]])]
         self.assertEqual(self.today()["rest_days"], {})
         picked = self.pick([rare[0], basic])
         self.assertEqual(picked.status_code, 200)
@@ -457,19 +555,23 @@ class RestTests(FightTestCase):
             today = self.today()
         self.assertIsNone(today["fight"])
         self.assertEqual(today["rest_days"], {rare[0]: rest, basic: 1})
-        again = self.pick([rare[1], basic])
+        other = next(
+            c for c in self.can_fight(list(rarities)) if c not in (rare[0], basic)
+        )
+        again = self.pick([other, basic])
         self.assertEqual(again.status_code, 409)
         self.assertEqual(
             again.json()["detail"], "A character rests for a few days after a fight"
         )
-        self.assertEqual(self.pick([rare[1]]).status_code, 200)
+        self.assertEqual(self.pick([other]).status_code, 200)
         self.next_day()
 
         # Day 6: the basic one is back, the rarer one rests a day less.
         rest_days = self.today()["rest_days"]
         self.assertNotIn(basic, rest_days)
         self.assertEqual(rest_days.get(rare[0], 0), rest - 1)
-        self.assertEqual(self.pick([basic]).status_code, 200)
+        if self.can_fight([basic]):
+            self.assertEqual(self.pick([basic]).status_code, 200)
 
     def test_rest_carries_over_into_the_next_week(self) -> None:
         self.pull_launch_bonus()
@@ -478,7 +580,9 @@ class RestTests(FightTestCase):
         while True:
             self.next_day()
             rest_days = self.today()["rest_days"]
-            fighter = next(c for c in rarities if c not in rest_days)
+            fighter = next(
+                c for c in self.can_fight(list(rarities)) if c not in rest_days
+            )
             if self.today()["day"] == 7:
                 break
             self.assertEqual(self.pick([fighter]).status_code, 200)
@@ -645,7 +749,7 @@ class FightReplayTests(FightTestCase):
     def test_your_fights_of_a_past_day_replay(self) -> None:
         # Day 4: Alex picks fighters, the others leave it to chance.
         self.next_day()
-        picked = self.pick(self.owned()[:1])
+        picked = self.pick(self.team(1))
         self.assertEqual(picked.status_code, 200, picked.text)
         fights_url = f"/servers/{self.code}/fights"
         self.assertEqual(self.get(fights_url).json(), [], "only past days")

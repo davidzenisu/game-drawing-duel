@@ -35,7 +35,7 @@ void main() {
       await game.advanceDay();
     }
     expect(game.achievements.firstWhere((a) => a.key == 'wins:1').progress, 0);
-    await game.submitFighters(game.availableFighters.take(4).toList());
+    await game.submitFighters(oneEach(game.availableFighters));
     expect(game.achievements.firstWhere((a) => a.key == 'wins:1').done, game.yourFight!.fightersWin);
   });
 
@@ -50,9 +50,12 @@ void main() {
     const streak = Achievement(key: 'streak:3', kind: AchievementKind.streak, goal: 3, progress: 0, stars: 5);
     expect(streak.title, '3 wins in a row');
     const slayer = Achievement(key: 'slayer:12', kind: AchievementKind.slayer, goal: 12, progress: 9, stars: 5);
-    expect((slayer.title, slayer.description), (
-      'King Slayer 12 ☆',
-      'Beat a challenger of 12 stars or more, extra stars included, in a fight you picked the fighters for.',
-    ));
+    expect(
+      (slayer.title, slayer.description),
+      (
+        'King Slayer 12 ☆',
+        'Beat a challenger of 12 stars or more, extra stars included, in a fight you picked the fighters for.',
+      ),
+    );
   });
 }
