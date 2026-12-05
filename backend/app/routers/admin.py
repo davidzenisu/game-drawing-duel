@@ -207,7 +207,7 @@ def list_drawings(code: str, session: DbSession) -> list[AdminDrawing]:
 def export_drawings(code: str, session: DbSession) -> DrawingExport:
     """Every drawing of a server, in the order of `list_drawings`, with every
     detail the game has on it so far: who drew it and who it shows, who wrote
-    its prompt, its theme, boosts, fights, weekly hero and Arena; and the
+    its prompt, its theme, boosts, weekly hero and Arena (not its fights); and the
     server's players and trophies. For downloading them all; the strokes are
     at `GET /manage/characters/{id}/sketch`. Completes what chance gives for
     the days that are over first, like the players' requests do."""

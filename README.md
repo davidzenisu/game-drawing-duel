@@ -502,8 +502,8 @@ its date), and `GET /manage/characters/{id}/sketch` returns the strokes of any
 character, like the players' own `GET /characters/{id}/sketch`.
 `GET /manage/servers/{code}/drawings/export` returns the same drawings with
 every detail the game has on them so far (when and by whom each was drawn,
-who wrote its prompt, its theme and hint, its boosts, fights, weekly hero and
-Arena results) and the server's players and trophies, by their names on the
+who wrote its prompt, its theme and hint, its boosts, weekly hero and Arena
+results; not its fights) and the server's players and trophies, by their names on the
 server only; it completes what chance gives for the days that are over
 first, like the players' requests do. The app's Admin menu shows them on its
 Drawings screen, where they download one by one or all at once as a zip

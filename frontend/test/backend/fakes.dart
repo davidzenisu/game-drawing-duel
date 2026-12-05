@@ -465,7 +465,6 @@ class FakeBackend {
                 'prompt_author': null,
                 'premade_prompt': false,
                 'boosts': const <Object?>[],
-                'fights': const <Object?>[],
                 'weekly_hero': null,
                 'arena_votes': const <Object?>[],
                 'arena_hero': null,

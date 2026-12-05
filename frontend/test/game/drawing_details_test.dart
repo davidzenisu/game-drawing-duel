@@ -14,7 +14,7 @@ import '../helpers.dart';
 Map<String, Object?> _player(int position, String name) => {'position': position, 'name': name};
 
 /// A server's export, as the API sends it: a setup drawing, and a
-/// challenger with boosts, fights, a crown and Arena votes.
+/// challenger with boosts, a crown and Arena votes.
 final _export = DrawingExport({
   'code': '123456',
   'mode': 'regular',
@@ -42,22 +42,6 @@ final _export = DrawingExport({
       'prompt_author': null,
       'premade_prompt': false,
       'boosts': <Object?>[],
-      'fights': [
-        {
-          'role': 'fighter',
-          'day': 4,
-          'date': '2026-10-05',
-          'owner': _player(2, 'Robin'),
-          'by_chance': false,
-          'challenger_id': 'challenger-1',
-          'challenger_title': 'Queen of Snooze',
-          'fighters': <Object?>[],
-          'boosts': 3,
-          'fighter_stars': 2,
-          'challenger_stars': 5,
-          'won': false,
-        },
-      ],
       'weekly_hero': null,
       'arena_votes': <Object?>[],
       'arena_hero': null,
@@ -79,22 +63,6 @@ final _export = DrawingExport({
       'boosts': [
         {'booster': _player(1, 'Sam'), 'day': 3, 'stars': 2, 'by_chance': false, 'boosted_at': '2026-10-04T09:00:00Z'},
         {'booster': _player(2, 'Robin'), 'day': 3, 'stars': 1, 'by_chance': true, 'boosted_at': '2026-10-05T00:00:00Z'},
-      ],
-      'fights': [
-        {
-          'role': 'challenger',
-          'day': 4,
-          'date': '2026-10-05',
-          'owner': _player(2, 'Robin'),
-          'by_chance': false,
-          'challenger_id': 'challenger-1',
-          'challenger_title': 'Queen of Snooze',
-          'fighters': <Object?>[],
-          'boosts': 3,
-          'fighter_stars': 2,
-          'challenger_stars': 5,
-          'won': true,
-        },
       ],
       'weekly_hero': {'day': 7, 'place': 1, 'stars': 9, 'rarity': 'legend', 'decided_at': '2026-10-09T00:00:00Z'},
       'arena_votes': [
@@ -126,7 +94,6 @@ final _export = DrawingExport({
       'prompt_author': null,
       'premade_prompt': false,
       'boosts': <Object?>[],
-      'fights': <Object?>[],
       'weekly_hero': null,
       'arena_votes': <Object?>[],
       'arena_hero': null,
@@ -203,9 +170,6 @@ void main() {
       'Date': '2026-10-03',
       'Server': '123456',
       'Boosts': '3★: Sam 2★, Robin 1★ (by chance)',
-      'Fights won': "1: day 4 against Robin's fighters",
-      'Fights lost': '',
-      'Fights undecided': '',
       'Weekly hero': '1st place, week ending on day 7, Legend, 9★',
       'Arena': '1 won, 0 lost, 1 draw',
       'Arena hero': '',
@@ -214,7 +178,7 @@ void main() {
     final setupDetails = DrawingDetails.ofExport(_export, setup);
     expect(setupDetails['Prompt'], 'Basic');
     expect(setupDetails['Day'], 'Setup');
-    expect(setupDetails['Fights lost'], "1: day 4 as Robin's fighter against Queen of Snooze");
+    expect(setupDetails.keys.where((k) => k.startsWith('Fight')), isEmpty);
   });
 
   testWidgets('all drawings zip up as PNGs with their details, and a JSON file with their strokes', (tester) async {

@@ -718,7 +718,6 @@ class MockGameSession extends GameSession {
             },
             'premade_prompt': d.day != null && cards[d.id]!.promptAuthor == null,
             'boosts': const <Object?>[],
-            'fights': const <Object?>[],
             'weekly_hero': null,
             'arena_votes': const <Object?>[],
             'arena_hero': null,
