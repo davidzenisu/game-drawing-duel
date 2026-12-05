@@ -31,7 +31,9 @@ def seat_done(session: Session, server: Server, day: int, seat: ServerSeat) -> b
         return True
     if days.prompts_on(server, day) and not session.scalar(
         select(ChallengerPrompt.id).where(
-            ChallengerPrompt.author_seat_id == seat.id, ChallengerPrompt.day == day
+            ChallengerPrompt.author_seat_id == seat.id,
+            ChallengerPrompt.day == day,
+            ChallengerPrompt.premade.is_(False),
         )
     ):
         return False
@@ -73,7 +75,9 @@ def waiting_on(session: Session, server: Server, seat: ServerSeat) -> bool:
         return False
     if days.prompts_on(server, day) and not session.scalar(
         select(ChallengerPrompt.id).where(
-            ChallengerPrompt.author_seat_id == seat.id, ChallengerPrompt.day == day
+            ChallengerPrompt.author_seat_id == seat.id,
+            ChallengerPrompt.day == day,
+            ChallengerPrompt.premade.is_(False),
         )
     ):
         return True

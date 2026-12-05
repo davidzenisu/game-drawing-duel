@@ -2,7 +2,9 @@
 
 Most choices are random but derived from the server, day and seat, so they
 stay the same on every request without being stored beforehand. The prompt
-hints are stored when first given out, as a server uses each one once only.
+hints are stored when first given out, as a server uses each one once only,
+and the premade prompts standing in for the ones nobody wrote once their day
+is over (`prompts_of`), so later rule changes never change what was drawn.
 """
 
 import hashlib
@@ -150,10 +152,7 @@ def own_standins(server: Server, prompt_day: int) -> bool:
 
 
 def _drawers(
-    session: Session,
-    server: Server,
-    prompt_day: int,
-    written: dict[uuid.UUID, uuid.UUID] | None = None,
+    session: Session, server: Server, prompt_day: int
 ) -> dict[uuid.UUID, ServerSeat]:
     """Who draws the prompt each player wrote, or the premade one standing in,
     on `prompt_day`, by the author's seat. The players who wrote one draw
@@ -161,32 +160,31 @@ def _drawers(
     standing in for their own (`own_standins`), except that a lone prompt
     goes to one of them picked by chance, who hands their premade one to
     its author. The same every time it's asked, once the day's prompts are
-    in. `written` is the day's prompts (their subject by author), if already
-    loaded. Kept for the request (`app.request_cache`)."""
-    if written is None:
-        return dict(
-            cached(
-                session,
-                ("drawers", server.id, prompt_day),
-                lambda: _hand_out_day(session, server, prompt_day, None),
-            )
+    in. Kept for the request (`app.request_cache`)."""
+    return dict(
+        cached(
+            session,
+            ("drawers", server.id, prompt_day),
+            lambda: _hand_out_day(session, server, prompt_day),
         )
-    return _hand_out_day(session, server, prompt_day, written)
+    )
 
 
 def _hand_out_day(
-    session: Session,
-    server: Server,
-    prompt_day: int,
-    written: dict[uuid.UUID, uuid.UUID] | None,
+    session: Session, server: Server, prompt_day: int
 ) -> dict[uuid.UUID, ServerSeat]:
     seats = active_seats(server)
     if len(seats) < 2:
         return {}
     if not own_standins(server, prompt_day):
-        return _hand_out(server, prompt_day, seats, _subjects(session, server, prompt_day, seats, written))
-    if written is None:
-        written = _written_subjects(session, server, prompt_day)
+        prompts = prompts_of(session, server, prompt_day)
+        return _hand_out(
+            server,
+            prompt_day,
+            seats,
+            {a.id: prompts[a.id].subject_seat_id for a in seats},
+        )
+    written = _written_subjects(session, server, prompt_day)
     writers = [s for s in seats if s.id in written]
     skippers = [s for s in seats if s.id not in written]
     drawers = {s.id: s for s in skippers}
@@ -208,27 +206,12 @@ def _hand_out_day(
 def _written_subjects(
     session: Session, server: Server, prompt_day: int
 ) -> dict[uuid.UUID, uuid.UUID]:
-    """The subject of each prompt written on `prompt_day`, by author seat."""
+    """The subject of each prompt a player wrote on `prompt_day`, by author
+    seat."""
     return {
         author_id: p.subject_seat_id
-        for author_id, p in _prompts_of(session, server, prompt_day).items()
-    }
-
-
-def _subjects(
-    session: Session,
-    server: Server,
-    prompt_day: int,
-    seats: list[ServerSeat],
-    written: dict[uuid.UUID, uuid.UUID] | None,
-) -> dict[uuid.UUID, uuid.UUID]:
-    """The subject of every seat's prompt of `prompt_day`: the one written,
-    or the premade one standing in."""
-    if written is None:
-        written = _written_subjects(session, server, prompt_day)
-    return {
-        a.id: written.get(a.id) or premade_subject(server, prompt_day, a).id
-        for a in seats
+        for author_id, p in prompts_of(session, server, prompt_day).items()
+        if not p.premade
     }
 
 
@@ -272,28 +255,26 @@ def written_prompt_authors(
     `last` came from, by (artist seat, day drawn): only the prompts a player
     wrote, not the premade ones standing in. In one query, whatever the days
     (`prompt_to_draw` asks one prompt at a time)."""
-    seats = active_seats(server)
-    written: dict[int, dict[uuid.UUID, uuid.UUID]] = defaultdict(dict)
-    for author_id, day, subject_id in session.execute(
-        select(
-            ChallengerPrompt.author_seat_id,
-            ChallengerPrompt.day,
-            ChallengerPrompt.subject_seat_id,
-        ).where(
-            ChallengerPrompt.author_seat_id.in_([s.id for s in seats]),
-            ChallengerPrompt.day >= first - 1,
-            ChallengerPrompt.day <= last - 1,
+    return {
+        (artist_id, day): author_id
+        for artist_id, day, author_id in session.execute(
+            select(
+                Character.artist_seat_id,
+                Character.day,
+                ChallengerPrompt.author_seat_id,
+            )
+            .join(ChallengerPrompt, ChallengerPrompt.id == Character.prompt_id)
+            .where(
+                Character.server_id == server.id,
+                Character.day >= first,
+                Character.day <= last,
+                ChallengerPrompt.premade.is_(False),
+                ChallengerPrompt.author_seat_id.in_(
+                    [s.id for s in active_seats(server)]
+                ),
+            )
         )
-    ):
-        written[day][author_id] = subject_id
-    authors: dict[tuple[uuid.UUID, int], uuid.UUID] = {}
-    for prompt_day, prompts in written.items():
-        if prompt_day < 1 or not prompts_on(server, prompt_day):
-            continue
-        for author_id, drawer in _drawers(session, server, prompt_day, prompts).items():
-            if author_id in prompts:
-                authors[(drawer.id, prompt_day + 1)] = author_id
-    return authors
+    }
 
 
 def author_for(
@@ -310,26 +291,80 @@ def _rng(server: Server, day: int, seat: ServerSeat, purpose: str) -> random.Ran
     return random.Random(f"{server.id}:{day}:{seat.id}:{purpose}")
 
 
-def _prompts_of(
+def _stored_prompts(
     session: Session, server: Server, prompt_day: int
 ) -> dict[uuid.UUID, ChallengerPrompt]:
-    """The prompts the players wrote on `prompt_day`, by author seat. Kept
-    for the request (`app.request_cache`)."""
+    """The prompts of `prompt_day` in the database, by author seat."""
+    return {
+        p.author_seat_id: p
+        for p in session.scalars(
+            select(ChallengerPrompt).where(
+                ChallengerPrompt.day == prompt_day,
+                ChallengerPrompt.author_seat_id.in_(
+                    [s.id for s in active_seats(server)]
+                ),
+            )
+        )
+    }
+
+
+def prompts_of(
+    session: Session, server: Server, prompt_day: int
+) -> dict[uuid.UUID, ChallengerPrompt]:
+    """Every player's prompt of `prompt_day`, by author seat: the one they
+    wrote, or the premade one standing in (`premade_prompt`). Once the day
+    is over, nobody can write theirs any more: the premade ones are stored
+    the first time they're asked for (`_store_premade`) and read from then
+    on. Before, they're made up afresh, unsaved. Kept for the request
+    (`app.request_cache`)."""
 
     def load() -> dict[uuid.UUID, ChallengerPrompt]:
-        return {
-            p.author_seat_id: p
-            for p in session.scalars(
-                select(ChallengerPrompt).where(
-                    ChallengerPrompt.day == prompt_day,
-                    ChallengerPrompt.author_seat_id.in_(
-                        [s.id for s in active_seats(server)]
-                    ),
-                )
-            )
+        prompts = _stored_prompts(session, server, prompt_day)
+        missing = [s for s in active_seats(server) if s.id not in prompts]
+        if missing and prompt_day < current_day(server):
+            _store_premade(session, server, prompt_day, missing)
+            prompts = _stored_prompts(session, server, prompt_day)
+            missing = [s for s in missing if s.id not in prompts]
+        return prompts | {
+            s.id: premade_prompt(session, server, prompt_day, s) for s in missing
         }
 
     return dict(cached(session, ("prompts", server.id, prompt_day), load))
+
+
+def premade_prompt(
+    session: Session, server: Server, day: int, author: ServerSeat
+) -> ChallengerPrompt:
+    """The premade prompt standing in for `author`'s on `day`, unsaved: the
+    premade title of the hint they got (`FALLBACK_TITLE` without one), for
+    a person picked by chance (`premade_subject`)."""
+    hint = assigned_hint(session, server, day, author)
+    return ChallengerPrompt(
+        author_seat_id=author.id,
+        day=day,
+        subject_seat_id=premade_subject(server, day, author).id,
+        title=hint.premade_title if hint else FALLBACK_TITLE,
+        theme=challenger_theme(server, day).value,
+        hint=hint.text if hint else None,
+        premade=True,
+    )
+
+
+def _store_premade(
+    session: Session, server: Server, day: int, authors: list[ServerSeat]
+) -> None:
+    """Stores the premade prompts standing in for `authors`' on `day`, a
+    day that is over. Commits."""
+    # The hints first: giving them out commits too.
+    for author in authors:
+        assigned_hint(session, server, day, author)
+    prompts = [premade_prompt(session, server, day, author) for author in authors]
+    try:
+        with session.begin_nested():
+            session.add_all(prompts)
+    except IntegrityError:
+        pass  # Someone else stored them at the same time.
+    session.commit()
 
 
 def _hint_assignments(
@@ -437,29 +472,32 @@ def week_picks(session: Session, server: Server, day: int) -> dict[uuid.UUID, in
     for the players who wrote none."""
     first = max(week_start(server, day), 1)
     seats = active_seats(server)
-    written = {
-        (author_id, prompt_day): subject_id
-        for author_id, prompt_day, subject_id in session.execute(
-            select(
-                ChallengerPrompt.author_seat_id,
-                ChallengerPrompt.day,
-                ChallengerPrompt.subject_seat_id,
-            ).where(
-                ChallengerPrompt.author_seat_id.in_([s.id for s in seats]),
-                ChallengerPrompt.day >= first,
-                ChallengerPrompt.day < day,
-            )
+    stored: dict[int, dict[uuid.UUID, uuid.UUID]] = defaultdict(dict)
+    for author_id, prompt_day, subject_id in session.execute(
+        select(
+            ChallengerPrompt.author_seat_id,
+            ChallengerPrompt.day,
+            ChallengerPrompt.subject_seat_id,
+        ).where(
+            ChallengerPrompt.author_seat_id.in_([s.id for s in seats]),
+            ChallengerPrompt.day >= first,
+            ChallengerPrompt.day < day,
         )
-    }
+    ):
+        stored[prompt_day][author_id] = subject_id
     picks = {s.id: 0 for s in server.seats}
     for prompt_day in range(first, day):
         if not prompts_on(server, prompt_day):
             continue
+        subjects = stored[prompt_day]
+        if any(s.id not in subjects for s in seats):
+            # Premade ones not stored yet: stores them (`prompts_of`).
+            subjects = {
+                a: p.subject_seat_id
+                for a, p in prompts_of(session, server, prompt_day).items()
+            }
         for author in seats:
-            subject_id = written.get((author.id, prompt_day))
-            if subject_id is None:
-                subject_id = premade_subject(server, prompt_day, author).id
-            picks[subject_id] += 1
+            picks[subjects[author.id]] += 1
     return picks
 
 
@@ -485,6 +523,8 @@ class PromptToDraw:
     hint: str | None
     # Nobody wrote it: a premade title stands in.
     premade: bool
+    # The stored prompt (`prompts_of`); None while its day isn't over.
+    prompt_id: uuid.UUID | None = None
 
 
 def prompt_to_draw(
@@ -509,39 +549,45 @@ def _prompt_to_draw(
     author = author_for(session, server, day - 1, drawer)
     if author is None:
         return None
-    written = _prompts_of(session, server, day - 1).get(author.id)
-    seats = {s.id: s for s in server.seats}
-    if written is not None:
-        return PromptToDraw(
-            author=author,
-            subject=seats[written.subject_seat_id],
-            title=written.title,
-            theme=Theme(written.theme),
-            hint=written.hint,
-            premade=False,
-        )
-    # The premade title of the hint the author got, with its description.
-    hint = assigned_hint(session, server, day - 1, author)
+    prompt = prompts_of(session, server, day - 1)[author.id]
     return PromptToDraw(
         author=author,
-        subject=premade_subject(server, day - 1, author),
-        title=hint.premade_title if hint else FALLBACK_TITLE,
-        theme=challenger_theme(server, day - 1),
-        hint=hint.text if hint else None,
-        premade=True,
+        subject=next(s for s in server.seats if s.id == prompt.subject_seat_id),
+        title=prompt.title,
+        theme=Theme(prompt.theme),
+        hint=prompt.hint,
+        premade=prompt.premade,
+        prompt_id=prompt.id,
     )
 
 
-def prompt_author(
-    session: Session, server: Server, challenger: Character
-) -> tuple[int | None, bool]:
-    """Who wrote the prompt `challenger` was drawn from, by roster position,
-    and whether a premade title stood in for theirs (`prompt_to_draw`);
-    (None, True) for one drawn without a prompt."""
-    drawn = prompt_to_draw(session, server, challenger.day, challenger.artist)
-    if drawn is None:
-        return None, True
-    return drawn.author.position, drawn.premade
+def prompt_authors(
+    session: Session, server: Server, challengers: list[Character]
+) -> dict[uuid.UUID, tuple[int | None, bool]]:
+    """Who wrote the prompt each of `challengers` was drawn from, by roster
+    position, and whether a premade title stood in for theirs, by challenger
+    id; (None, True) for one drawn without a prompt. In one query."""
+    ids = {c.prompt_id for c in challengers if c.prompt_id is not None}
+    prompts = (
+        {
+            prompt_id: (author_id, premade)
+            for prompt_id, author_id, premade in session.execute(
+                select(
+                    ChallengerPrompt.id,
+                    ChallengerPrompt.author_seat_id,
+                    ChallengerPrompt.premade,
+                ).where(ChallengerPrompt.id.in_(ids))
+            )
+        }
+        if ids
+        else {}
+    )
+    positions = {s.id: s.position for s in server.seats}
+    authors: dict[uuid.UUID, tuple[int | None, bool]] = {}
+    for challenger in challengers:
+        author_id, premade = prompts.get(challenger.prompt_id, (None, True))
+        authors[challenger.id] = (positions.get(author_id), premade)
+    return authors
 
 
 def drawn_challenger(session: Session, seat: ServerSeat, day: int) -> Character | None:

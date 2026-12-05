@@ -107,9 +107,10 @@ def ranked_challengers(
     ):
         boosts[boost.challenger_id].append(boost)
 
+    authors = days.prompt_authors(session, server, [r.challenger for r in ranked])
     entries = []
     for place, r in enumerate(ranked, 1):
-        author, premade = days.prompt_author(session, server, r.challenger)
+        author, premade = authors[r.challenger.id]
         hero = heroes.get(r.challenger.id)
         entries.append(
             RankedChallenger(

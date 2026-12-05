@@ -99,6 +99,7 @@ def _done(session: Session, server: Server, first: int, last: int) -> _Done:
                 select(ChallengerPrompt.author_seat_id, ChallengerPrompt.day).where(
                     ChallengerPrompt.author_seat_id.in_(seats),
                     ChallengerPrompt.day.between(first, last),
+                    ChallengerPrompt.premade.is_(False),
                 )
             )
         },
