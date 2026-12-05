@@ -14,11 +14,11 @@ import '../game/rules/progress.dart';
 import '../game/rules/setup_plan.dart';
 import '../game/rules/themes.dart';
 import '../game/rules/upgrades.dart';
+import '../game/sketch_json.dart';
 import '../platform/local_cache.dart';
 import '../platform/sketch_store.dart';
 import 'api_client.dart';
 import 'auth_client.dart';
-import 'sketch_json.dart';
 
 /// [GameSession] backed by the API and Auth0.
 class ApiGameSession extends GameSession {
@@ -751,8 +751,7 @@ class ApiGameSession extends GameSession {
       };
 
   @override
-  Future<Sketch> drawingSketch(AdminDrawing drawing) async =>
-      _sketches[drawing.id] ??= await _sketch(drawing.id, '/manage/characters/${drawing.id}/sketch');
+  Future<Sketch> drawingSketch(String id) async => _sketches[id] ??= await _sketch(id, '/manage/characters/$id/sketch');
 
   @override
   Future<List<GiftServer>> giftServers() async => switch (await _get('/manage/servers')) {

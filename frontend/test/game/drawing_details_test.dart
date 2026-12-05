@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/drawing_details.dart';
+import 'package:frontend/game/drawings_zip.dart';
 import 'package:frontend/game/game_session.dart';
 import 'package:frontend/game/png_text.dart';
 import 'package:frontend/game/rules/models.dart';

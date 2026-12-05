@@ -728,8 +728,8 @@ class MockGameSession extends GameSession {
   }
 
   @override
-  Future<Sketch> drawingSketch(AdminDrawing drawing) async =>
-      _allDrawings.firstWhere((c) => c.id == drawing.id, orElse: () => throw ArgumentError('No such drawing.')).sketch;
+  Future<Sketch> drawingSketch(String id) async =>
+      _allDrawings.firstWhere((c) => c.id == id, orElse: () => throw ArgumentError('No such drawing.')).sketch;
 
   @override
   Future<int> sendGift({

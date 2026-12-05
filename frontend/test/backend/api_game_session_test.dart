@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/backend/api_client.dart';
 import 'package:frontend/backend/api_game_session.dart';
 import 'package:frontend/backend/auth_client.dart';
-import 'package:frontend/backend/sketch_json.dart';
+import 'package:frontend/game/sketch_json.dart';
 import 'package:frontend/game/game_session.dart';
 import 'package:frontend/game/rules/achievements.dart';
 import 'package:frontend/game/rules/campaign.dart';
@@ -715,7 +715,7 @@ void main() {
       // From an admin who isn't on that server.
       backend.serverManagers.add('kim');
       final viewer = await signedUp('kim', 'Kim');
-      final sketch = await viewer.drawingSketch(drawings.first);
+      final sketch = await viewer.drawingSketch(drawings.first.id);
       expect(backend.requests.last.url.path, '/manage/characters/${drawings.first.id}/sketch');
       expect(sketch.strokes, isNotEmpty);
 

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/game/drawing_details.dart';
 import 'package:frontend/game/png_text.dart';
 import 'package:frontend/game/rules/models.dart';
 import 'package:frontend/game/widgets/download_drawing_button.dart';
@@ -50,8 +51,8 @@ void main() {
   });
 
   test('downloads are named after the character', () {
-    expect(DownloadDrawingButton.fileName('Kim', 'Baron of the Brunch Table'), 'Kim - Baron of the Brunch Table.png');
-    expect(DownloadDrawingButton.fileName('Kim', 'AC/DC: "Live"?'), 'Kim - ACDC Live.png');
+    expect(drawingFileName('Kim', 'Baron of the Brunch Table'), 'Kim - Baron of the Brunch Table.png');
+    expect(drawingFileName('Kim', 'AC/DC: "Live"?'), 'Kim - ACDC Live.png');
   });
 
   testWidgets('the button only shows where the browser can download', (tester) async {

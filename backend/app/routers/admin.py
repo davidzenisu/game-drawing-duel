@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import aliased, selectinload
 
-from app import days, drawing_export, fights, gifts, speed
+from app import drawing_export, fights, gifts, speed
 from app.auth import Auth0Subject, require_server_admin
 from app.database import utc_now
 from app.days import calendar_date
@@ -159,11 +159,8 @@ def recalculate(
         )
     )
     session.commit()
-    if complete and server.launched_at is not None:
-        day = days.current_day(server)
-        fights.complete_boosts(session, server, day - 1)
-        fights.complete_fights(session, server, day - 1)
-        fights.decide_fights(session, server)
+    if complete:
+        fights.complete_through_yesterday(session, server)
     return RecalculateResponse(
         boosts_completed_through=server.boosts_completed_through,
         fights_completed_through=server.fights_completed_through,

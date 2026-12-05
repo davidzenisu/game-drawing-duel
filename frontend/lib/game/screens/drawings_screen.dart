@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../platform/download.dart';
 import '../drawing_details.dart';
+import '../drawings_zip.dart';
 import '../game_session.dart';
 import '../rules/models.dart';
 import '../widgets/card_art.dart';
@@ -102,7 +103,7 @@ class _DrawingsScreenState extends State<DrawingsScreen> {
       _loading = drawing != null;
     });
     if (drawing == null) return;
-    final sketch = await runGameQuery(context, () => widget.controller.drawingSketch(drawing));
+    final sketch = await runGameQuery(context, () => widget.controller.drawingSketch(drawing.id));
     if (!mounted || drawing != _drawing) return;
     setState(() {
       _sketch = sketch;
@@ -126,33 +127,17 @@ class _DrawingsScreenState extends State<DrawingsScreen> {
     return DrawingDetails.ofExport(export, export.drawings.firstWhere((d) => d['id'] == drawing.id));
   }
 
-  /// A drawing of [export] the list doesn't have yet: drawn since it loaded.
-  static AdminDrawing _drawingOf(DrawingExport export, String id) {
-    final drawing = export.drawings.firstWhere((d) => d['id'] == id);
-    String name(Object? player) => player is Map ? '${player['name']}' : '';
-    return AdminDrawing(
-      id: id,
-      day: drawing['day'] as int?,
-      date: null,
-      artist: name(drawing['artist']),
-      subject: name(drawing['subject']),
-      title: drawing['title'] as String,
-      rarity: Rarity.values.asNameMap()[drawing['rarity']] ?? Rarity.basic,
-    );
-  }
-
   /// Every drawing of the picked server as a zip, with their details.
   Future<void> _downloadAll() async {
     final code = _serverCode;
     final drawings = _drawings;
     if (code == null || drawings == null) return;
-    final byId = {for (final d in drawings) d.id: d};
     setState(() => _zipping = (done: 0, total: drawings.length));
     try {
       final export = await _loadExport(code);
       final zip = await drawingsZip(
         export,
-        (id) => widget.controller.drawingSketch(byId[id] ?? _drawingOf(export, id)),
+        widget.controller.drawingSketch,
         onProgress: (done, total) {
           if (mounted && code == _serverCode) setState(() => _zipping = (done: done, total: total));
         },

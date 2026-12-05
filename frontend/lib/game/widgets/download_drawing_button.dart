@@ -10,7 +10,7 @@ import '../rules/models.dart';
 import 'sketch_canvas.dart';
 
 /// App bar action saving a drawing as a PNG on its cardboard card, named
-/// after the character ([subject] and [title]), with its [details] as text
+/// after the character ([subject] and [title], [drawingFileName]), with its [details] as text
 /// fields of the PNG ([PngText]). Only where the browser can download
 /// ([canDownload]); hidden elsewhere.
 class DownloadDrawingButton extends StatefulWidget {
@@ -48,13 +48,6 @@ class DownloadDrawingButton extends StatefulWidget {
   final bool available;
   final Future<void> Function(Uint8List bytes, {required String name, required String mimeType}) save;
 
-  /// E.g. "Kim - Baron of the Brunch Table.png", without characters file
-  /// systems don't allow.
-  static String fileName(String subject, String title) {
-    final name = '$subject - $title'.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), '').trim();
-    return '${name.isEmpty ? 'drawing' : name}.png';
-  }
-
   @override
   State<DownloadDrawingButton> createState() => _DownloadDrawingButtonState();
 }
@@ -68,7 +61,7 @@ class _DownloadDrawingButtonState extends State<DownloadDrawingButton> {
       final details = await widget.details?.call();
       final drawn = await sketchPng(widget.sketch);
       final png = details == null ? drawn : PngText.write(drawn, details);
-      await widget.save(png, name: DownloadDrawingButton.fileName(widget.subject, widget.title), mimeType: 'image/png');
+      await widget.save(png, name: drawingFileName(widget.subject, widget.title), mimeType: 'image/png');
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Couldn't download the drawing.")));

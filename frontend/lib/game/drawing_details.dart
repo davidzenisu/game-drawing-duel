@@ -1,20 +1,19 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
-import 'package:archive/archive.dart';
-
-import '../backend/sketch_json.dart';
 import 'game_session.dart';
 import 'png_text.dart';
 import 'rules/models.dart';
 import 'rules/setup_plan.dart';
 import 'rules/themes.dart';
-import 'widgets/download_drawing_button.dart';
-import 'widgets/sketch_canvas.dart';
 
-/// The details of drawings that downloads carry: as text fields of their
-/// PNG files ([PngText]) and, for all of a server's drawings, in a zip with
-/// their strokes ([drawingsZip]).
+/// A downloaded drawing's file name, e.g. "Kim - Baron of the Brunch
+/// Table.png", without characters file systems don't allow.
+String drawingFileName(String subject, String title) {
+  final name = '$subject - $title'.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]'), '').trim();
+  return '${name.isEmpty ? 'drawing' : name}.png';
+}
+
+/// The details of drawings that downloads carry as text fields of their PNG
+/// files ([PngText]): what players see of their characters, and everything
+/// for server admins.
 abstract final class DrawingDetails {
   static const software = 'Drawing Duel';
 
@@ -39,7 +38,7 @@ abstract final class DrawingDetails {
   /// Every detail of a [drawing] of [export] (see [DrawingExport]), for
   /// server admins' downloads.
   static Map<String, String> ofExport(DrawingExport export, Map<String, Object?> drawing) {
-    final subject = _name(drawing['subject']);
+    final subject = nameOf(drawing['subject']);
     final title = drawing['title'] as String;
     final day = drawing['day'] as int?;
     final fights = [for (final fight in drawing['fights'] as List? ?? const []) fight as Map];
@@ -50,7 +49,7 @@ abstract final class DrawingDetails {
 
     return {
       'Title': _title(subject, title),
-      'Author': _name(drawing['artist']),
+      'Author': nameOf(drawing['artist']),
       'Creation Time': drawing['created_at'] as String? ?? '',
       'Software': software,
       'Character': title,
@@ -67,7 +66,7 @@ abstract final class DrawingDetails {
       },
       'Hint': drawing['hint'] as String? ?? '',
       'Prompt author': switch (drawing['prompt_author']) {
-        final Map author => _name(author),
+        final Map author => nameOf(author),
         _ => drawing['premade_prompt'] == true ? _premade : '',
       },
       'Day': day == null ? _setup : '$day',
@@ -104,7 +103,8 @@ abstract final class DrawingDetails {
 
   static String _title(String subject, String title) => '$subject - $title';
 
-  static String _name(Object? player) => switch (player) {
+  /// The name of a player of an export, e.g. a drawing's `subject`.
+  static String nameOf(Object? player) => switch (player) {
     {'name': final String name} => name,
     _ => '',
   };
@@ -124,7 +124,7 @@ abstract final class DrawingDetails {
     final total = boosts.fold<int>(0, (sum, b) => sum + ((b as Map)['stars'] as int));
     final each = [
       for (final b in boosts.cast<Map>())
-        '${_name(b['booster'])} ${b['stars']}★${b['by_chance'] == true ? ' (by chance)' : ''}',
+        '${nameOf(b['booster'])} ${b['stars']}★${b['by_chance'] == true ? ' (by chance)' : ''}',
     ];
     return '$total★: ${each.join(', ')}';
   }
@@ -132,8 +132,8 @@ abstract final class DrawingDetails {
   /// E.g. "day 4 against Alex's fighters" or "day 4 as Alex's fighter
   /// against Baron of the Brunch Table".
   static String _fight(Map fight) => switch (fight['role']) {
-    'challenger' => "day ${fight['day']} against ${_name(fight['owner'])}'s fighters",
-    _ => "day ${fight['day']} as ${_name(fight['owner'])}'s fighter against ${fight['challenger_title']}",
+    'challenger' => "day ${fight['day']} against ${nameOf(fight['owner'])}'s fighters",
+    _ => "day ${fight['day']} as ${nameOf(fight['owner'])}'s fighter against ${fight['challenger_title']}",
   };
 
   /// E.g. "3 won, 1 lost, 1 draw".
@@ -143,39 +143,4 @@ abstract final class DrawingDetails {
     final draws = count('draw');
     return '${count('won')} won, ${count('lost')} lost, $draws ${draws == 1 ? 'draw' : 'draws'}';
   }
-}
-
-/// A zip of all of [export]'s drawings: each as a PNG with its details
-/// ([DrawingDetails.ofExport]) in a folder per day, `drawings/setup` and
-/// `drawings/day-002` on, and `drawings.json`: the export with each
-/// drawing's strokes as stored (`sketch`) and its file in the zip (`file`).
-/// [sketchOf] loads a drawing's strokes; [onProgress] follows them.
-Future<Uint8List> drawingsZip(
-  DrawingExport export,
-  Future<Sketch> Function(String id) sketchOf, {
-  void Function(int done, int total)? onProgress,
-}) async {
-  final drawings = export.drawings;
-  final archive = Archive();
-  final taken = <String>{};
-  final entries = <Map<String, Object?>>[];
-  onProgress?.call(0, drawings.length);
-  for (final (i, drawing) in drawings.indexed) {
-    final sketch = await sketchOf(drawing['id'] as String);
-    final day = drawing['day'] as int?;
-    final folder = 'drawings/${day == null ? 'setup' : 'day-${'$day'.padLeft(3, '0')}'}';
-    final name = DownloadDrawingButton.fileName(DrawingDetails._name(drawing['subject']), drawing['title'] as String);
-    var path = '$folder/$name';
-    for (var n = 2; !taken.add(path.toLowerCase()); n++) {
-      path = '$folder/${name.substring(0, name.length - 4)} ($n).png';
-    }
-    final png = PngText.write(await sketchPng(sketch), DrawingDetails.ofExport(export, drawing));
-    // Already compressed.
-    archive.add(ArchiveFile.bytes(path, png)..compression = CompressionType.none);
-    entries.add({...drawing, 'file': path, 'sketch': SketchJson.encode(sketch)});
-    onProgress?.call(i + 1, drawings.length);
-  }
-  final json = const JsonEncoder.withIndent('  ').convert({...export.json, 'drawings': entries});
-  archive.add(ArchiveFile.bytes('drawings.json', utf8.encode(json)));
-  return ZipEncoder().encodeBytes(archive);
 }

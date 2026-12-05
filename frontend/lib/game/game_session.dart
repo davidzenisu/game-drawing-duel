@@ -860,8 +860,8 @@ abstract class GameSession extends ChangeNotifier {
   Future<DrawingExport> drawingExport(String serverCode) =>
       Future.error(UnsupportedError('Only server admins can see every drawing.'));
 
-  /// The strokes of any server's [drawing], for server admins.
-  Future<Sketch> drawingSketch(AdminDrawing drawing) =>
+  /// The strokes of any server's drawing with [id], for server admins.
+  Future<Sketch> drawingSketch(String id) =>
       Future.error(UnsupportedError('Only server admins can see every drawing.'));
 
   /// Sends today's free hurry, against [target]'s drawing tomorrow, with an
