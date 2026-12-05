@@ -70,7 +70,7 @@ with these inputs:
 
 | Input | Default | Meaning |
 | --- | --- | --- |
-| `concurrency` | 100 | Requests sent at the same time |
+| `concurrency` | 50 | Requests sent at the same time |
 | `duration` | 60 | Seconds to send requests for |
 | `path` | `/health` | Public route to request: `/health` runs `SELECT 1`, so every request needs a database connection |
 | `max_growth` | 0 | How many direct database connections may be added during the run |
