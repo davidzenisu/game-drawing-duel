@@ -39,7 +39,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        final players = [...controller.server.players.where((p) => p.isYou), ...controller.otherPlayers];
+        final players = [
+          ...controller.server.players.where((p) => p.isYou),
+          ...controller.otherPlayers,
+        ];
         final picker = DropdownButtonFormField<String>(
           initialValue: players.firstWhere((p) => p.id == _player?.id, orElse: () => players.first).id,
           decoration: const InputDecoration(labelText: 'Player', border: OutlineInputBorder()),
