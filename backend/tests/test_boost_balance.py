@@ -21,13 +21,20 @@ class BoostBalanceTestCase(FightTestCase):
             server = session.scalar(select(Server).where(Server.code == self.code))
             server.launched_at = datetime(2026, 10, 5, 9, tzinfo=UTC)
             session.commit()
-        # The balance from the launch week on, unless a test says otherwise.
+        # The balance, with today's bands, from the launch week on, unless a
+        # test says otherwise.
         self.balance_from(date(2026, 10, 5))
+        self.bands_from(date(2026, 10, 5))
 
     def balance_from(self, monday: date) -> None:
         balance_from = patch("app.rules.BOOST_BALANCE_FROM", monday)
         balance_from.start()
         self.addCleanup(balance_from.stop)
+
+    def bands_from(self, monday: date) -> None:
+        bands_from = patch("app.rules.BOOST_BALANCE_BANDS_FROM", monday)
+        bands_from.start()
+        self.addCleanup(bands_from.stop)
 
     def next_day(self):
         # Everyone draws a challenger, so there's one to boost and fight.
@@ -195,6 +202,44 @@ class BoostBalanceTests(BoostBalanceTestCase):
             (3, 2, 5),
             "the first week on starts from the base stars",
         )
+
+
+    def heroes_win_two_thirds(self, monday: int) -> None:
+        """The heroes win 2 in 3 of the fights from the week's Monday to
+        Saturday: all of them up to Thursday, none on Friday and Saturday.
+        The first fights are on day 4 (Thursday), so the first week has 3
+        days of them: 2 won, 1 lost."""
+        thursday, friday, saturday = monday + 3, monday + 4, monday + 5
+        if monday == 1:
+            self.set_results(thursday, friday, True)
+            self.set_results(saturday, saturday, False)
+        else:
+            self.set_results(monday, thursday, True)
+            self.set_results(friday, saturday, False)
+
+    def test_the_bands_change_from_their_week_on_without_changing_the_weeks_before(
+        self,
+    ) -> None:
+        # Today's bands from day 15's week on: day 8's keeps the first ones.
+        self.bands_from(date(2026, 10, 19))
+        self.to_day(14)
+        self.heroes_win_two_thirds(1)
+        self.heroes_win_two_thirds(8)
+        # On Sunday, the boost stars are next week's: day 15's.
+        balance = self.today()["boost"]["balance"]
+        self.assertEqual(balance["hero_wins"] * 3, balance["fights"] * 2)
+        self.assertEqual(
+            (balance["from_day"], balance["previous_stars"], balance["step"]),
+            (8, 4, 0),
+            "67% gave +1 under the first bands, and changes nothing now",
+        )
+        self.assertEqual(balance["stars"], 4)
+
+        # Computed afresh, the week before keeps its stars.
+        with self.session_factory() as session:
+            server = session.scalar(select(Server).where(Server.code == self.code))
+            week_two = boost_balance._computed_balance(session, server, 8)
+        self.assertEqual((week_two.step, week_two.stars), (1, 4))
 
 
 class StoredBoostBalanceTests(BoostBalanceTestCase):

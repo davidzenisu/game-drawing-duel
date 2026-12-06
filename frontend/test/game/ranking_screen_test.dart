@@ -164,9 +164,9 @@ void main() {
     expect(find.text('Boost balance'), findsOneWidget);
     expect(find.text('${balance.stars} ★ a day'), findsOneWidget);
     expect(
-      find.text('Up from ${balance.previousStars} ★ from last week (hero win rate ${balance.heroPercent}%)'),
+      find.text('Same as last week (hero win rate ${balance.heroPercent}%)'),
       findsOneWidget,
-      reason: "the mockup's heroes won about three fights in four",
+      reason: "the mockup's heroes won about two fights in three: between 50% and 70%",
     );
     expect(find.text("Next week's boost balance"), findsNothing, reason: "on Monday it's this week's");
   });
@@ -192,7 +192,7 @@ void main() {
     expect(find.text('Boost balance'), findsNothing);
     expect(find.text('${balance.stars} ★ a day'), findsOneWidget);
     expect(
-      find.text('Up from ${balance.previousStars} ★ from this week (hero win rate ${balance.heroPercent}%)'),
+      find.text('Same as this week (hero win rate ${balance.heroPercent}%)'),
       findsOneWidget,
     );
   });

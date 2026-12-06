@@ -8,7 +8,8 @@ from the week before's boost stars, `rules.BOOST_STARS` in the first week.
 The heroes' share of the week before's decided fights from Monday to
 Saturday (the ones the players who picked the fighters, or chance, won;
 Sunday's aren't over when its boosts start) changes them by
-`rules.boost_balance_step`, within `rules.BOOST_MIN_STARS` and
+`rules.boost_balance_step`, under the first bands before
+`rules.BOOST_BALANCE_BANDS_FROM`'s week (`_first_bands`), within `rules.BOOST_MIN_STARS` and
 `rules.BOOST_MAX_STARS`. One challenger takes all of them at most. Speed
 mode sessions have no weeks, so they keep `rules.BOOST_STARS`, and so do
 the weeks before `rules.BOOST_BALANCE_FROM`'s: the first week on starts
@@ -57,6 +58,13 @@ def _balanced(server: Server, day: int) -> bool:
     after `rules.BOOST_BALANCE_FROM`."""
     week = days.week_start(server, day)
     return days.date_of_day(server, week) >= rules.BOOST_BALANCE_FROM
+
+
+def _first_bands(server: Server, week: int) -> bool:
+    """Whether the week starting on `week` changes its stars by the first
+    bands: the ones starting before `rules.BOOST_BALANCE_BANDS_FROM`, which
+    keep their stars when computed afresh."""
+    return days.date_of_day(server, week) < rules.BOOST_BALANCE_BANDS_FROM
 
 
 def fight_week(server: Server, day: int) -> int:
@@ -181,7 +189,9 @@ def _computed_balance(session: Session, server: Server, week: int) -> Balance:
         first, last = _counted(start)
         counted = range(first, last + 1)
         return rules.boost_balance_step(
-            sum(wins[d] for d in counted), sum(fights[d] for d in counted)
+            sum(wins[d] for d in counted),
+            sum(fights[d] for d in counted),
+            first=_first_bands(server, start),
         )
 
     stars = rules.BOOST_STARS
