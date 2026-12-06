@@ -83,7 +83,9 @@ from app.schemas.player_stats import (
     PlacedPlayer,
     PlayerStat,
     PlayerStatsResponse,
+    PlayerWeekResponse,
     PortrayedPlayer,
+    ReceivedHurry,
 )
 from app.schemas.progress import ProgressResponse, RarityProgressResponse
 from app.schemas.server import (
@@ -157,6 +159,7 @@ __all__ = [
     "PlayerStat",
     "PlayerStatsResponse",
     "PlayerUpdate",
+    "PlayerWeekResponse",
     "PortrayedPlayer",
     "ProgressResponse",
     "PromptSubmit",
@@ -170,6 +173,7 @@ __all__ = [
     "RankingResponse",
     "RarityProgressResponse",
     "RecalculateResponse",
+    "ReceivedHurry",
     "SeatResponse",
     "ServerCreate",
     "ServerResponse",

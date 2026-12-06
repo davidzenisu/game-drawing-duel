@@ -979,6 +979,43 @@ enum StatPeriod {
   final String label;
 }
 
+/// A hurry that hit a player: who sent it, never its message.
+class ReceivedHurry {
+  const ReceivedHurry({required this.day, required this.date, required this.sender});
+
+  /// The day it hit.
+  final int day;
+
+  /// The calendar day it fell on.
+  final DateTime date;
+  final Player sender;
+}
+
+/// What a player's counts of the latest finished week are made of, from
+/// [fromDay] to [toDay]: the fights [PlayerStatKind.mostWins] counted and
+/// the hurries [PlayerStatKind.mostHurried] counted. The challengers
+/// behind [PlayerStatKind.mostBoosted] and [PlayerStatKind.mostPrompted]
+/// are the week ranking's own ([WeekRanking]).
+class PlayerWeekDetails {
+  const PlayerWeekDetails({
+    required this.player,
+    required this.fromDay,
+    required this.toDay,
+    this.fights = const [],
+    this.hurries = const [],
+  });
+
+  final Player player;
+  final int fromDay;
+  final int toDay;
+
+  /// The fights they won with the fighters they picked, by day.
+  final List<FightSetup> fights;
+
+  /// The hurries that hit them, by day, then in the order they were sent.
+  final List<ReceivedHurry> hurries;
+}
+
 /// A category of the player stats: every player ranked by it, its first
 /// places winning a trophy once the week is over ([StarRewards.weekStat]).
 enum PlayerStatKind {

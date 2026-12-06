@@ -221,6 +221,11 @@ class FakeBackend {
   /// The player stats by server code and period, as the API answers them.
   final Map<(String, String), Map<String, Object?>> playerStats = {};
 
+  /// The hurries that hit a seat, by (server code, position): (day, sender
+  /// position, message). Last week's breakdown sends them without their
+  /// messages.
+  final Map<(String, int), List<(int, int, String?)>> receivedHurries = {};
+
   /// Hurries by server code, the day they hit (the day after they were
   /// sent) and sender seat: the target seat.
   final Map<(String, int, int), int> hurries = {};
@@ -709,6 +714,29 @@ class FakeBackend {
       if (request.method == 'GET' && path.length == 3 && path[2] == 'player-stats') {
         if (speedServers.contains(code)) return _json(404, {'detail': 'Speed mode has no player stats'});
         return _json(200, playerStats[(code, request.url.queryParameters['period'] ?? 'week')]);
+      }
+      if (request.method == 'GET' && path.length == 5 && path[2] == 'player-stats' && path[3] == 'last-week') {
+        if (speedServers.contains(code)) return _json(404, {'detail': 'Speed mode has no player stats'});
+        final position = int.parse(path[4]);
+        // Week 1 is days 1 to 7, over from day 8 on.
+        if ((days[code] ?? 1) < 8) return _json(200, null);
+        return _json(200, {
+          'from_day': 1,
+          'to_day': 7,
+          'player_position': position,
+          'fights': [
+            for (final f in _wins(code, position))
+              if (f.day <= 7) _fightJson(f),
+          ],
+          'hurries': [
+            for (final (day, sender, _) in receivedHurries[(code, position)] ?? const <(int, int, String?)>[])
+              {
+                'day': day,
+                'date': DateTime.utc(2026, 10, 4 + day).toIso8601String().substring(0, 10),
+                'sender_position': sender,
+              },
+          ],
+        });
       }
       // Day 1 is a Monday in the fake: 2026-10-05.
       if (request.method == 'GET' && path.length == 3 && path[2] == 'fights') {

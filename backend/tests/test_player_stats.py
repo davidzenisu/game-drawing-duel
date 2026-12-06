@@ -373,6 +373,82 @@ class PlayerStatsTests(PlayerStatsTestCase):
             ["Trophy: Prompt Engineer in week 1!"],
         )
 
+    def player_week(self, position: int, subject: str = ADMIN):
+        response = self.get(
+            f"/servers/{self.code}/player-stats/last-week/{position}", subject
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()
+
+    def test_last_weeks_hurries_show_who_sent_them_not_their_messages(
+        self,
+    ) -> None:
+        for sender, message in ((ADMIN, "Secret words"), (PLAYERS[1], None)):
+            body = {"target_position": 2}
+            if message:
+                body["message"] = message
+            sent = self.post("today/hurry", sender, body)
+            self.assertEqual(sent.status_code, 200, sent.text)
+        with self.without_rest():
+            self.next_day()
+            self.draw_today(PLAYERS[2])
+            # The ongoing week stays the players' own.
+            self.assertIsNone(self.player_week(2))
+            self.go_to_day(8)
+        week = self.player_week(2, PLAYERS[1])
+        self.assertEqual((week["from_day"], week["to_day"]), (1, 7))
+        self.assertEqual(week["player_position"], 2)
+        self.assertEqual(
+            [(h["day"], h["sender_position"]) for h in week["hurries"]],
+            [(5, 0), (5, 1)],
+        )
+        self.assertNotIn("Secret words", str(week))
+        self.assertEqual(
+            len(week["hurries"]),
+            self.stat(self.stats("last-week"), "most-hurried")[0][1],
+        )
+        self.assertEqual(self.player_week(0)["hurries"], [])
+
+    def test_last_weeks_fights_are_the_ones_giant_slayer_counted(self) -> None:
+        with self.without_rest():
+            self.go_to_day(8)
+        # Chance fought for everyone. Make it the admin's own first fight, a
+        # win, and their second a win by chance; player 1 picks theirs and
+        # loses.
+        with self.session_factory() as session:
+            server = session.scalar(select(Server).where(Server.code == self.code))
+
+            def fights_of(position: int) -> list[Fight]:
+                seat = next(s for s in server.seats if s.position == position)
+                return list(
+                    session.scalars(
+                        select(Fight)
+                        .where(Fight.owner_seat_id == seat.id, Fight.day <= 7)
+                        .order_by(Fight.day)
+                    )
+                )
+
+            mine, theirs = fights_of(0), fights_of(1)
+            self.assertGreaterEqual(len(mine), 2)
+            mine[0].by_chance, mine[0].fighters_win = False, True
+            mine[1].by_chance, mine[1].fighters_win = True, True
+            theirs[0].by_chance, theirs[0].fighters_win = False, False
+            won_day = mine[0].day
+            session.commit()
+        wins = {p: v for p, v, _ in self.stat(self.stats("last-week"), "most-wins")}
+        self.assertEqual(wins, {0: 1, 1: 0, 2: 0})
+        fights = self.player_week(0, PLAYERS[1])["fights"]
+        self.assertEqual([f["day"] for f in fights], [won_day])
+        self.assertEqual(fights[0]["owner_position"], 0)
+        self.assertFalse(fights[0]["by_chance"])
+        self.assertTrue(fights[0]["outcome"]["fighters_win"])
+        self.assertTrue(fights[0]["fighters"], "to replay")
+        self.assertEqual(self.player_week(1)["fights"], [])
+
+    def test_an_unknown_player_has_no_week(self) -> None:
+        response = self.get(f"/servers/{self.code}/player-stats/last-week/9")
+        self.assertEqual(response.status_code, 404)
+
     def test_no_last_week_before_the_first_is_over(self) -> None:
         self.assertIsNone(self.stats("last-week"))
 
@@ -385,6 +461,8 @@ class SpeedPlayerStatsTests(SpeedTestCase):
     def test_speed_mode_has_none(self) -> None:
         self.launch()
         response = self.get(f"/servers/{self.code}/player-stats")
+        self.assertEqual(response.status_code, 404)
+        response = self.get(f"/servers/{self.code}/player-stats/last-week/0")
         self.assertEqual(response.status_code, 404)
 
 
@@ -401,8 +479,9 @@ class StoredBusyStreakTests(PlayerStatsTestCase):
             return {
                 (position, day): streak
                 for position, day, streak in session.execute(
-                    select(ServerSeat.position, BusyStreakDay.day, BusyStreakDay.streak)
-                    .join(BusyStreakDay, BusyStreakDay.seat_id == ServerSeat.id)
+                    select(
+                        ServerSeat.position, BusyStreakDay.day, BusyStreakDay.streak
+                    ).join(BusyStreakDay, BusyStreakDay.seat_id == ServerSeat.id)
                 )
             }
 

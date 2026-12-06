@@ -594,6 +594,13 @@ abstract class GameSession extends ChangeNotifier {
   /// kept.
   Future<PlayerStats?> playerStats(StatPeriod period, {bool refresh = false, bool reveal = false});
 
+  /// Loads what [player]'s counts of the latest finished week are made of
+  /// ([PlayerWeekDetails]): the fights Giant Slayer counted and who sent
+  /// the hurries Hurry Crew counted, never their messages. Null in speed
+  /// mode and before the first week is over. Kept on the device until the
+  /// next week is over, unless [refresh].
+  Future<PlayerWeekDetails?> playerWeek(Player player, {bool refresh = false});
+
   /// Loads this week's win rates, from last week's Arena (see [WinRates]);
   /// null in speed mode, which has none. Kept on the device for the week,
   /// unless [refresh].

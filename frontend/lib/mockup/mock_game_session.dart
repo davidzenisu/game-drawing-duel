@@ -1542,8 +1542,10 @@ class MockGameSession extends GameSession {
   Future<PlayerStats?> playerStats(StatPeriod period, {bool refresh = false, bool reveal = false}) async =>
       _playerStats(period, reveal: reveal);
 
-  /// Made-up player stats: at random, but the same for a period and day.
-  /// Last week's once the first week is over, as the week ranking; this
+  /// Made-up player stats: at random, but the same for a period and day;
+  /// last week's Giant Slayer, Grand Artist, Hurry Crew and Prompt Engineer
+  /// add up to what's behind them ([playerWeek], [weekRanking]), like
+  /// online. Last week's once the first week is over, as the week ranking; this
   /// week's boosts (Grand Artist, Prompt Engineer) are secret, unless
   /// [reveal]ed. You lead the Addict streak, as if you never missed a day,
   /// so every week over brings you its trophy to try.
@@ -1561,7 +1563,16 @@ class MockGameSession extends GameSession {
     };
     final weeksOver = max(0, (weekStart - 1) ~/ 7);
     int roll(int seed, int below) => Random(seed).nextInt(below);
+    // Last week's add up to what's behind them, like online.
+    final weeks = period == StatPeriod.lastWeek ? [for (final player in server.players) _playerWeek(player)!] : null;
+    int boosted(bool Function(RankedChallenger c) by) => portrayed.where(by).fold(0, (sum, c) => sum + c.boostStars);
     int value(PlayerStatKind kind, int i) => switch (kind) {
+      PlayerStatKind.mostWins when weeks != null => weeks[i].fights.length,
+      PlayerStatKind.mostHurried when weeks != null => weeks[i].hurries.length,
+      PlayerStatKind.mostBoosted when weeks != null => boosted((c) => c.card.artist == server.players[i].name),
+      PlayerStatKind.mostPrompted when weeks != null => boosted(
+        (c) => !c.defaultPrompt && c.promptAuthor?.id == server.players[i].id,
+      ),
       PlayerStatKind.mostWins => roll(to * 1009 + i * 31 + 1, to - from + 2),
       PlayerStatKind.mostBoosted => roll(to * 1009 + i * 31 + 2, 4 * (to - from + 1) + 1),
       PlayerStatKind.busyStreak => server.players[i].isYou ? to : roll(to * 1009 + i * 31 + 3, to),
@@ -1874,7 +1885,15 @@ class MockGameSession extends GameSession {
   /// own and nobody fights yet. Without yours, one is fought twice. Like in
   /// the ranking, the challengers drawn on [challengerWins] days won theirs.
   @override
-  Future<List<FightSetup>> fightsOn(int day) async {
+  Future<List<FightSetup>> fightsOn(int day) async => [
+    // Like online, only yours to replay: the one you picked the fighters for
+    // and the ones against your challenger.
+    for (final fight in _allFightsOn(day))
+      if (fight == _yourFights[day] || fight.challenger.artist == you.name) fight,
+  ];
+
+  /// Everyone's fights of [day], see [fightsOn].
+  List<FightSetup> _allFightsOn(int day) {
     if (day >= _day || !_drawnOn(day - 2)) return const [];
     final drawn = day - 2;
     final friendsDrawn = [for (var slot = 0; slot < DemoDays.slots; slot++) _challenger(drawn, slot)];
@@ -1891,13 +1910,53 @@ class MockGameSession extends GameSession {
       fought.add(challenger.id);
       fights.add(_cannedFight(day, challenger, friend));
     }
-    // Like online, only yours to replay: the one you picked the fighters for
-    // and the ones against your challenger.
+    return fights;
+  }
+
+  /// Made-up hurries that hit on [day], as (sender, target): from day 2
+  /// on, now and then from each player to another, the same for a day.
+  List<(Player, Player)> _demoHurries(int day) {
+    if (day < 2 || day >= _day) return const [];
+    final players = server.players;
     return [
-      for (final fight in fights)
-        if (fight == _yourFights[day] || fight.challenger.artist == you.name) fight,
+      for (final (i, sender) in players.indexed)
+        if (Random(day * 131 + i).nextInt(3) > 0)
+          (sender, [...players.where((p) => p.id != sender.id)][Random(day * 137 + i).nextInt(players.length - 1)]),
     ];
   }
+
+  /// The days of last week, or null before the first week is over.
+  (int, int)? get _lastWeek {
+    final weekStart = _days.weekStart(_day);
+    final to = weekStart - 1;
+    return to < 7 ? null : (max(weekStart - 7, 1), to);
+  }
+
+  /// Like online: [player]'s fights won last week (the demo's are all
+  /// picked, none by chance) and who sent the hurries that hit them.
+  PlayerWeekDetails? _playerWeek(Player player) {
+    if (server.isSpeed) return null;
+    final (from, to) = _lastWeek ?? (0, 0);
+    if (to == 0) return null;
+    return PlayerWeekDetails(
+      player: player,
+      fromDay: from,
+      toDay: to,
+      fights: [
+        for (var day = from; day <= to; day++)
+          for (final fight in _allFightsOn(day))
+            if (fight.owner.id == player.id && fight.fightersWin) fight,
+      ],
+      hurries: [
+        for (var day = from; day <= to; day++)
+          for (final (sender, target) in _demoHurries(day))
+            if (target.id == player.id) ReceivedHurry(day: day, date: _days.dateOf(day), sender: sender),
+      ],
+    );
+  }
+
+  @override
+  Future<PlayerWeekDetails?> playerWeek(Player player, {bool refresh = false}) async => _playerWeek(player);
 
   /// A friend's (or chance's) fighters from the pool against [challenger]:
   /// too weak to beat it if it was drawn on a [challengerWins] day, strong

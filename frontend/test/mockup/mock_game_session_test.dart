@@ -59,6 +59,44 @@ void main() {
     expect(game.availableFighters, isNotEmpty);
   });
 
+  test("last week's counts add up to what's behind them, like online", () async {
+    final game = await launchedGame(launchDate: firstMonday);
+    expect(await game.playerWeek(game.you), isNull, reason: 'before the first week is over');
+    for (var day = 1; day < 15; day++) {
+      await game.advanceDay();
+    }
+    final last = (await game.playerStats(StatPeriod.lastWeek))!;
+    final ranking = (await game.weekRanking())!;
+    int count(PlayerStatKind kind, Player player) =>
+        last.stats.firstWhere((s) => s.kind == kind).players.firstWhere((p) => p.player.id == player.id).value!;
+    var fights = 0;
+    var hurries = 0;
+    for (final player in game.server.players) {
+      final week = (await game.playerWeek(player))!;
+      expect((week.fromDay, week.toDay), (last.fromDay, last.toDay));
+      expect(week.fights.length, count(PlayerStatKind.mostWins, player));
+      expect(week.fights.every((f) => f.owner.id == player.id && f.fightersWin), isTrue);
+      expect(week.fights.every((f) => f.day >= week.fromDay && f.day <= week.toDay), isTrue);
+      expect(week.hurries.length, count(PlayerStatKind.mostHurried, player));
+      expect(week.hurries.every((h) => h.sender.id != player.id), isTrue, reason: 'nobody hurries themselves');
+      expect([for (final h in week.hurries) h.day], [for (final h in week.hurries) h.day]..sort());
+      expect(
+        ranking.challengers.where((c) => c.card.artist == player.name).fold(0, (sum, c) => sum + c.boostStars),
+        count(PlayerStatKind.mostBoosted, player),
+      );
+      expect(
+        ranking.challengers
+            .where((c) => !c.defaultPrompt && c.promptAuthor?.id == player.id)
+            .fold(0, (sum, c) => sum + c.boostStars),
+        count(PlayerStatKind.mostPrompted, player),
+      );
+      fights += week.fights.length;
+      hurries += week.hurries.length;
+    }
+    expect(fights, greaterThan(0));
+    expect(hurries, greaterThan(0));
+  });
+
   test("the Arena: last week's challengers, the pack's stars, then its winners on the Arena banner", () async {
     final game = MockGameSession(seed: 1, launchDate: DateTime.utc(2026, 11, 4, 9));
     await game.startOnDayEight('Pat');

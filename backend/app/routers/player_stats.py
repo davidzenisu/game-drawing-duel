@@ -8,13 +8,15 @@ from fastapi import APIRouter, HTTPException, status
 from app import boost_balance, days, finale, player_stats, speed
 from app.auth import CurrentPlayer, Reveal
 from app.deps import Code, DbSession, running_game
-from app.responses import balance_response
+from app.responses import balance_response, fight_response
 from app.rules import STARS_FOR_WEEK_STAT
 from app.schemas import (
     PlacedPlayer,
     PlayerStat,
     PlayerStatsResponse,
+    PlayerWeekResponse,
     PortrayedPlayer,
+    ReceivedHurry,
 )
 
 router = APIRouter(prefix="/servers", tags=["player stats"])
@@ -116,4 +118,51 @@ def get_player_stats(
         ],
         boost_balance=balance_response(balance),
         boost_next_week=next_week,
+    )
+
+
+@router.get(
+    "/{code}/player-stats/last-week/{player_position}",
+    response_model=PlayerWeekResponse | None,
+)
+def get_player_week(
+    code: Code, player_position: int, player: CurrentPlayer, session: DbSession
+) -> PlayerWeekResponse | None:
+    """What a player's counts of the latest finished week are made of: the
+    fights Giant Slayer counted, to replay, and who sent the hurries Hurry
+    Crew counted, never their messages. Null before the first week is over.
+    Only ever the finished week: the ongoing one stays the players' own.
+    Speed mode sessions have none."""
+    server, _ = running_game(session, code, player.id)
+    if speed.is_speed(server):
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, detail="Speed mode has no player stats"
+        )
+    seat = next((s for s in server.seats if s.position == player_position), None)
+    if seat is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="No such player")
+    finale.settle(session, server)
+    week = finale.latest_finale(session, server)
+    if week is None:
+        return None
+    first, last = days.week_start(server, week.day), week.day
+    positions = {s.id: s.position for s in server.seats}
+    return PlayerWeekResponse(
+        from_day=max(first, 1),
+        to_day=last,
+        player_position=seat.position,
+        fights=[
+            fight_response(session, server, fight)
+            for fight in player_stats.won_fights(session, server, seat, first, last)
+        ],
+        hurries=[
+            ReceivedHurry(
+                day=hurry.day,
+                date=days.calendar_date(server, hurry.day),
+                sender_position=positions[hurry.sender_seat_id],
+            )
+            for hurry in player_stats.received_hurries(
+                session, server, seat, first, last
+            )
+        ],
     )

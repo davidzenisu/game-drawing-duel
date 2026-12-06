@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/daily_loop.dart';
 import 'package:frontend/game/rules/models.dart';
+import 'package:frontend/game/screens/fight_history_screen.dart';
+import 'package:frontend/game/screens/fight_replay_screen.dart';
 import 'package:frontend/game/screens/player_stats_view.dart';
+import 'package:frontend/game/screens/player_week_view.dart';
 import 'package:frontend/game/screens/ranking_detail_screen.dart';
 import 'package:frontend/game/screens/ranking_screen.dart';
 import 'package:frontend/game/widgets/card_art.dart';
@@ -191,10 +194,7 @@ void main() {
     expect(find.text("Next week's boost balance"), findsOneWidget);
     expect(find.text('Boost balance'), findsNothing);
     expect(find.text('${balance.stars} ★ a day'), findsOneWidget);
-    expect(
-      find.text('Same as this week (hero win rate ${balance.heroPercent}%)'),
-      findsOneWidget,
-    );
+    expect(find.text('Same as this week (hero win rate ${balance.heroPercent}%)'), findsOneWidget);
   });
 
   testWidgets("server admins reveal this week's secrets: stats, challengers and the open Arena", (tester) async {
@@ -271,6 +271,129 @@ void main() {
       expect(find.text('×${placed.trophies}'), findsWidgets);
     }
     expect(tester.takeException(), isNull, reason: 'fits a phone');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets("last week's players: what each one's count is made of, yours first", (tester) async {
+    _phone(tester);
+    final controller = await launchedGame(launchDate: firstMonday);
+    for (var day = 1; day < 15; day++) {
+      await controller.advanceDay();
+    }
+    final ranking = (await controller.weekRanking())!;
+    final last = (await controller.playerStats(StatPeriod.lastWeek))!;
+    final you = controller.you;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RankingScreen(controller: controller, period: StatPeriod.lastWeek),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'fits a phone');
+
+    // Giant Slayer: yours first, the fights you won with fighters you picked.
+    expect(find.text('Behind the ranking'), findsOneWidget);
+    expect(find.text('${you.name} (you)'), findsWidgets, reason: 'in the leaderboard and the dropdown');
+    final yourWeek = (await controller.playerWeek(you))!;
+    expect(
+      find.byType(RankTile).evaluate().length + find.byType(WeeklyHeroCard).evaluate().length,
+      yourWeek.fights.length,
+    );
+
+    // The dropdown lists the players in the leaderboard's order.
+    await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    final wins = last.stats.firstWhere((s) => s.kind == PlayerStatKind.mostWins);
+    final menu = [
+      for (final item in tester.widgetList<DropdownMenuItem<String>>(find.byType(DropdownMenuItem<String>))) item.value,
+    ];
+    expect(menu.toSet().toList(), [for (final p in wins.players) p.player.id]);
+
+    // Picks the player with the most fights won, which stays in Grand Artist.
+    final top = wins.players.firstWhere((p) => !p.player.isYou).player;
+    await tester.tap(find.text(top.name).last);
+    await tester.pumpAndSettle();
+    final topWeek = (await controller.playerWeek(top))!;
+    expect(topWeek.fights, isNotEmpty);
+    expect(
+      find.byType(RankTile).evaluate().length + find.byType(WeeklyHeroCard).evaluate().length,
+      topWeek.fights.length,
+    );
+    final fightCard = find.byType(RankTile).evaluate().isNotEmpty ? find.byType(RankTile) : find.byType(WeeklyHeroCard);
+    await tester.ensureVisible(fightCard.first);
+    await tester.pumpAndSettle();
+    await tester.tap(fightCard.first);
+    await tester.pumpAndSettle();
+    expect(find.byType(FightReplayScreen), findsOneWidget, reason: 'a fight replays');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Grand Artist'));
+
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grand Artist'));
+    await tester.pumpAndSettle();
+    final drawn = ranking.challengers.where((c) => c.card.artist == top.name).toList();
+    expect(drawn, isNotEmpty);
+    expect(find.byType(RankTile).evaluate().length + find.byType(WeeklyHeroCard).evaluate().length, drawn.length);
+    for (final entry in drawn) {
+      expect(find.text(entry.card.title), findsWidgets);
+    }
+    final boosted = last.stats.firstWhere((s) => s.kind == PlayerStatKind.mostBoosted);
+    expect(
+      drawn.fold(0, (sum, c) => sum + c.boostStars),
+      boosted.players.firstWhere((p) => p.player.id == top.id).value,
+      reason: 'the cards add up to the count',
+    );
+    final card = find.text(drawn.first.card.title).last;
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tap(card);
+    await tester.pumpAndSettle();
+    expect(find.byType(RankingDetailScreen), findsOneWidget, reason: 'a drawing shows its details');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Prompt Engineer: the challengers drawn from their titles.
+    await tester.ensureVisible(find.text('Prompt Engineer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Prompt Engineer'));
+    await tester.pumpAndSettle();
+    final prompted = ranking.challengers.where((c) => !c.defaultPrompt && c.promptAuthor?.id == top.id);
+    expect(find.byType(RankTile).evaluate().length + find.byType(WeeklyHeroCard).evaluate().length, prompted.length);
+
+    // Hurry Crew: who hurried them, by day, never a message.
+    await tester.ensureVisible(find.text('Hurry Crew'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hurry Crew'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Chip), findsNWidgets(topWeek.hurries.length));
+    for (final hurry in topWeek.hurries) {
+      expect(find.text(fightDate(hurry.date)), findsOneWidget);
+    }
+
+    // Addict has nothing behind it.
+    await tester.ensureVisible(find.text('Addict'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Addict'));
+    await tester.pumpAndSettle();
+    expect(find.text('Behind the ranking'), findsNothing);
+    expect(tester.takeException(), isNull, reason: 'fits a phone');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets("this week's players show nothing behind the ranking: it's last week's alone", (tester) async {
+    _phone(tester);
+    final controller = await launchedGame(launchDate: firstMonday);
+    for (var day = 1; day < 9; day++) {
+      await controller.advanceDay();
+    }
+    await tester.pumpWidget(MaterialApp(home: RankingScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    expect(find.text('Behind the ranking'), findsNothing);
+    expect(playerWeekKinds, isNot(contains(PlayerStatKind.busyStreak)));
     await tester.pumpWidget(const SizedBox());
   });
 
