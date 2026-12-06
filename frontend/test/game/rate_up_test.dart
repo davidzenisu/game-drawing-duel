@@ -7,6 +7,7 @@ import 'package:frontend/game/rules/models.dart';
 import 'package:frontend/game/screens/gacha_screen.dart';
 import 'package:frontend/game/widgets/banner_art.dart';
 import 'package:frontend/game/widgets/card_art.dart';
+import 'package:frontend/game/widgets/hub_tile.dart';
 import 'package:frontend/mockup/mock_game_session.dart';
 
 import '../helpers.dart';
@@ -64,6 +65,14 @@ void main() {
     }
 
     expectPullsInView('without scrolling');
+    // With the summon button's look while they can be pressed.
+    for (final label in ['Pull ×1', 'Pull ×10']) {
+      expect(
+        find.ancestor(of: find.text(label), matching: find.byType(SummonGlow)),
+        findsOneWidget,
+        reason: label,
+      );
+    }
     await tester.drag(find.byType(ListView), const Offset(0, -600));
     await tester.pump();
     expectPullsInView('once scrolled down');
@@ -134,6 +143,11 @@ void main() {
         matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
       );
       expect(tester.widget<ButtonStyleButton>(button).onPressed, isNull, reason: label);
+      expect(
+        find.ancestor(of: find.text(label), matching: find.byType(SummonGlow)),
+        findsNothing,
+        reason: 'plain',
+      );
     }
     await tester.tap(find.bySemanticsLabel('Standard banner'));
     await tester.pump();

@@ -15,6 +15,8 @@ the game is in early development (0.x), versions stay below 1.0.
 - On the summon screen, **Pull ×1** and **Pull ×10** now stay at the
   bottom of the screen, so you can pull without scrolling down past the
   rates first.
+- The pull buttons have the **Summon** button's look: turning colors, a
+  glow and drifting sparkles.
 
 ## [0.67.0] - 2026-12-06
 

@@ -281,7 +281,11 @@ class WordArt extends StatelessWidget {
                 end: Alignment.bottomCenter,
                 colors: colors,
               ).createShader(bounds),
-              child: Text(text, textAlign: textAlign, style: base.copyWith(color: Colors.white)),
+              child: Text(
+                text,
+                textAlign: textAlign,
+                style: base.copyWith(color: Colors.white),
+              ),
             ),
           ],
         ),

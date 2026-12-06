@@ -11,6 +11,7 @@ import '../widgets/banner_art.dart';
 import '../widgets/card_art.dart';
 import '../widgets/countdown.dart';
 import '../widgets/game_action.dart';
+import '../widgets/hub_tile.dart';
 import '../widgets/key_controls.dart';
 import '../widgets/themed_background.dart';
 import '../widgets/ticket_chip.dart';
@@ -349,18 +350,16 @@ class _GachaScreenState extends State<GachaScreen> {
                           child: Row(
                             children: [
                               Expanded(
-                                child: FilledButton.tonalIcon(
+                                child: PullButton(
+                                  count: 1,
                                   onPressed: canPull && controller.canAffordPull(1) ? () => _pull(context, 1) : null,
-                                  icon: const Icon(Icons.auto_awesome_outlined),
-                                  label: const Text('Pull ×1'),
                                 ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
-                                child: FilledButton.icon(
+                                child: PullButton(
+                                  count: 10,
                                   onPressed: canPull && controller.canAffordPull(10) ? () => _pull(context, 10) : null,
-                                  icon: const Icon(Icons.auto_awesome_rounded),
-                                  label: const Text('Pull ×10'),
                                 ),
                               ),
                             ],
@@ -432,6 +431,93 @@ class _RateUpBanner extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A pull button ([count] pulls), with the summon button's look
+/// ([SummonGlow]): its colors keep turning, sparkles drift up behind the
+/// label and it glows, brighter on Pull ×10. Greyed out without
+/// [onPressed], plain and still.
+class PullButton extends StatefulWidget {
+  const PullButton({super.key, required this.count, required this.onPressed});
+
+  final int count;
+  final VoidCallback? onPressed;
+
+  @override
+  State<PullButton> createState() => _PullButtonState();
+}
+
+class _PullButtonState extends State<PullButton> with SingleTickerProviderStateMixin {
+  // A ×1 and a ×10 side by side turn at different speeds, so they don't
+  // look like one band.
+  late final AnimationController _shine = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: widget.count == 1 ? 4600 : 3600),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _animate();
+  }
+
+  @override
+  void didUpdateWidget(PullButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _animate();
+  }
+
+  /// Turns while it can be pressed, unless the platform asks for less motion.
+  void _animate() {
+    final still = widget.onPressed == null || MediaQuery.disableAnimationsOf(context);
+    if (still) {
+      _shine.stop();
+    } else if (!_shine.isAnimating) {
+      _shine.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _shine.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final big = widget.count > 1;
+    final label = Text(
+      'Pull ×${widget.count}',
+      style: const TextStyle(
+        fontWeight: FontWeight.w900,
+        letterSpacing: 0.5,
+        shadows: [Shadow(color: Colors.black38, blurRadius: 4)],
+      ),
+    );
+    final icon = Icon(big ? Icons.auto_awesome_rounded : Icons.auto_awesome_outlined);
+    if (widget.onPressed == null) {
+      return FilledButton.tonalIcon(onPressed: null, icon: icon, label: Text('Pull ×${widget.count}'));
+    }
+    return SummonGlow(
+      animation: _shine,
+      radius: 24,
+      bright: big,
+      starSize: 9,
+      starsAtTheEdges: true,
+      child: FilledButton.icon(
+        onPressed: widget.onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: Colors.transparent,
+          foregroundColor: Colors.white,
+          shadowColor: Colors.transparent,
+          minimumSize: const Size.fromHeight(48),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        ),
+        icon: icon,
+        label: label,
       ),
     );
   }
