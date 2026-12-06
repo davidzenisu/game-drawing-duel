@@ -1418,13 +1418,52 @@ class MockGameSession extends GameSession {
     );
   }
 
-  @override
-  Future<ArenaRanking?> arenaRanking({bool refresh = false, bool reveal = false}) async {
-    if (!reveal) return _latestArena;
-    // Revealed, the Arena open today, as if decided now, without winners.
-    final week = _days.weekStart(_day) - 1;
-    if (server.isSpeed || week < 7) return null;
-    final arena = _decideArena(week);
+  /// Your own ranking of the Arena of [week], from your votes alone, as the
+  /// backend's: every challenger you voted on ranked, by a made-up rating
+  /// like [_decideArena]'s, then the others; your drawings left out.
+  List<ArenaRanked> _myArena(int week, {Map<String, ArenaStanding> everyone = const {}}) {
+    final entries = [
+      for (final c in _arenaChallengers(week))
+        if (c.artist != you.name) c,
+    ];
+    final scores = {for (final c in entries) c.id: 0.0};
+    final matchups = {for (final c in entries) c.id: 0};
+    for (final (day, a, b, winner) in _arenaVotes) {
+      if (day <= week || day > week + 7 || !scores.containsKey(a) || !scores.containsKey(b)) continue;
+      matchups[a] = matchups[a]! + 1;
+      matchups[b] = matchups[b]! + 1;
+      scores[a] = scores[a]! + (winner == null ? 0.5 : (winner == a ? 1 : 0));
+      scores[b] = scores[b]! + (winner == null ? 0.5 : (winner == b ? 1 : 0));
+    }
+    double rating(CharacterCard c) => (scores[c.id]! + 0.5) / (matchups[c.id]! - scores[c.id]! + 0.5);
+    bool voted(CharacterCard c) => matchups[c.id]! > 0;
+    final order = [...entries.indexed]
+      ..sort((x, y) {
+        if (voted(x.$2) != voted(y.$2)) return voted(x.$2) ? -1 : 1;
+        final byRating = rating(y.$2).compareTo(rating(x.$2));
+        return byRating != 0 ? byRating : x.$1.compareTo(y.$1);
+      });
+    return [
+      for (final (place, (_, c)) in order.indexed)
+        ArenaRanked(
+          card: c,
+          place: place + 1,
+          score: scores[c.id]!,
+          matchups: matchups[c.id]!,
+          rating: rating(c),
+          qualified: voted(c),
+          winnerRarity: _latestArena?.week == week ? _crowned[c.id] : null,
+          promptAuthor: _promptOf(c).$1,
+          defaultPrompt: _promptOf(c).$2,
+          everyone: everyone[c.id],
+        ),
+    ];
+  }
+
+  /// Everyone's ranking [arena], each challenger with its standing in your
+  /// own ([ArenaRanked.mine]), without winners if [crowned] is false.
+  ArenaRanking _withMine(ArenaRanking arena, {bool crowned = true}) {
+    final mine = {for (final r in _myArena(arena.week)) r.card.id: r};
     return ArenaRanking(
       week: arena.week,
       endsOn: arena.endsOn,
@@ -1438,12 +1477,66 @@ class MockGameSession extends GameSession {
             rating: c.rating,
             opponents: c.opponents,
             qualified: c.qualified,
+            winnerRarity: crowned ? c.winnerRarity : null,
             promptAuthor: c.promptAuthor,
             defaultPrompt: c.defaultPrompt,
+            mine: mine[c.card.id],
+            own: c.card.artist == you.name,
           ),
       ],
     );
   }
+
+  @override
+  Future<ArenaRanking?> arenaRanking({
+    bool refresh = false,
+    bool reveal = false,
+    bool mine = false,
+    bool thisWeek = false,
+  }) async {
+    if (server.isSpeed) return null;
+    final ArenaRanking? everyone;
+    if (reveal || thisWeek) {
+      // The Arena open today, as if decided now, without winners: secret
+      // unless revealed.
+      final week = _days.weekStart(_day) - 1;
+      if (week < 7) return null;
+      everyone = _withMine(_decideArena(week), crowned: false);
+      if (!mine) return everyone;
+      return ArenaRanking(
+        week: week,
+        endsOn: week + 7,
+        minMatchups: 1,
+        mine: true,
+        challengers: _myArena(week, everyone: reveal ? _standings(everyone) : const {}),
+      );
+    }
+    everyone = switch (_latestArena) {
+      final arena? => _withMine(arena),
+      null => null,
+    };
+    if (everyone == null || !mine) return everyone;
+    return ArenaRanking(
+      week: everyone.week,
+      endsOn: everyone.endsOn,
+      minMatchups: 1,
+      mine: true,
+      challengers: _myArena(everyone.week, everyone: _standings(everyone)),
+    );
+  }
+
+  /// Every challenger's standing in [arena], by its id.
+  static Map<String, ArenaStanding> _standings(ArenaRanking arena) => {
+    for (final c in arena.challengers)
+      c.card.id: ArenaStanding(
+        place: c.place,
+        score: c.score,
+        matchups: c.matchups,
+        rating: c.rating,
+        opponents: c.opponents,
+        qualified: c.qualified,
+      ),
+  };
 
   @override
   Future<PlayerStats?> playerStats(StatPeriod period, {bool refresh = false, bool reveal = false}) async =>

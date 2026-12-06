@@ -203,6 +203,11 @@ class FakeBackend {
   final Map<String, List<List<Map<String, Object?>>>> arenaMatchups = {};
   final Map<String, List<Map<String, Object?>>> arenaWinners = {};
   final Map<String, Map<String, Object?>> arenaRankings = {};
+
+  /// Your own rankings of the Arena by server code (`mine=true`): last
+  /// week's, and this week's (`this_week=true`).
+  final Map<String, Map<String, Object?>> myArenaRankings = {};
+  final Map<String, Map<String, Object?>> myOpenArenaRankings = {};
   final List<Map<String, Object?>> arenaVotes = [];
   final Map<(String, String), int> arenaStars = {};
 
@@ -691,6 +696,10 @@ class FakeBackend {
           return _json(200, round());
         }
         if (request.method == 'GET' && path.length == 4 && path[3] == 'ranking') {
+          final query = request.url.queryParameters;
+          if (query['mine'] == 'true') {
+            return _json(200, (query['this_week'] == 'true' ? myOpenArenaRankings : myArenaRankings)[code]);
+          }
           return _json(200, arenaRankings[code]);
         }
       }

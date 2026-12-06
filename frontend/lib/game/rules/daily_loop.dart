@@ -827,36 +827,26 @@ class ArenaWinner {
   final int place;
 }
 
-/// A challenger in a decided Arena.
-class ArenaRanked {
-  const ArenaRanked({
-    required this.card,
+/// A challenger's standing in one ranking of an Arena: everyone's, from all
+/// of its votes, or a player's own, from their votes alone.
+class ArenaStanding {
+  const ArenaStanding({
     required this.place,
     required this.score,
     required this.matchups,
     this.rating = 1,
     this.opponents,
-    this.winnerRarity,
     this.qualified = true,
-    this.promptAuthor,
-    this.defaultPrompt = false,
   });
 
-  final CharacterCard card;
-
-  /// Who wrote its prompt: the player before its artist. [defaultPrompt]
-  /// when they wrote none, so it was drawn from a premade title.
-  final Player? promptAuthor;
-  final bool defaultPrompt;
-
-  /// Its place: the winners' first, by place, then the others'.
+  /// Its place in that ranking.
   final int place;
 
   /// Its score in its matchups (a draw counts a half), and how many.
   final double score;
   final int matchups;
 
-  /// Its strength from all of the Arena's votes.
+  /// Its strength from that ranking's votes.
   final double rating;
 
   /// [rating] as shown, what places follow: "3.27".
@@ -880,13 +870,9 @@ class ArenaRanked {
     null => null,
   };
 
-  /// The rarity it was crowned with as an Arena winner; null if it wasn't.
-  final Rarity? winnerRarity;
-
-  bool get isWinner => winnerRarity != null;
-
-  /// Whether it took part in enough matchups to be ranked, and crowned
-  /// ([Arena.minMatchups]); the others come last, unranked.
+  /// Whether it's ranked: in everyone's ranking, with enough matchups to be
+  /// crowned ([Arena.minMatchups]); in a player's own, voted on at least
+  /// once. The others come last, unranked.
   final bool qualified;
 
   /// Its score as text: "6½ of 8".
@@ -897,22 +883,78 @@ class ArenaRanked {
   }
 }
 
-/// The latest decided Arena, best first.
+/// A challenger in a ranking of an Arena: everyone's ranking of a decided
+/// Arena, or a player's own ([ArenaRanking.mine]); its standing is the one
+/// in that ranking.
+class ArenaRanked extends ArenaStanding {
+  const ArenaRanked({
+    required this.card,
+    required super.place,
+    required super.score,
+    required super.matchups,
+    super.rating,
+    super.opponents,
+    this.winnerRarity,
+    super.qualified,
+    this.promptAuthor,
+    this.defaultPrompt = false,
+    this.everyone,
+    this.mine,
+    this.own = false,
+  });
+
+  final CharacterCard card;
+
+  /// Who wrote its prompt: the player before its artist. [defaultPrompt]
+  /// when they wrote none, so it was drawn from a premade title.
+  final Player? promptAuthor;
+  final bool defaultPrompt;
+
+  /// The rarity it was crowned with as an Arena winner; null if it wasn't.
+  final Rarity? winnerRarity;
+
+  bool get isWinner => winnerRarity != null;
+
+  /// In a player's own ranking: its standing in everyone's, once the Arena
+  /// is decided (or revealed); null while that's secret.
+  final ArenaStanding? everyone;
+
+  /// In everyone's ranking: its standing in your own, from your votes; null
+  /// if it's your drawing ([own]).
+  final ArenaStanding? mine;
+
+  /// Whether you drew it (only in everyone's ranking: your own leaves your
+  /// drawings out).
+  final bool own;
+}
+
+/// The latest decided Arena, best first. Or, [mine], your own ranking of
+/// it, or of the Arena open this week, from your votes alone.
 class ArenaRanking {
   const ArenaRanking({
     required this.week,
     required this.endsOn,
     required this.challengers,
     this.minMatchups = Arena.minMatchups,
+    this.mine = false,
   });
+
+  /// Whether it's your own ranking: its challengers' places, ratings and
+  /// matchups are from your votes, every one you voted on ranked, your own
+  /// drawings left out.
+  final bool mine;
 
   /// The last day of its challengers' week, and of its week of votes.
   final int week;
   final int endsOn;
   final List<ArenaRanked> challengers;
 
-  /// The matchups a challenger needed to be ranked, and crowned.
+  /// The matchups a challenger needed to be ranked, and crowned (1 in
+  /// your own ranking).
   final int minMatchups;
+
+  /// Whether you voted on any of its challengers (in your own ranking).
+  bool get voted => challengers.any((c) => c.qualified);
 
   /// Its winners, by place.
   List<ArenaRanked> get winners => [
