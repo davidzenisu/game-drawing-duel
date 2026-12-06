@@ -37,7 +37,8 @@ def get_player_stats(
     trophies so far, and who the week's challengers portray: in the ongoing
     week (up to today; the secret ones without values) or the latest
     finished week (null before the first is over). The ongoing week comes
-    with its boost balance. Speed mode sessions have none.
+    with the boost balance of the stars given today: this week's, on Sunday
+    next week's. Speed mode sessions have none.
 
     With `reveal`, for accounts with the admin permission, the ongoing
     week's secret stats show like the others, for debugging."""
@@ -49,6 +50,7 @@ def get_player_stats(
     today = days.current_day(server)
     finale.settle(session, server)
     balance = None
+    next_week = False
     if period is Period.LAST_WEEK:
         week = finale.latest_finale(session, server)
         if week is None:
@@ -58,10 +60,12 @@ def get_player_stats(
         # Yesterday's boosts and fights nobody finished aren't completed
         # here: chance's only count for Grand Artist, secret this week.
         first, last = days.week_start(server, today), today
-        # The week's boost stars, from the week before's fights up to
+        # The boost stars given today, from the week before's fights up to
         # Saturday: completed for its first boosts, Sunday's
-        # (`app.fights.complete_boosts`).
-        balance = boost_balance.week_balance(session, server, today)
+        # (`app.fights.complete_boosts`). On Sunday they're next week's,
+        # as today's boosted challengers are fought on Monday.
+        balance = boost_balance.balance(session, server, today)
+        next_week = boost_balance.next_week(server, today)
     values = player_stats.values(session, server, first, last)
     # Keeps the busy streaks it worked out (`BusyStreakDay`).
     session.commit()
@@ -111,4 +115,5 @@ def get_player_stats(
             for s in sorted(server.seats, key=lambda s: s.position)
         ],
         boost_balance=balance_response(balance),
+        boost_next_week=next_week,
     )

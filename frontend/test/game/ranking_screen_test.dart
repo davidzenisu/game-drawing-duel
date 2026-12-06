@@ -168,6 +168,33 @@ void main() {
       findsOneWidget,
       reason: "the mockup's heroes won about three fights in four",
     );
+    expect(find.text("Next week's boost balance"), findsNothing, reason: "on Monday it's this week's");
+  });
+
+  testWidgets("on Sunday, this week's challengers show next week's boost stars, as that day's boosts give them", (
+    tester,
+  ) async {
+    _phone(tester);
+    final controller = await launchedGame(launchDate: firstMonday, day: 14);
+    final week = (await controller.playerStats(StatPeriod.week))!;
+    final balance = week.boostBalance!;
+    expect(week.boostNextWeek, isTrue);
+    expect(balance.stars, controller.boostStars, reason: 'the stars of the boost step');
+    expect(balance.fromDay, 8, reason: "from this week's fights");
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RankingScreen(controller: controller, view: RankingView.challengers),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: 'fits a phone');
+    expect(find.text("Next week's boost balance"), findsOneWidget);
+    expect(find.text('Boost balance'), findsNothing);
+    expect(find.text('${balance.stars} ★ a day'), findsOneWidget);
+    expect(
+      find.text('Up from ${balance.previousStars} ★ from this week (hero win rate ${balance.heroPercent}%)'),
+      findsOneWidget,
+    );
   });
 
   testWidgets("server admins reveal this week's secrets: stats, challengers and the open Arena", (tester) async {

@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.65.1] - 2026-12-06
+
+### Fixed
+- On Sunday, the **Boost balance** in this week's ranking already shows next
+  week's boost stars, the ones you give that day ("Next week's boost balance
+  5 ★ a day … from this week"), instead of the week that's ending.
+
 ## [0.65.0] - 2026-12-05
 
 ### Changed

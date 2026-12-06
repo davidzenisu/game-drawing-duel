@@ -46,6 +46,10 @@ class PlayerStatsResponse(BaseModel):
     # ones the week ranks (fought that week), drawn so far; their stars stay
     # out.
     portrayed: list[PortrayedPlayer]
-    # The ongoing week only: its boost stars, the ones its challengers are
-    # boosted with, and why; null in the first week.
+    # The ongoing week only: the boost stars given today and why, the ones
+    # the week's challengers are boosted with; on Sunday next week's (see
+    # `boost_next_week`). Null when they're the first week's.
     boost_balance: BoostBalanceResponse | None = None
+    # Whether `boost_balance` is next week's: on Sunday, as the challengers
+    # boosted that day are fought on Monday.
+    boost_next_week: bool = False

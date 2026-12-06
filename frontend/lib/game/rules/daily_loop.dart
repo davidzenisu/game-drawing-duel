@@ -1028,6 +1028,7 @@ class PlayerStats {
     required this.stats,
     this.portrayed = const [],
     this.boostBalance,
+    this.boostNextWeek = false,
   });
 
   final StatPeriod period;
@@ -1041,9 +1042,14 @@ class PlayerStats {
   /// stars.
   final List<(Player, int)> portrayed;
 
-  /// This week only: its boost stars, the ones its challengers are boosted
-  /// with, and why; null in the first week.
+  /// This week only: the boost stars given today and why, the ones the
+  /// week's challengers are boosted with; on Sunday next week's
+  /// ([boostNextWeek]). Null when they're the first week's.
   final BoostBalance? boostBalance;
+
+  /// Whether [boostBalance] is next week's: on Sunday, as the challengers
+  /// boosted that day are fought on Monday.
+  final bool boostNextWeek;
 }
 
 /// How [player]'s portraits did against [against]'s in last week's Arena,

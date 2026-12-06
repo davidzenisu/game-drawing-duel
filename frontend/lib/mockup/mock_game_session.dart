@@ -1503,7 +1503,9 @@ class MockGameSession extends GameSession {
         // The challengers fought that week, drawn two days before, so far.
         for (final player in server.players) (player, portrayed.where((c) => c.card.subject == player.name).length),
       ],
-      boostBalance: period == StatPeriod.week ? _boostBalance(_day) : null,
+      // Like online: the boost stars given today, on Sunday next week's.
+      boostBalance: period == StatPeriod.week ? boostBalance : null,
+      boostNextWeek: period == StatPeriod.week && boostNextWeek,
     );
   }
 

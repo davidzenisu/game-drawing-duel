@@ -880,12 +880,18 @@ void main() {
       expect((balance.previousStars, balance.change, balance.stars), (3, 1, 4));
       expect(game.boostStars, 4);
       if (game.boostTargets.isNotEmpty) expect(game.boostStarsLeft, 4);
-      expect((await game.playerStats(StatPeriod.week))!.boostBalance, isNull, reason: "this week's: the first");
+      final sunday = (await game.playerStats(StatPeriod.week))!;
+      expect(
+        (sunday.boostBalance?.stars, sunday.boostNextWeek),
+        (4, true),
+        reason: "the week ranking shows next week's on Sunday",
+      );
 
       await game.advanceDay();
       expect(game.boostNextWeek, isFalse);
       expect(game.boostStars, 4);
-      expect((await game.playerStats(StatPeriod.week))!.boostBalance!.stars, 4, reason: 'the week ranking shows it');
+      final monday = (await game.playerStats(StatPeriod.week))!;
+      expect((monday.boostBalance!.stars, monday.boostNextWeek), (4, false), reason: 'the week ranking shows it');
     },
   );
 
