@@ -16,8 +16,9 @@ the game is in early development (0.x), versions stay below 1.0.
   switch to your own ranking of the Arena, from your votes alone. Every
   challenger you voted on at least once is ranked, with how often it would
   beat an average drawing by your votes ("71.4%", which your places follow)
-  and how often you picked it ("Picked 2½ of 3"). The ones you haven't voted on come last,
-  under **Not voted on**, and your own drawings aren't in it.
+  and how often you picked it ("Picked 2½ of 3"). The ones you haven't
+  voted on come last, under **Not voted on**, and your own drawings aren't
+  in it.
 - **This week** shows your ranking of the open Arena so far, so you can
   see where your votes put its challengers before it's decided.
   Everyone's ranking stays secret until Monday.
@@ -28,6 +29,13 @@ the game is in early development (0.x), versions stay below 1.0.
   percentage and rating by your votes, and how often you picked it
   ("#2 · beats an average drawing 71.4%", "Rating 2.50 · you picked it 2½
   of 3 times"), in everyone's ranking too.
+
+## [0.66.2] - 2026-12-06
+
+### Fixed
+- In the campaign, an earned silver medal is now easy to tell from one
+  you haven't won yet: medals still to win show as a dim outline, and a
+  stage's medal list marks the ones you earned with a small check mark.
 
 ## [0.66.1] - 2026-12-06
 
