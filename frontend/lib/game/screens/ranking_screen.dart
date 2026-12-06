@@ -471,8 +471,9 @@ extension on _RankingScreenState {
           : "You didn't vote in $weekName, voted on in week ${controller.weekOf(arena.endsOn)}.";
     } else {
       final yours =
-          '${ranked.length} challengers you voted on, ranked by your votes alone, where beating strong drawings '
-          'counts for more; your own drawings aren\'t in it.';
+          '${ranked.length} challengers you voted on, ranked by your votes alone; your own drawings aren\'t in '
+          'it. The percentage is how often a drawing would beat an average one by your votes, where beating '
+          'strong drawings counts for more; your places follow it.';
       intro = switch ((open, _revealing)) {
         (true, true) =>
           'Revealed: your votes so far on $weekName: $yours Next to each, its place by everyone\'s votes so far.',
@@ -502,7 +503,8 @@ extension on _RankingScreenState {
 }
 
 /// A challenger in your own ranking of an Arena, in a row: its place by
-/// your votes and how often you picked it, then its place by everyone's
+/// your votes, how often it would beat an average drawing by them (what
+/// your places follow) and how often you picked it, then its place by everyone's
 /// once that's known, an Arena winner's in its rarity's colour; tap it for
 /// its details.
 class _MyArenaTile extends StatelessWidget {
@@ -545,8 +547,10 @@ class _MyArenaTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    if (entry.qualified)
-                      Text('Picked ${entry.record}', style: textTheme.titleSmall, textAlign: TextAlign.end),
+                    if (entry.qualified) ...[
+                      Text(entry.beatsAverageText, style: textTheme.titleMedium, textAlign: TextAlign.end),
+                      Text('Picked ${entry.record}', style: textTheme.bodySmall, textAlign: TextAlign.end),
+                    ],
                     if (everyone != null)
                       Text(textAlign: TextAlign.end, switch (winner) {
                         final rarity? => 'Everyone: #${everyone.place} ${'★' * rarity.stars}',

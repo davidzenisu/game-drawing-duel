@@ -113,7 +113,8 @@ class RankingDetailScreen extends StatelessWidget {
 /// beat an average drawing, the rating that comes from, what places follow,
 /// its matchups won, and how often the challengers it met won (once the
 /// Arena is decided, or revealed); and its place by your own votes, with
-/// how often you picked it.
+/// how often it would beat an average drawing by them, its rating from
+/// them and how often you picked it.
 class ArenaDetailScreen extends StatelessWidget {
   const ArenaDetailScreen({super.key, required this.entry, this.mine = false});
 
@@ -213,9 +214,17 @@ class ArenaDetailScreen extends StatelessWidget {
                     label: 'Your votes',
                     value: switch (yours) {
                       null => 'Your drawing',
-                      final yours when yours.qualified => '#${yours.place} · you picked it ${yours.record} times',
+                      final yours when yours.qualified =>
+                        '#${yours.place} · beats an average drawing ${yours.beatsAverageText}',
                       _ => 'Not voted on',
                     },
+                    children: [
+                      if (yours != null && yours.qualified)
+                        Text(
+                          'Rating ${yours.ratingText} · you picked it ${yours.record} times',
+                          style: textTheme.bodyMedium,
+                        ),
+                    ],
                   ),
                 ],
               ),

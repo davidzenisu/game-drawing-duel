@@ -256,6 +256,11 @@ void main() {
     expect(find.textContaining("Everyone's ranking stays secret"), findsOneWidget);
     expect(find.text('Picked 1 of 1'), findsOneWidget);
     expect(find.text('Picked 0 of 1'), findsOneWidget);
+    // How often each would beat an average drawing by your votes, what
+    // your places follow.
+    expect(find.text('75.0%'), findsOneWidget, reason: '1.5 against 0.5: 3 / 4');
+    expect(find.text('25.0%'), findsOneWidget);
+    expect(find.textContaining('your places follow it'), findsOneWidget);
     expect(find.textContaining('Everyone:'), findsNothing, reason: 'secret this week');
     final mine = (await game.arenaRanking(mine: true, thisWeek: true))!;
     expect(mine.challengers.first.card.id, second.id);
@@ -266,7 +271,9 @@ void main() {
     Finder details(Finder finder) => find.descendant(of: find.byType(ArenaDetailScreen), matching: finder);
     expect(details(find.text('Place 1 by your votes')), findsOneWidget);
     expect(details(find.text('Secret until the Arena is decided on Monday')), findsOneWidget);
-    expect(details(find.text('#1 · you picked it 1 of 1 times')), findsOneWidget);
+    final picked = mine.challengers.first;
+    expect(details(find.text('#1 · beats an average drawing ${picked.beatsAverageText}')), findsOneWidget);
+    expect(details(find.text('Rating ${picked.ratingText} · you picked it 1 of 1 times')), findsOneWidget);
     await tester.pageBack();
     await _settle(tester);
 
@@ -299,15 +306,15 @@ void main() {
     await tester.tap(find.text('Picked 1 of 1'));
     await _settle(tester);
     expect(details(find.text(top.everyone!.ratingText)), findsOneWidget, reason: "everyone's details");
-    expect(details(find.text('#1 · you picked it 1 of 1 times')), findsOneWidget);
+    expect(details(find.text('#1 · beats an average drawing ${top.beatsAverageText}')), findsOneWidget);
     await tester.pageBack();
     await _settle(tester);
 
     await tester.tap(find.text('Everyone'));
     await _settle(tester);
     final everyone = (await game.arenaRanking())!;
-    final picked = everyone.challengers.firstWhere((c) => c.card.id == second.id);
-    expect(picked.mine!.place, 1);
+    final pickedByEveryone = everyone.challengers.firstWhere((c) => c.card.id == second.id);
+    expect(pickedByEveryone.mine!.place, 1);
     final own = everyone.challengers.where((c) => c.own);
     expect(own.every((c) => c.mine == null), isTrue);
   });

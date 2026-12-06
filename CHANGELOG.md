@@ -14,8 +14,9 @@ the game is in early development (0.x), versions stay below 1.0.
 ### Added
 - **Week ranking → Arena**: the new **Everyone** and **My votes** chips
   switch to your own ranking of the Arena, from your votes alone. Every
-  challenger you voted on at least once is ranked, with how often you
-  picked it ("Picked 2½ of 3"). The ones you haven't voted on come last,
+  challenger you voted on at least once is ranked, with how often it would
+  beat an average drawing by your votes ("71.4%", which your places follow)
+  and how often you picked it ("Picked 2½ of 3"). The ones you haven't voted on come last,
   under **Not voted on**, and your own drawings aren't in it.
 - **This week** shows your ranking of the open Arena so far, so you can
   see where your votes put its challengers before it's decided.
@@ -23,9 +24,10 @@ the game is in early development (0.x), versions stay below 1.0.
 - **Last week** shows your ranking next to everyone's place for each
   challenger ("Everyone: #5"), with the Arena winners in their rarity's
   colour.
-- A challenger's details now also show your own place for it and how often
-  you picked it ("#2 · you picked it 2½ of 3 times"), in everyone's ranking
-  too.
+- A challenger's details now also show your own place for it, its
+  percentage and rating by your votes, and how often you picked it
+  ("#2 · beats an average drawing 71.4%", "Rating 2.50 · you picked it 2½
+  of 3 times"), in everyone's ranking too.
 
 ## [0.66.1] - 2026-12-06
 
