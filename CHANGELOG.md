@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.66.2] - 2026-12-06
+
+### Fixed
+- In the campaign, an earned silver medal is now easy to tell from one
+  you haven't won yet: medals still to win show as a dim outline, and a
+  stage's medal list marks the ones you earned with a small check mark.
+
 ## [0.66.1] - 2026-12-06
 
 ### Fixed

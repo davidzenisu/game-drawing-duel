@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/game/rules/campaign.dart';
 import 'package:frontend/game/screens/campaign_screen.dart';
 import 'package:frontend/game/screens/daily_hub_screen.dart';
 import 'package:frontend/game/screens/fight_replay_screen.dart';
@@ -13,6 +14,17 @@ import '../helpers.dart';
 import '../mockup/mock_campaign_test.dart' show RichGame;
 
 void main() {
+  testWidgets('earned medals are filled in their color, the ones still to win a dim outline', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: MedalRow(earned: {CampaignMedal.twist})));
+    final icons = tester.widgetList<Icon>(find.byType(Icon)).toList();
+    expect(icons, hasLength(CampaignMedal.values.length));
+    for (final (i, medal) in CampaignMedal.values.indexed) {
+      final earned = medal == CampaignMedal.twist;
+      expect(icons[i].icon, earned ? Icons.military_tech_rounded : Icons.military_tech_outlined);
+      expect(icons[i].color, earned ? medalColor(medal.stars) : Colors.white24);
+    }
+  });
+
   testWidgets('the hub opens the campaign in the mockup, below Heroes', (tester) async {
     tester.view.physicalSize = const Size(400, 1400);
     tester.view.devicePixelRatio = 1;

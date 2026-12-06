@@ -20,6 +20,14 @@ Color medalColor(int stars) => switch (stars) {
   _ => AppPalette.rarityLegend,
 };
 
+/// A medal's icon: filled in its color once [earned], else a dim outline in
+/// [unearned], so an earned silver can't pass for one still to win.
+Icon medalIcon(CampaignMedal medal, {required bool earned, required Color unearned, double? size}) => Icon(
+  earned ? Icons.military_tech_rounded : Icons.military_tech_outlined,
+  size: size,
+  color: earned ? medalColor(medal.stars) : unearned,
+);
+
 /// The campaign (`docs/concept/campaign.md`): every finished week as a
 /// world, newest first.
 class CampaignScreen extends StatefulWidget {
@@ -382,11 +390,7 @@ class MedalRow extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       for (final medal in CampaignMedal.values)
-        Icon(
-          Icons.military_tech_rounded,
-          size: size,
-          color: earned.contains(medal) ? medalColor(medal.stars) : Colors.white38,
-        ),
+        medalIcon(medal, earned: earned.contains(medal), unearned: Colors.white24, size: size),
     ],
   );
 }
@@ -584,14 +588,29 @@ class _StageScreenState extends State<StageScreen> {
                       for (final medal in CampaignMedal.values)
                         ListTile(
                           contentPadding: EdgeInsets.zero,
-                          leading: Icon(
-                            Icons.military_tech_rounded,
+                          leading: medalIcon(
+                            medal,
+                            earned: progress.medals.contains(medal),
+                            unearned: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24),
                             size: 32,
-                            color: progress.medals.contains(medal) ? medalColor(medal.stars) : Colors.grey,
                           ),
                           title: Text(medal.name(stage)),
                           subtitle: Text(medal.goal(stage)),
-                          trailing: Text('${medal.stars} ★'),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (progress.medals.contains(medal)) ...[
+                                Icon(
+                                  Icons.check_rounded,
+                                  size: 16,
+                                  color: medalColor(medal.stars),
+                                  semanticLabel: 'Earned',
+                                ),
+                                const SizedBox(width: 4),
+                              ],
+                              Text('${medal.stars} ★'),
+                            ],
+                          ),
                         ),
                       if (stage.gallery.isNotEmpty) ...[
                         const SizedBox(height: 16),
