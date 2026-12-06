@@ -863,7 +863,7 @@ void main() {
   });
 
   test(
-    'the heroes won most of the first week up to Saturday, so the second gives +1 boost star a day from Sunday',
+    'the heroes won about two in three of the first week up to Saturday, so the second keeps its boost stars from Sunday',
     () async {
       final game = await launchedGame(launchDate: firstMonday, day: 6);
       expect(
@@ -875,23 +875,23 @@ void main() {
       final balance = game.boostBalance!;
       expect(game.boostNextWeek, isTrue, reason: "Sunday's challengers are fought on Monday");
       expect((balance.fromDay, balance.toDay), (1, 6));
-      expect(balance.heroPercent, greaterThan(60));
-      expect(balance.heroPercent, lessThanOrEqualTo(80));
-      expect((balance.previousStars, balance.change, balance.stars), (3, 1, 4));
-      expect(game.boostStars, 4);
-      if (game.boostTargets.isNotEmpty) expect(game.boostStarsLeft, 4);
+      expect(balance.heroPercent, greaterThanOrEqualTo(50));
+      expect(balance.heroPercent, lessThan(70));
+      expect((balance.previousStars, balance.change, balance.stars), (3, 0, 3));
+      expect(game.boostStars, 3);
+      if (game.boostTargets.isNotEmpty) expect(game.boostStarsLeft, 3);
       final sunday = (await game.playerStats(StatPeriod.week))!;
       expect(
         (sunday.boostBalance?.stars, sunday.boostNextWeek),
-        (4, true),
+        (3, true),
         reason: "the week ranking shows next week's on Sunday",
       );
 
       await game.advanceDay();
       expect(game.boostNextWeek, isFalse);
-      expect(game.boostStars, 4);
+      expect(game.boostStars, 3);
       final monday = (await game.playerStats(StatPeriod.week))!;
-      expect((monday.boostBalance!.stars, monday.boostNextWeek), (4, false), reason: 'the week ranking shows it');
+      expect((monday.boostBalance!.stars, monday.boostNextWeek), (3, false), reason: 'the week ranking shows it');
     },
   );
 
