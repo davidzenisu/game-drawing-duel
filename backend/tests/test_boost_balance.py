@@ -84,6 +84,7 @@ class BoostBalanceTests(BoostBalanceTestCase):
         self.assertIsNone(step["balance"])
         self.assertFalse(step["next_week"])
         self.assertIsNone(self.week_stats()["boost_balance"])
+        self.assertFalse(self.week_stats()["boost_next_week"])
 
     def test_heroes_winning_most_fights_give_more_stars_from_sunday(self) -> None:
         self.to_day(6)
@@ -107,7 +108,12 @@ class BoostBalanceTests(BoostBalanceTestCase):
                 "stars": 5,
             },
         )
-        self.assertIsNone(self.week_stats()["boost_balance"], "this week's: the first")
+        stats = self.week_stats()
+        self.assertEqual(
+            (stats["boost_balance"], stats["boost_next_week"]),
+            (step["balance"], True),
+            "the week ranking shows next week's on Sunday",
+        )
 
         challenger = step["targets"][0]["challenger"]["id"]
         response = self.boost({challenger: 5})
@@ -119,7 +125,9 @@ class BoostBalanceTests(BoostBalanceTestCase):
         monday = self.today()["boost"]
         self.assertEqual(monday["balance"], step["balance"], "Sunday's fights don't count")
         self.assertFalse(monday["next_week"])
-        self.assertEqual(self.week_stats()["boost_balance"], step["balance"])
+        stats = self.week_stats()
+        self.assertEqual(stats["boost_balance"], step["balance"])
+        self.assertFalse(stats["boost_next_week"])
 
     def test_chance_spreads_the_weeks_stars(self) -> None:
         self.to_day(7)

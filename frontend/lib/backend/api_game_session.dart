@@ -2010,6 +2010,7 @@ class ApiGameSession extends GameSession {
                 throw const FormatException('Unexpected portrayed player.'),
           ],
           boostBalance: _parseBoostBalance(json['boost_balance']),
+          boostNextWeek: json['boost_next_week'] == true,
         ),
       _ => throw const FormatException('Unexpected player stats.'),
     };

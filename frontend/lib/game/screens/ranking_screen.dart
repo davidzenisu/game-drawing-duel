@@ -30,7 +30,8 @@ enum RankingView {
 ///   player stats' categories (`PlayerStatsView`), this week's boosts kept
 ///   secret.
 /// - **Challengers**: this week, the boost stars its challengers are
-///   boosted with and only who they portray, as a pie; last week, the pie,
+///   boosted with (on Sunday next week's, given that day) and only who they
+///   portray, as a pie; last week, the pie,
 ///   its weekly heroes on big cards framed in their rarity's colour, then
 ///   its other challengers ranked by their stars. Tapping one opens its
 ///   details.
@@ -290,7 +291,10 @@ class _RankingScreenState extends State<RankingScreen> {
           'Their stars stay secret until the week is over; then they are ranked.',
           style: Theme.of(context).textTheme.bodyMedium,
         ),
-        if (stats.boostBalance case final balance?) ...[const SizedBox(height: 12), BoostBalanceCard(balance: balance)],
+        if (stats.boostBalance case final balance?) ...[
+          const SizedBox(height: 12),
+          BoostBalanceCard(balance: balance, nextWeek: stats.boostNextWeek),
+        ],
         const SizedBox(height: 12),
         PlayersDashboard(weeks: PlayerWeek.of(players, {for (final (player, n) in stats.portrayed) player.name: n})),
       ],
@@ -500,21 +504,25 @@ class _ArenaTile extends StatelessWidget {
 
 /// This week's boost balance, from last week's fights: the boost stars its
 /// challengers are boosted with a day, and how they changed with the
-/// heroes' win rate. The rules behind it are in the boost tutorial.
+/// heroes' win rate. On Sunday ([nextWeek]) next week's instead, from this
+/// week's fights, as that day's boosts already give them. The rules behind
+/// it are in the boost tutorial.
 class BoostBalanceCard extends StatelessWidget {
-  const BoostBalanceCard({super.key, required this.balance});
+  const BoostBalanceCard({super.key, required this.balance, this.nextWeek = false});
 
   final BoostBalance balance;
+  final bool nextWeek;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
     final b = balance;
+    final before = nextWeek ? 'this week' : 'last week';
     final change = switch (b.change) {
-      > 0 => 'Up from ${b.previousStars} ★ from last week',
-      < 0 => 'Down from ${b.previousStars} ★ from last week',
-      _ => 'Same as last week',
+      > 0 => 'Up from ${b.previousStars} ★ from $before',
+      < 0 => 'Down from ${b.previousStars} ★ from $before',
+      _ => 'Same as $before',
     };
     final why = b.counted ? 'hero win rate ${b.heroPercent}%' : 'only ${b.fights} fights';
     return Card(
@@ -528,7 +536,9 @@ class BoostBalanceCard extends StatelessWidget {
               children: [
                 Icon(Icons.balance_rounded, color: colors.primary),
                 const SizedBox(width: 8),
-                Expanded(child: Text('Boost balance', style: textTheme.titleMedium)),
+                Expanded(
+                  child: Text(nextWeek ? "Next week's boost balance" : 'Boost balance', style: textTheme.titleMedium),
+                ),
                 Text('${b.stars} ★ a day', style: textTheme.titleMedium?.copyWith(color: AppPalette.rarityHero)),
               ],
             ),

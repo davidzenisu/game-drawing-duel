@@ -1552,6 +1552,7 @@ void main() {
             'step': 2,
             'stars': 5,
           },
+        if (period == 'week') 'boost_next_week': true,
       };
 
       expect(await alex.playerStats(StatPeriod.lastWeek), isNull, reason: 'before the first week is over');
@@ -1575,6 +1576,7 @@ void main() {
       final balance = week.boostBalance!;
       expect((balance.heroWins, balance.challengerWins, balance.heroPercent), (9, 1, 90));
       expect((balance.previousStars, balance.change, balance.stars, balance.minFights), (3, 2, 5, 6));
+      expect(week.boostNextWeek, isTrue);
       final before = statsRequests();
       backend.playerStats[('123456', 'week')] = answer('week', 1, 1, 3, secret: true);
       expect((await alex.playerStats(StatPeriod.week))!.stats.first.players.first.value, 2, reason: 'kept for the day');
