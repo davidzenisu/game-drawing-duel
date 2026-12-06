@@ -11,6 +11,7 @@ import '../widgets/banner_art.dart';
 import '../widgets/card_art.dart';
 import '../widgets/countdown.dart';
 import '../widgets/game_action.dart';
+import '../widgets/hub_tile.dart';
 import '../widgets/key_controls.dart';
 import '../widgets/themed_background.dart';
 import '../widgets/ticket_chip.dart';
@@ -172,176 +173,198 @@ class _GachaScreenState extends State<GachaScreen> {
             ),
             body: ThemedBackground(
               theme: controller.theme,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
+              child: Column(
                 children: [
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 520),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          LayoutBuilder(
-                            builder: (context, constraints) => SizedBox(
-                              height: (constraints.maxWidth * 0.66).clamp(220.0, 320.0),
-                              // Swipe with a mouse too, on the web.
-                              child: ScrollConfiguration(
-                                behavior: ScrollConfiguration.of(
-                                  context,
-                                ).copyWith(dragDevices: PointerDeviceKind.values.toSet()),
-                                child: PageView(
-                                  controller: _pages,
-                                  onPageChanged: (page) => setState(() => _page = page),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 520),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                LayoutBuilder(
+                                  builder: (context, constraints) => SizedBox(
+                                    height: (constraints.maxWidth * 0.66).clamp(220.0, 320.0),
+                                    // Swipe with a mouse too, on the web.
+                                    child: ScrollConfiguration(
+                                      behavior: ScrollConfiguration.of(
+                                        context,
+                                      ).copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+                                      child: PageView(
+                                        controller: _pages,
+                                        onPageChanged: (page) => setState(() => _page = page),
+                                        children: [
+                                          for (final (index, option) in _banners.indexed)
+                                            Padding(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                                              child: AnimatedBuilder(
+                                                animation: _pages,
+                                                builder: (context, _) {
+                                                  final page = _pages.hasClients && _pages.position.haveDimensions
+                                                      ? _pages.page!
+                                                      : _page.toDouble();
+                                                  return BannerArt(
+                                                    banner: option,
+                                                    featured: _locked(option) ? const [] : _featured(option),
+                                                    caption: _caption(option),
+                                                    locked: _locked(option),
+                                                    parallax: page - index,
+                                                  );
+                                                },
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
+                                    if (showsPagerArrows(context))
+                                      PagerArrow.previous(
+                                        onPressed: previous,
+                                        tooltip: 'Previous banner',
+                                        color: onScenery,
+                                      ),
                                     for (final (index, option) in _banners.indexed)
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                                        child: AnimatedBuilder(
-                                          animation: _pages,
-                                          builder: (context, _) {
-                                            final page = _pages.hasClients && _pages.position.haveDimensions
-                                                ? _pages.page!
-                                                : _page.toDouble();
-                                            return BannerArt(
-                                              banner: option,
-                                              featured: _locked(option) ? const [] : _featured(option),
-                                              caption: _caption(option),
-                                              locked: _locked(option),
-                                              parallax: page - index,
-                                            );
-                                          },
+                                      Semantics(
+                                        button: true,
+                                        label: '${option.label} banner',
+                                        child: GestureDetector(
+                                          onTap: () => _goTo(index),
+                                          child: AnimatedContainer(
+                                            duration: const Duration(milliseconds: 250),
+                                            margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                                            width: index == _page ? 24 : 8,
+                                            height: 8,
+                                            decoration: BoxDecoration(
+                                              color: index == _page ? onScenery : onScenery.withValues(alpha: 0.3),
+                                              borderRadius: BorderRadius.circular(4),
+                                            ),
+                                          ),
                                         ),
                                       ),
+                                    if (showsPagerArrows(context))
+                                      PagerArrow.next(onPressed: next, tooltip: 'Next banner', color: onScenery),
                                   ],
                                 ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (showsPagerArrows(context))
-                                PagerArrow.previous(onPressed: previous, tooltip: 'Previous banner', color: onScenery),
-                              for (final (index, option) in _banners.indexed)
-                                Semantics(
-                                  button: true,
-                                  label: '${option.label} banner',
-                                  child: GestureDetector(
-                                    onTap: () => _goTo(index),
-                                    child: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 250),
-                                      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                                      width: index == _page ? 24 : 8,
-                                      height: 8,
-                                      decoration: BoxDecoration(
-                                        color: index == _page ? onScenery : onScenery.withValues(alpha: 0.3),
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                    ),
-                                  ),
+                                Text(
+                                  switch (banner) {
+                                    GachaBanner.standard =>
+                                      'The characters drawn during the setup, every weekly hero and every Arena winner.'
+                                          '${weeklyOpen ? '' : ' Swipe to see the weekly banner, which opens once a finale crowns weekly heroes.'}',
+                                    GachaBanner.weekly when !weeklyOpen =>
+                                      'The same pool, with this week\'s rate-up. It opens once a finale crowns weekly heroes.',
+                                    GachaBanner.weekly => 'The same pool, with this week\'s rate-up.',
+                                    GachaBanner.arena when _locked(banner) =>
+                                      'The same pool, with the latest Arena winners rated up. It opens once the first '
+                                          'Arena crowns its winners, the Monday after its week of votes.',
+                                    GachaBanner.arena => 'The same pool, with the latest Arena winners rated up.',
+                                  },
+                                  textAlign: TextAlign.center,
+                                  style: textTheme.bodySmall?.copyWith(color: onScenery),
                                 ),
-                              if (showsPagerArrows(context))
-                                PagerArrow.next(onPressed: next, tooltip: 'Next banner', color: onScenery),
-                            ],
-                          ),
-                          Text(
-                            switch (banner) {
-                              GachaBanner.standard =>
-                                'The characters drawn during the setup, every weekly hero and every Arena winner.'
-                                    '${weeklyOpen ? '' : ' Swipe to see the weekly banner, which opens once a finale crowns weekly heroes.'}',
-                              GachaBanner.weekly when !weeklyOpen =>
-                                'The same pool, with this week\'s rate-up. It opens once a finale crowns weekly heroes.',
-                              GachaBanner.weekly => 'The same pool, with this week\'s rate-up.',
-                              GachaBanner.arena when _locked(banner) =>
-                                'The same pool, with the latest Arena winners rated up. It opens once the first '
-                                    'Arena crowns its winners, the Monday after its week of votes.',
-                              GachaBanner.arena => 'The same pool, with the latest Arena winners rated up.',
-                            },
-                            textAlign: TextAlign.center,
-                            style: textTheme.bodySmall?.copyWith(color: onScenery),
-                          ),
-                          // Below the banners, their dots and description, so
-                          // they stay put when swiping to a banner without it.
-                          if (canPull && banner != GachaBanner.standard)
-                            if (controller.rateUpEndsAt() case final endsAt?)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 10),
-                                child: Center(
-                                  child: Countdown(
-                                    endsAt: endsAt,
-                                    format: Countdown.daysLeft,
-                                    // The final day, with hours, minutes and seconds.
-                                    urgentWithin: const Duration(days: 1),
-                                    onDone: _refreshQuietly,
-                                  ),
-                                ),
-                              ),
-                          const SizedBox(height: 16),
-                          if (banner != GachaBanner.standard && canPull) ...[
-                            _RateUpBanner(controller: controller, banner: banner),
-                            const SizedBox(height: 16),
-                          ],
-                          Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('Rates', style: textTheme.titleMedium),
-                                  const SizedBox(height: 8),
-                                  for (final MapEntry(key: rarity, value: rate) in rates.entries)
-                                    Row(
-                                      children: [
-                                        StarRow(rarity: rarity),
-                                        const SizedBox(width: 8),
-                                        Text(rarity.label),
-                                        const Spacer(),
-                                        Text('$rate%'),
-                                      ],
-                                    ),
-                                  const Divider(height: 24),
-                                  if (banner == GachaBanner.standard && gacha.beginnerPullsLeft != null)
-                                    Text('★★★★ guaranteed within your next ${gacha.beginnerPullsLeft} standard pulls'),
-                                  Text('★★★★ guaranteed within ${gacha.pullsUntilLegend} pulls on any banner'),
-                                  const SizedBox(height: 8),
-                                  Align(
-                                    alignment: Alignment.centerRight,
-                                    child: TextButton.icon(
-                                      onPressed: () => Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
-                                          builder: (_) => PoolScreen(controller: controller, banner: banner),
+                                // Below the banners, their dots and description, so
+                                // they stay put when swiping to a banner without it.
+                                if (canPull && banner != GachaBanner.standard)
+                                  if (controller.rateUpEndsAt() case final endsAt?)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 10),
+                                      child: Center(
+                                        child: Countdown(
+                                          endsAt: endsAt,
+                                          format: Countdown.daysLeft,
+                                          // The final day, with hours, minutes and seconds.
+                                          urgentWithin: const Duration(days: 1),
+                                          onDone: _refreshQuietly,
                                         ),
                                       ),
-                                      icon: const Icon(Icons.visibility_outlined),
-                                      label: const Text('See what you can pull'),
+                                    ),
+                                const SizedBox(height: 16),
+                                if (banner != GachaBanner.standard && canPull) ...[
+                                  _RateUpBanner(controller: controller, banner: banner),
+                                  const SizedBox(height: 16),
+                                ],
+                                Card(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text('Rates', style: textTheme.titleMedium),
+                                        const SizedBox(height: 8),
+                                        for (final MapEntry(key: rarity, value: rate) in rates.entries)
+                                          Row(
+                                            children: [
+                                              StarRow(rarity: rarity),
+                                              const SizedBox(width: 8),
+                                              Text(rarity.label),
+                                              const Spacer(),
+                                              Text('$rate%'),
+                                            ],
+                                          ),
+                                        const Divider(height: 24),
+                                        if (banner == GachaBanner.standard && gacha.beginnerPullsLeft != null)
+                                          Text(
+                                            '★★★★ guaranteed within your next ${gacha.beginnerPullsLeft} standard pulls',
+                                          ),
+                                        Text('★★★★ guaranteed within ${gacha.pullsUntilLegend} pulls on any banner'),
+                                        const SizedBox(height: 8),
+                                        Align(
+                                          alignment: Alignment.centerRight,
+                                          child: TextButton.icon(
+                                            onPressed: () => Navigator.of(context).push(
+                                              MaterialPageRoute<void>(
+                                                builder: (_) => PoolScreen(controller: controller, banner: banner),
+                                              ),
+                                            ),
+                                            icon: const Icon(Icons.visibility_outlined),
+                                            label: const Text('See what you can pull'),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 16),
-                          Row(
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Pinned below the scroll, so the pulls are always in
+                  // reach, on every banner, however far down you are.
+                  SafeArea(
+                    top: false,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 552),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                          child: Row(
                             children: [
                               Expanded(
-                                child: FilledButton.tonalIcon(
+                                child: PullButton(
+                                  count: 1,
                                   onPressed: canPull && controller.canAffordPull(1) ? () => _pull(context, 1) : null,
-                                  icon: const Icon(Icons.auto_awesome_outlined),
-                                  label: const Text('Pull ×1'),
                                 ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
-                                child: FilledButton.icon(
+                                child: PullButton(
+                                  count: 10,
                                   onPressed: canPull && controller.canAffordPull(10) ? () => _pull(context, 10) : null,
-                                  icon: const Icon(Icons.auto_awesome_rounded),
-                                  label: const Text('Pull ×10'),
                                 ),
                               ),
                             ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -408,6 +431,94 @@ class _RateUpBanner extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A pull button ([count] pulls), with the summon button's look
+/// ([SummonGlow]): its colors keep turning, sparkles drift up behind the
+/// label and it glows. Pull ×1 is dimmer, so Pull ×10 stands out. Greyed
+/// out without [onPressed], plain and still.
+class PullButton extends StatefulWidget {
+  const PullButton({super.key, required this.count, required this.onPressed});
+
+  final int count;
+  final VoidCallback? onPressed;
+
+  @override
+  State<PullButton> createState() => _PullButtonState();
+}
+
+class _PullButtonState extends State<PullButton> with SingleTickerProviderStateMixin {
+  // A ×1 and a ×10 side by side turn at different speeds, so they don't
+  // look like one band.
+  late final AnimationController _shine = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: widget.count == 1 ? 4600 : 3600),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _animate();
+  }
+
+  @override
+  void didUpdateWidget(PullButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _animate();
+  }
+
+  /// Turns while it can be pressed, unless the platform asks for less motion.
+  void _animate() {
+    final still = widget.onPressed == null || MediaQuery.disableAnimationsOf(context);
+    if (still) {
+      _shine.stop();
+    } else if (!_shine.isAnimating) {
+      _shine.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _shine.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final big = widget.count > 1;
+    final label = Text(
+      'Pull ×${widget.count}',
+      style: const TextStyle(
+        fontWeight: FontWeight.w900,
+        letterSpacing: 0.5,
+        shadows: [Shadow(color: Colors.black38, blurRadius: 4)],
+      ),
+    );
+    final icon = Icon(big ? Icons.auto_awesome_rounded : Icons.auto_awesome_outlined);
+    if (widget.onPressed == null) {
+      return FilledButton.tonalIcon(onPressed: null, icon: icon, label: Text('Pull ×${widget.count}'));
+    }
+    return SummonGlow(
+      animation: _shine,
+      radius: 24,
+      bright: big,
+      dim: !big,
+      starSize: 9,
+      starsAtTheEdges: true,
+      child: FilledButton.icon(
+        onPressed: widget.onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: Colors.transparent,
+          foregroundColor: Colors.white,
+          shadowColor: Colors.transparent,
+          minimumSize: const Size.fromHeight(48),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        ),
+        icon: icon,
+        label: label,
       ),
     );
   }

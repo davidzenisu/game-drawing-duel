@@ -140,79 +140,52 @@ class _SummonTileState extends State<SummonTile> with SingleTickerProviderStateM
       child: AnimatedBuilder(
         animation: _shine,
         builder: (context, child) {
-          final t = _shine.value;
           // Breathes a little while pulls are waiting.
-          final pulse = ready ? 1 + 0.015 * sin(t * 4 * pi) : 1.0;
-          return Transform.scale(
-            scale: pulse,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                gradient: SweepGradient(
-                  center: Alignment.centerLeft,
-                  transform: GradientRotation(t * 2 * pi),
-                  colors: const [
-                    AppPalette.rarityHero,
-                    AppPalette.brushPink,
-                    AppPalette.rarityLegend,
-                    AppPalette.ticket,
-                    AppPalette.rarityHero,
-                  ],
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppPalette.rarityLegend.withValues(alpha: ready ? 0.35 + 0.25 * sin(t * 2 * pi).abs() : 0.2),
-                    blurRadius: 24,
-                    spreadRadius: 1,
-                  ),
-                ],
-              ),
-              child: child,
-            ),
-          );
+          final pulse = ready ? 1 + 0.015 * sin(_shine.value * 4 * pi) : 1.0;
+          return Transform.scale(scale: pulse, child: child);
         },
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(20),
-            onTap: widget.onTap,
-            child: SizedBox(
-              height: 132,
-              child: Stack(
-                children: [
-                  Positioned.fill(child: _Sparkles(animation: _shine)),
-                  Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.auto_awesome_rounded, size: 52, color: Colors.white),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Summon',
-                          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.5,
-                            shadows: const [Shadow(color: Colors.black38, blurRadius: 6)],
+        child: SummonGlow(
+          animation: _shine,
+          radius: 20,
+          bright: ready,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: widget.onTap,
+              child: SizedBox(
+                height: 132,
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.auto_awesome_rounded, size: 52, color: Colors.white),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Summon',
+                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.5,
+                          shadows: const [Shadow(color: Colors.black38, blurRadius: 6)],
+                        ),
+                      ),
+                      if (ready)
+                        Container(
+                          margin: const EdgeInsets.only(top: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.9),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            '${widget.pulls} ${widget.pulls == 1 ? 'pull' : 'pulls'} ready',
+                            style: const TextStyle(color: AppPalette.ticket, fontWeight: FontWeight.w800),
                           ),
                         ),
-                        if (ready)
-                          Container(
-                            margin: const EdgeInsets.only(top: 4),
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.9),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              '${widget.pulls} ${widget.pulls == 1 ? 'pull' : 'pulls'} ready',
-                              style: const TextStyle(color: AppPalette.ticket, fontWeight: FontWeight.w800),
-                            ),
-                          ),
-                      ],
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -222,13 +195,97 @@ class _SummonTileState extends State<SummonTile> with SingleTickerProviderStateM
   }
 }
 
-/// Little stars drifting up across the summon button.
-class _Sparkles extends StatelessWidget {
-  const _Sparkles({required this.animation});
+/// The summon look, on the summon button and the pull buttons: a gradient
+/// of the rarities' colors that keeps turning with [animation], a glow
+/// (pulsing while [bright]) and little stars drifting up behind [child].
+class SummonGlow extends StatelessWidget {
+  const SummonGlow({
+    super.key,
+    required this.animation,
+    required this.child,
+    this.radius = 20,
+    this.bright = true,
+    this.starSize = 14,
+    this.starsAtTheEdges = false,
+    this.dim = false,
+  });
 
   final Animation<double> animation;
+  final Widget child;
+  final double radius;
+  final bool bright;
+  final double starSize;
 
+  /// Keeps the stars off the middle, clear of a short label.
+  final bool starsAtTheEdges;
+
+  /// Toned down, next to a brighter one: darker, with fainter stars and a
+  /// faint glow.
+  final bool dim;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: animation,
+      builder: (context, child) {
+        final t = animation.value;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            gradient: SweepGradient(
+              center: Alignment.centerLeft,
+              transform: GradientRotation(t * 2 * pi),
+              colors: const [
+                AppPalette.rarityHero,
+                AppPalette.brushPink,
+                AppPalette.rarityLegend,
+                AppPalette.ticket,
+                AppPalette.rarityHero,
+              ],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: AppPalette.rarityLegend.withValues(
+                  alpha: dim ? 0.1 : (bright ? 0.35 + 0.25 * sin(t * 2 * pi).abs() : 0.2),
+                ),
+                blurRadius: 24,
+                spreadRadius: 1,
+              ),
+            ],
+          ),
+          child: child,
+        );
+      },
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: Stack(
+          children: [
+            if (dim) const Positioned.fill(child: ColoredBox(color: Colors.black38)),
+            Positioned.fill(
+              child: Opacity(
+                opacity: dim ? 0.5 : 1,
+                child: _Sparkles(animation: animation, size: starSize, atTheEdges: starsAtTheEdges),
+              ),
+            ),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Little stars drifting up across the summon look.
+class _Sparkles extends StatelessWidget {
+  const _Sparkles({required this.animation, this.size = 14, this.atTheEdges = false});
+
+  final Animation<double> animation;
+  final double size;
+  final bool atTheEdges;
+
+  /// Where each star drifts up (across the width) and when (in the loop).
   static const _stars = [(0.08, 0.0), (0.22, 0.35), (0.4, 0.7), (0.62, 0.15), (0.78, 0.55), (0.92, 0.85)];
+  static const _edgeStars = [(0.05, 0.0), (0.14, 0.5), (0.21, 0.25), (0.76, 0.75), (0.84, 0.15), (0.92, 0.6)];
 
   @override
   Widget build(BuildContext context) {
@@ -238,15 +295,15 @@ class _Sparkles extends StatelessWidget {
         builder: (context, _) => LayoutBuilder(
           builder: (context, constraints) => Stack(
             children: [
-              for (final (x, phase) in _stars)
+              for (final (x, phase) in atTheEdges ? _edgeStars : _stars)
                 () {
                   final p = (animation.value + phase) % 1;
                   return Positioned(
                     left: x * constraints.maxWidth,
-                    top: (1 - p) * constraints.maxHeight - 8,
+                    top: (1 - p) * constraints.maxHeight - size / 2,
                     child: Opacity(
                       opacity: sin(p * pi).clamp(0, 1),
-                      child: const Icon(Icons.star_rounded, size: 14, color: Colors.white),
+                      child: Icon(Icons.star_rounded, size: size, color: Colors.white),
                     ),
                   );
                 }(),
