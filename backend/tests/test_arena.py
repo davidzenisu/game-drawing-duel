@@ -127,6 +127,105 @@ class ArenaTests(ArenaTestCase):
             "drawn from prompts",
         )
 
+    def my_arena_ranking(self, subject: str = ADMIN, this_week: bool = False):
+        path = f"/servers/{self.code}/arena/ranking?mine=true"
+        response = self.get(path + ("&this_week=true" if this_week else ""), subject)
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()
+
+    def test_your_own_ranking_of_the_open_arena_comes_from_your_votes(self) -> None:
+        self.go_to_day(8)
+        refused = self.get(f"/servers/{self.code}/arena/ranking?this_week=true")
+        self.assertEqual(refused.status_code, 403, "everyone's stays secret")
+        self.assertIsNone(self.my_arena_ranking(), "none decided yet")
+        before = self.my_arena_ranking(this_week=True)
+        self.assertEqual((before["mine"], before["week"]), (True, 7))
+        self.assertEqual(before["min_matchups"], 1)
+        mine = self.position(ADMIN)
+        drawn = sum(
+            1
+            for c in self.ranking()["challengers"]
+            if c["character"]["artist_position"] == mine and not c["hero_rarity"]
+        )
+        self.assertGreater(drawn, 0)
+        self.assertEqual(
+            len(before["challengers"]), 11 - drawn, "your own drawings left out"
+        )
+        self.assertNotIn(
+            mine, [r["character"]["artist_position"] for r in before["challengers"]]
+        )
+        self.assertFalse(any(r["qualified"] for r in before["challengers"]))
+
+        matchup = self.arena()["matchup"]
+        self.assertEqual(self.vote(matchup, 1).status_code, 200)
+        # Someone else's votes don't count in yours.
+        theirs = self.arena(SAM)["matchup"]
+        self.assertEqual(self.vote(theirs, 0, SAM).status_code, 200)
+        ranked = self.my_arena_ranking(this_week=True)["challengers"]
+        self.assertEqual(
+            [
+                (r["character"]["id"], r["place"], r["score"], r["matchups"])
+                for r in ranked[:2]
+            ],
+            [(matchup[1]["id"], 1, 1, 1), (matchup[0]["id"], 2, 0, 1)],
+        )
+        self.assertEqual(
+            [r["qualified"] for r in ranked],
+            [True, True] + [False] * (len(ranked) - 2),
+            "every challenger you voted on is ranked",
+        )
+        self.assertTrue(
+            all(r["everyone"] is None and r["mine"] is None for r in ranked),
+            "everyone's stays secret",
+        )
+
+        # Server admins see everyone's standings with theirs.
+        admin = bearer(make_token(ADMIN, permissions=["read:api", "manage:servers"]))
+        path = f"/servers/{self.code}/arena/ranking?mine=true&this_week=true"
+        revealed = self.client.get(path + "&reveal=true", headers=admin).json()
+        self.assertTrue(all(r["everyone"] for r in revealed["challengers"]))
+        everyone = self.client.get(
+            f"/servers/{self.code}/arena/ranking?reveal=true", headers=admin
+        ).json()
+        self.assertEqual(
+            {
+                r["character"]["id"]: r["mine"]["place"]
+                for r in everyone["challengers"]
+                if r["mine"]
+            },
+            {r["character"]["id"]: r["place"] for r in revealed["challengers"]},
+        )
+
+    def test_a_decided_arena_compares_your_ranking_with_everyones(self) -> None:
+        self.go_to_day(8)
+        self.vote_all_week()
+        self.next_day()
+        everyone = self.arena_ranking()
+        mine = self.my_arena_ranking()
+        self.assertEqual((mine["mine"], mine["week"]), (True, 7))
+        self.assertFalse(everyone["mine"])
+        places = {r["character"]["id"]: r for r in everyone["challengers"]}
+        position = self.position(ADMIN)
+        for r in mine["challengers"]:
+            server = places[r["character"]["id"]]
+            self.assertEqual(r["everyone"]["place"], server["place"])
+            self.assertEqual(r["everyone"]["matchups"], server["matchups"])
+            self.assertEqual(r["hero_rarity"], server["hero_rarity"])
+            self.assertEqual(server["mine"]["place"], r["place"])
+            self.assertEqual(server["mine"]["score"], r["score"])
+            self.assertFalse(server["own"])
+        self.assertTrue(all(r["qualified"] for r in mine["challengers"]))
+        drawn = [
+            r
+            for r in everyone["challengers"]
+            if r["character"]["artist_position"] == position
+        ]
+        self.assertTrue(drawn)
+        self.assertTrue(all(r["own"] and r["mine"] is None for r in drawn))
+        self.assertEqual(
+            len(mine["challengers"]) + len(drawn), len(everyone["challengers"])
+        )
+
     def test_votes_earn_the_pack_stars_once_and_stop_at_the_cap(self) -> None:
         self.go_to_day(8)
         before = self.stars()

@@ -9,6 +9,27 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.67.0] - 2026-12-06
+
+### Added
+- **Week ranking → Arena**: the new **Everyone** and **My votes** chips
+  switch to your own ranking of the Arena, from your votes alone. Every
+  challenger you voted on at least once is ranked, with how often it would
+  beat an average drawing by your votes ("71.4%", which your places follow)
+  and how often you picked it ("Picked 2½ of 3"). The ones you haven't
+  voted on come last, under **Not voted on**, and your own drawings aren't
+  in it.
+- **This week** shows your ranking of the open Arena so far, so you can
+  see where your votes put its challengers before it's decided.
+  Everyone's ranking stays secret until Monday.
+- **Last week** shows your ranking next to everyone's place for each
+  challenger ("Everyone: #5"), with the Arena winners in their rarity's
+  colour.
+- A challenger's details now also show your own place for it, its
+  percentage and rating by your votes, and how often you picked it
+  ("#2 · beats an average drawing 71.4%", "Rating 2.50 · you picked it 2½
+  of 3 times"), in everyone's ranking too.
+
 ## [0.66.2] - 2026-12-06
 
 ### Fixed

@@ -506,9 +506,10 @@ def arena_order(
     count: int,
     matchups: list[tuple[int, int, float]],
     ratings: list[float] | None = None,
+    min_matchups: int = ARENA_MIN_MATCHUPS,
 ) -> list[int]:
     """The indexes of an Arena's challengers, best first: the ones with at
-    least `ARENA_MIN_MATCHUPS` matchups before the others, then the highest
+    least `min_matchups` matchups before the others, then the highest
     rating (`arena_ratings`, from all of the matchups; computed unless
     given), then the first in the list (the challengers come in the order of
     their week's ranking)."""
@@ -517,7 +518,7 @@ def arena_order(
     taken = arena_matchups(count, matchups)
     return sorted(
         range(count),
-        key=lambda i: (taken[i] < ARENA_MIN_MATCHUPS, -round(ratings[i], 9), i),
+        key=lambda i: (taken[i] < min_matchups, -round(ratings[i], 9), i),
     )
 
 
@@ -550,10 +551,15 @@ def arena_opponents(
     return [m / t if t else None for m, t in zip(met, taken)]
 
 
-def arena_qualified(matchups: int) -> bool:
+def arena_qualified(matchups: int, min_matchups: int = ARENA_MIN_MATCHUPS) -> bool:
     """Whether a challenger with that many matchups is ranked, and can be
-    crowned."""
-    return matchups >= ARENA_MIN_MATCHUPS
+    crowned (with `min_matchups`, ranked in a player's own ranking)."""
+    return matchups >= min_matchups
+
+
+# A player's own ranking of an Arena, from their votes alone, ranks every
+# challenger they voted on at least once (`app.arena.personal_standings`).
+ARENA_PERSONAL_MIN_MATCHUPS = 1
 
 
 # A player's characters get extra stars against another player's after

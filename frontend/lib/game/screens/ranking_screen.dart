@@ -24,7 +24,18 @@ enum RankingView {
   final String label;
 }
 
-/// The week ranking, of this week so far or last week, in two views:
+/// Whose ranking of the Arena the week ranking shows: everyone's, from all
+/// of its votes, or your own, from your votes alone.
+enum ArenaRankingOf {
+  everyone('Everyone'),
+  mine('My votes');
+
+  const ArenaRankingOf(this.label);
+
+  final String label;
+}
+
+/// The week ranking, of this week so far or last week, in three views:
 ///
 /// - **Players** (the default, this week): every player ranked in the
 ///   player stats' categories (`PlayerStatsView`), this week's boosts kept
@@ -39,7 +50,10 @@ enum RankingView {
 ///   ratings kept secret; last week, the latest decided Arena: its winners
 ///   on big cards, then the others, each with how often it would beat an
 ///   average drawing. Tapping one opens its details: who drew it, when,
-///   who wrote its prompt, its rating and its record.
+///   who wrote its prompt, its rating and its record, and its place in your
+///   own ranking. Chips pick **My votes** instead ([ArenaRankingOf]): your
+///   own ranking, from your votes alone, of this week's Arena so far or of
+///   last week's, next to everyone's places once it's decided.
 ///
 /// Answers are kept on the device: this week's for the day, last week's
 /// until the next week is over; the refresh button asks again.
@@ -54,6 +68,7 @@ class RankingScreen extends StatefulWidget {
     required this.controller,
     this.view = RankingView.players,
     this.period = StatPeriod.week,
+    this.arenaOf = ArenaRankingOf.everyone,
   });
 
   final GameSession controller;
@@ -62,6 +77,9 @@ class RankingScreen extends StatefulWidget {
   final RankingView view;
   final StatPeriod period;
 
+  /// Whose ranking of the Arena shows first.
+  final ArenaRankingOf arenaOf;
+
   @override
   State<RankingScreen> createState() => _RankingScreenState();
 }
@@ -69,9 +87,11 @@ class RankingScreen extends StatefulWidget {
 class _RankingScreenState extends State<RankingScreen> {
   late RankingView _view = widget.view;
   late StatPeriod _period = widget.period;
+  late ArenaRankingOf _arenaOf = widget.arenaOf;
   final Map<StatPeriod, PlayerStats?> _stats = {};
   final Map<StatPeriod, WeekRanking?> _rankings = {};
   final Map<StatPeriod, ArenaRanking?> _arenas = {};
+  final Map<StatPeriod, ArenaRanking?> _myArenas = {};
   bool _loading = true;
 
   /// Whether a server admin revealed this week's secrets.
@@ -95,7 +115,11 @@ class _RankingScreenState extends State<RankingScreen> {
   /// Arena otherwise comes with the day.
   bool get _showsArena => _view == RankingView.arena && (_period == StatPeriod.lastWeek || _revealing);
 
+  /// Your own ranking of the Arena, this week's or last week's.
+  bool get _showsMyArena => _view == RankingView.arena && _arenaOf == ArenaRankingOf.mine;
+
   bool get _loaded => switch (_view) {
+    RankingView.arena when _showsMyArena => _myArenas.containsKey(_period),
     RankingView.arena => !_showsArena || _arenas.containsKey(_period),
     _ when _showsRanking => _rankings.containsKey(_period),
     _ => _stats.containsKey(_period),
@@ -113,7 +137,18 @@ class _RankingScreenState extends State<RankingScreen> {
       if (answer != null || !refresh || !answers.containsKey(period)) answers[period] = answer;
     }
 
-    if (_view == RankingView.arena) {
+    if (_showsMyArena) {
+      final arena = await runGameQuery(
+        context,
+        () =>
+            controller.arenaRanking(refresh: refresh, reveal: reveal, mine: true, thisWeek: period == StatPeriod.week),
+      );
+      if (!mounted) return;
+      setState(() {
+        keep(_myArenas, arena);
+        _loading = false;
+      });
+    } else if (_view == RankingView.arena) {
       if (_showsArena) {
         final arena = await runGameQuery(context, () => controller.arenaRanking(refresh: refresh, reveal: reveal));
         if (!mounted) return;
@@ -137,10 +172,11 @@ class _RankingScreenState extends State<RankingScreen> {
     }
   }
 
-  void _show({RankingView? view, StatPeriod? period}) {
+  void _show({RankingView? view, StatPeriod? period, ArenaRankingOf? arenaOf}) {
     setState(() {
       _view = view ?? _view;
       _period = period ?? _period;
+      _arenaOf = arenaOf ?? _arenaOf;
     });
     if (!_loaded) _load();
   }
@@ -153,6 +189,7 @@ class _RankingScreenState extends State<RankingScreen> {
       _stats.remove(StatPeriod.week);
       _rankings.remove(StatPeriod.week);
       _arenas.remove(StatPeriod.week);
+      _myArenas.remove(StatPeriod.week);
     });
     _load();
   }
@@ -205,6 +242,26 @@ class _RankingScreenState extends State<RankingScreen> {
                     showSelectedIcon: false,
                     onSelectionChanged: (picked) => _show(period: picked.single),
                   ),
+                  if (_view == RankingView.arena && !widget.controller.server.isSpeed) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 8,
+                      children: [
+                        for (final of in ArenaRankingOf.values)
+                          ChoiceChip(
+                            avatar: Icon(switch (of) {
+                              ArenaRankingOf.everyone => Icons.groups_rounded,
+                              ArenaRankingOf.mine => Icons.how_to_vote_rounded,
+                            }),
+                            label: Text(of.label),
+                            selected: _arenaOf == of,
+                            showCheckmark: false,
+                            onSelected: (_) => _show(arenaOf: of),
+                          ),
+                      ],
+                    ),
+                  ],
                   if (widget.controller.canManageServers && _period == StatPeriod.week) ...[
                     const SizedBox(height: 8),
                     Center(
@@ -230,6 +287,9 @@ class _RankingScreenState extends State<RankingScreen> {
                           padding: const EdgeInsets.all(24),
                           child: Text(switch (_view) {
                             RankingView.arena when widget.controller.server.isSpeed => 'Speed mode has no Arena.',
+                            RankingView.arena when _showsMyArena && _period == StatPeriod.week =>
+                              'No Arena this week. The first one opens once the first week is over, with its '
+                                  'challengers.',
                             RankingView.arena =>
                               'No Arena decided yet. The first one opens once the first week is over, and is '
                                   'decided a week later.',
@@ -307,13 +367,15 @@ extension on _RankingScreenState {
   Widget? _arenaContent(BuildContext context) {
     final controller = widget.controller;
     final textTheme = Theme.of(context).textTheme;
+    if (_showsMyArena) return _myArenaContent(context);
     if (!_showsArena) {
       final status = controller.arena;
       if (status == null) return null;
       return Text(
         "Week ${controller.weekOf(status.week)}'s ${status.challengers} challengers are in the Arena until Sunday, "
         "all but the ones its finale crowned. Their ratings stay secret until the Arena is decided on Monday; then "
-        'the top ${Arena.maxWinners} become Arena winners.',
+        'the top ${Arena.maxWinners} become Arena winners. Pick My votes to see how your own votes rank them so '
+        'far.',
         style: textTheme.bodyMedium,
       );
     }
@@ -384,14 +446,139 @@ extension on _RankingScreenState {
   }
 }
 
+extension on _RankingScreenState {
+  /// Your own ranking of this week's Arena or last week's, from your votes;
+  /// null without one.
+  Widget? _myArenaContent(BuildContext context) {
+    final controller = widget.controller;
+    final textTheme = Theme.of(context).textTheme;
+    final arena = _myArenas[_period];
+    if (arena == null) return null;
+    final open = _period == StatPeriod.week;
+    final weekName = "the Arena of week ${controller.weekOf(arena.week)}'s challengers";
+    final ranked = [
+      for (final entry in arena.challengers)
+        if (entry.qualified) entry,
+    ];
+    final notVoted = [
+      for (final entry in arena.challengers)
+        if (!entry.qualified) entry,
+    ];
+    final String intro;
+    if (!arena.voted) {
+      intro = open
+          ? "You haven't voted in $weekName yet. Vote in the Arena, and your votes rank them here."
+          : "You didn't vote in $weekName, voted on in week ${controller.weekOf(arena.endsOn)}.";
+    } else {
+      final yours =
+          '${ranked.length} challengers you voted on, ranked by your votes alone; your own drawings aren\'t in '
+          'it. The percentage is how often a drawing would beat an average one by your votes, where beating '
+          'strong drawings counts for more; your places follow it.';
+      intro = switch ((open, _revealing)) {
+        (true, true) =>
+          'Revealed: your votes so far on $weekName: $yours Next to each, its place by everyone\'s votes so far.',
+        (true, false) =>
+          'Your votes so far on $weekName: $yours Everyone\'s ranking stays secret until the Arena is decided '
+              'on Monday.',
+        _ =>
+          'Your votes on $weekName, voted on in week ${controller.weekOf(arena.endsOn)}: $yours Next to each, its '
+              'place by everyone\'s votes.',
+      };
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('$intro Tap a challenger for its details.', style: textTheme.bodyMedium),
+        const SizedBox(height: 12),
+        for (final entry in ranked) _MyArenaTile(entry: entry),
+        if (notVoted.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text('Not voted on', style: textTheme.titleMedium),
+          const SizedBox(height: 4),
+          for (final entry in notVoted) _MyArenaTile(entry: entry),
+        ],
+      ],
+    );
+  }
+}
+
+/// A challenger in your own ranking of an Arena, in a row: its place by
+/// your votes, how often it would beat an average drawing by them (what
+/// your places follow) and how often you picked it, then its place by everyone's
+/// once that's known, an Arena winner's in its rarity's colour; tap it for
+/// its details.
+class _MyArenaTile extends StatelessWidget {
+  const _MyArenaTile({required this.entry});
+
+  final ArenaRanked entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = entry.card;
+    final textTheme = Theme.of(context).textTheme;
+    final everyone = entry.everyone;
+    final winner = entry.winnerRarity;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _openArenaDetails(context, entry, mine: true),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 28,
+                child: Text(
+                  entry.qualified ? '${entry.place}' : '–',
+                  style: textTheme.titleMedium,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(width: 44, child: CardboardCard(child: SketchView(card.sketch))),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 3,
+                child: Nameplate(name: card.subject, title: card.title, compact: true),
+              ),
+              const SizedBox(width: 12),
+              Flexible(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (entry.qualified) ...[
+                      Text(entry.beatsAverageText, style: textTheme.titleMedium, textAlign: TextAlign.end),
+                      Text('Picked ${entry.record}', style: textTheme.bodySmall, textAlign: TextAlign.end),
+                    ],
+                    if (everyone != null)
+                      Text(textAlign: TextAlign.end, switch (winner) {
+                        final rarity? => 'Everyone: #${everyone.place} ${'★' * rarity.stars}',
+                        null when everyone.qualified => 'Everyone: #${everyone.place}',
+                        null => 'Everyone: not ranked',
+                      }, style: textTheme.bodySmall?.copyWith(color: winner?.color)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// What the Arena's percentages mean, for its intro.
 const _opponentsHint =
     'The percentage is how often a drawing would beat an average one, from all of the votes, where beating '
     'strong drawings counts for more; places follow it. Tap a challenger for its rating, its matchups and how '
     'often its opponents won.';
 
-void _openArenaDetails(BuildContext context, ArenaRanked entry) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ArenaDetailScreen(entry: entry)));
+void _openArenaDetails(BuildContext context, ArenaRanked entry, {bool mine = false}) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => ArenaDetailScreen(entry: entry, mine: mine),
+  ),
+);
 
 /// An Arena winner, before and bigger than the other challengers, framed
 /// in the colour of the rarity it was crowned with; tap it for its details.

@@ -84,7 +84,8 @@ def challengers(
     ]
 
 
-def _votes(session: Session, server: Server, week: int) -> list[ArenaVote]:
+def votes_of(session: Session, server: Server, week: int) -> list[ArenaVote]:
+    """Every vote of the Arena of `week`."""
     return list(
         session.scalars(
             select(ArenaVote).where(
@@ -109,18 +110,28 @@ class Standing:
     # The average win share of the challengers it met, once per matchup
     # (`rules.arena_opponents`); None without matchups.
     opponents: float | None = None
+    # The matchups it needs to be ranked: `rules.ARENA_MIN_MATCHUPS`, or
+    # `rules.ARENA_PERSONAL_MIN_MATCHUPS` in a player's own ranking.
+    min_matchups: int = rules.ARENA_MIN_MATCHUPS
 
     @property
     def qualified(self) -> bool:
         """Whether it took part in enough matchups to be ranked, and
-        crowned (`rules.ARENA_MIN_MATCHUPS`)."""
-        return rules.arena_qualified(self.matchups)
+        crowned (`min_matchups`)."""
+        return rules.arena_qualified(self.matchups, self.min_matchups)
 
 
-def standings(entries: list[Character], votes: list[ArenaVote]) -> list[Standing]:
+def standings(
+    entries: list[Character],
+    votes: list[ArenaVote],
+    *,
+    min_matchups: int = rules.ARENA_MIN_MATCHUPS,
+    weighted: bool = True,
+) -> list[Standing]:
     """The Arena's challengers best first (`rules.arena_order`): the ones
-    with enough matchups ranked by their rating, then the others, unranked.
-    From `entries` in the order of their week's ranking."""
+    with `min_matchups` ranked by their rating, then the others, unranked.
+    From `entries` in the order of their week's ranking. Unless `weighted`,
+    every vote weighs the same."""
     index = {c.id: i for i, c in enumerate(entries)}
     matchups = []
     voters = []
@@ -136,7 +147,7 @@ def standings(entries: list[Character], votes: list[ArenaVote]) -> list[Standing
     # Each voter weighs `rules.ARENA_VOTER_WEIGHT_CAP` votes at most in the
     # ratings; the matchups and scores count every vote.
     cast = Counter(voters)
-    weights = [rules.arena_voter_weight(cast[v]) for v in voters]
+    weights = [rules.arena_voter_weight(cast[v]) for v in voters] if weighted else None
     ratings = rules.arena_ratings(len(entries), matchups, weights=weights)
     opponents = rules.arena_opponents(len(entries), matchups)
     scores = [0.0] * len(entries)
@@ -147,9 +158,26 @@ def standings(entries: list[Character], votes: list[ArenaVote]) -> list[Standing
         counts[i] += 1
         counts[j] += 1
     return [
-        Standing(entries[i], ratings[i], scores[i], counts[i], opponents[i])
-        for i in rules.arena_order(len(entries), matchups, ratings)
+        Standing(
+            entries[i], ratings[i], scores[i], counts[i], opponents[i], min_matchups
+        )
+        for i in rules.arena_order(len(entries), matchups, ratings, min_matchups)
     ]
+
+
+def personal_standings(
+    entries: list[Character], votes: list[ArenaVote], seat: ServerSeat
+) -> list[Standing]:
+    """`seat`'s own ranking of an Arena, best first: from their votes alone,
+    each weighing the same, every challenger they voted on at least once
+    ranked (`rules.ARENA_PERSONAL_MIN_MATCHUPS`), then the others, not voted
+    on. Their own drawings are left out, as they never vote on them."""
+    return standings(
+        [c for c in entries if c.artist_seat_id != seat.id],
+        _mine(votes, seat),
+        min_matchups=rules.ARENA_PERSONAL_MIN_MATCHUPS,
+        weighted=False,
+    )
 
 
 @dataclass(frozen=True)
@@ -267,7 +295,7 @@ def state(
     if week is None:
         return ArenaState()
     entries = challengers(session, server, week, ranked=False)
-    votes = _votes(session, server, week)
+    votes = votes_of(session, server, week)
     return _state(session, server, seat, day, week, entries, votes, with_matchup)
 
 
@@ -334,7 +362,7 @@ def vote(
     if winner is not None and winner not in pair:
         raise VoteRejected("The winner must be one of the matchup")
     in_arena = challengers(session, server, week, ranked=False)
-    votes = _votes(session, server, week)
+    votes = votes_of(session, server, week)
     current = _state(
         session, server, seat, day, week, in_arena, votes, with_matchup=False
     )
@@ -388,7 +416,7 @@ def _decide(session: Session, server: Server, week: int) -> list[ArenaHero]:
     ranked = [
         s
         for s in standings(
-            challengers(session, server, week), _votes(session, server, week)
+            challengers(session, server, week), votes_of(session, server, week)
         )
         if s.qualified
     ]
@@ -474,12 +502,17 @@ def ranking(
     server: Server,
     week: int,
     winners: list[ArenaHero] | None = None,
+    *,
+    entries: list[Character] | None = None,
+    votes: list[ArenaVote] | None = None,
 ) -> list[Standing]:
     """The decided Arena of `week`, best first: its winners first, by place,
     then the others by their standing, the ones without enough matchups
-    last. `winners` is `winners_of`'s, if already loaded."""
+    last. `winners`, `entries` and `votes` are `winners_of`'s,
+    `challengers`' and `votes_of`'s, if already loaded."""
     ranked = standings(
-        challengers(session, server, week), _votes(session, server, week)
+        challengers(session, server, week) if entries is None else entries,
+        votes_of(session, server, week) if votes is None else votes,
     )
     if winners is None:
         winners = winners_of(session, server, week)

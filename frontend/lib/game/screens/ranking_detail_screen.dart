@@ -111,11 +111,18 @@ class RankingDetailScreen extends StatelessWidget {
 /// A challenger of the Arena ranking: its drawing, big (tap it for full
 /// screen), who drew it, when, its theme and who wrote its prompt; how often it would
 /// beat an average drawing, the rating that comes from, what places follow,
-/// its matchups won, and how often the challengers it met won.
+/// its matchups won, and how often the challengers it met won (once the
+/// Arena is decided, or revealed); and its place by your own votes, with
+/// how often it would beat an average drawing by them, its rating from
+/// them and how often you picked it.
 class ArenaDetailScreen extends StatelessWidget {
-  const ArenaDetailScreen({super.key, required this.entry});
+  const ArenaDetailScreen({super.key, required this.entry, this.mine = false});
 
   final ArenaRanked entry;
+
+  /// Whether [entry] is in your own ranking ([ArenaRanking.mine]): its
+  /// place is yours, everyone's standing shows once it's known.
+  final bool mine;
 
   @override
   Widget build(BuildContext context) {
@@ -123,6 +130,10 @@ class ArenaDetailScreen extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final winner = entry.winnerRarity;
     final author = entry.promptAuthor;
+    // Its standing in everyone's ranking (null while it's secret), and in
+    // your own (null for your drawing).
+    final ArenaStanding? everyone = mine ? entry.everyone : entry;
+    final ArenaStanding? yours = mine ? entry : entry.mine;
     return Scaffold(
       appBar: AppBar(title: Text(entry.qualified ? '#${entry.place} · ${card.subject}' : card.subject)),
       body: ListView(
@@ -148,10 +159,13 @@ class ArenaDetailScreen extends StatelessWidget {
                   Nameplate(name: card.subject, title: card.title, rarity: card.rarity),
                   const SizedBox(height: 12),
                   Text(
-                    switch ((winner, entry.qualified)) {
+                    switch ((winner, everyone)) {
                       (final rarity?, _) => 'Arena winner (${rarity.label})',
-                      (null, true) => 'Place ${entry.place} in the Arena',
-                      (null, false) => 'Not ranked: ${entry.matchups} of ${Arena.minMatchups} matchups',
+                      (null, final everyone?) when everyone.qualified => 'Place ${everyone.place} in the Arena',
+                      (null, final everyone?) => 'Not ranked: ${everyone.matchups} of ${Arena.minMatchups} matchups',
+                      // Your own ranking of the open Arena.
+                      (null, null) when entry.qualified => 'Place ${entry.place} by your votes',
+                      (null, null) => 'Not voted on',
                     },
                     style: textTheme.titleMedium?.copyWith(color: winner?.color),
                     textAlign: TextAlign.center,
@@ -169,24 +183,48 @@ class ArenaDetailScreen extends StatelessWidget {
                         ? '${author.name} (default)'
                         : author.name,
                   ),
+                  if (everyone != null) ...[
+                    _Detail(
+                      icon: Icons.percent_rounded,
+                      label: 'Beats an average drawing',
+                      value: everyone.beatsAverageText,
+                    ),
+                    _Detail(icon: Icons.leaderboard_rounded, label: 'Rating', value: everyone.ratingText),
+                    _Detail(
+                      icon: Icons.how_to_vote_rounded,
+                      label: 'Matchups',
+                      value: everyone.matchups == 0 ? 'none' : 'Won ${everyone.record}',
+                    ),
+                    _Detail(
+                      icon: Icons.groups_rounded,
+                      label: 'Opponents',
+                      value: switch (everyone.opponentsPercent) {
+                        final percent? => 'won $percent%',
+                        null => 'none',
+                      },
+                    ),
+                  ] else
+                    const _Detail(
+                      icon: Icons.lock_outline_rounded,
+                      label: "Everyone's ranking",
+                      value: 'Secret until the Arena is decided on Monday',
+                    ),
                   _Detail(
-                    icon: Icons.percent_rounded,
-                    label: 'Beats an average drawing',
-                    value: entry.beatsAverageText,
-                  ),
-                  _Detail(icon: Icons.leaderboard_rounded, label: 'Rating', value: entry.ratingText),
-                  _Detail(
-                    icon: Icons.how_to_vote_rounded,
-                    label: 'Matchups',
-                    value: entry.matchups == 0 ? 'none' : 'Won ${entry.record}',
-                  ),
-                  _Detail(
-                    icon: Icons.groups_rounded,
-                    label: 'Opponents',
-                    value: switch (entry.opponentsPercent) {
-                      final percent? => 'won $percent%',
-                      null => 'none',
+                    icon: Icons.person_rounded,
+                    label: 'Your votes',
+                    value: switch (yours) {
+                      null => 'Your drawing',
+                      final yours when yours.qualified =>
+                        '#${yours.place} · beats an average drawing ${yours.beatsAverageText}',
+                      _ => 'Not voted on',
                     },
+                    children: [
+                      if (yours != null && yours.qualified)
+                        Text(
+                          'Rating ${yours.ratingText} · you picked it ${yours.record} times',
+                          style: textTheme.bodyMedium,
+                        ),
+                    ],
                   ),
                 ],
               ),

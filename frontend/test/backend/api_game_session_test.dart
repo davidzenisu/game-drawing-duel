@@ -1425,6 +1425,63 @@ void main() {
       // Who wrote its prompt, by roster position; none when not sent.
       expect([for (final r in ranking.challengers) r.promptAuthor?.name], [admin.server.players[1].name, null]);
       expect([for (final r in ranking.challengers) r.defaultPrompt], [true, false]);
+      expect(ranking.mine, isFalse);
+      expect([for (final r in ranking.challengers) r.mine], [null, null], reason: 'none sent');
+
+      // Your own ranking, from your votes, with everyone's standings.
+      backend.myArenaRankings['123456'] = {
+        'mine': true,
+        'week': 7,
+        'ends_on': 14,
+        'min_matchups': 1,
+        'challengers': [
+          {
+            'character': left,
+            'place': 1,
+            'rating': 3,
+            'score': 1.5,
+            'matchups': 2,
+            'everyone': {'place': 2, 'rating': 0.5, 'score': 0, 'matchups': 2, 'qualified': false},
+          },
+          {
+            'character': other,
+            'place': 2,
+            'hero_rarity': 'legend',
+            'rating': 1,
+            'score': 0,
+            'matchups': 0,
+            'qualified': false,
+            'everyone': {'place': 1, 'rating': 2.5, 'score': 3.5, 'matchups': 4, 'opponents': 0.584},
+          },
+        ],
+      };
+      final mine = (await admin.arenaRanking(mine: true))!;
+      expect(backend.requests.last.url.toString(), endsWith('/servers/123456/arena/ranking?mine=true'));
+      expect((mine.mine, mine.minMatchups, mine.voted), (true, 1, true));
+      expect(
+        [for (final r in mine.challengers) (r.place, r.record, r.qualified)],
+        [(1, '1½ of 2', true), (2, '0 of 0', false)],
+      );
+      expect([for (final r in mine.challengers) (r.everyone!.place, r.everyone!.qualified)], [(2, false), (1, true)]);
+      expect(mine.challengers.last.everyone!.opponentsPercent, 58);
+      expect(mine.challengers.last.winnerRarity, Rarity.legend);
+
+      // This week's, so far: always asked anew, as your votes change it.
+      backend.myOpenArenaRankings['123456'] = {
+        'mine': true,
+        'week': 14,
+        'ends_on': 21,
+        'min_matchups': 1,
+        'challengers': [
+          {'character': left, 'place': 1, 'rating': 1, 'score': 0, 'matchups': 0, 'qualified': false},
+        ],
+      };
+      final open = (await admin.arenaRanking(mine: true, thisWeek: true))!;
+      expect(backend.requests.last.url.toString(), endsWith('/servers/123456/arena/ranking?mine=true&this_week=true'));
+      expect((open.week, open.voted, open.challengers.single.everyone), (14, false, null));
+      final asked = backend.requests.length;
+      await admin.arenaRanking(mine: true, thisWeek: true);
+      expect(backend.requests.length, asked + 1, reason: 'never kept');
     });
 
     test('the week ranking is kept on the device until the next week is over', () async {

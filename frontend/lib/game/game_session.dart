@@ -562,14 +562,26 @@ abstract class GameSession extends ChangeNotifier {
   /// round; the day's pack stars add to your [stars] with its last vote.
   Future<ArenaRound> arenaVote(CharacterCard first, CharacterCard second, {CharacterCard? winner});
 
-  /// Loads the latest decided Arena, best first; null before the first one
-  /// is decided and in speed mode. Kept on the device until the next one is
-  /// decided, unless [refresh].
+  /// Loads the latest decided Arena, best first, each challenger with its
+  /// standing in your own ranking too; null before the first one is decided
+  /// and in speed mode. Kept on the device until the next one is decided,
+  /// unless [refresh].
+  ///
+  /// With [mine], your own ranking of it instead ([ArenaRanking.mine]),
+  /// from your votes alone, each challenger with its standing in everyone's
+  /// ranking. With [thisWeek] too, your ranking of the Arena open today, so
+  /// far, everyone's secret; always asked anew, as your votes change it.
   ///
   /// With [reveal], for server admins ([canManageServers]) to debug: the
   /// Arena open today instead, ranked by its votes so far, without winners
-  /// yet; null in the first week. Always asked anew, never kept.
-  Future<ArenaRanking?> arenaRanking({bool refresh = false, bool reveal = false});
+  /// yet (your own, with everyone's standings, with [mine]); null in the
+  /// first week. Always asked anew, never kept.
+  Future<ArenaRanking?> arenaRanking({
+    bool refresh = false,
+    bool reveal = false,
+    bool mine = false,
+    bool thisWeek = false,
+  });
 
   /// Loads every player's stats and trophies for [period], and who its
   /// challengers portray, see [PlayerStats]; null in speed mode, which has
@@ -667,8 +679,7 @@ abstract class GameSession extends ChangeNotifier {
 
   /// Your characters that can fight today: not resting, and not portraying
   /// the challenger's player.
-  List<OwnedCard> get availableFighters =>
-      collection.where((o) => !isResting(o) && !portraysChallenger(o)).toList();
+  List<OwnedCard> get availableFighters => collection.where((o) => !isResting(o) && !portraysChallenger(o)).toList();
 
   /// The boost stars you give a day this week; one challenger takes all of
   /// them at most.

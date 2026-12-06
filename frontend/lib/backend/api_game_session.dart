@@ -1611,23 +1611,46 @@ class ApiGameSession extends GameSession {
       );
 
   @override
-  Future<ArenaRanking?> arenaRanking({bool refresh = false, bool reveal = false}) async {
+  Future<ArenaRanking?> arenaRanking({
+    bool refresh = false,
+    bool reveal = false,
+    bool mine = false,
+    bool thisWeek = false,
+  }) async {
     final server = this.server;
     if (server.isSpeed) return null;
-    final json = await _ranking(
-      'arena-ranking:${server.code}',
-      '/servers/${server.code}/arena/ranking',
-      refresh: refresh,
-      reveal: reveal,
-      // Until the next Arena is decided, the day after its week of votes.
-      stillCurrent: (json, _) => json is Map && json['ends_on'] is int && day <= (json['ends_on'] as int) + 7,
-    );
+    final path = '/servers/${server.code}/arena/ranking${mine ? '?mine=true${thisWeek ? '&this_week=true' : ''}' : ''}';
+    final json = mine && thisWeek && !reveal
+        // Your votes change it: always asked anew.
+        ? await _get(path)
+        : await _ranking(
+            // Its challengers carry your own standings since 0.67.0.
+            'arena-ranking${mine ? '-mine' : ''}-v2:${server.code}',
+            path,
+            refresh: refresh,
+            reveal: reveal,
+            // Until the next Arena is decided, the day after its week of votes.
+            stillCurrent: (json, _) => json is Map && json['ends_on'] is int && day <= (json['ends_on'] as int) + 7,
+          );
+    ArenaStanding? standing(Object? json) => switch (json) {
+      null => null,
+      {'place': int place, 'rating': num rating, 'score': num score, 'matchups': int matchups} => ArenaStanding(
+        place: place,
+        rating: rating.toDouble(),
+        score: score.toDouble(),
+        matchups: matchups,
+        opponents: ((json as Map)['opponents'] as num?)?.toDouble(),
+        qualified: json['qualified'] as bool? ?? true,
+      ),
+      _ => throw const FormatException('Unexpected Arena standing.'),
+    };
     return switch (json) {
       null => null,
       {'week': int week, 'ends_on': int endsOn, 'challengers': List challengers} => ArenaRanking(
         week: week,
         endsOn: endsOn,
-        minMatchups: (json as Map)['min_matchups'] as int? ?? Arena.minMatchups,
+        mine: (json as Map)['mine'] == true,
+        minMatchups: json['min_matchups'] as int? ?? Arena.minMatchups,
         challengers: [
           for (final entry in challengers)
             if (entry case {
@@ -1654,6 +1677,9 @@ class ApiGameSession extends GameSession {
                   _ => null,
                 },
                 defaultPrompt: entry['default_prompt'] == true,
+                everyone: standing(entry['everyone']),
+                mine: standing(entry['mine']),
+                own: entry['own'] == true,
               )
             else
               throw const FormatException('Unexpected Arena challenger.'),

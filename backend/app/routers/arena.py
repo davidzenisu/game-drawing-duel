@@ -1,5 +1,5 @@
 """The Arena (`app.arena`): today's matchup, voting on it, and the latest
-decided Arena's ranking."""
+decided Arena's ranking, everyone's or your own."""
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy.orm import Session
@@ -14,6 +14,7 @@ from app.schemas import (
     ArenaRanked,
     ArenaRankingResponse,
     ArenaResponse,
+    ArenaStanding,
     ArenaStatus,
     ArenaVoteSubmit,
 )
@@ -97,28 +98,72 @@ def vote(
 
 @router.get("/{code}/arena/ranking", response_model=ArenaRankingResponse | None)
 def get_arena_ranking(
-    code: Code, player: CurrentPlayer, session: DbSession, reveal: Reveal
+    code: Code,
+    player: CurrentPlayer,
+    session: DbSession,
+    reveal: Reveal,
+    mine: bool = False,
+    this_week: bool = False,
 ) -> ArenaRankingResponse | None:
-    """The latest decided Arena, best first, with its winners. Null before
-    the first one is decided, and always in speed mode.
+    """The latest decided Arena, best first, with its winners, each with its
+    standing in your own ranking too. Null before the first one is decided,
+    and always in speed mode.
+
+    With `mine`, your own ranking of it instead, from your votes alone:
+    every challenger you voted on at least once ranked, then the others,
+    your own drawings left out, each with its standing in everyone's
+    ranking. With `this_week` too, your ranking of the Arena open today, so
+    far; everyone's stays secret until it's decided.
 
     With `reveal`, for accounts with the admin permission, the Arena open
     today instead, ranked by its votes so far, without winners yet, for
-    debugging. Null in the first week."""
-    server, _ = running_game(session, code, player.id)
+    debugging (your own, with everyone's standings, with `mine`). Null in
+    the first week."""
+    server, seat = running_game(session, code, player.id)
+    if this_week and not (mine or reveal):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail="The open Arena's ranking stays secret until it's decided",
+        )
     finale.settle(session, server)
     week = (
         arena.open_week(server, days.current_day(server))
-        if reveal
+        if reveal or this_week
         else arena.latest_week(session, server)
     )
     if week is None:
         return None
     crowned = arena.winners_of(session, server, week)
     winners = {h.character_id: h for h in crowned}
+    entries = arena.challengers(session, server, week)
+    votes = arena.votes_of(session, server, week)
+    personal = arena.personal_standings(entries, votes, seat)
+    # Everyone's ranking stays secret until the Arena is decided.
+    secret = this_week and not reveal
+    everyone = (
+        []
+        if secret
+        else arena.ranking(session, server, week, crowned, entries=entries, votes=votes)
+    )
 
-    standings = arena.ranking(session, server, week, crowned)
-    authors = days.prompt_authors(session, server, [s.challenger for s in standings])
+    def standing(place: int, s: arena.Standing) -> ArenaStanding:
+        return ArenaStanding(
+            place=place,
+            rating=s.rating,
+            score=s.score,
+            matchups=s.matchups,
+            opponents=s.opponents,
+            qualified=s.qualified,
+        )
+
+    personal_places = {
+        s.challenger.id: standing(place, s) for place, s in enumerate(personal, 1)
+    }
+    everyone_places = {
+        s.challenger.id: standing(place, s) for place, s in enumerate(everyone, 1)
+    }
+    shown = personal if mine else everyone
+    authors = days.prompt_authors(session, server, [s.challenger for s in shown])
 
     def ranked(place: int, s: arena.Standing) -> ArenaRanked:
         author, premade = authors[s.challenger.id]
@@ -135,11 +180,17 @@ def get_arena_ranking(
             qualified=s.qualified,
             prompt_author_position=author,
             default_prompt=premade,
+            everyone=everyone_places.get(s.challenger.id) if mine else None,
+            mine=None if mine else personal_places.get(s.challenger.id),
+            own=not mine and s.challenger.artist_seat_id == seat.id,
         )
 
     return ArenaRankingResponse(
+        mine=mine,
         week=week,
         ends_on=arena.ends_on(week),
-        min_matchups=rules.ARENA_MIN_MATCHUPS,
-        challengers=[ranked(place, s) for place, s in enumerate(standings, 1)],
+        min_matchups=rules.ARENA_PERSONAL_MIN_MATCHUPS
+        if mine
+        else rules.ARENA_MIN_MATCHUPS,
+        challengers=[ranked(place, s) for place, s in enumerate(shown, 1)],
     )

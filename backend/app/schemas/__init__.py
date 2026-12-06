@@ -5,6 +5,7 @@ from app.schemas.arena import (
     ArenaRanked,
     ArenaRankingResponse,
     ArenaResponse,
+    ArenaStanding,
     ArenaStatus,
     ArenaVoteSubmit,
 )
@@ -108,6 +109,7 @@ __all__ = [
     "ArenaRanked",
     "ArenaRankingResponse",
     "ArenaResponse",
+    "ArenaStanding",
     "ArenaStatus",
     "ArenaVoteSubmit",
     "AssignmentResponse",

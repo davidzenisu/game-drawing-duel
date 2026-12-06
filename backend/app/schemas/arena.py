@@ -58,6 +58,23 @@ class ArenaHeroResponse(BaseModel):
     place: int
 
 
+class ArenaStanding(BaseModel):
+    """A challenger's standing in one ranking of an Arena: everyone's, or a
+    player's own (`app.arena.personal_standings`)."""
+
+    # Its place in that ranking.
+    place: int
+    # Its rating, its score in its matchups (a draw counts a half) and how
+    # many, from that ranking's votes.
+    rating: float
+    score: float
+    matchups: int
+    opponents: float | None = None
+    # Whether it's ranked in it: enough matchups in everyone's, voted on at
+    # least once in a player's own.
+    qualified: bool = True
+
+
 class ArenaRanked(BaseModel):
     character: CharacterResponse
     # Its place: the winners' first, by place, then the others'.
@@ -81,11 +98,25 @@ class ArenaRanked(BaseModel):
     # `default_prompt` when a premade title stood in for theirs.
     prompt_author_position: int | None = None
     default_prompt: bool = False
+    # In your own ranking (`mine`): its standing in everyone's, once the
+    # Arena is decided (or revealed); null while it's secret.
+    everyone: ArenaStanding | None = None
+    # In everyone's ranking: its standing in your own, from your votes; null
+    # if it's your drawing (`own`).
+    mine: ArenaStanding | None = None
+    # Whether you drew it (only in everyone's ranking: your own leaves your
+    # drawings out).
+    own: bool = False
 
 
 class ArenaRankingResponse(BaseModel):
     """The latest decided Arena, best first; its winners joined the gacha
-    pool."""
+    pool. Or, with `mine`, your own ranking of it from your votes."""
+
+    # Whether it's your own ranking, from your votes alone; then the place,
+    # rating, score and matchups of each challenger are your own, and
+    # `min_matchups` is 1.
+    mine: bool = False
 
     # The last day of its challengers' week, and of its week of votes.
     week: int
