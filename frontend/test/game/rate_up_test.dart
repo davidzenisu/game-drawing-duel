@@ -53,6 +53,23 @@ void main() {
       );
     }
     expect(tester.takeException(), isNull, reason: 'fits a phone');
+    // The pulls are pinned to the bottom of the screen: in view without
+    // scrolling, and still there once scrolled down to the rates.
+    final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+    void expectPullsInView(String reason) {
+      for (final label in ['Pull ×1', 'Pull ×10']) {
+        final rect = tester.getRect(find.text(label));
+        expect(rect.top >= 0 && rect.bottom <= screen.height, isTrue, reason: '$label $reason');
+      }
+    }
+
+    expectPullsInView('without scrolling');
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.pump();
+    expectPullsInView('once scrolled down');
+    expect(find.text('Rates'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, 600));
+    await tester.pump();
     // The weekly banner shows them off, drawings and all.
     final art = tester.widget<BannerArt>(_bannerArt(GachaBanner.weekly));
     expect({for (final card in art.featured) card.id}, controller.rateUp);

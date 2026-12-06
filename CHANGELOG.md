@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.68.0] - 2026-12-06
+
+### Changed
+- On the summon screen, **Pull ×1** and **Pull ×10** now stay at the
+  bottom of the screen, so you can pull without scrolling down past the
+  rates first.
+
 ## [0.67.0] - 2026-12-06
 
 ### Added
