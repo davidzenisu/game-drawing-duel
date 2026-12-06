@@ -42,10 +42,7 @@ void main() {
                     appBar: AppBar(title: const Text('Send')),
                     body: Column(
                       children: [
-                        BusyButton(
-                          onPressed: () => runGameAction(context, server.send),
-                          child: const Text('Submit'),
-                        ),
+                        BusyButton(onPressed: () => runGameAction(context, server.send), child: const Text('Submit')),
                         OutlinedButton(
                           onPressed: () => runGameAction(context, server.send),
                           child: const Text('Not migrated'),
