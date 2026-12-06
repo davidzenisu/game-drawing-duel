@@ -207,6 +207,7 @@ class SummonGlow extends StatelessWidget {
     this.bright = true,
     this.starSize = 14,
     this.starsAtTheEdges = false,
+    this.dim = false,
   });
 
   final Animation<double> animation;
@@ -217,6 +218,10 @@ class SummonGlow extends StatelessWidget {
 
   /// Keeps the stars off the middle, clear of a short label.
   final bool starsAtTheEdges;
+
+  /// Toned down, next to a brighter one: darker, with fainter stars and a
+  /// faint glow.
+  final bool dim;
 
   @override
   Widget build(BuildContext context) {
@@ -240,7 +245,9 @@ class SummonGlow extends StatelessWidget {
             ),
             boxShadow: [
               BoxShadow(
-                color: AppPalette.rarityLegend.withValues(alpha: bright ? 0.35 + 0.25 * sin(t * 2 * pi).abs() : 0.2),
+                color: AppPalette.rarityLegend.withValues(
+                  alpha: dim ? 0.1 : (bright ? 0.35 + 0.25 * sin(t * 2 * pi).abs() : 0.2),
+                ),
                 blurRadius: 24,
                 spreadRadius: 1,
               ),
@@ -253,8 +260,12 @@ class SummonGlow extends StatelessWidget {
         borderRadius: BorderRadius.circular(radius),
         child: Stack(
           children: [
+            if (dim) const Positioned.fill(child: ColoredBox(color: Colors.black38)),
             Positioned.fill(
-              child: _Sparkles(animation: animation, size: starSize, atTheEdges: starsAtTheEdges),
+              child: Opacity(
+                opacity: dim ? 0.5 : 1,
+                child: _Sparkles(animation: animation, size: starSize, atTheEdges: starsAtTheEdges),
+              ),
             ),
             child,
           ],

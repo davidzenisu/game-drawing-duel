@@ -438,8 +438,8 @@ class _RateUpBanner extends StatelessWidget {
 
 /// A pull button ([count] pulls), with the summon button's look
 /// ([SummonGlow]): its colors keep turning, sparkles drift up behind the
-/// label and it glows, brighter on Pull ×10. Greyed out without
-/// [onPressed], plain and still.
+/// label and it glows. Pull ×1 is dimmer, so Pull ×10 stands out. Greyed
+/// out without [onPressed], plain and still.
 class PullButton extends StatefulWidget {
   const PullButton({super.key, required this.count, required this.onPressed});
 
@@ -505,6 +505,7 @@ class _PullButtonState extends State<PullButton> with SingleTickerProviderStateM
       animation: _shine,
       radius: 24,
       bright: big,
+      dim: !big,
       starSize: 9,
       starsAtTheEdges: true,
       child: FilledButton.icon(
