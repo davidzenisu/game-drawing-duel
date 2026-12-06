@@ -9,6 +9,19 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.69.0] - 2026-12-06
+
+### Added
+- **Bucket**: the new fill button in the drawing tools fills the area you
+  touch with the colour you picked, up to the lines around it. A touch on
+  the empty canvas fills all of it. With the eraser, it fills with the
+  cardboard. Undo takes a fill back like a stroke, and upgrade effects
+  shine on fills like on strokes.
+- **An even bigger brush**: a fourth brush size for colouring in areas. It
+  paints behind the lines you drew with the thinner sizes, so they stay on
+  top. With the eraser, it rubs out only big-brush paint and fills, never
+  your lines.
+
 ## [0.68.0] - 2026-12-06
 
 ### Changed

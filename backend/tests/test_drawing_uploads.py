@@ -10,6 +10,15 @@ SKETCH = {
     "strokes": [
         {"color": 0xFF000000, "width": 0.016, "points": [0.1, 0.2, 0.3, 0.4]},
         {"color": 0xFFE53935, "width": 0.035, "points": [0.5, 0.5, 1.0, 0.0]},
+        {
+            "type": "fill",
+            "color": 0xFFF5C518,
+            "contours": [
+                [0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0],
+                [0.2, 0.2, 0.3, 0.2, 0.3, 0.3],
+            ],
+        },
+        {"color": 0xFF3FB27F, "width": 0.08, "points": [0.1, 0.1]},
     ]
 }
 
@@ -117,6 +126,7 @@ class DrawingUploadTests(SetupTestCase):
 
     def test_bad_drawings_are_rejected(self) -> None:
         stroke = SKETCH["strokes"][0]
+        fill = SKETCH["strokes"][2]
         bad = [
             ("", SKETCH),
             ("x" * 61, SKETCH),
@@ -124,6 +134,15 @@ class DrawingUploadTests(SetupTestCase):
             ("Title", {"strokes": [{**stroke, "points": [0.1, 0.2, 0.3]}]}),
             ("Title", {"strokes": [{**stroke, "points": [0.1, 1.5]}]}),
             ("Title", {"strokes": [{**stroke, "width": 0}]}),
+            ("Title", {"strokes": [{**fill, "contours": []}]}),
+            ("Title", {"strokes": [{**fill, "contours": [[0.1, 0.2, 0.3, 0.4]]}]}),
+            ("Title", {"strokes": [{**fill, "contours": [[0.1, 0.2, 0.3, 0.4, 0.5]]}]}),
+            (
+                "Title",
+                {"strokes": [{**fill, "contours": [[0.1, 0.2, 0.3, 0.4, 0.5, 1.5]]}]},
+            ),
+            ("Title", {"strokes": [{**fill, "type": "blob"}]}),
+            ("Title", {"strokes": [{**stroke, "type": "fill"}]}),
         ]
         for title, sketch in bad:
             with self.subTest(title=title, sketch=sketch):

@@ -47,26 +47,75 @@ class Player {
   Player copyWith({String? name, bool? isYou}) => Player(id: id, name: name ?? this.name, isYou: isYou ?? this.isYou);
 }
 
-/// A single pen stroke. Points are normalised to the canvas (0..1 on both
-/// axes) so a sketch can be rendered at any size.
-class Stroke {
-  const Stroke({required this.color, required this.width, required this.points});
+/// Something drawn on the canvas: a [Stroke] or a [Fill]. Points are
+/// normalised to the canvas (0..1 on both axes) so a sketch can be rendered
+/// at any size.
+sealed class SketchMark {
+  const SketchMark({required this.color});
 
   final Color color;
+
+  /// Whether the mark is painted behind the thin strokes: fills and strokes of
+  /// the biggest brush size, so they colour areas in without covering their
+  /// outlines. Among themselves, and among the thin strokes, marks keep the
+  /// order they were drawn in.
+  bool get isBackground;
+}
+
+/// A single pen stroke.
+class Stroke extends SketchMark {
+  /// Strokes at least this wide (relative to the canvas width) are painted
+  /// behind the thinner ones: the biggest brush size.
+  static const backgroundWidth = 0.05;
+
+  const Stroke({required super.color, required this.width, required this.points});
 
   /// Width relative to the canvas width.
   final double width;
   final List<Offset> points;
+
+  @override
+  bool get isBackground => width >= backgroundWidth;
+}
+
+/// An area filled with the bucket: its outline and the outlines of its holes,
+/// filled with the even-odd rule.
+class Fill extends SketchMark {
+  const Fill({required super.color, required this.contours});
+
+  /// Closed outlines, each at least three points.
+  final List<List<Offset>> contours;
+
+  @override
+  bool get isBackground => true;
 }
 
 class Sketch {
-  const Sketch(this.strokes);
+  const Sketch(this.marks);
 
   static const empty = Sketch([]);
 
-  final List<Stroke> strokes;
+  /// Everything drawn, in the order it was drawn.
+  final List<SketchMark> marks;
 
-  bool get isEmpty => strokes.isEmpty;
+  /// The strokes of [marks], without the fills.
+  List<Stroke> get strokes => [...marks.whereType<Stroke>()];
+
+  /// [marks] in the order they're painted: the background ones first, then
+  /// the thin strokes on top, each in the order they were drawn.
+  Iterable<SketchMark> get layered => layer(marks);
+
+  bool get isEmpty => marks.isEmpty;
+
+  /// [marks] in the order they're painted, see [layered].
+  static Iterable<SketchMark> layer(List<SketchMark> marks) sync* {
+    for (final mark in marks) {
+      if (mark.isBackground) yield mark;
+    }
+    for (final mark in marks) {
+      if (!mark.isBackground) yield mark;
+    }
+  }
 }
 
 /// A drawn character that is part of the server's gacha pool.

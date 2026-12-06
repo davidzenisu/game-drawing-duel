@@ -4,23 +4,42 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../theme/palette.dart';
+import '../bucket_fill.dart';
 import '../rules/models.dart';
 
 /// Width to height ratio of every character card.
 const cardAspectRatio = 4 / 5;
 
-/// Brush sizes relative to the canvas width.
-const brushWidths = [0.008, 0.016, 0.035];
+/// Brush sizes relative to the canvas width. The biggest paints behind the
+/// others, see [Stroke.backgroundWidth].
+const brushWidths = [0.008, 0.016, 0.035, 0.08];
+
+/// The area of [fill] on a canvas of [size], with its holes.
+Path fillPath(Fill fill, Size size) {
+  final path = Path()..fillType = PathFillType.evenOdd;
+  for (final contour in fill.contours) {
+    path.addPolygon([for (final p in contour) Offset(p.dx * size.width, p.dy * size.height)], true);
+  }
+  return path;
+}
 
 class SketchPainter extends CustomPainter {
-  SketchPainter(this.strokes, {super.repaint});
+  SketchPainter(this.marks, {super.repaint});
 
-  final List<Stroke> strokes;
+  final List<SketchMark> marks;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.clipRect(Offset.zero & size);
-    for (final stroke in strokes) {
+    for (final mark in Sketch.layer(marks)) {
+      final Stroke stroke;
+      switch (mark) {
+        case Fill():
+          canvas.drawPath(fillPath(mark, size), Paint()..color = mark.color);
+          continue;
+        case Stroke():
+          stroke = mark;
+      }
       final paint = Paint()
         ..color = stroke.color
         ..strokeWidth = stroke.width * size.width
@@ -43,7 +62,7 @@ class SketchPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(SketchPainter oldDelegate) => oldDelegate.strokes != strokes;
+  bool shouldRepaint(SketchPainter oldDelegate) => oldDelegate.marks != marks;
 }
 
 /// [sketch] as a PNG image on its cardboard card, [width] pixels wide, drawn
@@ -53,7 +72,7 @@ Future<Uint8List> sketchPng(Sketch sketch, {int width = 800}) async {
   final recorder = ui.PictureRecorder();
   final canvas = Canvas(recorder, Offset.zero & size);
   canvas.drawRect(Offset.zero & size, Paint()..color = AppPalette.cardboard);
-  SketchPainter(sketch.strokes).paint(canvas, size);
+  SketchPainter(sketch.marks).paint(canvas, size);
   final picture = recorder.endRecording();
   try {
     final image = await picture.toImage(size.width.toInt(), size.height.toInt());
@@ -77,88 +96,118 @@ class SketchView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return RepaintBoundary(
-      child: CustomPaint(painter: SketchPainter(sketch.strokes), size: Size.infinite),
+      child: CustomPaint(painter: SketchPainter(sketch.marks), size: Size.infinite),
     );
   }
 }
 
+/// What a touch on the [SketchPad] does.
+enum SketchTool {
+  /// Draws a stroke.
+  brush,
+
+  /// Fills the area touched, see [bucketFill].
+  fill,
+}
+
 class SketchPadController extends ChangeNotifier {
-  final List<Stroke> _strokes = [];
+  final List<SketchMark> _marks = [];
 
   /// What [undo] takes back, latest last.
   final List<_PadAction> _history = [];
 
   /// What [redo] brings back, next last: what [undo] took back since the
-  /// last stroke or clear.
+  /// last mark or clear.
   final List<_PadAction> _undone = [];
+
+  /// The stroke being drawn, until the finger lifts.
+  Stroke? _current;
   Color color = AppPalette.ink;
   double width = brushWidths[1];
+  SketchTool tool = SketchTool.brush;
   bool enabled = true;
 
-  List<Stroke> get strokes => _strokes;
+  /// Everything drawn, in the order it was drawn.
+  List<SketchMark> get marks => _marks;
 
-  bool get isEmpty => _strokes.isEmpty;
+  bool get isEmpty => _marks.isEmpty;
 
-  Sketch toSketch() =>
-      Sketch([for (final s in _strokes) Stroke(color: s.color, width: s.width, points: List.unmodifiable(s.points))]);
+  Sketch toSketch() => Sketch([
+    for (final mark in _marks)
+      switch (mark) {
+        Stroke() => Stroke(color: mark.color, width: mark.width, points: List.unmodifiable(mark.points)),
+        Fill() => mark,
+      },
+  ]);
 
   void setColor(Color value) {
     color = value;
     notifyListeners();
   }
 
+  /// Picks the brush, with this width.
   void setWidth(double value) {
     width = value;
+    tool = SketchTool.brush;
     notifyListeners();
   }
 
-  /// Whether there's a stroke or a clear for [undo] to take back.
+  void setTool(SketchTool value) {
+    tool = value;
+    notifyListeners();
+  }
+
+  /// Whether there's a mark or a clear for [undo] to take back.
   bool get canUndo => _history.isNotEmpty;
 
   /// Whether there's something [undo] took back for [redo] to bring back.
   bool get canRedo => _undone.isNotEmpty;
 
-  /// Takes back the latest stroke, or brings back every stroke the latest
-  /// clear removed.
+  /// Takes back the latest mark, or brings back every mark the latest clear
+  /// removed.
   void undo() {
     if (_history.isEmpty) return;
     final action = _history.removeLast();
     switch (action) {
       case _Drawn():
-        _strokes.removeLast();
-      case _Cleared(:final strokes):
-        _strokes.addAll(strokes);
+        _marks.removeLast();
+      case _Cleared(:final marks):
+        _marks.addAll(marks);
     }
+    _current = null;
     _undone.add(action);
     notifyListeners();
   }
 
-  /// Does again what [undo] took back last: draws the stroke again, or
-  /// clears the canvas again.
+  /// Does again what [undo] took back last: draws the mark again, or clears
+  /// the canvas again.
   void redo() {
     if (_undone.isEmpty) return;
     final action = _undone.removeLast();
     switch (action) {
-      case _Drawn(:final stroke):
-        _strokes.add(stroke);
+      case _Drawn(:final mark):
+        _marks.add(mark);
       case _Cleared():
-        _strokes.clear();
+        _marks.clear();
     }
+    _current = null;
     _history.add(action);
     notifyListeners();
   }
 
-  /// Removes every stroke; [undo] brings them back.
+  /// Removes every mark; [undo] brings them back.
   void clear() {
-    if (_strokes.isEmpty) return;
-    _history.add(_Cleared(List.of(_strokes)));
+    if (_marks.isEmpty) return;
+    _history.add(_Cleared(List.of(_marks)));
     _undone.clear();
-    _strokes.clear();
+    _marks.clear();
+    _current = null;
     notifyListeners();
   }
 
   void lock() {
     enabled = false;
+    _current = null;
     notifyListeners();
   }
 
@@ -168,19 +217,32 @@ class SketchPadController extends ChangeNotifier {
   }
 
   void _begin(Offset point) {
+    _current = null;
     if (!enabled) return;
-    final stroke = Stroke(color: color, width: width, points: [point]);
-    _strokes.add(stroke);
-    _history.add(_Drawn(stroke));
+    switch (tool) {
+      case SketchTool.brush:
+        final stroke = Stroke(color: color, width: width, points: [point]);
+        _current = stroke;
+        _add(stroke);
+      case SketchTool.fill:
+        if (bucketFill(_marks, point, color) case final fill?) _add(fill);
+    }
+  }
+
+  void _add(SketchMark mark) {
+    _marks.add(mark);
+    _history.add(_Drawn(mark));
     _undone.clear();
     notifyListeners();
   }
 
   void _extend(Offset point) {
-    if (!enabled || _strokes.isEmpty) return;
-    _strokes.last.points.add(point);
-    notifyListeners();
+    if (!enabled) return;
+    _current?.points.add(point);
+    if (_current != null) notifyListeners();
   }
+
+  void _end() => _current = null;
 }
 
 /// A step [SketchPadController.undo] can take back.
@@ -188,18 +250,18 @@ sealed class _PadAction {
   const _PadAction();
 }
 
-/// A stroke drawn.
+/// A stroke drawn or an area filled.
 class _Drawn extends _PadAction {
-  const _Drawn(this.stroke);
+  const _Drawn(this.mark);
 
-  final Stroke stroke;
+  final SketchMark mark;
 }
 
-/// The canvas cleared, with the [strokes] it removed.
+/// The canvas cleared, with the [marks] it removed.
 class _Cleared extends _PadAction {
-  const _Cleared(this.strokes);
+  const _Cleared(this.marks);
 
-  final List<Stroke> strokes;
+  final List<SketchMark> marks;
 }
 
 /// Editable drawing surface. Points are stored normalised to its size.
@@ -219,8 +281,10 @@ class SketchPad extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onPanStart: (details) => controller._begin(normalise(details.localPosition)),
           onPanUpdate: (details) => controller._extend(normalise(details.localPosition)),
+          onPanEnd: (_) => controller._end(),
+          onPanCancel: controller._end,
           child: CustomPaint(
-            painter: SketchPainter(controller.strokes, repaint: controller),
+            painter: SketchPainter(controller.marks, repaint: controller),
             size: size,
           ),
         );

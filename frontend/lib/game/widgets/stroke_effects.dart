@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../theme/palette.dart';
 import '../rules/models.dart';
 import '../rules/upgrades.dart';
+import 'sketch_canvas.dart';
 
 Color elementColor(ElementKind element) => switch (element) {
   ElementKind.fire => AppPalette.elementFire,
@@ -19,7 +20,8 @@ Color elementColor(ElementKind element) => switch (element) {
 Color glowColor(Iterable<UpgradeEffect> effects, ElementKind? element, Color accent) =>
     element != null && effects.contains(UpgradeEffect.element) ? elementColor(element) : accent;
 
-/// Renders a sketch with the upgrade effects applied to its brush strokes:
+/// Renders a sketch with the upgrade effects applied to its brush strokes
+/// and fills, a fill like a stroke along its outline that's filled in:
 /// ink shadows, a sticker outline, glowing lines, elemental particles rising
 /// off the strokes, energy flowing along them, glitter, afterimages, a
 /// breathing sway and a golden shimmer.
@@ -90,21 +92,33 @@ class _EffectSketchViewState extends State<EffectSketchView> with SingleTickerPr
   }
 }
 
-/// Points along all strokes, normalised, used to emit particles.
+/// Points along all strokes and fill outlines, normalised, used to emit
+/// particles.
 class _StrokeSamples {
-  _StrokeSamples(Sketch sketch) {
+  _StrokeSamples(Sketch sketch) : marks = [...sketch.layered] {
     final all = <Offset>[];
-    for (final stroke in sketch.strokes) {
-      for (var i = 0; i < stroke.points.length; i++) {
-        if (i == 0 || (stroke.points[i] - all.last).distance > 0.02) all.add(stroke.points[i]);
+    void sample(List<Offset> points) {
+      for (var i = 0; i < points.length; i++) {
+        if (i == 0 || (points[i] - all.last).distance > 0.02) all.add(points[i]);
       }
-      ends.addAll([stroke.points.first, stroke.points.last]);
+    }
+
+    for (final mark in marks) {
+      switch (mark) {
+        case Stroke(:final points):
+          sample(points);
+          ends.addAll([points.first, points.last]);
+        case Fill(:final contours):
+          contours.forEach(sample);
+      }
     }
     // Keep painting cheap for busy drawings.
     final step = max(1, all.length ~/ 90);
     points = [for (var i = 0; i < all.length; i += step) all[i]];
   }
 
+  /// The sketch's marks in the order they're painted, see [Sketch.layered].
+  final List<SketchMark> marks;
   late final List<Offset> points;
   final List<Offset> ends = [];
 }
@@ -152,21 +166,72 @@ class _EffectPainter extends CustomPainter {
     return path..lineTo(points.last.dx, points.last.dy);
   }
 
-  Paint _strokePaint(Stroke stroke, Size size, {Color? color, double widthFactor = 1, double blur = 0}) {
+  /// How wide effects take a fill's outline to be, relative to the canvas
+  /// width: the middle brush size.
+  static const _fillEdge = 0.016;
+
+  /// The widest a stroke counts as for its effects, so those of the biggest
+  /// brush size stay as wide as the next size's around it.
+  static const _effectWidth = 0.035;
+
+  /// How wide an effect drawn [factor] times as wide as [mark] is: a stroke
+  /// at most [_effectWidth] wide is simply [factor] times as wide, a wider
+  /// one gets as much more or less as one of [_effectWidth]; a fill's outline
+  /// counts as a line of [_fillEdge] around the area.
+  double _lineWidth(SketchMark mark, double factor) {
+    final (width, base) = switch (mark) {
+      Stroke(:final width) => (width, min(width, _effectWidth)),
+      Fill() => (0.0, _fillEdge),
+    };
+    return factor >= 1 ? width + (factor - 1) * base : base * factor;
+  }
+
+  Path _markPath(SketchMark mark, Size size) => switch (mark) {
+    Stroke() => _path(mark, size),
+    Fill() => fillPath(mark, size),
+  };
+
+  Paint _linePaint(SketchMark mark, Size size, {Color? color, double factor = 1, double blur = 0, Shader? shader}) {
     final paint = Paint()
-      ..color = color ?? stroke.color
-      ..strokeWidth = stroke.width * size.width * widthFactor
+      ..color = color ?? mark.color
+      ..strokeWidth = _lineWidth(mark, factor) * size.width
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
-      ..style = PaintingStyle.stroke;
+      ..style = PaintingStyle.stroke
+      ..shader = shader;
     if (blur > 0) paint.maskFilter = MaskFilter.blur(BlurStyle.normal, blur);
     return paint;
+  }
+
+  /// Draws [mark] along [path], [widthFactor] times as wide (see
+  /// [_lineWidth]). A fill is filled in and, wider, its outline drawn
+  /// around it; thinner, only its outline is drawn.
+  void _draw(
+    Canvas canvas,
+    Path path,
+    SketchMark mark,
+    Size size, {
+    Color? color,
+    double widthFactor = 1,
+    double blur = 0,
+    Shader? shader,
+  }) {
+    if (mark is Fill && widthFactor >= 1) {
+      final fill = Paint()
+        ..color = color ?? mark.color
+        ..shader = shader;
+      if (blur > 0) fill.maskFilter = MaskFilter.blur(BlurStyle.normal, blur);
+      canvas.drawPath(path, fill);
+      if (widthFactor == 1) return;
+    }
+    canvas.drawPath(path, _linePaint(mark, size, color: color, factor: widthFactor, blur: blur, shader: shader));
   }
 
   @override
   void paint(Canvas canvas, Size size) {
     final t = animation.value;
-    final paths = [for (final s in sketch.strokes) _path(s, size)];
+    final marks = samples.marks;
+    final paths = [for (final mark in marks) _markPath(mark, size)];
     final pulse = 0.65 + 0.35 * sin(t * 2 * pi);
 
     // Alive: the whole drawing breathes and sways on its card.
@@ -184,11 +249,8 @@ class _EffectPainter extends CustomPainter {
     if (effects.contains(UpgradeEffect.shadow)) {
       canvas.save();
       canvas.translate(size.width * 0.025, size.width * 0.035);
-      for (final (i, stroke) in sketch.strokes.indexed) {
-        canvas.drawPath(
-          paths[i],
-          _strokePaint(stroke, size, color: Colors.black.withValues(alpha: 0.35), widthFactor: 1.6, blur: 3),
-        );
+      for (final (i, mark) in marks.indexed) {
+        _draw(canvas, paths[i], mark, size, color: Colors.black.withValues(alpha: 0.35), widthFactor: 1.6, blur: 3);
       }
       canvas.restore();
     }
@@ -199,11 +261,8 @@ class _EffectPainter extends CustomPainter {
         final angle = (t + k / 2) * 2 * pi;
         canvas.save();
         canvas.translate(cos(angle) * size.width * 0.045, sin(angle) * size.width * 0.03);
-        for (final (i, stroke) in sketch.strokes.indexed) {
-          canvas.drawPath(
-            paths[i],
-            _strokePaint(stroke, size, color: _glow.withValues(alpha: 0.45), widthFactor: 1.6, blur: 1.5),
-          );
+        for (final (i, mark) in marks.indexed) {
+          _draw(canvas, paths[i], mark, size, color: _glow.withValues(alpha: 0.45), widthFactor: 1.6, blur: 1.5);
         }
         canvas.restore();
       }
@@ -211,21 +270,18 @@ class _EffectPainter extends CustomPainter {
 
     // Light: the strokes glow from behind.
     if (effects.contains(UpgradeEffect.light)) {
-      for (final (i, stroke) in sketch.strokes.indexed) {
-        canvas.drawPath(
-          paths[i],
-          _strokePaint(stroke, size, color: _glow.withValues(alpha: 0.55 * pulse), widthFactor: 5, blur: 6),
-        );
+      for (final (i, mark) in marks.indexed) {
+        _draw(canvas, paths[i], mark, size, color: _glow.withValues(alpha: 0.55 * pulse), widthFactor: 5, blur: 6);
       }
     }
 
     // Outline: a sticker edge, white inside a rim of the accent colour.
     if (effects.contains(UpgradeEffect.outline)) {
-      for (final (i, stroke) in sketch.strokes.indexed) {
-        canvas.drawPath(paths[i], _strokePaint(stroke, size, color: _glow, widthFactor: 4));
+      for (final (i, mark) in marks.indexed) {
+        _draw(canvas, paths[i], mark, size, color: _glow, widthFactor: 4);
       }
-      for (final (i, stroke) in sketch.strokes.indexed) {
-        canvas.drawPath(paths[i], _strokePaint(stroke, size, color: Colors.white, widthFactor: 2.8));
+      for (final (i, mark) in marks.indexed) {
+        _draw(canvas, paths[i], mark, size, color: Colors.white, widthFactor: 2.8);
       }
     }
 
@@ -234,65 +290,57 @@ class _EffectPainter extends CustomPainter {
     final storming = hasElement && element == ElementKind.storm && (t * 14).floor().isEven;
     if (hasElement) {
       final strength = effects.contains(UpgradeEffect.aura) ? 1.0 : 0.75;
-      for (final (i, stroke) in sketch.strokes.indexed) {
-        canvas.drawPath(
+      for (final (i, mark) in marks.indexed) {
+        _draw(
+          canvas,
           paths[i],
-          _strokePaint(
-            stroke,
-            size,
-            color: _glow.withValues(alpha: (storming ? 0.95 : 0.7 * pulse) * strength),
-            widthFactor: 3.2,
-            blur: 3,
-          ),
+          mark,
+          size,
+          color: _glow.withValues(alpha: (storming ? 0.95 : 0.7 * pulse) * strength),
+          widthFactor: 3.2,
+          blur: 3,
         );
       }
     }
 
     // The drawing itself.
-    for (final (i, stroke) in sketch.strokes.indexed) {
-      canvas.drawPath(paths[i], _strokePaint(stroke, size));
+    for (final (i, mark) in marks.indexed) {
+      _draw(canvas, paths[i], mark, size);
     }
     if (hasElement && element == ElementKind.fire) {
       // A flickering ember core inside every line.
-      for (final (i, stroke) in sketch.strokes.indexed) {
+      for (final (i, mark) in marks.indexed) {
         final flicker = 0.5 + 0.5 * sin(t * 2 * pi * 3 + i);
-        canvas.drawPath(
+        _draw(
+          canvas,
           paths[i],
-          _strokePaint(
-            stroke,
-            size,
-            color: Color.lerp(AppPalette.elementFire, AppPalette.elementFireCore, flicker)!,
-            widthFactor: 0.45,
-          ),
+          mark,
+          size,
+          color: Color.lerp(AppPalette.elementFire, AppPalette.elementFireCore, flicker)!,
+          widthFactor: 0.45,
         );
       }
     }
     if (storming) {
-      for (final (i, stroke) in sketch.strokes.indexed) {
-        canvas.drawPath(
-          paths[i],
-          _strokePaint(stroke, size, color: Colors.white.withValues(alpha: 0.85), widthFactor: 0.4),
-        );
+      for (final (i, mark) in marks.indexed) {
+        _draw(canvas, paths[i], mark, size, color: Colors.white.withValues(alpha: 0.85), widthFactor: 0.4);
       }
     }
     if (element == ElementKind.ice && hasElement) {
-      for (final (i, stroke) in sketch.strokes.indexed) {
-        canvas.drawPath(
-          paths[i],
-          _strokePaint(stroke, size, color: Colors.white.withValues(alpha: 0.7), widthFactor: 0.35),
-        );
+      for (final (i, mark) in marks.indexed) {
+        _draw(canvas, paths[i], mark, size, color: Colors.white.withValues(alpha: 0.7), widthFactor: 0.35);
       }
     }
 
-    // Aura: pulses of energy run along every stroke.
+    // Aura: pulses of energy run along every stroke and outline.
     if (effects.contains(UpgradeEffect.aura)) {
-      for (final (i, stroke) in sketch.strokes.indexed) {
+      for (final (i, mark) in marks.indexed) {
         for (final metric in paths[i].computeMetrics()) {
           final length = metric.length;
           final start = ((t * 1.5 + _hash(i)) % 1.0) * length;
           final segment = metric.extractPath(start, min(length, start + max(12, length * 0.25)));
-          canvas.drawPath(segment, _strokePaint(stroke, size, color: _glow, widthFactor: 3, blur: 4));
-          canvas.drawPath(segment, _strokePaint(stroke, size, color: Colors.white, widthFactor: 1.2));
+          canvas.drawPath(segment, _linePaint(mark, size, color: _glow, factor: 3, blur: 4));
+          canvas.drawPath(segment, _linePaint(mark, size, color: Colors.white, factor: 1.2));
         }
       }
     }
@@ -338,8 +386,8 @@ class _EffectPainter extends CustomPainter {
         ],
         stops: [band - 0.15, band - 0.05, band, band + 0.05, band + 0.15].map((s) => s.clamp(0.0, 1.0)).toList(),
       ).createShader(Offset.zero & size);
-      for (final (i, stroke) in sketch.strokes.indexed) {
-        canvas.drawPath(paths[i], _strokePaint(stroke, size, widthFactor: 1.8)..shader = shader);
+      for (final (i, mark) in marks.indexed) {
+        _draw(canvas, paths[i], mark, size, widthFactor: 1.8, shader: shader);
       }
       for (final (i, end) in samples.ends.indexed) {
         final phase = (t * 2 + _hash(i + 7)) % 1.0;

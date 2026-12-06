@@ -602,7 +602,7 @@ void main() {
     await tester.dragFrom(rect.center, const Offset(80, 40));
     await tester.dragFrom(rect.center, const Offset(-60, 30));
     await tester.pump();
-    expect(pad.strokes, hasLength(2));
+    expect(pad.marks, hasLength(2));
 
     await tester.tap(clear);
     await tester.pump();
@@ -613,10 +613,10 @@ void main() {
     // One undo brings back both strokes, the next ones take them back one by one.
     await tester.tap(undo);
     await tester.pump();
-    expect(pad.strokes, hasLength(2));
+    expect(pad.marks, hasLength(2));
     await tester.tap(undo);
     await tester.pump();
-    expect(pad.strokes, hasLength(1));
+    expect(pad.marks, hasLength(1));
     await tester.tap(undo);
     await tester.pump();
     expect(pad.isEmpty, isTrue);
@@ -627,11 +627,61 @@ void main() {
     await tester.tap(redo);
     await tester.tap(redo);
     await tester.pump();
-    expect(pad.strokes, hasLength(2));
+    expect(pad.marks, hasLength(2));
     await tester.tap(redo);
     await tester.pump();
     expect(pad.isEmpty, isTrue);
     expect(enabled(redo), isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the bucket fills the area tapped, the biggest brush paints behind the lines', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: DrawingScreen(subject: 'Sam', prompt: 'Basic', hint: 'Them by day', rarity: Rarity.basic),
+      ),
+    );
+    final pad = tester.widget<SketchPad>(find.byType(SketchPad)).controller;
+    BoxBorder? ringOf(Finder icon) =>
+        (tester
+                    .widget<AnimatedContainer>(find.ancestor(of: icon, matching: find.byType(AnimatedContainer)).first)
+                    .decoration!
+                as BoxDecoration)
+            .border;
+    Matcher ringed(bool on) =>
+        isA<Border>().having((b) => b.top.color, 'color', on ? isNot(Colors.transparent) : Colors.transparent);
+    final bucket = find.byIcon(Icons.format_color_fill_rounded);
+    expect(ringOf(bucket), ringed(false));
+
+    final rect = tester.getRect(find.byType(SketchPad));
+    await tester.dragFrom(rect.center, const Offset(60, 30));
+    await tester.tap(bucket);
+    await tester.pump();
+    expect(pad.tool, SketchTool.fill);
+    expect(ringOf(bucket), ringed(true));
+    expect(ringOf(find.byIcon(Icons.circle).at(1)), ringed(false), reason: 'no brush is on');
+
+    // A touch fills, a drag only fills where it started.
+    await tester.dragFrom(rect.topLeft + const Offset(10, 10), const Offset(40, 40));
+    await tester.pump();
+    expect(pad.marks, [isA<Stroke>(), isA<Fill>()]);
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.undo_rounded));
+    await tester.pump();
+    expect(pad.marks, [isA<Stroke>()], reason: 'undo takes the fill back');
+
+    // A brush size picks the brush again.
+    await tester.tap(find.byIcon(Icons.circle).last);
+    await tester.pump();
+    expect(pad.tool, SketchTool.brush);
+    expect(pad.width, brushWidths.last);
+    expect(ringOf(bucket), ringed(false));
+    await tester.dragFrom(rect.center, const Offset(-40, 20));
+    expect(pad.marks.last, isA<Stroke>().having((s) => s.isBackground, 'isBackground', isTrue));
+    expect(Sketch(pad.marks).layered.first, same(pad.marks.last), reason: 'painted behind the first stroke');
+    expect(tester.takeException(), isNull, reason: 'the tools fit a small phone');
     await tester.pumpWidget(const SizedBox());
   });
 

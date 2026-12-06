@@ -674,6 +674,7 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         for (final width in brushWidths) _widthButton(context, width),
+                        _fillButton(context),
                         IconButton(
                           onPressed: _pad.enabled && _pad.canUndo ? _pad.undo : null,
                           tooltip: 'Undo',
@@ -727,12 +728,50 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
   /// A brush width: a dot of that size, ringed when it's the one in use.
   Widget _widthButton(BuildContext context, double width) {
     final colors = Theme.of(context).colorScheme;
-    final selected = _pad.width == width;
+    final selected = _pad.tool == SketchTool.brush && _pad.width == width;
+    return _toolButton(
+      context,
+      tooltip: 'Brush size',
+      selected: selected,
+      onTap: () => _pad.setWidth(width),
+      child: Icon(
+        Icons.circle,
+        size: 6 + width * 300,
+        color: selected ? colors.onPrimaryContainer : colors.onSurfaceVariant,
+      ),
+    );
+  }
+
+  /// The bucket, ringed when it's in use.
+  Widget _fillButton(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final selected = _pad.tool == SketchTool.fill;
+    return _toolButton(
+      context,
+      tooltip: 'Fill',
+      selected: selected,
+      onTap: () => _pad.setTool(SketchTool.fill),
+      child: Icon(
+        Icons.format_color_fill_rounded,
+        size: 22,
+        color: selected ? colors.onPrimaryContainer : colors.onSurfaceVariant,
+      ),
+    );
+  }
+
+  Widget _toolButton(
+    BuildContext context, {
+    required String tooltip,
+    required bool selected,
+    required VoidCallback onTap,
+    required Widget child,
+  }) {
+    final colors = Theme.of(context).colorScheme;
     return InkResponse(
-      onTap: _pad.enabled ? () => _pad.setWidth(width) : null,
+      onTap: _pad.enabled ? onTap : null,
       radius: 22,
       child: Tooltip(
-        message: 'Brush size',
+        message: tooltip,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           width: 36,
@@ -742,13 +781,7 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
             color: selected ? colors.primaryContainer : null,
             border: Border.all(color: selected ? colors.primary : Colors.transparent, width: 2),
           ),
-          child: Center(
-            child: Icon(
-              Icons.circle,
-              size: 6 + width * 400,
-              color: selected ? colors.onPrimaryContainer : colors.onSurfaceVariant,
-            ),
-          ),
+          child: Center(child: child),
         ),
       ),
     );
