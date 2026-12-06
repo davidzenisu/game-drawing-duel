@@ -251,10 +251,35 @@ def _mark_completed(session: Session, server: Server, column: str, day: int) -> 
         set_committed_value(server, column, day)
 
 
+def _spread_evenly(
+    rng: random.Random,
+    targets: list[uuid.UUID],
+    given: dict[uuid.UUID, int],
+    left: int,
+    cap: int,
+) -> dict[uuid.UUID, int]:
+    """Spreads `left` boost stars across `targets` as evenly as possible:
+    each star goes to the target with the fewest stars so far, the ones the
+    player gave (`given`) included, up to `cap` stars a target. Ties go by
+    `rng`, shuffled once, so no target is favoured by its place (#444)."""
+    order = list(targets)
+    rng.shuffle(order)
+    stars = {c: given.get(c, 0) for c in order}
+    chance: dict[uuid.UUID, int] = {}
+    for _ in range(left):
+        open_ = [c for c in order if stars[c] < cap]
+        if not open_:
+            break
+        pick = min(open_, key=lambda c: stars[c])
+        stars[pick] += 1
+        chance[pick] = chance.get(pick, 0) + 1
+    return chance
+
+
 def complete_boosts(session: Session, server: Server, day: int) -> None:
     """Once `day` is over, spreads the boost stars everyone left that day
-    across their challengers by chance; those who skipped the drawing the
-    day before have none. Commits.
+    evenly across their challengers (`_spread_evenly`), stored as chance's;
+    those who skipped the drawing the day before have none. Commits.
 
     Returns at once for a day up to `Server.boosts_completed_through`,
     which it sets."""
@@ -286,15 +311,7 @@ def complete_boosts(session: Session, server: Server, day: int) -> None:
         if not targets:
             continue
         rng = _rng(server.id, day, seat.id, "boosts")
-        room = {c.id: to_give - given.get(c.id, 0) for c in targets}
-        chance: dict[uuid.UUID, int] = {}
-        for _ in range(left):
-            open_ = [c for c, n in room.items() if n > 0]
-            if not open_:
-                break
-            pick = rng.choice(open_)
-            room[pick] -= 1
-            chance[pick] = chance.get(pick, 0) + 1
+        chance = _spread_evenly(rng, [c.id for c in targets], given, left, to_give)
         try:
             with session.begin_nested():
                 session.add_all(

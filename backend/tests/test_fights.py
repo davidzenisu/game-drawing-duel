@@ -1,3 +1,5 @@
+import random
+import unittest
 import uuid
 from collections import Counter
 from datetime import UTC, datetime, timedelta
@@ -6,6 +8,7 @@ from unittest.mock import patch
 from sqlalchemy import func, select
 
 from app import rules
+from app.fights import _spread_evenly
 from app.models import Boost, Character, Fight, Fighter, Server, ServerSeat
 from tests.helpers import bearer, make_token
 from tests.test_drawing_uploads import SKETCH
@@ -16,6 +19,50 @@ STARS = {"basic": 1, "adventurer": 2, "hero": 3, "legend": 4}
 
 SAM, ROBIN = FRIEND_SUBJECTS[:2]
 PLAYERS = (ADMIN, SAM, ROBIN)
+
+
+class SpreadEvenlyTests(unittest.TestCase):
+    """Boost stars a player leaves go evenly across their challengers (#444)."""
+
+    A, B, C = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+
+    def spread(
+        self, given: dict[uuid.UUID, int], left: int, cap: int = 3, seed: int = 0
+    ) -> dict[uuid.UUID, int]:
+        return _spread_evenly(
+            random.Random(seed), [self.A, self.B, self.C], given, left, cap
+        )
+
+    def test_no_stars_given_go_one_each(self) -> None:
+        for seed in range(20):
+            self.assertEqual(
+                self.spread({}, 3, seed=seed), {self.A: 1, self.B: 1, self.C: 1}
+            )
+
+    def test_more_stars_than_challengers_differ_by_one_at_most(self) -> None:
+        for seed in range(20):
+            chance = self.spread({}, 5, cap=5, seed=seed)
+            self.assertEqual(sum(chance.values()), 5)
+            self.assertEqual(sorted(chance.values()), [1, 2, 2])
+
+    def test_the_players_own_stars_count(self) -> None:
+        for seed in range(20):
+            self.assertEqual(self.spread({self.A: 2}, 1, seed=seed).get(self.A), None)
+            chance = self.spread({self.A: 1}, 2, seed=seed)
+            self.assertEqual(chance, {self.B: 1, self.C: 1})
+
+    def test_remainder_stars_go_by_chance(self) -> None:
+        firsts = Counter(
+            next(iter(self.spread({}, 1, seed=seed))) for seed in range(60)
+        )
+        self.assertEqual(set(firsts), {self.A, self.B, self.C})
+
+    def test_same_seed_same_spread(self) -> None:
+        self.assertEqual(self.spread({}, 2, seed=7), self.spread({}, 2, seed=7))
+
+    def test_the_cap_holds(self) -> None:
+        chance = _spread_evenly(random.Random(0), [self.A], {self.A: 1}, 5, 3)
+        self.assertEqual(chance, {self.A: 2})
 
 
 class FightTestCase(LaunchTestCase):
