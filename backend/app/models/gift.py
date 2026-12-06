@@ -13,6 +13,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, utc_now
+from app.randomness import new_id
 
 
 class Gift(Base):
@@ -23,7 +24,7 @@ class Gift(Base):
 
     __tablename__ = "gift"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     message: Mapped[str] = mapped_column(String(200), nullable=False)
     # The pulls and stars each recipient gets.
     pulls: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -54,7 +55,7 @@ class GiftDelivery(Base):
     __tablename__ = "gift_delivery"
     __table_args__ = (UniqueConstraint("gift_id", "seat_id"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     gift_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("gift.id", ondelete="CASCADE"), nullable=False
     )

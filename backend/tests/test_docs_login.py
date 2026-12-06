@@ -1,5 +1,4 @@
 import os
-import unittest
 from typing import Annotated
 from unittest.mock import patch
 
@@ -8,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.auth import get_auth0_subject
 from app.docs_login import configure_docs_login
+from tests.helpers import SeededTestCase
 
 SETTINGS = {
     "AUTH0_DOMAIN": "tenant.example.auth0.com",
@@ -32,7 +32,7 @@ def docs_app(settings: dict[str, str]) -> TestClient:
     return TestClient(application)
 
 
-class DocsLoginTests(unittest.TestCase):
+class DocsLoginTests(SeededTestCase):
     def test_the_docs_sign_in_with_auth0(self) -> None:
         client = docs_app(SETTINGS)
         schema = client.get("/openapi.json").json()

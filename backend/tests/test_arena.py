@@ -1,12 +1,10 @@
-import unittest
-import uuid
 from types import SimpleNamespace
 
 from sqlalchemy import event, select
 
-from app import arena, finale, rules
+from app import arena, finale, randomness, rules
 from app.models import ArenaVote, Character, Server, ServerSeat, StarGrant
-from tests.helpers import bearer, make_token
+from tests.helpers import SeededTestCase, bearer, make_token
 from tests.test_fights import ADMIN, PLAYERS, ROBIN, SAM
 from tests.test_finale import FinaleTestCase
 
@@ -293,18 +291,28 @@ class ArenaTests(ArenaTestCase):
         with self.session_factory() as session:
             server = session.scalar(select(Server).where(Server.code == self.code))
             entries = arena.challengers(session, server, 7)
-            own = next(
-                str(c.id) for c in entries if c.artist.position == self.position(ADMIN)
+            own = self.first(
+                (
+                    str(c.id)
+                    for c in entries
+                    if c.artist.position == self.position(ADMIN)
+                ),
+                "Arena challenger by Alex",
             )
-            other = next(
-                str(c.id) for c in entries if c.artist.position != self.position(ADMIN)
+            other = self.first(
+                (
+                    str(c.id)
+                    for c in entries
+                    if c.artist.position != self.position(ADMIN)
+                ),
+                "Arena challenger by someone else",
             )
         hero = self.today()["weekly_heroes"][0]["character"]["id"]
         for ids, winner in (
             ([own, other], other),
             ([hero, other], other),
             ([other, other], other),
-            ([c["id"] for c in matchup], str(uuid.uuid4())),
+            ([c["id"] for c in matchup], str(randomness.new_id())),
         ):
             response = self.client.post(
                 f"/servers/{self.code}/arena/votes",
@@ -540,12 +548,12 @@ class ArenaUnitTests(ArenaTestCase):
             )
 
 
-class StandingsTests(unittest.TestCase):
+class StandingsTests(SeededTestCase):
     """`arena.standings` without a database."""
 
     def test_a_voter_weighs_the_cap_at_most_in_the_ratings(self) -> None:
-        a, b = (SimpleNamespace(id=uuid.uuid4()) for _ in range(2))
-        grinder, voter = uuid.uuid4(), uuid.uuid4()
+        a, b = (SimpleNamespace(id=randomness.new_id()) for _ in range(2))
+        grinder, voter = randomness.new_id(), randomness.new_id()
         cap = rules.ARENA_VOTER_WEIGHT_CAP
 
         def votes(seat, winner, count):

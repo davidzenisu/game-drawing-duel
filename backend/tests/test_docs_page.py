@@ -1,5 +1,4 @@
 import os
-import unittest
 from unittest.mock import patch
 
 from fastapi import FastAPI
@@ -8,10 +7,11 @@ from fastapi.testclient import TestClient
 from app.docs_login import configure_docs_login
 from app.docs_page import LOGO, configure_docs_page
 from app.main import app
+from tests.helpers import SeededTestCase
 from tests.test_docs_login import SETTINGS
 
 
-class DocsPageTests(unittest.TestCase):
+class DocsPageTests(SeededTestCase):
     def test_the_docs_show_the_logo(self) -> None:
         client = TestClient(app)
         docs = client.get("/docs")

@@ -15,6 +15,7 @@ from sqlalchemy.pool import StaticPool
 from app import days, fights
 from app.database import SCHEMA, Base
 from app.models import ChallengerPrompt, Character, Player, Server, ServerSeat
+from tests.helpers import SeededTestCase
 
 NAMES = ["Alex", "Sam", "Robin", "Kim", "Jo", "Max", "Lou", "Ari", "Noa", "Eli"]
 
@@ -39,7 +40,7 @@ def unavoidable_clashes(subjects: dict[str, str]) -> int:
     return sum(not place(author, set()) for author in players)
 
 
-class HandoutTestCase(unittest.TestCase):
+class HandoutTestCase(SeededTestCase):
     """A test database with servers of players who write prompts."""
 
     def setUp(self) -> None:

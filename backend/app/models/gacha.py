@@ -14,6 +14,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, utc_now
 from app.models.character import Character
+from app.randomness import new_id
 
 
 class PullGrant(Base):
@@ -26,7 +27,7 @@ class PullGrant(Base):
     __tablename__ = "pull_grant"
     __table_args__ = (UniqueConstraint("seat_id", "reason"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     seat_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
     )
@@ -49,7 +50,7 @@ class StarGrant(Base):
     __tablename__ = "star_grant"
     __table_args__ = (UniqueConstraint("seat_id", "reason"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     seat_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
     )
@@ -69,7 +70,7 @@ class Pull(Base):
     __tablename__ = "pull"
     __table_args__ = (UniqueConstraint("seat_id", "number"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     seat_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
     )

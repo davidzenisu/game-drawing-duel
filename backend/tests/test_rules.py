@@ -3,11 +3,11 @@ check its own implementation against too."""
 
 import json
 import random
-import unittest
 from datetime import date
 from pathlib import Path
 
 from app import rules
+from tests.helpers import SeededTestCase
 
 SHARED = json.loads(
     (Path(__file__).resolve().parents[2] / "shared" / "rules.json").read_text()
@@ -18,7 +18,7 @@ def _subjects(count: int, assign) -> list[list[int]]:
     return [[a.subject for a in assign(count, artist)] for artist in range(count)]
 
 
-class SharedRulesTest(unittest.TestCase):
+class SharedRulesTest(SeededTestCase):
     def test_limits(self):
         self.assertEqual(rules.MIN_PLAYERS, SHARED["players"]["min"])
         self.assertEqual(rules.MAX_PLAYERS, SHARED["players"]["max"])

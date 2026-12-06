@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, selectinload
 
+from app import randomness
 from app.auth import CurrentPlayer
 from app.deps import Code, DbSession, load_server, require_not_launched, your_seat
 from app.drawings import save_character
@@ -154,7 +155,7 @@ def submit_drawing(
         )
     prompt = SetupPrompt(assignment.prompt)
     character = Character(
-        id=uuid.uuid4(),
+        id=randomness.new_id(),
         server_id=server.id,
         artist=seat,
         subject=assignment.subject,

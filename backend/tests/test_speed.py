@@ -185,6 +185,7 @@ class SpeedDayTests(SpeedTestCase):
             ]
             if owned:
                 break
+        self.assertTrue(owned, "nobody owns a character who may fight their challenger")
         gacha = self.get(f"/servers/{self.code}/gacha", player).json()
         tickets, stars = gacha["tickets"], gacha["stars"]
         with patch.object(rules, "team_stars", lambda team: 99):
@@ -193,6 +194,7 @@ class SpeedDayTests(SpeedTestCase):
                 json={"character_ids": owned[:1]},
                 headers=bearer(make_token(player)),
             )
+        self.assertEqual(response.status_code, 200, response.text)
         outcome = response.json()["fight"]["yours"]["outcome"]
         self.assertTrue(outcome["fighters_win"])
         self.assertGreater(outcome["challenger_stars"], 3, "boosted")

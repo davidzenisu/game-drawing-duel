@@ -1,6 +1,5 @@
 """The daily loop: today's prompt and challenger, and moving days on."""
 
-import random
 import uuid
 
 from fastapi import APIRouter, HTTPException, status
@@ -15,6 +14,7 @@ from app import (
     days,
     fights,
     finale,
+    randomness,
     speed,
     stars,
     win_rates,
@@ -356,7 +356,7 @@ def draw_challenger(
             status.HTTP_409_CONFLICT, detail="You drew today's challenger already"
         )
     character = Character(
-        id=uuid.uuid4(),
+        id=randomness.new_id(),
         server_id=server.id,
         artist=seat,
         subject=prompt.subject,
@@ -510,7 +510,7 @@ def send_hurry(
             sender_seat_id=seat.id,
             target_seat_id=target.id,
             day=hits_on,
-            at_fraction=random.random(),
+            at_fraction=randomness.rng().random(),
             message=body.message or None,
         )
     )

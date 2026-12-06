@@ -1,5 +1,4 @@
 import itertools
-import unittest
 import uuid
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
@@ -8,7 +7,7 @@ from sqlalchemy import delete, select
 
 from app import rules, win_rates
 from app.models import ArenaVote, Character, Fight, Fighter, Server, ServerSeat
-from tests.helpers import bearer, make_token
+from tests.helpers import SeededTestCase, bearer, make_token
 from tests.test_drawing_uploads import SKETCH
 from tests.test_fights import PLAYERS, FightTestCase
 
@@ -17,7 +16,7 @@ from tests.test_fights import PLAYERS, FightTestCase
 ARENA = 7
 
 
-class MeetingTests(unittest.TestCase):
+class MeetingTests(SeededTestCase):
     """How Arena votes count as meetings between players."""
 
     def test_a_vote_is_a_meeting_its_winners_player_won(self) -> None:

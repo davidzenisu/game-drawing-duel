@@ -15,6 +15,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base, utc_now
+from app.randomness import new_id
 
 
 class CampaignWorld(Base):
@@ -27,7 +28,7 @@ class CampaignWorld(Base):
     __tablename__ = "campaign_world"
     __table_args__ = (UniqueConstraint("server_id", "week"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     server_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("server.id", ondelete="CASCADE"), nullable=False
     )
@@ -52,7 +53,7 @@ class CampaignProgress(Base):
     __tablename__ = "campaign_progress"
     __table_args__ = (UniqueConstraint("world_id", "seat_id", "stage"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     world_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("campaign_world.id", ondelete="CASCADE"), nullable=False
     )

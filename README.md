@@ -562,6 +562,15 @@ cd backend && uv sync --locked && uv run ruff check && uv run python -m unittest
 cd backend && uv run alembic upgrade head && uv run alembic check
 ```
 
+The backend's randomness (gacha pulls, the setup, test prompts, server codes,
+hurry times and every new ID) comes from `app.randomness`: the system's in
+the game, and seeded from each test's name in the tests (`SeededTestCase`
+in `backend/tests/helpers.py`, which every test case derives from). So a test
+gets the same pulls, IDs and chance on every run, whatever runs before it.
+Nothing but the tests can seed it. A test that needs something from random
+state (a basic character, a challenger by someone else) takes it with
+`self.first(items, what)`, which fails saying what was missing.
+
 ## License
 
 This project is licensed under the MIT License. See [LICENSE](LICENSE).

@@ -1,5 +1,4 @@
 import os
-import unittest
 from unittest.mock import patch
 
 from fastapi import FastAPI
@@ -9,6 +8,7 @@ from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 
 from app.database import engine_options
 from app.main import configure_error_handling, configure_frontend_cors
+from tests.helpers import SeededTestCase
 
 FRONTEND = "https://drawing.example"
 
@@ -31,7 +31,7 @@ def _app() -> FastAPI:
     return application
 
 
-class ErrorHandlingTests(unittest.TestCase):
+class ErrorHandlingTests(SeededTestCase):
     def setUp(self) -> None:
         self.client = TestClient(_app(), raise_server_exceptions=False)
 
@@ -52,7 +52,7 @@ class ErrorHandlingTests(unittest.TestCase):
         self.assertIn("Database unavailable for GET /busy", logs.output[0])
 
 
-class EngineOptionTests(unittest.TestCase):
+class EngineOptionTests(SeededTestCase):
     def test_postgres_goes_through_the_transaction_pooler(self) -> None:
         options = engine_options(make_url("postgresql+psycopg://u:p@pooler:6543/db"))
         self.assertEqual(options["connect_args"], {"prepare_threshold": None}, "no prepared statements")

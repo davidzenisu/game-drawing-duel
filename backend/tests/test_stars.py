@@ -1,9 +1,8 @@
-import uuid
 from unittest.mock import patch
 
 from sqlalchemy import select
 
-from app import rules
+from app import randomness, rules
 from app.models import Player, Server, ServerSeat, StarGrant
 from tests.test_fights import PLAYERS, SAM, FightTestCase
 from tests.test_setup import ADMIN
@@ -112,7 +111,7 @@ class BuyPullTests(FightTestCase):
                 .join(Player, Player.id == ServerSeat.player_id)
                 .where(Server.code == self.code, Player.auth0_id == subject)
             ).one()
-            session.add(StarGrant(seat_id=seat.id, reason=f"test:{uuid.uuid4()}", stars=stars))
+            session.add(StarGrant(seat_id=seat.id, reason=f"test:{randomness.new_id()}", stars=stars))
             session.commit()
 
     def test_ten_stars_buy_a_pull_with_pulls_left(self) -> None:

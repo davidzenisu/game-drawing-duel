@@ -3,10 +3,10 @@ about half of them, a bit more since 1 stars are pulled more often than 2
 stars (about 60% at full teams)."""
 
 import random
-import unittest
 
 from app import rules
 from app.gacha import RATES
+from tests.helpers import SeededTestCase
 
 DAYS = 2000
 
@@ -39,7 +39,7 @@ def fighters_win_rate(players: int, rng: random.Random) -> float:
     return wins / (DAYS * players)
 
 
-class BalanceTest(unittest.TestCase):
+class BalanceTest(SeededTestCase):
     def test_challengers_win_a_bit_over_half_the_fights(self):
         rng = random.Random(1)
         for players in range(rules.MIN_PLAYERS, rules.MAX_PLAYERS + 1):

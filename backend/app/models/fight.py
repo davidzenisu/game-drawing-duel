@@ -16,6 +16,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, utc_now
 from app.models.character import Character
+from app.randomness import new_id
 
 
 class Fight(Base):
@@ -26,7 +27,7 @@ class Fight(Base):
     __tablename__ = "fight"
     __table_args__ = (UniqueConstraint("owner_seat_id", "day"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     owner_seat_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
     )
@@ -73,7 +74,7 @@ class Fighter(Base):
         UniqueConstraint("fight_id", "character_id"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     fight_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("fight.id", ondelete="CASCADE"), nullable=False
     )
@@ -105,7 +106,7 @@ class Boost(Base):
         UniqueConstraint("booster_seat_id", "day", "challenger_id", "by_chance"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     booster_seat_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
     )
@@ -141,7 +142,7 @@ class BoostBalanceWeek(Base):
     __tablename__ = "boost_balance_week"
     __table_args__ = (UniqueConstraint("server_id", "week"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     server_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("server.id", ondelete="CASCADE"), nullable=False
     )

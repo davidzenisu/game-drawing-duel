@@ -4,6 +4,7 @@ from sqlalchemy import ForeignKeyConstraint, Table
 
 import app.models  # noqa: F401  (registers every model on Base.metadata)
 from app.database import Base
+from tests.helpers import SeededTestCase
 
 
 def _leading_columns(table: Table) -> set[str]:
@@ -18,7 +19,7 @@ def _leading_columns(table: Table) -> set[str]:
     return leading
 
 
-class IndexTests(unittest.TestCase):
+class IndexTests(SeededTestCase):
     def test_every_cascading_foreign_key_is_indexed(self) -> None:
         # PostgreSQL doesn't index foreign keys by itself, and deleting a
         # server cascades through all of them.

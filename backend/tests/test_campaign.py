@@ -1,5 +1,4 @@
 import json
-import unittest
 from datetime import timedelta
 from pathlib import Path
 from unittest.mock import patch
@@ -9,7 +8,7 @@ from sqlalchemy import select
 from app import arena, campaign, campaign_worlds, finale, rules
 from app.campaign import Ability, Foe, Hero, Medal, Twist, WinRate
 from app.models import CampaignProgress, CampaignWorld, Server
-from tests.helpers import bearer, make_token
+from tests.helpers import SeededTestCase, bearer, make_token
 from tests.test_arena import ArenaTestCase
 from tests.test_fights import ADMIN
 
@@ -28,7 +27,7 @@ def hero(id: str, subject: str, rarity: rules.Rarity) -> Hero:
 RATES = [WinRate(player="sam", against="robin", matchups=4, wins=4, voters=3)]
 
 
-class CampaignRuleTests(unittest.TestCase):
+class CampaignRuleTests(SeededTestCase):
     """The campaign's rules, see `app/campaign.py`."""
 
     def test_stages_get_more_fights_and_stars(self) -> None:
@@ -336,7 +335,7 @@ class CampaignWorldTests(ArenaTestCase):
             self.assertEqual(campaign_worlds.generate(session, server, 0).data["stages"], [])
 
 
-class CampaignSharedRulesTests(unittest.TestCase):
+class CampaignSharedRulesTests(SeededTestCase):
     """The campaign's numbers against `shared/rules.json`, which the
     frontend's tests check too."""
 
@@ -454,10 +453,13 @@ class CampaignApiTests(ArenaTestCase):
         owned = self.free(world, 1)
         self.assertEqual(self.fight(2, owned[:1]).status_code, 409, "stage 2 opens once stage 1 is cleared")
         mine = set(owned)
-        stranger = next(
-            c["ranked"]["character"]["id"]
-            for c in self.campaign()["worlds"][0]["challengers"]
-            if c["ranked"]["character"]["id"] not in mine
+        stranger = self.first(
+            (
+                c["ranked"]["character"]["id"]
+                for c in self.campaign()["worlds"][0]["challengers"]
+                if c["ranked"]["character"]["id"] not in mine
+            ),
+            "campaign challenger you don't own",
         )
         self.assertEqual(self.fight(1, [stranger]).status_code, 409, "only characters you own")
 
