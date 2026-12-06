@@ -11,6 +11,8 @@ from datetime import date
 from enum import StrEnum
 from fractions import Fraction
 
+from app import randomness
+
 MIN_PLAYERS = 5
 MAX_PLAYERS = 10
 SERVER_CODE_LENGTH = 6
@@ -117,7 +119,7 @@ def test_assignments_for(
     prompts of different, randomly picked other players of the whole roster,
     whether they joined or not."""
     others = [i for i in range(player_count) if i != artist]
-    subjects = (rng or random.SystemRandom()).sample(others, len(TEST_PROMPTS))
+    subjects = (rng or randomness.rng()).sample(others, len(TEST_PROMPTS))
     return [Assignment(p, s) for p, s in zip(TEST_PROMPTS, subjects, strict=True)]
 
 

@@ -16,6 +16,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, utc_now
+from app.randomness import new_id
 
 
 class Server(Base):
@@ -23,7 +24,7 @@ class Server(Base):
 
     __tablename__ = "server"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     code: Mapped[str] = mapped_column(String(6), nullable=False, unique=True)
     admin_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("player.id"), nullable=False)
     # "regular", or "speed" for a one-off session on timers (see
@@ -94,7 +95,7 @@ class ServerSeat(Base):
         UniqueConstraint("server_id", "player_id"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     server_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("server.id", ondelete="CASCADE"), nullable=False
     )

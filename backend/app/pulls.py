@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app import stars
+from app import randomness, stars
 from app.gacha import LAUNCH_BONUS, Banner, GachaState, pick_character, pull_rarity
 from app.models import (
     ArenaHero,
@@ -189,7 +189,7 @@ def pull(
     spending the same grants (or stars); the caller commits, or rolls back
     on an error.
     """
-    rng = rng or random.SystemRandom()
+    rng = rng or randomness.rng()
     lock(session, seat.id)
     if top_up:
         stars.buy_pulls(session, seat.id, count - tickets(session, seat.id))

@@ -5,6 +5,7 @@ from sqlalchemy import DateTime, String, Text, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base, utc_now
+from app.randomness import new_id
 from app.rules import MAX_TITLE_LENGTH
 
 
@@ -23,7 +24,7 @@ class ThemeHint(Base):
     id: Mapped[uuid.UUID] = mapped_column(
         Uuid,
         primary_key=True,
-        default=uuid.uuid4,
+        default=new_id,
         server_default=func.gen_random_uuid(),
     )
     # An `app.rules.Theme`.

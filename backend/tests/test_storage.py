@@ -10,6 +10,7 @@ from app.storage import (
     StorageUnavailable,
     delete_many_quietly,
 )
+from tests.helpers import SeededTestCase
 
 
 class FakeContainer:
@@ -41,7 +42,7 @@ def azure_store(container: FakeContainer) -> AzureBlobFileStore:
     return store
 
 
-class DeleteManyTests(unittest.TestCase):
+class DeleteManyTests(SeededTestCase):
     def test_blobs_are_deleted_in_batches(self) -> None:
         container = FakeContainer()
         names = [f"drawing-{i}" for i in range(BATCH_SIZE * 2 + 1)]

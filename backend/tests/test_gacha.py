@@ -1,18 +1,18 @@
 """Checks the gacha against `shared/rules.json`, like the frontend does."""
 
 import random
-import unittest
 from collections import Counter
 
 from app import gacha
 from app.gacha import Banner, GachaState
 from app.rules import Rarity
+from tests.helpers import SeededTestCase
 from tests.test_rules import SHARED
 
 RULES = SHARED["gacha"]
 
 
-class GachaRulesTest(unittest.TestCase):
+class GachaRulesTest(SeededTestCase):
     def test_numbers(self):
         self.assertEqual(gacha.LAUNCH_BONUS, RULES["launch_bonus"])
         self.assertEqual({r.value: w for r, w in gacha.RATES.items()}, RULES["rates"])
@@ -40,7 +40,7 @@ def on(banner: Banner, *rarities: Rarity) -> list[tuple[Banner, Rarity]]:
     return [(banner, rarity) for rarity in rarities]
 
 
-class GachaStateTest(unittest.TestCase):
+class GachaStateTest(SeededTestCase):
     def test_pity_follows_from_the_pulls(self):
         state = GachaState.after(on(STANDARD, Rarity.BASIC, Rarity.LEGEND, Rarity.BASIC))
         self.assertEqual(state.total_pulls, 3)
@@ -97,7 +97,7 @@ class GachaStateTest(unittest.TestCase):
             self.assertAlmostEqual(counts[rarity] / 20_000 * 100, percent, delta=1.5)
 
 
-class RateUpTest(unittest.TestCase):
+class RateUpTest(SeededTestCase):
     """Rate-up characters share half of their rarity's pulls."""
 
     def picks(self, candidates: list[str], featured: set[str]) -> Counter:

@@ -17,6 +17,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base, utc_now
 from app.models.server import ServerSeat
 from app.models.setup import SetupAssignment
+from app.randomness import new_id
 
 
 class Character(Base):
@@ -35,7 +36,7 @@ class Character(Base):
         Index("ix_character_server_id_day", "server_id", "day"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     server_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("server.id", ondelete="CASCADE"), nullable=False
     )

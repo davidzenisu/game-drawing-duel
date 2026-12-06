@@ -1,9 +1,8 @@
-import uuid
 from unittest.mock import patch
 
 from sqlalchemy import event, select
 
-from app import player_stats
+from app import player_stats, randomness
 from app.models import BusyStreakDay, Character, Fight, Server, ServerSeat, Trophy
 from tests.helpers import bearer, make_token
 from tests.test_admin import SERVER_ADMIN
@@ -218,7 +217,7 @@ class PlayerStatsTests(PlayerStatsTestCase):
             ):
                 session.add(
                     Fight(
-                        id=uuid.uuid4(),
+                        id=randomness.new_id(),
                         owner_seat_id=seat.id,
                         day=day,
                         challenger_id=challenger.id,

@@ -1,6 +1,6 @@
 import json
-import uuid
 
+from app import randomness
 from app.main import app
 from app.storage import StorageUnavailable, get_file_store
 from tests.helpers import bearer, make_token
@@ -189,7 +189,7 @@ class AlterTests(SetupTestCase):
     def test_drawing_waits_for_the_setup(self) -> None:
         code = self.create().json()["code"]
         response = self.client.put(
-            f"/servers/{code}/assignments/{uuid.uuid4()}/drawing",
+            f"/servers/{code}/assignments/{randomness.new_id()}/drawing",
             json={"title": "Too early", "sketch": SKETCH},
             headers=bearer(make_token(ADMIN)),
         )

@@ -255,12 +255,15 @@ class FinaleTests(FinaleTestCase):
             self.assertEqual(
                 r["artist_boost_stars"], by_artist[r["character"]["artist_position"]]
             )
-        sibling = next(
-            r
-            for r in ranked
-            if r["character"]["artist_position"]
-            == ranked[0]["character"]["artist_position"]
-            and r["character"]["id"] != boosted
+        sibling = self.first(
+            (
+                r
+                for r in ranked
+                if r["character"]["artist_position"]
+                == ranked[0]["character"]["artist_position"]
+                and r["character"]["id"] != boosted
+            ),
+            "other challenger by the top one's artist",
         )
         artists = [r["character"]["artist_position"] for r in ranked]
         self.assertEqual(len(set(artists[:3])), 3, "the top 3 by three artists")

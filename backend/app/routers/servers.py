@@ -1,4 +1,3 @@
-import secrets
 import uuid
 from typing import Annotated
 
@@ -7,7 +6,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app import speed
+from app import randomness, speed
 from app.auth import ADMIN_PERMISSION, CurrentPlayer, TokenClaims
 from app.database import utc_now
 from app.day_flow import waiting_on
@@ -27,7 +26,7 @@ _CODE_ATTEMPTS = 10
 
 
 def _new_code() -> str:
-    return "".join(str(secrets.randbelow(10)) for _ in range(SERVER_CODE_LENGTH))
+    return "".join(str(randomness.rng().randrange(10)) for _ in range(SERVER_CODE_LENGTH))
 
 
 def _counts(mode: str, is_test: bool) -> bool:

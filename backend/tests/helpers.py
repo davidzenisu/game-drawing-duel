@@ -1,5 +1,7 @@
 import time
 import unittest
+import zlib
+from collections.abc import Iterable
 from typing import Any
 
 import jwt
@@ -9,6 +11,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app import randomness
 from app.auth import TokenVerifier, get_token_verifier
 from app.database import SCHEMA, Base, get_db
 from app.main import app
@@ -49,10 +52,29 @@ def bearer(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-class ApiTestCase(unittest.TestCase):
+class SeededTestCase(unittest.TestCase):
+    """The app's randomness (`app.randomness`: pulls, setup, IDs and the
+    chance keyed on them) seeded from the test's name, so each test gets
+    the same on every run, whatever runs before it."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.enterContext(randomness.seeded(zlib.crc32(self.id().encode())))
+
+    def first[T](self, items: Iterable[T], what: str) -> T:
+        """The first of `items`, a precondition on random state (a
+        collection, the pulls): if there's none, the test fails saying what
+        was missing, instead of with a `StopIteration` or `IndexError`."""
+        for item in items:
+            return item
+        self.fail(f"No {what} in this test's seeded game: build it, or check the seed")
+
+
+class ApiTestCase(SeededTestCase):
     """Runs the API against an in-memory database, trusting the test key."""
 
     def setUp(self) -> None:
+        super().setUp()
         self.engine = create_engine(
             "sqlite://",
             connect_args={"check_same_thread": False},

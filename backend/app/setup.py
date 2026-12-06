@@ -7,7 +7,7 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import rules, speed
+from app import randomness, rules, speed
 from app.models import Server, ServerSeat, SetupAssignment, SetupHint
 from app.pulls import grant_launch_bonus
 
@@ -49,7 +49,7 @@ def give_hints(
     """Gives every assignment a random starter prompt of its type that isn't
     retired, without repeats within the server until a type's run out; an
     assignment gets none if its type has none."""
-    rng = rng or random.SystemRandom()
+    rng = rng or randomness.rng()
     hints: dict[str, list[SetupHint]] = defaultdict(list)
     for hint in session.scalars(
         select(SetupHint)

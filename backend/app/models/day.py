@@ -17,6 +17,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, utc_now
 from app.models.theme import ThemeHint
+from app.randomness import new_id
 
 
 class ChallengerPrompt(Base):
@@ -28,7 +29,7 @@ class ChallengerPrompt(Base):
     __tablename__ = "challenger_prompt"
     __table_args__ = (UniqueConstraint("author_seat_id", "day"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     author_seat_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
     )
@@ -60,7 +61,7 @@ class DayEnd(Base):
     __tablename__ = "day_end"
     __table_args__ = (UniqueConstraint("seat_id", "day"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     seat_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
     )
@@ -86,7 +87,7 @@ class HintAssignment(Base):
         UniqueConstraint("server_id", "hint_id"),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     server_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("server.id", ondelete="CASCADE"), nullable=False
     )

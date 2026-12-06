@@ -1,5 +1,4 @@
 import os
-import unittest
 from unittest.mock import patch
 
 from fastapi import FastAPI
@@ -7,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from app.database import get_db
 from app.main import app, configure_frontend_cors
-from tests.helpers import ApiTestCase, bearer, make_token
+from tests.helpers import ApiTestCase, SeededTestCase, bearer, make_token
 
 
 class GameRouteTests(ApiTestCase):
@@ -29,7 +28,7 @@ class GameRouteTests(ApiTestCase):
         )
 
 
-class CorsTests(unittest.TestCase):
+class CorsTests(SeededTestCase):
     def test_cors_uses_frontend_url_environment_variable(self) -> None:
         frontend_url = "https://frontend.example"
         cors_app = FastAPI()
@@ -54,7 +53,7 @@ class CorsTests(unittest.TestCase):
         self.assertNotIn("access-control-allow-origin", disallowed_response.headers)
 
 
-class CompressionTests(unittest.TestCase):
+class CompressionTests(SeededTestCase):
     """Answers of 1 KB or more go out gzipped to clients that accept it."""
 
     def setUp(self) -> None:

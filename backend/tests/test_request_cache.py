@@ -1,12 +1,12 @@
-import unittest
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from app.request_cache import cached
+from tests.helpers import SeededTestCase
 
 
-class RequestCacheTests(unittest.TestCase):
+class RequestCacheTests(SeededTestCase):
     def setUp(self) -> None:
         self.engine = create_engine("sqlite://")
         self.session = Session(self.engine)

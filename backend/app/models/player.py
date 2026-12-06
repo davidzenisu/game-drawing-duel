@@ -13,6 +13,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base, utc_now
+from app.randomness import new_id
 
 
 class Player(Base):
@@ -20,7 +21,7 @@ class Player(Base):
 
     __tablename__ = "player"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     auth0_id: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
     first_name: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
@@ -44,7 +45,7 @@ class TutorialSeen(Base):
     __tablename__ = "tutorial_seen"
     __table_args__ = (UniqueConstraint("player_id", "key"),)
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     player_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("player.id", ondelete="CASCADE"), nullable=False
     )

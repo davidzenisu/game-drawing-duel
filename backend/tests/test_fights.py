@@ -1,5 +1,4 @@
 import random
-import unittest
 import uuid
 from collections import Counter
 from datetime import UTC, datetime, timedelta
@@ -7,10 +6,10 @@ from unittest.mock import patch
 
 from sqlalchemy import func, select
 
-from app import rules
+from app import randomness, rules
 from app.fights import _spread_evenly
 from app.models import Boost, Character, Fight, Fighter, Server, ServerSeat
-from tests.helpers import bearer, make_token
+from tests.helpers import SeededTestCase, bearer, make_token
 from tests.test_drawing_uploads import SKETCH
 from tests.test_launch import LaunchTestCase
 from tests.test_setup import ADMIN, FRIEND_SUBJECTS, FRIENDS
@@ -21,10 +20,10 @@ SAM, ROBIN = FRIEND_SUBJECTS[:2]
 PLAYERS = (ADMIN, SAM, ROBIN)
 
 
-class SpreadEvenlyTests(unittest.TestCase):
+class SpreadEvenlyTests(SeededTestCase):
     """Boost stars a player leaves go evenly across their challengers (#444)."""
 
-    A, B, C = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    A, B, C = uuid.UUID(int=1), uuid.UUID(int=2), uuid.UUID(int=3)
 
     def spread(
         self, given: dict[uuid.UUID, int], left: int, cap: int = 3, seed: int = 0
@@ -160,6 +159,7 @@ class FightTestCase(LaunchTestCase):
             if subjects[character] not in seen:
                 seen.add(subjects[character])
                 picks.append(character)
+        self.assertTrue(picks, "no character that may fight today's challenger")
         return picks[:size]
 
     def boost_stars(self, challenger_id: str) -> int:
@@ -213,7 +213,7 @@ class FightTests(FightTestCase):
         self.assertEqual(self.boost({challenger: 4}).status_code, 409)
         self.assertEqual(self.boost({challenger: 7}).status_code, 422)
         self.assertEqual(self.boost({challenger: -1}).status_code, 422)
-        unknown = self.boost({str(uuid.uuid4()): 1})
+        unknown = self.boost({str(randomness.new_id()): 1})
         self.assertEqual(unknown.status_code, 409)
         twice = self.client.put(
             f"/servers/{self.code}/today/boosts",
@@ -315,7 +315,10 @@ class FightTests(FightTestCase):
         by_subject: dict[int, list[str]] = {}
         for character, position in self.subjects().items():
             by_subject.setdefault(position, []).append(character)
-        twins = next(c for c in by_subject.values() if len(c) > 1)
+        twins = self.first(
+            (c for c in by_subject.values() if len(c) > 1),
+            "two characters portraying the same player",
+        )
         response = self.pick(twins[:2])
         self.assertEqual(response.status_code, 422)
         self.assertEqual(
@@ -581,29 +584,35 @@ class RestTests(FightTestCase):
         # Of other players than today's challenger's, and of two players.
         ready = self.can_fight(list(rarities))
         subjects = self.subjects()
-        rare = [c for c in ready if rarities[c] != "basic"]
-        basic = next(
-            c
-            for c in ready
-            if rarities[c] == "basic" and subjects[c] != subjects[rare[0]]
+        rare = self.first(
+            (c for c in ready if rarities[c] != "basic"), "rarer character to fight"
         )
-        rest = rules.REST_DAYS[rules.Rarity(rarities[rare[0]])]
+        basic = self.first(
+            (
+                c
+                for c in ready
+                if rarities[c] == "basic" and subjects[c] != subjects[rare]
+            ),
+            "basic character portraying another player than the rarer one",
+        )
+        rest = rules.REST_DAYS[rules.Rarity(rarities[rare])]
         self.assertEqual(self.today()["rest_days"], {})
-        picked = self.pick([rare[0], basic])
+        picked = self.pick([rare, basic])
         self.assertEqual(picked.status_code, 200)
         # Today's fighters rest from tomorrow on: a day more from today.
-        self.assertEqual(picked.json()["rest_days"], {rare[0]: rest + 1, basic: 2})
+        self.assertEqual(picked.json()["rest_days"], {rare: rest + 1, basic: 2})
         self.next_day()
 
         # Day 5: both rest, the basic one for today only.
-        self.assertEqual(self.today()["rest_days"], {rare[0]: rest, basic: 1})
+        self.assertEqual(self.today()["rest_days"], {rare: rest, basic: 1})
         # Sent on days without a challenger to fight too.
         with patch("app.routers.today.fights.fight_challenger", return_value=None):
             today = self.today()
         self.assertIsNone(today["fight"])
-        self.assertEqual(today["rest_days"], {rare[0]: rest, basic: 1})
-        other = next(
-            c for c in self.can_fight(list(rarities)) if c not in (rare[0], basic)
+        self.assertEqual(today["rest_days"], {rare: rest, basic: 1})
+        other = self.first(
+            (c for c in self.can_fight(list(rarities)) if c not in (rare, basic)),
+            "third character to fight",
         )
         again = self.pick([other, basic])
         self.assertEqual(again.status_code, 409)
@@ -616,7 +625,7 @@ class RestTests(FightTestCase):
         # Day 6: the basic one is back, the rarer one rests a day less.
         rest_days = self.today()["rest_days"]
         self.assertNotIn(basic, rest_days)
-        self.assertEqual(rest_days.get(rare[0], 0), rest - 1)
+        self.assertEqual(rest_days.get(rare, 0), rest - 1)
         if self.can_fight([basic]):
             self.assertEqual(self.pick([basic]).status_code, 200)
 
@@ -627,8 +636,9 @@ class RestTests(FightTestCase):
         while True:
             self.next_day()
             rest_days = self.today()["rest_days"]
-            fighter = next(
-                c for c in self.can_fight(list(rarities)) if c not in rest_days
+            fighter = self.first(
+                (c for c in self.can_fight(list(rarities)) if c not in rest_days),
+                "rested character to fight",
             )
             if self.today()["day"] == 7:
                 break
