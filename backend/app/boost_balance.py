@@ -4,12 +4,13 @@ by how the fights of the week before went.
 A week's boost stars are the ones its challengers are boosted with: a
 challenger is boosted the day before it's fought, so they start on the
 Sunday before the week and end on its Saturday (`fight_week`). A week starts
-from the week before's boost stars, `rules.BOOST_STARS` in the first week.
+from the week before's boost stars, `rules.BOOST_STARS` in the first week:
+the stored ones (`BoostBalanceWeek`) when there are, so a week once set
+keeps its stars even if the rules change.
 The heroes' share of the week before's decided fights from Monday to
 Saturday (the ones the players who picked the fighters, or chance, won;
 Sunday's aren't over when its boosts start) changes them by
-`rules.boost_balance_step`, under the first bands before
-`rules.BOOST_BALANCE_BANDS_FROM`'s week (`_first_bands`), within `rules.BOOST_MIN_STARS` and
+`rules.boost_balance_step`, within `rules.BOOST_MIN_STARS` and
 `rules.BOOST_MAX_STARS`. One challenger takes all of them at most. Speed
 mode sessions have no weeks, so they keep `rules.BOOST_STARS`, and so do
 the weeks before `rules.BOOST_BALANCE_FROM`'s: the first week on starts
@@ -58,13 +59,6 @@ def _balanced(server: Server, day: int) -> bool:
     after `rules.BOOST_BALANCE_FROM`."""
     week = days.week_start(server, day)
     return days.date_of_day(server, week) >= rules.BOOST_BALANCE_FROM
-
-
-def _first_bands(server: Server, week: int) -> bool:
-    """Whether the week starting on `week` changes its stars by the first
-    bands: the ones starting before `rules.BOOST_BALANCE_BANDS_FROM`, which
-    keep their stars when computed afresh."""
-    return days.date_of_day(server, week) < rules.BOOST_BALANCE_BANDS_FROM
 
 
 def fight_week(server: Server, day: int) -> int:
@@ -168,13 +162,29 @@ def _stored_balance(session: Session, server: Server, week: int) -> Balance:
 
 
 def _computed_balance(session: Session, server: Server, week: int) -> Balance:
+    """The week's balance from its counted fights, starting from the latest
+    stored week before it (its stars, under the rules it was set with), and
+    replaying the weeks after that one with today's; with none stored, from
+    the first week on."""
     first_week = days.week_start(server, 1)
+    stored = session.scalar(
+        select(BoostBalanceWeek)
+        .where(BoostBalanceWeek.server_id == server.id, BoostBalanceWeek.week < week)
+        .order_by(BoostBalanceWeek.week.desc())
+        .limit(1)
+    )
+    if stored is not None:
+        stars = rules.balanced_boost_stars(stored.previous_stars, stored.step)
+        replay_from = stored.week + 7
+    else:
+        stars = rules.BOOST_STARS
+        replay_from = first_week + 7
     results = session.execute(
         select(Fight.day, Fight.fighters_win)
         .join(Character, Character.id == Fight.challenger_id)
         .where(
             Character.server_id == server.id,
-            Fight.day >= first_week,
+            Fight.day >= max(first_week, _counted(replay_from)[0]),
             Fight.day < week,
             Fight.fighters_win.is_not(None),
         )
@@ -189,13 +199,10 @@ def _computed_balance(session: Session, server: Server, week: int) -> Balance:
         first, last = _counted(start)
         counted = range(first, last + 1)
         return rules.boost_balance_step(
-            sum(wins[d] for d in counted),
-            sum(fights[d] for d in counted),
-            first=_first_bands(server, start),
+            sum(wins[d] for d in counted), sum(fights[d] for d in counted)
         )
 
-    stars = rules.BOOST_STARS
-    for start in range(first_week + 7, week, 7):
+    for start in range(replay_from, week, 7):
         # The weeks before the balance keep the base stars.
         if _balanced(server, start):
             stars = rules.balanced_boost_stars(stars, step(start))

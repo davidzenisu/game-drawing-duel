@@ -193,32 +193,6 @@ class SharedRulesTest(unittest.TestCase):
                 rules.balanced_boost_stars(previous, step), stars, (previous, step)
             )
 
-    def test_the_first_boost_balance_bands(self):
-        """The weeks before `BOOST_BALANCE_BANDS_FROM`'s keep the first
-        bands: more than 60% / 80% give +1 / +2, under 40% / 20% −1 / −2."""
-        self.assertEqual(rules.BOOST_BALANCE_BANDS_FROM, date(2026, 12, 14))
-        self.assertEqual(rules.BOOST_BALANCE_BANDS_FROM.weekday(), 0, "a Monday")
-        for hero_wins, fights, step in [
-            (5, 5, 0),
-            (6, 6, 2),
-            (0, 6, -2),
-            (9, 10, 2),
-            (8, 10, 1),
-            (7, 10, 1),
-            (6, 10, 0),
-            (4, 10, 0),
-            (3, 10, -1),
-            (2, 10, -1),
-            (1, 10, -2),
-            (12, 18, 1),
-            (9, 18, 0),
-        ]:
-            self.assertEqual(
-                rules.boost_balance_step(hero_wins, fights, first=True),
-                step,
-                (hero_wins, fights),
-            )
-
     def test_finale(self):
         finale = SHARED["finale"]
         self.assertEqual([r.value for r in rules.FINALE_RARITIES], finale["rarities"])

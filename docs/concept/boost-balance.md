@@ -23,17 +23,7 @@ This works the following way:
 | 0–30% | −2 ★ |
 
 - A share exactly on an edge counts towards the band above it: 90% gives +2, 70% +1, 50% nothing and 30% −1.
-- These bands apply from the week of Monday, 14 December 2026, so from that week's stars on, set by the fights of 7–12 December. The weeks before keep the first bands, and their stars never change, even when computed afresh:
-
-| Heroes won (first bands) | Boost stars |
-|---|---|
-| 0–20% | −2 ★ |
-| 20–40% | −1 ★ |
-| 40–60% | ±0 ★ |
-| 60–80% | +1 ★ |
-| 80–100% | +2 ★ |
-
-- Under the first bands, a share exactly on an edge counted towards the smaller change: 40% and 60% changed nothing, 20% and 80% changed by one.
+- A week's stars are kept once its fights from Monday to Saturday are all decided, and the next week starts from them. So when the bands change, the weeks already set keep their stars, and the next one starts from them. The bands above came in with version 0.70.0 (before, more than 60% and 80% gave +1 and +2, under 40% and 20% −1 and −2). Only when the kept stars are cleared to repair a server are its weeks worked out again, all with the bands above.
 - It takes at least **6** fights from Monday to Saturday (one a day); with fewer, the stars stay as they were.
 - The stars stack week over week, but never go below **3** or above **6** a day.
 - One challenger takes all of a player's stars at most, so a player can still put all of them on one.

@@ -12,12 +12,12 @@ the game is in early development (0.x), versions stay below 1.0.
 ## [0.70.0] - 2026-12-06
 
 ### Changed
-- **Boost balance**: from the week of Monday, 14 December, the boost stars
-  change with new hero win rates. Heroes winning at least 90% of last
-  week's fights give +2 ★, at least 70% +1 ★, at least 50% no change,
-  at least 30% −1 ★, and under 30% −2 ★. The limits of 3 to 6 ★ a day and
-  the 6 fights it takes stay the same, and the weeks before keep their
-  stars. The boost tutorial shows the new win rates.
+- **Boost balance**: the boost stars now change with new hero win rates.
+  Heroes winning at least 90% of last week's fights give +2 ★, at least
+  70% +1 ★, at least 50% no change, at least 30% −1 ★, and under 30%
+  −2 ★. The limits of 3 to 6 ★ a day and the 6 fights it takes stay the
+  same, and weeks whose stars are already set keep them. The boost
+  tutorial shows the new win rates.
 
 ## [0.69.0] - 2026-12-06
 

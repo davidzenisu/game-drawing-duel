@@ -314,20 +314,11 @@ BOOST_BALANCE_FEWER = ((0.5, 1), (0.3, 2))
 BOOST_MIN_STARS = 3
 BOOST_MAX_STARS = 6
 
-# These bands apply from the week of this Monday (UTC) on. The weeks before
-# keep the first bands, where only winning more than a share of
-# `FIRST_BOOST_BALANCE_MORE` gave more stars, so their stars never change,
-# even when computed afresh.
-BOOST_BALANCE_BANDS_FROM = date(2026, 12, 14)
-FIRST_BOOST_BALANCE_MORE = ((0.6, 1), (0.8, 2))
-FIRST_BOOST_BALANCE_FEWER = ((0.4, 1), (0.2, 2))
 
-
-def boost_balance_step(hero_wins: int, fights: int, *, first: bool = False) -> int:
+def boost_balance_step(hero_wins: int, fights: int) -> int:
     """How many boost stars more (or fewer) a week gives after the heroes
-    won `hero_wins` of the week before's `fights`; with `first`, under the
-    first bands, of the weeks before `BOOST_BALANCE_BANDS_FROM`'s. Shares
-    compare in whole percents, so an edge like 70% of 10 is exact."""
+    won `hero_wins` of the week before's `fights`. Shares compare in whole
+    percents, so an edge like 70% of 10 is exact."""
     if fights < BOOST_BALANCE_MIN_FIGHTS:
         return 0
     won = 100 * hero_wins
@@ -335,13 +326,8 @@ def boost_balance_step(hero_wins: int, fights: int, *, first: bool = False) -> i
     def edge(share: float) -> int:
         return round(100 * share) * fights
 
-    if first:
-        more = max((n for s, n in FIRST_BOOST_BALANCE_MORE if won > edge(s)), default=0)
-        fewer_bands = FIRST_BOOST_BALANCE_FEWER
-    else:
-        more = max((n for s, n in BOOST_BALANCE_MORE if won >= edge(s)), default=0)
-        fewer_bands = BOOST_BALANCE_FEWER
-    fewer = max((n for s, n in fewer_bands if won < edge(s)), default=0)
+    more = max((n for s, n in BOOST_BALANCE_MORE if won >= edge(s)), default=0)
+    fewer = max((n for s, n in BOOST_BALANCE_FEWER if won < edge(s)), default=0)
     return more - fewer
 
 

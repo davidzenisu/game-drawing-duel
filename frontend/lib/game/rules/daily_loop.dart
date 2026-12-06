@@ -59,9 +59,8 @@ abstract final class Boost {
 /// undercut). Never fewer than [minStars] or more than [maxStars]. A week's
 /// stars are the ones its challengers are boosted with: boosted the day
 /// before they're fought, from the Sunday before to its Saturday. Speed mode
-/// sessions have no weeks, so they keep [Boost.stars]. These bands apply from
-/// the week of 14 December 2026 on; the server keeps the first ones for the
-/// weeks before.
+/// sessions have no weeks, so they keep [Boost.stars]. A week once set keeps
+/// its stars on the server, even if these bands change.
 abstract final class WeeklyBoost {
   static const minFights = 6;
   static const more = [(0.7, 1), (0.9, 2)];
