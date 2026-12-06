@@ -12,7 +12,7 @@ const cardAspectRatio = 4 / 5;
 
 /// Brush sizes relative to the canvas width. The biggest paints behind the
 /// others, see [Stroke.backgroundWidth].
-const brushWidths = [0.008, 0.016, 0.035, 0.08];
+const brushWidths = [0.008, 0.016, 0.035, 0.12];
 
 /// The area of [fill] on a canvas of [size], with its holes.
 Path fillPath(Fill fill, Size size) {

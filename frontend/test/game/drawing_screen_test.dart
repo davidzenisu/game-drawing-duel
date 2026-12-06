@@ -673,7 +673,7 @@ void main() {
     expect(pad.marks, [isA<Stroke>()], reason: 'undo takes the fill back');
 
     // A brush size picks the brush again.
-    await tester.tap(find.byIcon(Icons.circle).last);
+    await tester.tap(find.byIcon(Icons.brush_rounded));
     await tester.pump();
     expect(pad.tool, SketchTool.brush);
     expect(pad.width, brushWidths.last);

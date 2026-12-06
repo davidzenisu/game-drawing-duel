@@ -17,9 +17,9 @@ the game is in early development (0.x), versions stay below 1.0.
   the empty canvas fills all of it. With the eraser, it fills with the
   cardboard. Undo takes a fill back like a stroke, and upgrade effects
   shine on fills like on strokes.
-- **An even bigger brush**: a fourth brush size for colouring in areas. It
-  paints behind the lines you drew with the thinner sizes, so they stay on
-  top. With the eraser, it rubs out only big-brush paint and fills, never
+- **Broad brush**: a fourth, much thicker brush size, with a brush icon,
+  for colouring in areas. It paints behind the lines you drew with the
+  thinner sizes, so they stay on top. With the eraser, it rubs out only big-brush paint and fills, never
   your lines.
 
 ## [0.68.0] - 2026-12-06

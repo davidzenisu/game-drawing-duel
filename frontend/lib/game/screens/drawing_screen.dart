@@ -725,18 +725,20 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
     );
   }
 
-  /// A brush width: a dot of that size, ringed when it's the one in use.
+  /// A brush width: a dot of that size, or a brush for the broad one that
+  /// paints behind the lines, ringed when it's the one in use.
   Widget _widthButton(BuildContext context, double width) {
     final colors = Theme.of(context).colorScheme;
     final selected = _pad.tool == SketchTool.brush && _pad.width == width;
+    final broad = width >= Stroke.backgroundWidth;
     return _toolButton(
       context,
-      tooltip: 'Brush size',
+      tooltip: broad ? 'Broad brush' : 'Brush size',
       selected: selected,
       onTap: () => _pad.setWidth(width),
       child: Icon(
-        Icons.circle,
-        size: 6 + width * 300,
+        broad ? Icons.brush_rounded : Icons.circle,
+        size: broad ? 22 : 6 + width * 300,
         color: selected ? colors.onPrimaryContainer : colors.onSurfaceVariant,
       ),
     );
