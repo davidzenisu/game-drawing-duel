@@ -6,8 +6,8 @@ D + 2. Every day, a player spreads the week's boost stars
 (`app.boost_balance`) across a few of yesterday's challengers (`boost_targets`); once the day is over, chance
 spreads the ones they left. The fight is decided as soon as the fighters are
 picked: they win with more stars than the challenger with its boost stars
-(`rules.fighters_win`). Players who pick no fighters get random ones from
-their collection once the day is over.
+(`rules.fighters_win`). Players who pick no fighters get their strongest
+team from their collection once the day is over, by rarity.
 """
 
 import random
@@ -443,9 +443,10 @@ def resting(
 
 def complete_fights(session: Session, server: Server, day: int) -> None:
     """Once `day` is over, picks fighters by chance for everyone who picked
-    none, out of their characters that don't rest (`resting`). The week
-    before's last day first: its fights count for the week before's results
-    (`app.boost_balance`, `app.finale`). Commits.
+    none: their strongest team out of their characters that don't rest
+    (`resting`, `_chance_fighters`). The week before's last day first: its
+    fights count for the week before's results (`app.boost_balance`,
+    `app.finale`). Commits.
 
     Returns at once for a day up to `Server.fights_completed_through`,
     which it sets."""
@@ -488,16 +489,29 @@ def _complete_fights(session: Session, server: Server, day: int) -> None:
 
 
 def _chance_fighters(rng: random.Random, owned: list[Character]) -> list[Character]:
-    """Chance's team out of the `owned` characters: 1 to `MAX_FIGHTERS` of
-    them, each portraying a different player; none if there are none."""
+    """Chance's team out of the `owned` characters: the strongest it can
+    send, by rarity alone. For each player they portray, the rarest
+    character portraying them; then the rarest of those, as many as there
+    are up to `MAX_FIGHTERS`, each portraying a different player. Ties (the
+    same rarity, for a player or for the last places) go by chance, `rng`
+    keeping it the same for the day. None if there are none."""
     if not owned:
         return []
+
+    def stars(character: Character) -> int:
+        return Rarity(character.rarity).stars
+
     by_subject: dict[uuid.UUID, list[Character]] = {}
     for character in owned:
         by_subject.setdefault(character.subject_seat_id, []).append(character)
-    subjects = sorted(by_subject)
-    picked = rng.sample(subjects, rng.randint(1, min(MAX_FIGHTERS, len(subjects))))
-    return [rng.choice(by_subject[subject]) for subject in picked]
+    best = []
+    for subject in sorted(by_subject):
+        top = max(stars(c) for c in by_subject[subject])
+        best.append(rng.choice([c for c in by_subject[subject] if stars(c) == top]))
+    rng.shuffle(best)
+    # A stable sort: the shuffle orders the ones of the same rarity.
+    best.sort(key=stars, reverse=True)
+    return best[:MAX_FIGHTERS]
 
 
 def fights_on(session: Session, server: Server, day: int) -> list[Fight]:
