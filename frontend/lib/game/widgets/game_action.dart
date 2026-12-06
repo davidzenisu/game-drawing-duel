@@ -187,8 +187,8 @@ class _StillSending extends StatelessWidget {
 enum BusyButtonKind { filled, tonal, outlined, text }
 
 /// A button whose [onPressed] sends something: while the future it returns
-/// runs, its label is replaced by a small spinner of the same size and it
-/// can't be tapped again.
+/// runs, its label is replaced by a small spinner of the same size, in the
+/// label's color, and it can't be tapped again.
 class BusyButton extends StatefulWidget {
   const BusyButton({
     super.key,
@@ -247,7 +247,7 @@ class _BusyButtonState extends State<BusyButton> {
             alignment: Alignment.center,
             children: [
               Opacity(opacity: 0, child: widget.child),
-              const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.5)),
+              const _ButtonSpinner(),
             ],
           )
         : widget.child;
@@ -274,4 +274,17 @@ class _BusyButtonState extends State<BusyButton> {
       },
     );
   }
+}
+
+/// The spinner in a busy [BusyButton], in the color of the button's label:
+/// the button stays enabled, so the theme's primary would be invisible on a
+/// filled button.
+class _ButtonSpinner extends StatelessWidget {
+  const _ButtonSpinner();
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 18,
+    child: CircularProgressIndicator(strokeWidth: 2.5, color: DefaultTextStyle.of(context).style.color),
+  );
 }
