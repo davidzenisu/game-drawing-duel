@@ -42,10 +42,7 @@ void main() {
                     appBar: AppBar(title: const Text('Send')),
                     body: Column(
                       children: [
-                        BusyButton(
-                          onPressed: () => runGameAction(context, server.send),
-                          child: const Text('Submit'),
-                        ),
+                        BusyButton(onPressed: () => runGameAction(context, server.send), child: const Text('Submit')),
                         OutlinedButton(
                           onPressed: () => runGameAction(context, server.send),
                           child: const Text('Not migrated'),
@@ -88,6 +85,36 @@ void main() {
     expect(server.sent, 2);
     server.finish();
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('a busy button\'s spinner has the color of its label, so it shows on the button', (tester) async {
+    final buttons = {
+      'Filled': (Future<void> Function() send) => BusyButton(onPressed: send, child: const Text('Filled')),
+      'Tonal': (Future<void> Function() send) => BusyButton.tonal(onPressed: send, child: const Text('Tonal')),
+      'Outlined': (Future<void> Function() send) => BusyButton.outlined(onPressed: send, child: const Text('Outlined')),
+      'Text': (Future<void> Function() send) => BusyButton.text(onPressed: send, child: const Text('Text')),
+      'Icon': (Future<void> Function() send) =>
+          BusyButton(onPressed: send, icon: const Icon(Icons.send), child: const Text('Icon')),
+    };
+    for (final MapEntry(key: label, value: button) in buttons.entries) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple)),
+          home: Scaffold(body: Center(child: button(server.send))),
+        ),
+      );
+      final labelColor = DefaultTextStyle.of(tester.element(find.text(label))).style.color;
+      await tester.tap(find.text(label));
+      await tester.pump();
+      final indicator = tester.widget<CircularProgressIndicator>(spinner());
+      expect(indicator.color, labelColor, reason: label);
+      if (label == 'Filled') {
+        // A filled button is primary: a primary spinner wouldn't show.
+        expect(indicator.color, isNot(Theme.of(tester.element(spinner())).colorScheme.primary));
+      }
+      server.finish();
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('a second action is ignored while one is sent, even without a busy button', (tester) async {
