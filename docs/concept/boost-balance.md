@@ -16,13 +16,14 @@ This works the following way:
 
 | Heroes won | Boost stars |
 |---|---|
-| 0–20% | −2 ★ |
-| 20–40% | −1 ★ |
-| 40–60% | ±0 ★ |
-| 60–80% | +1 ★ |
-| 80–100% | +2 ★ |
+| 90–100% | +2 ★ |
+| 70–90% | +1 ★ |
+| 50–70% | ±0 ★ |
+| 30–50% | −1 ★ |
+| 0–30% | −2 ★ |
 
-- A share exactly on an edge counts towards the smaller change: 40% and 60% change nothing, 20% and 80% change by one.
+- A share exactly on an edge counts towards the band above it: 90% gives +2, 70% +1, 50% nothing and 30% −1.
+- A week's stars are kept once its fights from Monday to Saturday are all decided, and the next week starts from them. So when the bands change, the weeks already set keep their stars, and the next one starts from them. The bands above came in with version 0.70.0 (before, more than 60% and 80% gave +1 and +2, under 40% and 20% −1 and −2). Only when the kept stars are cleared to repair a server are its weeks worked out again, all with the bands above.
 - It takes at least **6** fights from Monday to Saturday (one a day); with fewer, the stars stay as they were.
 - The stars stack week over week, but never go below **3** or above **6** a day.
 - One challenger takes all of a player's stars at most, so a player can still put all of them on one.

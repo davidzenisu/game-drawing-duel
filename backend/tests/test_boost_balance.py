@@ -71,6 +71,17 @@ class BoostBalanceTestCase(FightTestCase):
         self.recalculate()
         return count
 
+    def set_results_without_recalculating(
+        self, first: int, last: int, fighters_win: bool
+    ) -> None:
+        with self.session_factory() as session:
+            session.execute(
+                update(Fight)
+                .where(Fight.day >= first, Fight.day <= last)
+                .values(fighters_win=fighters_win)
+            )
+            session.commit()
+
     def week_stats(self) -> dict:
         return self.get(f"/servers/{self.code}/player-stats").json()
 
@@ -196,7 +207,6 @@ class BoostBalanceTests(BoostBalanceTestCase):
             "the first week on starts from the base stars",
         )
 
-
 class StoredBoostBalanceTests(BoostBalanceTestCase):
     """Once final, a week's balance is stored (`BoostBalanceWeek`)."""
 
@@ -241,6 +251,55 @@ class StoredBoostBalanceTests(BoostBalanceTestCase):
         balance = self.today()["boost"]["balance"]
         self.assertEqual(balance["hero_wins"], balance["fights"])
         self.assertEqual(self.stored()[8].hero_wins, balance["fights"])
+
+    def test_the_next_week_starts_from_the_stored_one(self) -> None:
+        self.to_day(8)
+        self.set_results(1, 6, True)
+        self.assertEqual(self.today()["boost"]["stars"], 5)
+        self.assertEqual(list(self.stored()), [8])
+        # Rules change: the stored week keeps the stars it was set with.
+        with self.session_factory() as session:
+            session.execute(
+                update(BoostBalanceWeek).values(previous_stars=4, step=1)
+            )
+            # And its fights changed without a repair: they don't count again.
+            session.execute(update(Fight).where(Fight.day <= 6).values(fighters_win=False))
+            session.commit()
+        self.to_day(14)
+        self.set_results_without_recalculating(8, 13, True)
+        # Day 15's week, stored on the way, computed afresh.
+        with self.session_factory() as session:
+            session.execute(delete(BoostBalanceWeek).where(BoostBalanceWeek.week == 15))
+            session.commit()
+        balance = self.today(ADMIN)["boost"]["balance"]
+        self.assertEqual(
+            (balance["from_day"], balance["previous_stars"], balance["step"]),
+            (8, 5, 2),
+            "from the stored week's 4 + 1, not from its fights",
+        )
+        self.assertEqual(balance["stars"], 6)
+
+    def test_weeks_after_the_stored_one_are_replayed(self) -> None:
+        self.to_day(8)
+        self.set_results(1, 6, True)
+        self.today()
+        self.assertEqual(list(self.stored()), [8])
+        self.to_day(21)
+        # Day 15's week isn't stored: a repair deleted it, not day 8's.
+        with self.session_factory() as session:
+            session.execute(delete(BoostBalanceWeek).where(BoostBalanceWeek.week == 15))
+            session.execute(update(BoostBalanceWeek).values(previous_stars=3, step=1))
+            session.commit()
+        self.set_results_without_recalculating(8, 13, False)
+        self.set_results_without_recalculating(15, 20, True)
+        with self.session_factory() as session:
+            server = session.scalar(select(Server).where(Server.code == self.code))
+            balance = boost_balance._computed_balance(session, server, 22)
+        self.assertEqual(
+            (balance.previous_stars, balance.step, balance.stars),
+            (3, 2, 5),
+            "day 8's stored 4, day 15's replayed: −2 gives 3 at least",
+        )
 
     def test_not_stored_before_the_weeks_fights_are_completed(self) -> None:
         self.to_day(8)

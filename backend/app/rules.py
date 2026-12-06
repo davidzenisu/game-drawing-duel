@@ -302,32 +302,32 @@ BOOST_BALANCE_FROM = date(2026, 11, 23)
 
 # Each week starts from the week before's boost stars and changes them by
 # the heroes' share of the week before's decided fights from Monday to
-# Saturday, once there were at least this many: winning more than a share of
-# `MORE` gives that many more stars (the most of every share beaten), less
+# Saturday, once there were at least this many: winning at least a share of
+# `MORE` gives that many more stars (the most of every share reached), less
 # than a share of `FEWER` that many fewer (the most of every share
 # undercut). Never fewer than the minimum or more than the maximum. A week's
 # stars are the ones its challengers are boosted with: from the Sunday
 # before (boosted challengers are fought the day after) to its Saturday.
 BOOST_BALANCE_MIN_FIGHTS = 6
-BOOST_BALANCE_MORE = ((0.6, 1), (0.8, 2))
-BOOST_BALANCE_FEWER = ((0.4, 1), (0.2, 2))
+BOOST_BALANCE_MORE = ((0.7, 1), (0.9, 2))
+BOOST_BALANCE_FEWER = ((0.5, 1), (0.3, 2))
 BOOST_MIN_STARS = 3
 BOOST_MAX_STARS = 6
 
 
 def boost_balance_step(hero_wins: int, fights: int) -> int:
     """How many boost stars more (or fewer) a week gives after the heroes
-    won `hero_wins` of the week before's `fights`."""
+    won `hero_wins` of the week before's `fights`. Shares compare in whole
+    percents, so an edge like 70% of 10 is exact."""
     if fights < BOOST_BALANCE_MIN_FIGHTS:
         return 0
-    more = max(
-        (n for share, n in BOOST_BALANCE_MORE if hero_wins > share * fights),
-        default=0,
-    )
-    fewer = max(
-        (n for share, n in BOOST_BALANCE_FEWER if hero_wins < share * fights),
-        default=0,
-    )
+    won = 100 * hero_wins
+
+    def edge(share: float) -> int:
+        return round(100 * share) * fights
+
+    more = max((n for s, n in BOOST_BALANCE_MORE if won >= edge(s)), default=0)
+    fewer = max((n for s, n in BOOST_BALANCE_FEWER if won < edge(s)), default=0)
     return more - fewer
 
 

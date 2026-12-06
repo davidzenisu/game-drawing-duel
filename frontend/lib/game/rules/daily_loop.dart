@@ -53,26 +53,30 @@ abstract final class Boost {
 
 /// Each week starts from the week before's boost stars and changes them by
 /// the heroes' share of the week before's decided fights from Monday to
-/// Saturday, once there were at least [minFights]: winning more than a share
-/// of [more] gives that many more stars (the most of every share beaten),
+/// Saturday, once there were at least [minFights]: winning at least a share
+/// of [more] gives that many more stars (the most of every share reached),
 /// less than a share of [fewer] that many fewer (the most of every share
 /// undercut). Never fewer than [minStars] or more than [maxStars]. A week's
 /// stars are the ones its challengers are boosted with: boosted the day
 /// before they're fought, from the Sunday before to its Saturday. Speed mode
-/// sessions have no weeks, so they keep [Boost.stars].
+/// sessions have no weeks, so they keep [Boost.stars]. A week once set keeps
+/// its stars on the server, even if these bands change.
 abstract final class WeeklyBoost {
   static const minFights = 6;
-  static const more = [(0.6, 1), (0.8, 2)];
-  static const fewer = [(0.4, 1), (0.2, 2)];
+  static const more = [(0.7, 1), (0.9, 2)];
+  static const fewer = [(0.5, 1), (0.3, 2)];
   static const minStars = 3;
   static const maxStars = 6;
 
   /// How many boost stars more (or fewer) a week gives after the heroes won
-  /// [heroWins] of the week before's [fights].
+  /// [heroWins] of the week before's [fights]. Shares compare in whole
+  /// percents, so an edge like 70% of 10 is exact.
   static int step(int heroWins, int fights) {
     if (fights < minFights) return 0;
-    final up = more.fold(0, (most, tier) => heroWins > tier.$1 * fights ? max(most, tier.$2) : most);
-    final down = fewer.fold(0, (most, tier) => heroWins < tier.$1 * fights ? max(most, tier.$2) : most);
+    final won = 100 * heroWins;
+    int edge(double share) => (share * 100).round() * fights;
+    final up = more.fold(0, (most, tier) => won >= edge(tier.$1) ? max(most, tier.$2) : most);
+    final down = fewer.fold(0, (most, tier) => won < edge(tier.$1) ? max(most, tier.$2) : most);
     return up - down;
   }
 
