@@ -16,7 +16,7 @@ import '../widgets/themed_background.dart';
 /// the challenger in view, or down from a challenger to take it back; a tap
 /// does the same. The stars are only saved with Done; leaving with changes
 /// not saved asks first. Tomorrow they're fought; the stars you leave are
-/// spread by chance once the day is over. Behind each one, the scenery it'll
+/// spread evenly once the day is over. Behind each one, the scenery it'll
 /// be fought in.
 class BoostScreen extends StatefulWidget {
   const BoostScreen({super.key, required this.controller});
@@ -460,7 +460,7 @@ class _StarTray extends StatelessWidget {
                 Text(
                   unsaved
                       ? 'Not saved yet: press Done to save your boosts.'
-                      : 'Move them until the day is over; the ones you leave are spread by chance.',
+                      : 'Move them until the day is over; the ones you leave are spread evenly.',
                   style: textTheme.bodySmall,
                   textAlign: TextAlign.center,
                 ),

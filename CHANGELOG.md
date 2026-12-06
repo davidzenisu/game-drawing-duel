@@ -9,6 +9,15 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.66.0] - 2026-12-06
+
+### Changed
+- Boost stars you don't give out are now spread as evenly as possible
+  across your challengers instead of at random: with 3 stars left and 3
+  challengers, each gets one. If you gave some yourself, the ones left go
+  to the challengers with the fewest of your stars first. Days already over
+  stay as they were.
+
 ## [0.65.1] - 2026-12-06
 
 ### Fixed

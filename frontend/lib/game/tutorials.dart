@@ -126,7 +126,7 @@ enum Tutorial {
         title: 'Make them tough',
         text:
             'Boost stars add to a challenger\'s ${_stars(Stars.challengerBase)}, and tomorrow someone fights '
-            'it. Move your stars until the day is over; the ones you leave are spread by chance.',
+            'it. Move your stars until the day is over; the ones you leave are spread evenly.',
       ),
       TutorialPage(
         icon: Icons.balance_rounded,
