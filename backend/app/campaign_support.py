@@ -116,6 +116,16 @@ def support(session: Session, seat: ServerSeat, owner_position: int) -> dict:
     }
 
 
+def locked(server: Server, support: dict, character: Character) -> Shared | None:
+    """The supporting hero locked in for an attempt
+    (`CampaignProgress.support`, its `character`), as it was when picked;
+    None if its owner's seat is gone."""
+    owner = next((s for s in server.seats if str(s.id) == support["owner"]), None)
+    if owner is None:
+        return None
+    return Shared(owner, character, support["upgrades"], support["element"])
+
+
 def reason(seat: ServerSeat, world: CampaignWorld, stage: int) -> str:
     """The `Gift.reason` of the stars for `seat`'s first clear of a stage
     with a supporting hero."""

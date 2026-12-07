@@ -919,11 +919,8 @@ class ApiGameSession extends GameSession {
             })
               FighterEntry(
                 card: await _card(server, character),
-                effects: [
-                  for (final effect in upgrades)
-                    UpgradeEffect.values.asNameMap()[effect] ?? (throw FormatException('Unknown upgrade $effect.')),
-                ],
-                element: element == null ? null : ElementKind.values.asNameMap()[element],
+                effects: _effects(upgrades),
+                element: _element(element),
                 extraStars: extraStars,
               )
             else
@@ -1746,6 +1743,18 @@ class ApiGameSession extends GameSession {
     _ => throw const FormatException('Unexpected campaign sharing.'),
   };
 
+  /// The upgrades a response lists for a hero, by name.
+  static List<UpgradeEffect> _effects(List upgrades) => [
+    for (final effect in upgrades)
+      UpgradeEffect.values.asNameMap()[effect] ?? (throw FormatException('Unknown upgrade $effect.')),
+  ];
+
+  /// The element a response gives a hero, by name; null for none.
+  static ElementKind? _element(Object? element) => switch (element) {
+    final String element => ElementKind.values.asNameMap()[element],
+    _ => null,
+  };
+
   /// A shared hero, with its owner's upgrades; null for none.
   Future<SharedHero?> _sharedHero(ServerSession server, Object? json) async => switch (json) {
     null => null,
@@ -1753,14 +1762,8 @@ class ApiGameSession extends GameSession {
       SharedHero(
         owner: _seat(server, owner),
         hero: OwnedCard(await _card(server, character))
-          ..unlocked.addAll([
-            for (final effect in upgrades)
-              UpgradeEffect.values.asNameMap()[effect] ?? (throw FormatException('Unknown upgrade $effect.')),
-          ])
-          ..element = switch (json['element']) {
-            final String element => ElementKind.values.asNameMap()[element],
-            _ => null,
-          },
+          ..unlocked.addAll(_effects(upgrades))
+          ..element = _element(json['element']),
         owned: json['owned'] == true,
       ),
     _ => throw const FormatException('Unexpected shared hero.'),
@@ -1948,14 +1951,8 @@ class ApiGameSession extends GameSession {
             })
               FighterEntry(
                 card: await _card(server, character),
-                effects: [
-                  for (final effect in upgrades)
-                    UpgradeEffect.values.asNameMap()[effect] ?? (throw FormatException('Unknown upgrade $effect.')),
-                ],
-                element: switch (fighter['element']) {
-                  final String element => ElementKind.values.asNameMap()[element],
-                  _ => null,
-                },
+                effects: _effects(upgrades),
+                element: _element(fighter['element']),
                 extraStars: extraStars,
                 abilityStars: abilityStars,
               )

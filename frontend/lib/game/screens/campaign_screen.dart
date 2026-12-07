@@ -130,46 +130,10 @@ class SharedHeroCard extends StatelessWidget {
           children: [
             Text('Share a hero', style: Theme.of(context).textTheme.titleMedium),
             Expanded(
-              child: GridView(
-                padding: const EdgeInsets.all(16),
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 130,
-                  mainAxisExtent: 210,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
-                ),
-                children: [
-                  for (final owned in controller.collection)
-                    InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => Navigator.of(context).pop((hero: owned)),
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: owned.card.id == current
-                                ? Theme.of(context).colorScheme.primary
-                                : Colors.transparent,
-                            width: 3,
-                          ),
-                        ),
-                        child: Column(
-                          children: [
-                            Standee(card: owned.card, width: 90, effects: owned.shown, element: owned.element),
-                            const SizedBox(height: 4),
-                            StarRow(rarity: owned.card.rarity, size: 12),
-                            Text(owned.card.subject, overflow: TextOverflow.ellipsis),
-                            Text(
-                              owned.card.title,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.labelSmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
+              child: HeroGrid(
+                heroes: controller.collection,
+                selected: (owned) => owned.card.id == current,
+                onTap: (context, owned) => Navigator.of(context).pop((hero: owned)),
               ),
             ),
             if (current != null)
@@ -448,6 +412,87 @@ class _StageCard extends StatelessWidget {
     );
     return card;
   }
+}
+
+/// A grid of heroes to tap: each one's standee with its upgrades, its
+/// stars (and the [starChange] it gets, if any), who it portrays and its
+/// title, or a [label] instead. The [selected] ones have a border, the
+/// [blocked] ones are dimmed.
+class HeroGrid extends StatelessWidget {
+  const HeroGrid({
+    super.key,
+    required this.heroes,
+    required this.onTap,
+    this.selected = _never,
+    this.blocked = _never,
+    this.starChange,
+    this.label,
+  });
+
+  final List<OwnedCard> heroes;
+  final void Function(BuildContext context, OwnedCard hero) onTap;
+  final bool Function(OwnedCard hero) selected;
+  final bool Function(OwnedCard hero) blocked;
+  final int Function(OwnedCard hero)? starChange;
+  final String? Function(OwnedCard hero)? label;
+
+  static bool _never(OwnedCard _) => false;
+
+  @override
+  Widget build(BuildContext context) => GridView.builder(
+    padding: const EdgeInsets.all(16),
+    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+      maxCrossAxisExtent: 130,
+      mainAxisExtent: 210,
+      crossAxisSpacing: 8,
+      mainAxisSpacing: 8,
+    ),
+    itemCount: heroes.length,
+    itemBuilder: (context, index) {
+      final owned = heroes[index];
+      final change = starChange?.call(owned) ?? 0;
+      return InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => onTap(context, owned),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected(owned) ? Theme.of(context).colorScheme.primary : Colors.transparent,
+              width: 3,
+            ),
+          ),
+          child: Opacity(
+            opacity: blocked(owned) ? 0.4 : 1,
+            child: Column(
+              children: [
+                Standee(card: owned.card, width: 90, effects: owned.shown, element: owned.element),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      StarRow(rarity: owned.card.rarity, size: 12),
+                      if (change != 0) ...[const SizedBox(width: 4), StarChangeBadge(change: change)],
+                    ],
+                  ),
+                ),
+                Text(owned.card.subject, overflow: TextOverflow.ellipsis),
+                Text(
+                  label?.call(owned) ?? owned.card.title,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }
 
 /// The win rates of a world, compactly: every pair of players whose
@@ -1106,70 +1151,17 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         Expanded(
-                          child: GridView.builder(
-                            padding: const EdgeInsets.all(16),
-                            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: 130,
-                              mainAxisExtent: 210,
-                              crossAxisSpacing: 8,
-                              mainAxisSpacing: 8,
-                            ),
-                            itemCount: roster.length,
-                            itemBuilder: (context, index) {
-                              final owned = roster[index];
-                              final selected = _picked.contains(owned);
-                              final blocked = _blocked(owned);
-                              return InkWell(
-                                borderRadius: BorderRadius.circular(12),
-                                onTap: blocked == null ? () => toggle(owned) : () => _explain(context, blocked.reason),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
-                                  padding: const EdgeInsets.all(6),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: selected ? Theme.of(context).colorScheme.primary : Colors.transparent,
-                                      width: 3,
-                                    ),
-                                  ),
-                                  child: Opacity(
-                                    opacity: blocked == null ? 1 : 0.4,
-                                    child: Column(
-                                      children: [
-                                        Standee(
-                                          card: owned.card,
-                                          width: 90,
-                                          effects: owned.shown,
-                                          element: owned.element,
-                                        ),
-                                        const SizedBox(height: 4),
-                                        FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              StarRow(rarity: owned.card.rarity, size: 12),
-                                              if (_starChange(owned) case final change when change != 0) ...[
-                                                const SizedBox(width: 4),
-                                                StarChangeBadge(change: change),
-                                              ],
-                                            ],
-                                          ),
-                                        ),
-                                        Text(owned.card.subject, overflow: TextOverflow.ellipsis),
-                                        Text(
-                                          blocked?.label ??
-                                              (identical(owned, _borrowed)
-                                                  ? "${_progress.support!.owner.name}'s hero"
-                                                  : owned.card.title),
-                                          overflow: TextOverflow.ellipsis,
-                                          style: Theme.of(context).textTheme.labelSmall,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              );
+                          child: HeroGrid(
+                            heroes: roster,
+                            selected: _picked.contains,
+                            blocked: (owned) => _blocked(owned) != null,
+                            starChange: _starChange,
+                            label: (owned) =>
+                                _blocked(owned)?.label ??
+                                (identical(owned, _borrowed) ? "${_progress.support!.owner.name}'s hero" : null),
+                            onTap: (context, owned) => switch (_blocked(owned)) {
+                              final blocked? => _explain(context, blocked.reason),
+                              null => toggle(owned),
                             },
                           ),
                         ),

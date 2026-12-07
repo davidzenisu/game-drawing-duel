@@ -137,22 +137,6 @@ def _characters(session: Session, ids: set[uuid.UUID]) -> dict[uuid.UUID, Charac
     return {c.id: c for c in fights.characters(session, list(ids))}
 
 
-def _support_response(
-    support: dict | None,
-    characters: dict[uuid.UUID, Character],
-    positions: dict[str, int],
-) -> CampaignSharedHero | None:
-    """The supporting hero locked in for an attempt (`CampaignProgress.support`)."""
-    if support is None or support["owner"] not in positions:
-        return None
-    return CampaignSharedHero(
-        owner_position=positions[support["owner"]],
-        character=character_response(characters[uuid.UUID(support["hero"])]),
-        upgrades=support["upgrades"],
-        element=support["element"],
-    )
-
-
 def _shared_response(
     hero: campaign_support.Shared, owned: bool = False
 ) -> CampaignSharedHero:
@@ -205,6 +189,13 @@ def _world_response(
     } | {uuid.UUID(p.support["hero"]) for p in progress.values() if p.support}
     characters = _characters(session, hero_ids)
     positions = {str(s.id): s.position for s in server.seats}
+    supports = {
+        number: campaign_support.locked(
+            server, p.support, characters[uuid.UUID(p.support["hero"])]
+        )
+        for number, p in progress.items()
+        if p.support
+    }
     winners = arena.winners_of(session, server, world.week)
     return CampaignWorldResponse(
         week=world.week,
@@ -251,10 +242,8 @@ def _world_response(
                 ]
                 if stage.number in progress
                 else [],
-                support=_support_response(
-                    progress[stage.number].support, characters, positions
-                )
-                if stage.number in progress
+                support=_shared_response(supports[stage.number])
+                if supports.get(stage.number)
                 else None,
             )
             for stage in stages
