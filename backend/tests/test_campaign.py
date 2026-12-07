@@ -428,9 +428,9 @@ class CampaignApiTests(ArenaTestCase):
         return response.json()
 
     def gifts(self) -> list[tuple[str, int]]:
-        """The gifts the game sent once (with a reason): message and stars."""
+        """The thank-you gifts for a supporting hero: message and stars."""
         with self.session_factory() as session:
-            return [(g.message, g.stars) for g in session.scalars(select(Gift).where(Gift.reason.is_not(None)))]
+            return [(g.message, g.stars) for g in session.scalars(select(Gift).where(Gift.message.contains(" cleared world ")))]
 
     def reset(self) -> None:
         """Deletes everyone's campaign progress, as by hand."""

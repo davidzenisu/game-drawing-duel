@@ -10,8 +10,9 @@ once per stage, with the same team rules. A retry and a clear end it.
 
 A player's first clear of a stage with a supporting hero picked, whether or
 not it fought, gives its owner `campaign.SUPPORT_STARS` stars, as a gift
-to accept on the notification board. It's sent once per player and stage
-(its `Gift.reason`), even if their progress is reset.
+to accept on the notification board. A first clear is the one that gives
+the stage's pull (`app.routers.campaign`), which is granted once per player
+and stage, so the gift is sent once too, even if their progress is reset.
 """
 
 import uuid
@@ -126,12 +127,6 @@ def locked(server: Server, support: dict, character: Character) -> Shared | None
     return Shared(owner, character, support["upgrades"], support["element"])
 
 
-def reason(seat: ServerSeat, world: CampaignWorld, stage: int) -> str:
-    """The `Gift.reason` of the stars for `seat`'s first clear of a stage
-    with a supporting hero."""
-    return f"campaign-support:{seat.id}:{world.week}:{stage}"
-
-
 def thank(
     session: Session,
     seat: ServerSeat,
@@ -140,10 +135,8 @@ def thank(
     support: dict,
 ) -> None:
     """Sends the supporting hero's owner their stars for `seat`'s first
-    clear of `stage`, unless they were sent already. The caller commits."""
-    key = reason(seat, world, stage.number)
-    if session.scalar(select(Gift.id).where(Gift.reason == key)) is not None:
-        return
+    clear of `stage`. The caller commits, with the clear's pull grant: two
+    clears at once commit only one of them."""
     owner = next((s for s in seat.server.seats if str(s.id) == support["owner"]), None)
     if owner is None:
         return
@@ -159,7 +152,6 @@ def thank(
             pulls=0,
             stars=campaign.SUPPORT_STARS,
             server_id=seat.server_id,
-            reason=key,
             deliveries=[GiftDelivery(seat_id=owner.id)],
         )
     )

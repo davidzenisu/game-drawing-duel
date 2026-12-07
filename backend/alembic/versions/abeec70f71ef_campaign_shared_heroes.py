@@ -1,9 +1,7 @@
 """campaign shared heroes
 
-The hero each player shares in the campaign, the supporting hero borrowed
-for an attempt at a stage, and the reason of a gift the game sends only
-once: the stars a first clear with a supporting hero gives its owner
-(#471).
+The hero each player shares in the campaign, and the supporting hero
+borrowed for an attempt at a stage (#471).
 
 Revision ID: abeec70f71ef
 Revises: 500ea0d05aeb
@@ -37,14 +35,10 @@ def upgrade() -> None:
     )
     op.create_index(op.f('ix_campaign_shared_hero_character_id'), 'campaign_shared_hero', ['character_id'], unique=False, schema='game')
     op.add_column('campaign_progress', sa.Column('support', sa.JSON(), nullable=True), schema='game')
-    op.add_column('gift', sa.Column('reason', sa.Text(), nullable=True), schema='game')
-    op.create_unique_constraint('gift_reason_key', 'gift', ['reason'], schema='game')
 
 
 def downgrade() -> None:
     """Downgrade schema."""
-    op.drop_constraint('gift_reason_key', 'gift', schema='game', type_='unique')
-    op.drop_column('gift', 'reason', schema='game')
     op.drop_column('campaign_progress', 'support', schema='game')
     op.drop_index(op.f('ix_campaign_shared_hero_character_id'), table_name='campaign_shared_hero', schema='game')
     op.drop_table('campaign_shared_hero', schema='game')
