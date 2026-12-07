@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import campaign, pulls, upgrades
+from app import campaign, player_stats, pulls, upgrades
 from app.models import (
     CampaignSharedHero,
     CampaignWorld,
@@ -148,13 +148,11 @@ def thank(
     if owner is None:
         return
     hero = session.get(Character, uuid.UUID(support["hero"]))
-    cleared = f"{seat.name} cleared stage {stage.number} of {world.name}"
+    world_number = player_stats.week_number(seat.server, world.week)
     message = (
-        f"{cleared} with your hero {hero.subject.name}, {hero.title}. "
-        "Thanks for the help!"
-    )
-    if len(message) > MAX_MESSAGE:
-        message = f"{cleared} with your hero. Thanks for the help!"[:MAX_MESSAGE]
+        f"{seat.name} cleared world {world_number}/stage {stage.number} with your "
+        f"{hero.subject.name}!"
+    )[:MAX_MESSAGE]
     session.add(
         Gift(
             message=message,

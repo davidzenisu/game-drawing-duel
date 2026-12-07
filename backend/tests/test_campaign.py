@@ -632,7 +632,7 @@ class CampaignApiTests(ArenaTestCase):
         self.assertEqual(result["world"]["stages"][0]["support"], None, "a clear ends it")
         [(message, stars)] = self.gifts()
         self.assertEqual(stars, campaign.SUPPORT_STARS)
-        self.assertIn("cleared stage 1", message)
+        self.assertRegex(message, r"^\w+ cleared world 1/stage 1 with your \w+!$")
         pending = self.get(f"/servers/{self.code}/gifts", ADMIN).json()
         self.assertIn((message, campaign.SUPPORT_STARS), [(g["message"], g["stars"]) for g in pending], "on the admin's board")
 
