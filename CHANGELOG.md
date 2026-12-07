@@ -9,6 +9,15 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.73.0] - 2026-12-07
+
+### Added
+- **Supporting heroes**: share one of your heroes on the Campaign screen,
+  and borrow a hero another player shares before a stage's first fight.
+  It fights as one of yours, once per stage like any hero, with its
+  owner's upgrades. The first time a player clears a stage with your hero
+  supporting them, you get 1 ⭐ as a gift on your notification board.
+
 ## [0.72.0] - 2026-12-07
 
 ### Changed

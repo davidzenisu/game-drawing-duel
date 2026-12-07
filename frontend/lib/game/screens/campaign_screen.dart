@@ -87,6 +87,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
                         style: text.bodyMedium,
                       ),
                       const SizedBox(height: 16),
+                      SharedHeroCard(controller: c),
+                      const SizedBox(height: 8),
                       if (worlds.isEmpty)
                         const Card(
                           child: Padding(
@@ -107,6 +109,97 @@ class _CampaignScreenState extends State<CampaignScreen> {
       ),
     );
   }
+}
+
+/// The hero you share with the other players, for them to borrow as a
+/// supporting hero, with a button to pick it or another, or none.
+class SharedHeroCard extends StatelessWidget {
+  const SharedHeroCard({super.key, required this.controller});
+
+  final GameSession controller;
+
+  Future<void> _pick(BuildContext context) async {
+    final current = controller.campaignSharing.yours?.hero.card.id;
+    final picked = await showModalBottomSheet<({OwnedCard? hero})>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.7,
+        child: Column(
+          children: [
+            Text('Share a hero', style: Theme.of(context).textTheme.titleMedium),
+            Expanded(
+              child: HeroGrid(
+                heroes: controller.collection,
+                selected: (owned) => owned.card.id == current,
+                onTap: (context, owned) => Navigator.of(context).pop((hero: owned)),
+              ),
+            ),
+            if (current != null)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop((hero: null)),
+                  child: const Text('Share none'),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !context.mounted) return;
+    await runGameQuery(context, () => controller.shareCampaignHero(picked.hero), sends: true);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) {
+      final text = Theme.of(context).textTheme;
+      final shared = controller.campaignSharing.yours?.hero;
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              if (shared != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Standee(card: shared.card, width: 56, effects: shared.shown, element: shared.element),
+                )
+              else
+                const Padding(padding: EdgeInsets.only(right: 12), child: Icon(Icons.handshake_rounded, size: 32)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Your shared hero', style: text.titleSmall),
+                    Text(
+                      shared == null ? 'None shared yet.' : '${shared.card.subject}, ${shared.card.title}',
+                      style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      'The other players can borrow it for a stage. Their first clear of a stage with it gets you '
+                      '${Campaign.supportStars} ★, a gift on your notification board.',
+                      style: text.bodySmall,
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: OutlinedButton(
+                        onPressed: () => _pick(context),
+                        child: Text(shared == null ? 'Share' : 'Change'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }
 
 class _WorldCard extends StatelessWidget {
@@ -321,6 +414,87 @@ class _StageCard extends StatelessWidget {
   }
 }
 
+/// A grid of heroes to tap: each one's standee with its upgrades, its
+/// stars (and the [starChange] it gets, if any), who it portrays and its
+/// title, or a [label] instead. The [selected] ones have a border, the
+/// [blocked] ones are dimmed.
+class HeroGrid extends StatelessWidget {
+  const HeroGrid({
+    super.key,
+    required this.heroes,
+    required this.onTap,
+    this.selected = _never,
+    this.blocked = _never,
+    this.starChange,
+    this.label,
+  });
+
+  final List<OwnedCard> heroes;
+  final void Function(BuildContext context, OwnedCard hero) onTap;
+  final bool Function(OwnedCard hero) selected;
+  final bool Function(OwnedCard hero) blocked;
+  final int Function(OwnedCard hero)? starChange;
+  final String? Function(OwnedCard hero)? label;
+
+  static bool _never(OwnedCard _) => false;
+
+  @override
+  Widget build(BuildContext context) => GridView.builder(
+    padding: const EdgeInsets.all(16),
+    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+      maxCrossAxisExtent: 130,
+      mainAxisExtent: 210,
+      crossAxisSpacing: 8,
+      mainAxisSpacing: 8,
+    ),
+    itemCount: heroes.length,
+    itemBuilder: (context, index) {
+      final owned = heroes[index];
+      final change = starChange?.call(owned) ?? 0;
+      return InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => onTap(context, owned),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected(owned) ? Theme.of(context).colorScheme.primary : Colors.transparent,
+              width: 3,
+            ),
+          ),
+          child: Opacity(
+            opacity: blocked(owned) ? 0.4 : 1,
+            child: Column(
+              children: [
+                Standee(card: owned.card, width: 90, effects: owned.shown, element: owned.element),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      StarRow(rarity: owned.card.rarity, size: 12),
+                      if (change != 0) ...[const SizedBox(width: 4), StarChangeBadge(change: change)],
+                    ],
+                  ),
+                ),
+                Text(owned.card.subject, overflow: TextOverflow.ellipsis),
+                Text(
+                  label?.call(owned) ?? owned.card.title,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
 /// The win rates of a world, compactly: every pair of players whose
 /// portraits clearly won their Arena matchups, with the extra stars it gives.
 class WorldWinRates extends StatelessWidget {
@@ -428,6 +602,72 @@ class _StageScreenState extends State<StageScreen> {
 
   Future<void> _retry() async {
     final world = await runGameQuery(context, () => widget.controller.campaignRetry(_world, _stage), sends: true);
+    if (world != null && mounted) setState(() => _world = world);
+  }
+
+  /// Picks the supporting hero of the next attempt among the other
+  /// players' shared heroes, or none.
+  Future<void> _pickSupport() async {
+    final sharing = widget.controller.campaignSharing;
+    final current = _progress.support;
+    final picked = await showModalBottomSheet<({SharedHero? support})>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('Borrow a hero', style: Theme.of(context).textTheme.titleMedium),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Text(
+                'It fights as one of yours in this attempt, once per stage like any hero.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+            if (sharing.others.isEmpty)
+              const Padding(padding: EdgeInsets.all(16), child: Text('Nobody shares a hero yet.')),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final shared in sharing.others)
+                    ListTile(
+                      enabled: !shared.owned,
+                      selected: shared.owner.id == current?.owner.id,
+                      leading: _SmallStandee(hero: shared.hero),
+                      title: Text("${shared.owner.name}'s hero"),
+                      subtitle: Text(
+                        shared.owned
+                            ? "You own ${shared.hero.card.subject}, ${shared.hero.card.title}: borrow one you don't have."
+                            : '${shared.hero.card.subject}, ${shared.hero.card.title}',
+                      ),
+                      trailing: StarRow(rarity: shared.hero.card.rarity, size: 12),
+                      onTap: () => Navigator.of(context).pop((support: shared)),
+                    ),
+                ],
+              ),
+            ),
+            if (current != null)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop((support: null)),
+                  child: const Text('No supporting hero'),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final world = await runGameQuery(
+      context,
+      () => widget.controller.campaignSupport(_world, _stage, picked.support),
+      sends: true,
+    );
     if (world != null && mounted) setState(() => _world = world);
   }
 
@@ -570,6 +810,10 @@ class _StageScreenState extends State<StageScreen> {
                           BusyButton.text(onPressed: _retry, child: const Text('Start over')),
                         ],
                       ],
+                      if (progress.support != null || progress.canPickSupport) ...[
+                        const SizedBox(height: 16),
+                        _SupportCard(support: progress.support, onPick: progress.canPickSupport ? _pickSupport : null),
+                      ],
                       if (stage.ability case final ability?) ...[
                         const SizedBox(height: 16),
                         Card(
@@ -656,6 +900,51 @@ class _StageScreenState extends State<StageScreen> {
       ),
     );
   }
+}
+
+/// The supporting hero of the current attempt, or that none is picked,
+/// with a button to pick one before the attempt's first fight ([onPick]).
+class _SupportCard extends StatelessWidget {
+  const _SupportCard({required this.support, required this.onPick});
+
+  final SharedHero? support;
+  final VoidCallback? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final hero = support?.hero;
+    return Card(
+      child: ListTile(
+        leading: hero == null ? const Icon(Icons.handshake_rounded, size: 32) : _SmallStandee(hero: hero),
+        title: Text(support == null ? 'Supporting hero: none' : "Supporting hero: ${support!.owner.name}'s"),
+        subtitle: Text(
+          hero == null
+              ? "Borrow a hero another player shares for this attempt, before its first fight."
+              : '${hero.card.subject}, ${hero.card.title}. '
+                    '${onPick == null ? 'Locked in for this attempt.' : 'It fights as one of yours, once per stage.'}',
+        ),
+        trailing: onPick == null
+            ? null
+            : TextButton(onPressed: onPick, child: Text(support == null ? 'Borrow' : 'Change')),
+      ),
+    );
+  }
+}
+
+/// A hero's standee, small enough for a list tile.
+class _SmallStandee extends StatelessWidget {
+  const _SmallStandee({required this.hero});
+
+  final OwnedCard hero;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 40,
+    height: 48,
+    child: FittedBox(
+      child: Standee(card: hero.card, width: 40, effects: hero.shown, element: hero.element),
+    ),
+  );
 }
 
 enum _FoeState { won, lost, next, waiting }
@@ -746,6 +1035,9 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
   final List<OwnedCard> _picked = [];
 
   StageProgress get _progress => widget.world.progressOf(widget.stage);
+
+  /// The attempt's supporting hero: it fights as one of yours.
+  OwnedCard? get _borrowed => _progress.support?.hero;
   int get _index => _progress.attempt.length;
   CampaignFight get _foe => widget.stage.fights[_index];
 
@@ -834,11 +1126,13 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
             setSheetState(() {});
           }
 
-          // The heroes that already fought this attempt come last.
+          // The supporting hero first, and the heroes that already fought
+          // this attempt last.
           final used = _progress.used;
+          final heroes = [?_borrowed, ...widget.controller.collection];
           final roster = [
-            ...widget.controller.collection.where((o) => !used.contains(o.card.id)),
-            ...widget.controller.collection.where((o) => used.contains(o.card.id)),
+            ...heroes.where((o) => !used.contains(o.card.id)),
+            ...heroes.where((o) => used.contains(o.card.id)),
           ];
           // Its own messenger, so the messages show above the sheet; any tap
           // dismisses the one showing.
@@ -857,67 +1151,17 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         Expanded(
-                          child: GridView.builder(
-                            padding: const EdgeInsets.all(16),
-                            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                              maxCrossAxisExtent: 130,
-                              mainAxisExtent: 210,
-                              crossAxisSpacing: 8,
-                              mainAxisSpacing: 8,
-                            ),
-                            itemCount: roster.length,
-                            itemBuilder: (context, index) {
-                              final owned = roster[index];
-                              final selected = _picked.contains(owned);
-                              final blocked = _blocked(owned);
-                              return InkWell(
-                                borderRadius: BorderRadius.circular(12),
-                                onTap: blocked == null ? () => toggle(owned) : () => _explain(context, blocked.reason),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
-                                  padding: const EdgeInsets.all(6),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: selected ? Theme.of(context).colorScheme.primary : Colors.transparent,
-                                      width: 3,
-                                    ),
-                                  ),
-                                  child: Opacity(
-                                    opacity: blocked == null ? 1 : 0.4,
-                                    child: Column(
-                                      children: [
-                                        Standee(
-                                          card: owned.card,
-                                          width: 90,
-                                          effects: owned.shown,
-                                          element: owned.element,
-                                        ),
-                                        const SizedBox(height: 4),
-                                        FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              StarRow(rarity: owned.card.rarity, size: 12),
-                                              if (_starChange(owned) case final change when change != 0) ...[
-                                                const SizedBox(width: 4),
-                                                StarChangeBadge(change: change),
-                                              ],
-                                            ],
-                                          ),
-                                        ),
-                                        Text(owned.card.subject, overflow: TextOverflow.ellipsis),
-                                        Text(
-                                          blocked?.label ?? owned.card.title,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: Theme.of(context).textTheme.labelSmall,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              );
+                          child: HeroGrid(
+                            heroes: roster,
+                            selected: _picked.contains,
+                            blocked: (owned) => _blocked(owned) != null,
+                            starChange: _starChange,
+                            label: (owned) =>
+                                _blocked(owned)?.label ??
+                                (identical(owned, _borrowed) ? "${_progress.support!.owner.name}'s hero" : null),
+                            onTap: (context, owned) => switch (_blocked(owned)) {
+                              final blocked? => _explain(context, blocked.reason),
+                              null => toggle(owned),
                             },
                           ),
                         ),

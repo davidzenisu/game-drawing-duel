@@ -1255,6 +1255,89 @@ void main() {
       expect(progress.attempt, isEmpty);
     });
 
+    test('the campaign: sharing a hero and borrowing one for a stage', () async {
+      admin = await signedUpAgain('alex');
+      await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
+      await admin.startSetup();
+      await drawAll(admin);
+      await admin.launch();
+      final [a, b, ...] = [for (final d in backend.drawings.values) d.character];
+      final ids = [(a as Map)['id'], (b as Map)['id']];
+      Map<String, Object?> shared(int owner, Object? character, {bool owned = false}) => {
+        'owner_position': owner,
+        'character': character,
+        'upgrades': ['outline'],
+        'element': 'fire',
+        'owned': owned,
+      };
+      Map<String, Object?> world({Object? support}) => {
+        'week': 7,
+        'name': 'The Duchy of Lost Socks',
+        'challengers': [
+          {
+            'ranked': {'character': b, 'stars': 3, 'fights': 1, 'wins': 0, 'place': 1},
+            'rating': null,
+            'arena_stars': 0,
+          },
+        ],
+        'win_rates': const [],
+        'stages': [
+          {
+            'number': 1,
+            'theme': 'volcano',
+            'name': 'Mount Burnt Toast',
+            'fights': [
+              [ids[1]],
+            ],
+            'gallery': const [],
+            'ability': 'crowd',
+            'twist': 'rainbow',
+            'hero_par': 2,
+            'cleared': false,
+            'medals': const [],
+            'attempt': const [],
+            'support': support,
+          },
+        ],
+      };
+      backend.campaign['123456'] = {
+        'worlds': [world()],
+        'shared_hero': null,
+        'shared_heroes': [shared(2, a), shared(3, b, owned: true)],
+      };
+      final [parsed] = await admin.campaignWorlds();
+      final sharing = admin.campaignSharing;
+      expect(sharing.yours, isNull);
+      expect(
+        [for (final s in sharing.others) (s.owner.name, s.hero.card.id, s.owned)],
+        [('Robin', ids[0], false), ('Kim', ids[1], true)],
+      );
+      final robins = sharing.others.first.hero;
+      expect(robins.shown, [UpgradeEffect.outline]);
+      expect(robins.element, ElementKind.fire);
+
+      final mine = admin.collection.first;
+      backend.campaignShares['123456'] = {
+        'worlds': [world()],
+        'shared_hero': shared(0, a),
+        'shared_heroes': const [],
+      };
+      final after = await admin.shareCampaignHero(mine);
+      expect(backend.requests.last.method, 'PUT');
+      expect(backend.requests.last.url.path, '/servers/123456/campaign/shared-hero');
+      expect(jsonDecode(backend.requests.last.body), {'character_id': mine.card.id});
+      expect(after.yours!.owner.name, 'Alex');
+      expect(admin.campaignSharing.others, isEmpty);
+
+      backend.campaignSupports['123456'] = world(support: shared(2, a));
+      final stage = parsed.stages.single;
+      final borrowed = await admin.campaignSupport(parsed, stage, sharing.others.first);
+      expect(backend.requests.last.url.path, '/servers/123456/campaign/7/stages/1/support');
+      expect(jsonDecode(backend.requests.last.body), {'owner_position': 2});
+      final support = borrowed.progressOf(borrowed.stages.single).support!;
+      expect((support.owner.name, support.hero.card.id), ('Robin', ids[0]));
+    });
+
     test("players who don't manage servers have the campaign too", () async {
       await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
       expect(admin.canManageServers, isFalse);

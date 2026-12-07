@@ -190,6 +190,7 @@ void main() {
     expect((Campaign.maxStars, Campaign.maxChallengers), (campaign['max_fight_stars'], campaign['max_challengers']));
     expect(Campaign.maxDrawingsPerPlayer, campaign['max_drawings_per_player']);
     expect(Campaign.stagePulls, campaign['stage_pulls']);
+    expect(Campaign.supportStars, campaign['support_stars']);
     expect([
       for (final f in Campaign.favourites) [f.share, f.stars],
     ], campaign['favourites']);

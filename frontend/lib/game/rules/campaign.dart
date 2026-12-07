@@ -41,6 +41,10 @@ abstract final class Campaign {
   /// What clearing a stage earns, the first time.
   static const stagePulls = 1;
 
+  /// What a player's first clear of a stage with a supporting hero gives
+  /// the hero's owner, as a gift.
+  static const supportStars = 1;
+
   /// A challenger that beats an average drawing at least this often in the
   /// Arena is a crowd favourite, with these extra stars (best first).
   static const favourites = [(share: 0.85, stars: 2), (share: 0.70, stars: 1)];
@@ -619,9 +623,31 @@ class CampaignStage {
   String get subtitle => 'Stage $number · ${theme.label}';
 }
 
+/// A player's shared hero: one of their heroes, with their upgrades,
+/// which the other players can borrow as a supporting hero for a stage.
+/// [owned]: whether you own a copy of it already, so can't borrow it.
+class SharedHero {
+  const SharedHero({required this.owner, required this.hero, this.owned = false});
+
+  final Player owner;
+  final OwnedCard hero;
+  final bool owned;
+}
+
+/// Who shares which hero in the campaign: the one you share ([yours], null
+/// for none) and the other players' ([others]), by roster order.
+class CampaignSharing {
+  const CampaignSharing({this.yours, this.others = const []});
+
+  static const none = CampaignSharing();
+
+  final SharedHero? yours;
+  final List<SharedHero> others;
+}
+
 /// Your progress in a stage.
 class StageProgress {
-  const StageProgress({this.cleared = false, this.medals = const {}, this.attempt = const []});
+  const StageProgress({this.cleared = false, this.medals = const {}, this.attempt = const [], this.support});
 
   static const none = StageProgress();
 
@@ -632,7 +658,15 @@ class StageProgress {
   /// when it was lost ([failed]). Empty before an attempt starts.
   final List<FightSetup> attempt;
 
+  /// The supporting hero borrowed for the current attempt, locked in as it
+  /// was when picked; null without one. It fights as one of yours.
+  final SharedHero? support;
+
   bool get failed => attempt.isNotEmpty && !attempt.last.fightersWin;
+
+  /// A supporting hero can be picked, or changed, before the attempt's
+  /// first fight.
+  bool get canPickSupport => attempt.isEmpty;
 
   /// The heroes this attempt used.
   Set<String> get used => {

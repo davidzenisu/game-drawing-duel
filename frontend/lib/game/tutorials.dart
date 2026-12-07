@@ -293,7 +293,9 @@ enum Tutorial {
         text:
             'Up to ${FightSetup.maxFighters} heroes a fight, no two portraying the same player, none a player '
             "the challengers portray, and each hero once per stage. The world's win rates count. Tap a "
-            'greyed-out hero to see why it can\'t fight.',
+            "greyed-out hero to see why it can't fight. Before a stage, you can borrow a hero another player "
+            'shares; share one of yours on the Campaign screen: a first clear with it gets you '
+            '${Campaign.supportStars} ★.',
       ),
       const TutorialPage(
         icon: Icons.whatshot_rounded,

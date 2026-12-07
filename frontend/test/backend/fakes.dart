@@ -185,6 +185,11 @@ class FakeBackend {
   final Map<String, Map<String, Object?>> campaignFights = {};
   final Map<String, Map<String, Object?>> campaignRetries = {};
 
+  /// What sharing a hero and borrowing one for a stage answer, by server
+  /// code; tests set them up.
+  final Map<String, Map<String, Object?>> campaignShares = {};
+  final Map<String, Map<String, Object?>> campaignSupports = {};
+
   /// This week's win rates by server code, as `GET win-rates` returns them;
   /// tests set them up.
   final Map<String, Map<String, Object?>> winRates = {};
@@ -669,6 +674,8 @@ class FakeBackend {
         }
         if (request.method == 'POST' && path.last == 'fights') return _json(200, campaignFights[code]!);
         if (request.method == 'POST' && path.last == 'retry') return _json(200, campaignRetries[code]!);
+        if (request.method == 'PUT' && path.last == 'shared-hero') return _json(200, campaignShares[code]!);
+        if (request.method == 'PUT' && path.last == 'support') return _json(200, campaignSupports[code]!);
       }
       if (request.method == 'GET' && path.length == 3 && path[2] == 'win-rates') {
         if (speedServers.contains(code)) return _json(409, {'detail': 'Speed mode sessions have no win rates'});

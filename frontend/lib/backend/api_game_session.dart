@@ -919,11 +919,8 @@ class ApiGameSession extends GameSession {
             })
               FighterEntry(
                 card: await _card(server, character),
-                effects: [
-                  for (final effect in upgrades)
-                    UpgradeEffect.values.asNameMap()[effect] ?? (throw FormatException('Unknown upgrade $effect.')),
-                ],
-                element: element == null ? null : ElementKind.values.asNameMap()[element],
+                effects: _effects(upgrades),
+                element: _element(element),
                 extraStars: extraStars,
               )
             else
@@ -1698,11 +1695,79 @@ class ApiGameSession extends GameSession {
   @override
   Future<List<CampaignWorld>> campaignWorlds() async {
     final server = this.server;
-    return switch (await _get('/servers/${server.code}/campaign')) {
-      {'worlds': List worlds} => [for (final world in worlds) await _campaignWorld(server, world)],
+    final json = await _get('/servers/${server.code}/campaign');
+    return switch (json) {
+      {'worlds': List worlds} => await () async {
+        final parsed = [for (final world in worlds) await _campaignWorld(server, world)];
+        _campaignSharing = await _sharing(server, json);
+        return parsed;
+      }(),
       _ => throw const FormatException('Unexpected campaign.'),
     };
   }
+
+  @override
+  CampaignSharing get campaignSharing => _campaignSharing;
+  CampaignSharing _campaignSharing = CampaignSharing.none;
+
+  @override
+  Future<CampaignSharing> shareCampaignHero(OwnedCard? hero) async {
+    final server = this.server;
+    final json = await _put('/servers/${server.code}/campaign/shared-hero', {'character_id': hero?.card.id});
+    _campaignSharing = await _sharing(server, json);
+    notifyListeners();
+    return _campaignSharing;
+  }
+
+  @override
+  Future<CampaignWorld> campaignSupport(CampaignWorld world, CampaignStage stage, SharedHero? support) async {
+    final server = this.server;
+    return _campaignWorld(
+      server,
+      await _put('/servers/${server.code}/campaign/${world.week}/stages/${stage.number}/support', {
+        'owner_position': support == null ? null : _seatPosition(support.owner),
+      }),
+    );
+  }
+
+  /// The shared heroes of a campaign response; none from a backend
+  /// without them.
+  Future<CampaignSharing> _sharing(ServerSession server, Object? json) async => switch (json) {
+    final Map json => CampaignSharing(
+      yours: await _sharedHero(server, json['shared_hero']),
+      others: [
+        for (final other in json['shared_heroes'] as List? ?? const [])
+          (await _sharedHero(server, other)) ?? (throw const FormatException('Unexpected shared hero.')),
+      ],
+    ),
+    _ => throw const FormatException('Unexpected campaign sharing.'),
+  };
+
+  /// The upgrades a response lists for a hero, by name.
+  static List<UpgradeEffect> _effects(List upgrades) => [
+    for (final effect in upgrades)
+      UpgradeEffect.values.asNameMap()[effect] ?? (throw FormatException('Unknown upgrade $effect.')),
+  ];
+
+  /// The element a response gives a hero, by name; null for none.
+  static ElementKind? _element(Object? element) => switch (element) {
+    final String element => ElementKind.values.asNameMap()[element],
+    _ => null,
+  };
+
+  /// A shared hero, with its owner's upgrades; null for none.
+  Future<SharedHero?> _sharedHero(ServerSession server, Object? json) async => switch (json) {
+    null => null,
+    {'owner_position': int owner, 'character': final character, 'upgrades': List upgrades} && final Map json =>
+      SharedHero(
+        owner: _seat(server, owner),
+        hero: OwnedCard(await _card(server, character))
+          ..unlocked.addAll(_effects(upgrades))
+          ..element = _element(json['element']),
+        owned: json['owned'] == true,
+      ),
+    _ => throw const FormatException('Unexpected shared hero.'),
+  };
 
   @override
   Future<CampaignFightResult> campaignFight(CampaignWorld world, CampaignStage stage, List<OwnedCard> fighters) async {
@@ -1814,6 +1879,7 @@ class ApiGameSession extends GameSession {
             cleared: cleared,
             medals: {for (final m in medals) _byWireName(CampaignMedal.values, m)},
             attempt: [for (final fight in attempt) await _campaignFight(server, fight, foes, campaignStage)],
+            support: await _sharedHero(server, stage['support']),
           );
         } else {
           throw const FormatException('Unexpected campaign stage.');
@@ -1885,14 +1951,8 @@ class ApiGameSession extends GameSession {
             })
               FighterEntry(
                 card: await _card(server, character),
-                effects: [
-                  for (final effect in upgrades)
-                    UpgradeEffect.values.asNameMap()[effect] ?? (throw FormatException('Unknown upgrade $effect.')),
-                ],
-                element: switch (fighter['element']) {
-                  final String element => ElementKind.values.asNameMap()[element],
-                  _ => null,
-                },
+                effects: _effects(upgrades),
+                element: _element(fighter['element']),
                 extraStars: extraStars,
                 abilityStars: abilityStars,
               )

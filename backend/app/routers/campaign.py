@@ -2,7 +2,9 @@
 progress, a stage's next fight, and a retry. A stage's first clear gives
 its pull, and each medal its stars, once: grants named after the stage
 (`campaign:<week>:<stage>:pull:<n>`, `campaign:<week>:<stage>:<medal>`), so a stage
-cleared again after its progress was reset gives nothing twice."""
+cleared again after its progress was reset gives nothing twice. The hero
+you share, and the supporting hero you borrow for an attempt, are
+`app.campaign_support`'s."""
 
 import uuid
 
@@ -14,6 +16,7 @@ from sqlalchemy.orm import Session
 from app import (
     arena,
     campaign,
+    campaign_support,
     campaign_worlds,
     fights,
     finale,
@@ -41,7 +44,10 @@ from app.schemas import (
     CampaignFightResult,
     CampaignFightSubmit,
     CampaignResponse,
+    CampaignSharedHero,
+    CampaignShareSubmit,
     CampaignStageResponse,
+    CampaignSupportSubmit,
     CampaignWorldResponse,
     WinRate,
 )
@@ -131,6 +137,39 @@ def _characters(session: Session, ids: set[uuid.UUID]) -> dict[uuid.UUID, Charac
     return {c.id: c for c in fights.characters(session, list(ids))}
 
 
+def _shared_response(
+    hero: campaign_support.Shared, owned: bool = False
+) -> CampaignSharedHero:
+    return CampaignSharedHero(
+        owner_position=hero.owner.position,
+        character=character_response(hero.character),
+        upgrades=hero.upgrades,
+        element=hero.element,
+        owned=owned,
+    )
+
+
+def _campaign_response(
+    session: Session, server: Server, seat: ServerSeat
+) -> CampaignResponse:
+    shared = campaign_support.shared(session, server)
+    yours = pulls.copies(session, seat)
+    return CampaignResponse(
+        worlds=[
+            _world_response(session, server, w, seat)
+            for w in campaign_worlds.worlds(session, server)
+        ],
+        shared_hero=_shared_response(shared[seat.id]) if seat.id in shared else None,
+        shared_heroes=[
+            _shared_response(hero, owned=hero.character.id in yours)
+            for owner, hero in sorted(
+                shared.items(), key=lambda item: item[1].owner.position
+            )
+            if owner != seat.id
+        ],
+    )
+
+
 def _world_response(
     session: Session, server: Server, world: CampaignWorld, seat: ServerSeat
 ) -> CampaignWorldResponse:
@@ -147,9 +186,16 @@ def _world_response(
         for p in progress.values()
         for record in p.attempt
         for id in record["heroes"]
-    }
+    } | {uuid.UUID(p.support["hero"]) for p in progress.values() if p.support}
     characters = _characters(session, hero_ids)
     positions = {str(s.id): s.position for s in server.seats}
+    supports = {
+        number: campaign_support.locked(
+            server, p.support, characters[uuid.UUID(p.support["hero"])]
+        )
+        for number, p in progress.items()
+        if p.support
+    }
     winners = arena.winners_of(session, server, world.week)
     return CampaignWorldResponse(
         week=world.week,
@@ -196,6 +242,9 @@ def _world_response(
                 ]
                 if stage.number in progress
                 else [],
+                support=_shared_response(supports[stage.number])
+                if supports.get(stage.number)
+                else None,
             )
             for stage in stages
         ],
@@ -227,12 +276,96 @@ def get_campaign(
     """Every finished week's world whose Arena is decided, newest first,
     with your progress."""
     server, seat = _game(session, code, player.id)
-    return CampaignResponse(
-        worlds=[
-            _world_response(session, server, w, seat)
-            for w in campaign_worlds.worlds(session, server)
-        ]
+    return _campaign_response(session, server, seat)
+
+
+@router.put("/{code}/campaign/shared-hero", response_model=CampaignResponse)
+def share_hero(
+    code: Code, body: CampaignShareSubmit, player: CurrentPlayer, session: DbSession
+) -> CampaignResponse:
+    """Shares one of your heroes with the other players, for them to borrow
+    as a supporting hero, or none. Attempts that already borrowed the one
+    before keep it."""
+    server, seat = _game(session, code, player.id)
+    try:
+        campaign_support.share(session, seat, body.character_id)
+        session.commit()
+    except campaign_support.SupportError as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="Shared at the same time"
+        ) from None
+    return _campaign_response(session, server, seat)
+
+
+def _require_open(progress: dict[int, CampaignProgress], number: int) -> None:
+    if number > 1 and not (number - 1 in progress and progress[number - 1].cleared):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="Clear the stage before it first"
+        )
+
+
+def _new_progress(
+    progress: dict[int, CampaignProgress],
+    world: CampaignWorld,
+    seat: ServerSeat,
+    number: int,
+) -> CampaignProgress:
+    return progress.get(number) or CampaignProgress(
+        world_id=world.id,
+        seat_id=seat.id,
+        stage=number,
+        cleared=False,
+        medals=[],
+        attempt=[],
     )
+
+
+@router.put(
+    "/{code}/campaign/{week}/stages/{number}/support",
+    response_model=CampaignWorldResponse,
+)
+def support(
+    code: Code,
+    week: int,
+    number: int,
+    body: CampaignSupportSubmit,
+    player: CurrentPlayer,
+    session: DbSession,
+) -> CampaignWorldResponse:
+    """Borrows another player's shared hero as the supporting hero of your
+    next attempt at a stage, or none, before its first fight. It's locked
+    in for the attempt as it is now."""
+    server, seat = _game(session, code, player.id)
+    world = _world(session, server, week)
+    _stage(world, number)
+    progress = _progress(session, world, seat)
+    _require_open(progress, number)
+    current = _new_progress(progress, world, seat, number)
+    if current.attempt:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="Pick a supporting hero before the stage's first fight",
+        )
+    try:
+        current.support = (
+            None
+            if body.owner_position is None
+            else campaign_support.support(session, seat, body.owner_position)
+        )
+    except campaign_support.SupportError as error:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(error)) from error
+    session.add(current)
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="Picked at the same time"
+        ) from None
+    return _world_response(session, server, world, seat)
 
 
 def _reward(
@@ -242,9 +375,10 @@ def _reward(
     number: int,
     stage_pulls: int,
     medals: list[str],
-) -> None:
+) -> bool:
     """Gives a clear's pulls and its new medals' stars, unless the stage
-    already gave them (its progress reset since)."""
+    already gave them (its progress reset since). Whether it's the seat's
+    first clear of the stage ever."""
     stage = f"campaign:{week}:{number}"
     pull_reasons = [f"{stage}:pull:{n}" for n in range(1, stage_pulls + 1)]
     given = set(
@@ -266,6 +400,7 @@ def _reward(
         for reason, count in reasons.items()
         if reason not in already
     )
+    return stage_pulls > 0 and not given
 
 
 @router.post(
@@ -286,26 +421,20 @@ def fight(
     world = _world(session, server, week)
     stage = _stage(world, number)
     progress = _progress(session, world, seat)
-    if number > 1 and not (number - 1 in progress and progress[number - 1].cleared):
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, detail="Clear the stage before it first"
-        )
-    current = progress.get(number) or CampaignProgress(
-        world_id=world.id,
-        seat_id=seat.id,
-        stage=number,
-        cleared=False,
-        medals=[],
-        attempt=[],
-    )
+    _require_open(progress, number)
+    current = _new_progress(progress, world, seat, number)
     ids = [str(i) for i in body.fighter_ids]
+    # The attempt's supporting hero fights as one of yours.
+    borrowed = current.support["hero"] if current.support else None
     owned = fights.owned_characters(
-        session, seat, list(dict.fromkeys(body.fighter_ids))
+        session, seat, [i for i in dict.fromkeys(body.fighter_ids) if str(i) != borrowed]
     )
     if owned is None:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Pick characters you own")
     characters = {c.id: c for c in owned} | _characters(
-        session, {uuid.UUID(id) for r in current.attempt for id in r["heroes"]}
+        session,
+        {uuid.UUID(id) for r in current.attempt for id in r["heroes"]}
+        | ({uuid.UUID(borrowed)} if borrowed else set()),
     )
     heroes = _heroes(characters, ids)
     used = {id for r in current.attempt for id in r["heroes"]}
@@ -326,15 +455,22 @@ def fight(
         stage.ability if last else None,
     )
     unlocked = upgrades.unlocked(session, seat.id)
+    # Each hero's upgrades and element: the supporting hero's as they were
+    # when it was picked.
+    looks = {
+        id: (current.support["upgrades"], current.support["element"])
+        if id == borrowed
+        else (
+            [str(e) for e in unlocked[uuid.UUID(id)].shown],
+            unlocked[uuid.UUID(id)].element and str(unlocked[uuid.UUID(id)].element),
+        )
+        for id in ids
+    }
     record = {
         "heroes": ids,
         "won": result.fighters_win,
-        "upgrades": {id: [str(e) for e in unlocked[uuid.UUID(id)].shown] for id in ids},
-        "elements": {
-            id: str(unlocked[uuid.UUID(id)].element)
-            for id in ids
-            if unlocked[uuid.UUID(id)].element
-        },
+        "upgrades": {id: shown for id, (shown, _) in looks.items()},
+        "elements": {id: element for id, (_, element) in looks.items() if element},
     }
     attempt = [*current.attempt, record]
     response = _fight_response(world, stage, index, record, characters)
@@ -358,10 +494,13 @@ def fight(
         earned = campaign.medals(stage, played)
         medals = sorted(m.value for m in earned if m.value not in current.medals)
         stage_pulls = 0 if current.cleared else campaign.STAGE_PULLS
-        _reward(session, seat, world.week, stage.number, stage_pulls, medals)
+        first = _reward(session, seat, world.week, stage.number, stage_pulls, medals)
+        if first and current.support:
+            campaign_support.thank(session, seat, world, stage, current.support)
         current.cleared = True
         current.medals = sorted({*current.medals, *medals})
         current.attempt = []
+        current.support = None
     else:
         current.attempt = attempt
     session.add(current)
@@ -391,12 +530,13 @@ def retry(
     code: Code, week: int, number: int, player: CurrentPlayer, session: DbSession
 ) -> CampaignWorldResponse:
     """Ends the current attempt at a stage, so the next one starts with
-    every hero back."""
+    every hero back, and without its supporting hero."""
     server, seat = _game(session, code, player.id)
     world = _world(session, server, week)
     _stage(world, number)
     current = _progress(session, world, seat).get(number)
-    if current is not None and current.attempt:
+    if current is not None and (current.attempt or current.support):
         current.attempt = []
+        current.support = None
         session.commit()
     return _world_response(session, server, world, seat)

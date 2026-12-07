@@ -61,6 +61,11 @@ then closed.
 3. **Open a pull request when done, always**, without being asked. It
    references its issue with "Part of #N", never a keyword that closes the
    issue on merge ("Closes", "Fixes", "Resolves").
+   Then post a breakdown of the pull request as a comment on its issue:
+   the lines changed per part (backend code, migrations, frontend code,
+   tests, docs and release notes) with the files behind them, what each
+   part does, and where to start reading. Post a new one when later pushes
+   change it noticeably.
 4. **Watch the CI** of the pull request until it's green, fixing what
    fails, then send the user the link to its Azure Static Web Apps preview
    environment (the deployment comment on the pull request).

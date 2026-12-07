@@ -16,7 +16,10 @@ from app.schemas.campaign import (
     CampaignFightResult,
     CampaignFightSubmit,
     CampaignResponse,
+    CampaignSharedHero,
+    CampaignShareSubmit,
     CampaignStageResponse,
+    CampaignSupportSubmit,
     CampaignWorldResponse,
 )
 from app.schemas.character import (
@@ -127,7 +130,10 @@ __all__ = [
     "CampaignFightSubmit",
     "CampaignFighter",
     "CampaignResponse",
+    "CampaignShareSubmit",
+    "CampaignSharedHero",
     "CampaignStageResponse",
+    "CampaignSupportSubmit",
     "CampaignWorldResponse",
     "ChallengerResponse",
     "ChallengerSubmit",
