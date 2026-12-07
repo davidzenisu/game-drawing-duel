@@ -9,6 +9,15 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.72.0] - 2026-12-07
+
+### Changed
+- **Fights you skip**: when you don't pick fighters, your strongest ready
+  team now fights for you instead of a random one: the rarest character of
+  each player they portray, and the rarest of those, up to 4. As before,
+  its wins earn nothing, and its characters rest afterwards. The fight
+  tutorial says so.
+
 ## [0.71.0] - 2026-12-06
 
 ### Added

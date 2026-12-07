@@ -2,12 +2,13 @@ import random
 import uuid
 from collections import Counter
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from sqlalchemy import func, select
 
 from app import randomness, rules
-from app.fights import _spread_evenly
+from app.fights import _chance_fighters, _spread_evenly
 from app.models import Boost, Character, Fight, Fighter, Server, ServerSeat
 from tests.helpers import SeededTestCase, bearer, make_token
 from tests.test_drawing_uploads import SKETCH
@@ -63,6 +64,54 @@ class SpreadEvenlyTests(SeededTestCase):
         chance = _spread_evenly(random.Random(0), [self.A], {self.A: 1}, 5, 3)
         self.assertEqual(chance, {self.A: 2})
 
+
+
+class ChanceTeamTests(SeededTestCase):
+    """Chance sends the strongest team a player has, by rarity (#450)."""
+
+    @staticmethod
+    def character(subject: int, rarity: str, n: int = 0) -> SimpleNamespace:
+        return SimpleNamespace(
+            id=uuid.UUID(int=subject * 100 + n),
+            subject_seat_id=uuid.UUID(int=subject),
+            rarity=rarity,
+        )
+
+    def team(self, owned: list, seed: int = 0) -> list:
+        return _chance_fighters(random.Random(seed), owned)
+
+    def test_the_rarest_of_each_player_then_the_rarest_players(self) -> None:
+        legend, hero = self.character(1, "legend"), self.character(2, "hero")
+        adventurer = self.character(3, "adventurer")
+        basic = self.character(4, "basic")
+        owned = [
+            self.character(1, "basic", 1),
+            legend,
+            self.character(2, "adventurer", 1),
+            hero,
+            adventurer,
+            basic,
+            self.character(5, "basic"),
+        ]
+        for seed in range(20):
+            team = self.team(owned, seed)
+            self.assertEqual(len(team), rules.MAX_FIGHTERS, "as many as possible")
+            self.assertEqual(team[:3], [legend, hero, adventurer], seed)
+            self.assertEqual(team[3].rarity, "basic", "a basic one of 4 or 5")
+
+    def test_as_many_as_there_are_players(self) -> None:
+        owned = [self.character(1, "basic"), self.character(1, "legend", 1)]
+        self.assertEqual(self.team(owned), [owned[1]])
+        self.assertEqual(self.team([]), [])
+
+    def test_ties_go_by_chance_but_stay_the_same_for_the_day(self) -> None:
+        owned = [self.character(s, "hero", n) for s in range(1, 7) for n in range(2)]
+        teams = {tuple(c.id for c in self.team(owned, seed)) for seed in range(30)}
+        self.assertGreater(len(teams), 1, "no favourite among equals")
+        self.assertEqual(self.team(owned, 7), self.team(owned, 7))
+        for team in teams:
+            subjects = {owned_by.subject_seat_id for owned_by in owned if owned_by.id in team}
+            self.assertEqual(len(subjects), rules.MAX_FIGHTERS, "different players")
 
 class FightTestCase(LaunchTestCase):
     def setUp(self) -> None:
@@ -296,6 +345,48 @@ class FightTests(FightTestCase):
             for result in results:
                 self.assertEqual(result["outcome"]["challenger_stars"], 6)
         self.assertIn(yours, self.today()["results"])
+
+    def test_chance_sends_the_strongest_team_by_rarity(self) -> None:
+        self.pull_launch_bonus()
+        self.next_day()
+        against = self.today()["fight"]["challenger"]["subject_position"]
+        best: dict[int, int] = {}
+        stars = {r.value: r.stars for r in rules.Rarity}
+        collection = self.get(f"/servers/{self.code}/collection").json()
+        for o in collection:
+            position = o["character"]["subject_position"]
+            if position != against:
+                best[position] = max(best.get(position, 0), stars[o["character"]["rarity"]])
+        self.assertTrue(best, "no character that may fight today's challenger")
+        # Alex picks nobody, so chance does once the day is over.
+        self.next_day()
+        with self.session_factory() as session:
+            fighters = session.scalars(
+                select(Fighter.character_id)
+                .join(Fight, Fight.id == Fighter.fight_id)
+                .join(ServerSeat, ServerSeat.id == Fight.owner_seat_id)
+                .where(
+                    ServerSeat.position == 0, Fight.day == 4, Fight.by_chance.is_(True)
+                )
+            ).all()
+        by_id = {o["character"]["id"]: o["character"] for o in collection}
+        sent = [by_id[str(f)] for f in fighters]
+        self.assertEqual(
+            len(sent), min(rules.MAX_FIGHTERS, len(best)), "as many as possible"
+        )
+        positions = [c["subject_position"] for c in sent]
+        self.assertEqual(len(set(positions)), len(positions), "different players")
+        for character in sent:
+            self.assertEqual(
+                stars[character["rarity"]],
+                best[character["subject_position"]],
+                "the rarest of each player",
+            )
+        self.assertEqual(
+            sorted((stars[c["rarity"]] for c in sent), reverse=True),
+            sorted(best.values(), reverse=True)[: rules.MAX_FIGHTERS],
+            "the rarest players",
+        )
 
     def stars(self, fight: dict) -> int:
         return sum(STARS[f["character"]["rarity"]] for f in fight["fighters"])
