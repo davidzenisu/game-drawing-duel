@@ -39,7 +39,8 @@ enum ArenaRankingOf {
 ///
 /// - **Players** (the default, this week): every player ranked in the
 ///   player stats' categories (`PlayerStatsView`), this week's boosts kept
-///   secret.
+///   secret; last week's with what a player's count is made of
+///   (`PlayerWeekView`).
 /// - **Challengers**: this week, the boost stars its challengers are
 ///   boosted with (on Sunday next week's, given that day) and only who they
 ///   portray, as a pie; last week, the pie,
@@ -332,16 +333,18 @@ class _RankingScreenState extends State<RankingScreen> {
           const SizedBox(height: 12),
           PlayersDashboard(weeks: PlayerWeek.ofRanking(players, ranking)),
           const SizedBox(height: 12),
-          for (final hero in ranking.heroes) ...[_HeroCard(entry: hero), const SizedBox(height: 8)],
+          for (final hero in ranking.heroes) ...[WeeklyHeroCard(entry: hero), const SizedBox(height: 8)],
           for (final entry in ranking.challengers)
-            if (!entry.isWeeklyHero) _RankTile(entry: entry),
+            if (!entry.isWeeklyHero) RankTile(entry: entry),
         ],
       );
     }
     final stats = _stats[_period];
     if (stats == null) return null;
     final week = widget.controller.weekOf(stats.toDay);
-    if (_view == RankingView.players) return PlayerStatsView(key: ValueKey(_period), stats: stats, week: week);
+    if (_view == RankingView.players) {
+      return PlayerStatsView(key: ValueKey(_period), stats: stats, week: week, controller: widget.controller);
+    }
     final total = stats.portrayed.fold(0, (sum, p) => sum + p.$2);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -738,8 +741,14 @@ class BoostBalanceCard extends StatelessWidget {
   }
 }
 
-void _openDetails(BuildContext context, RankedChallenger entry) =>
+/// Opens [entry]'s details.
+void openRankingDetails(BuildContext context, RankedChallenger entry) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RankingDetailScreen(entry: entry)));
+
+/// [entry]'s card in the week ranking: big for a weekly hero, a row for the
+/// others. A tap opens its details, or does [onTap].
+Widget rankedChallengerCard(RankedChallenger entry, {VoidCallback? onTap}) =>
+    entry.isWeeklyHero ? WeeklyHeroCard(entry: entry, onTap: onTap) : RankTile(entry: entry, onTap: onTap);
 
 /// How often a player was chosen as a challenger in a week: the challengers
 /// portraying them.
@@ -932,12 +941,13 @@ class _PiePainter extends CustomPainter {
 /// A weekly hero, before and bigger than the other challengers: its drawing
 /// large, its place, its nameplate and its stars, framed in the colour of
 /// the rarity it was crowned with.
-class _HeroCard extends StatelessWidget {
-  const _HeroCard({required this.entry});
+class WeeklyHeroCard extends StatelessWidget {
+  const WeeklyHeroCard({super.key, required this.entry, this.onTap});
 
   final RankedChallenger entry;
 
-  /// The theme of the day it was drawn, for its details.
+  /// What a tap does; it opens its details by default.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -951,7 +961,7 @@ class _HeroCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _openDetails(context, entry),
+        onTap: onTap ?? () => openRankingDetails(context, entry),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -983,12 +993,13 @@ class _HeroCard extends StatelessWidget {
   }
 }
 
-class _RankTile extends StatelessWidget {
-  const _RankTile({required this.entry});
+class RankTile extends StatelessWidget {
+  const RankTile({super.key, required this.entry, this.onTap});
 
   final RankedChallenger entry;
 
-  /// The theme of the day it was drawn, for its details.
+  /// What a tap does; it opens its details by default.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -997,14 +1008,17 @@ class _RankTile extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _openDetails(context, entry),
+        onTap: onTap ?? () => openRankingDetails(context, entry),
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Row(
             children: [
               SizedBox(
                 width: 28,
-                child: Text('${entry.place}', style: textTheme.titleMedium, textAlign: TextAlign.center),
+                // Without a place outside the ranking.
+                child: entry.place > 0
+                    ? Text('${entry.place}', style: textTheme.titleMedium, textAlign: TextAlign.center)
+                    : null,
               ),
               const SizedBox(width: 8),
               SizedBox(width: 44, child: CardboardCard(child: SketchView(card.sketch))),

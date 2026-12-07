@@ -1,6 +1,8 @@
+from datetime import date
+
 from pydantic import BaseModel
 
-from app.schemas.day import BoostBalanceResponse
+from app.schemas.day import BoostBalanceResponse, FightResponse
 
 
 class PlacedPlayer(BaseModel):
@@ -53,3 +55,28 @@ class PlayerStatsResponse(BaseModel):
     # Whether `boost_balance` is next week's: on Sunday, as the challengers
     # boosted that day are fought on Monday.
     boost_next_week: bool = False
+
+
+class ReceivedHurry(BaseModel):
+    """A hurry that hit a player: who sent it, never its message."""
+
+    # The day it hit.
+    day: int
+    # The calendar day (UTC) it fell on.
+    date: date
+    sender_position: int
+
+
+class PlayerWeekResponse(BaseModel):
+    """What a player's counts of the latest finished week are made of, from
+    `from_day` to `to_day`: the fights Giant Slayer counted and the hurries
+    Hurry Crew counted. Grand Artist's and Prompt Engineer's challengers are
+    the week ranking's own (`GET /servers/{code}/ranking`)."""
+
+    from_day: int
+    to_day: int
+    player_position: int
+    # The fights they won with the fighters they picked, by day.
+    fights: list[FightResponse]
+    # The hurries that hit them, by day, then in the order they were sent.
+    hurries: list[ReceivedHurry]

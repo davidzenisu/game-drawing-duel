@@ -32,7 +32,12 @@ from app.models import (
     Server,
     ServerSeat,
 )
-from app.responses import balance_response, character_response, ranked_challengers
+from app.responses import (
+    balance_response,
+    character_response,
+    fight_response,
+    ranked_challengers,
+)
 from app.routers import arena as arena_routes
 from app.rules import (
     BOOST_STARS,
@@ -54,13 +59,11 @@ from app.schemas import (
     ChallengerResponse,
     ChallengerSubmit,
     FightDay,
-    FighterResponse,
     FightersSubmit,
     FightResponse,
     FightStep,
     HurrySubmit,
     IncomingHurry,
-    OutcomeResponse,
     PromptSubmit,
     PromptToDrawResponse,
     RankingResponse,
@@ -73,35 +76,6 @@ from app.schemas import (
 from app.storage import Files
 
 router = APIRouter(prefix="/servers", tags=["today"])
-
-
-def _fight_response(session: Session, server: Server, fight: Fight) -> FightResponse:
-    positions = {s.id: s.position for s in server.seats}
-    result = fights.outcome(session, fight)
-    return FightResponse(
-        id=fight.id,
-        day=fight.day,
-        owner_position=positions[fight.owner_seat_id],
-        challenger=character_response(fight.challenger),
-        fighters=[
-            FighterResponse(
-                character=character_response(f.character),
-                upgrades=f.upgrades.split(",") if f.upgrades else [],
-                element=f.element,
-                extra_stars=f.extra_stars,
-            )
-            for f in fight.fighters
-        ],
-        by_chance=fight.by_chance,
-        outcome=OutcomeResponse(
-            fighter_stars=result.fighter_stars,
-            boost_stars=result.boosts,
-            challenger_stars=result.challenger_stars,
-            fighter_extra_stars=result.fighter_extra_stars,
-            challenger_extra_stars=result.challenger_extra_stars,
-            fighters_win=result.fighters_win,
-        ),
-    )
 
 
 def _least_picked_positions(
@@ -174,7 +148,7 @@ def _today(session: Session, server: Server, seat: ServerSeat) -> TodayResponse:
         boost=_boost_step(session, server, day, seat),
         boost_forfeited=fights.missed_drawing(session, server, day, seat),
         results=[
-            _fight_response(session, server, f)
+            fight_response(session, server, f)
             for f in fights.fights_on(session, server, day - 1)
             if seat.id in {f.owner_seat_id, f.challenger.artist_seat_id}
         ],
@@ -270,7 +244,7 @@ def _fight_step(
     yours = fights.fight_of(session, seat, day)
     return FightStep(
         challenger=character_response(challenger),
-        yours=None if yours is None else _fight_response(session, server, yours),
+        yours=None if yours is None else fight_response(session, server, yours),
     )
 
 
@@ -756,7 +730,7 @@ def get_fights_of_day(
     fights.decide_fights(session, server)
     # In roster order of the fighters' players.
     return [
-        _fight_response(session, server, fight)
+        fight_response(session, server, fight)
         for fight in fights.fights_on(session, server, day)
         if fights.your_fight(fight, seat)
     ]

@@ -1113,6 +1113,26 @@ void main() {
       expect(replays.single.id, fight.id);
       expect(replays.single.owner.name, 'Alex');
       expect(replays.single.fightersWin, fight.fightersWin);
+
+      // Last week's breakdown, once the week is over: the fights Alex won
+      // with fighters they picked, and who hurried them, without messages.
+      final alex = sam.server.players.firstWhere((p) => p.name == 'Alex');
+      expect(await sam.playerWeek(alex), isNull, reason: 'before the first week is over');
+      backend.receivedHurries[('123456', 0)] = [(5, 1, 'Go go'), (5, 2, null), (6, 1, null)];
+      backend.days['123456'] = 8;
+      await sam.refreshDay();
+      final week = (await sam.playerWeek(alex))!;
+      expect(backend.requests.last.url.path, '/servers/123456/player-stats/last-week/0');
+      expect((week.player.name, week.fromDay, week.toDay), ('Alex', 1, 7));
+      expect([for (final f in week.fights) f.id], [if (fight.fightersWin) fight.id]);
+      expect(
+        [for (final h in week.hurries) (h.day, h.date, h.sender.name)],
+        [
+          (5, DateTime.utc(2026, 10, 9), 'Sam'),
+          (5, DateTime.utc(2026, 10, 9), 'Robin'),
+          (6, DateTime.utc(2026, 10, 10), 'Sam'),
+        ],
+      );
     });
 
     test('the campaign, for every player: its worlds, a fight and a retry', () async {
@@ -1806,6 +1826,18 @@ void main() {
       await alex.fightsOn(4);
       await alex.fightsOn(4);
       expect(requests('/fights/4'), 1);
+
+      // Last week's breakdown of a player: kept until the next week is over.
+      final sam = alex.server.players[1];
+      await alex.playerWeek(sam);
+      await alex.playerWeek(sam);
+      expect(requests('/player-stats/last-week/1'), 1);
+      await alex.playerWeek(sam, refresh: true);
+      expect(requests('/player-stats/last-week/1'), 2);
+      backend.days['123456'] = 15;
+      await alex.refreshDay();
+      await alex.playerWeek(sam);
+      expect(requests('/player-stats/last-week/1'), 3, reason: 'the next week is over');
 
       await alex.signOut();
       expect(cache.entries, isEmpty);

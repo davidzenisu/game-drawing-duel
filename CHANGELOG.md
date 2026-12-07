@@ -9,7 +9,7 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
-## [0.71.0] - 2026-12-06
+## [0.72.0] - 2026-12-07
 
 ### Changed
 - **Fights you skip**: when you don't pick fighters, your strongest ready
@@ -17,6 +17,17 @@ the game is in early development (0.x), versions stay below 1.0.
   each player they portray, and the rarest of those, up to 4. As before,
   its wins earn nothing, and its characters rest afterwards. The fight
   tutorial says so.
+
+## [0.71.0] - 2026-12-06
+
+### Added
+- **Behind the ranking**: in the week ranking's **Players**, last week's
+  Giant Slayer, Grand Artist, Hurry Crew and Prompt Engineer now show what
+  a player's count is made of, below the ranking. Pick a player from the
+  dropdown (it starts on you, and stays when you switch category) to see
+  the fights they won with the fighters they picked (tap one to replay it),
+  the challengers they drew, the ones drawn from their titles (tap one for
+  its details), or who hurried them on each day, without the messages.
 
 ## [0.70.0] - 2026-12-06
 
