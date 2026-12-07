@@ -29,6 +29,11 @@ seen: one that would tell more is secret until the week is over.
   from prompts they wrote got, counted in the week of their fight like
   Grand Artist. A challenger drawn from a premade title counts for nobody.
   Secret during the ongoing week, like Grand Artist.
+
+Once a week is over, what each player's count is made of shows too: the
+fights Giant Slayer counted (`won_fights`) and who sent the hurries Hurry
+Crew counted (`received_hurries`), never their messages. Grand Artist's and
+Prompt Engineer's challengers are the week ranking's own.
 """
 
 import uuid
@@ -307,6 +312,45 @@ def values(
 
     stats["busy-streak"] = _busy_streaks(session, server, seats, last)
     return stats
+
+
+def won_fights(
+    session: Session, server: Server, seat: ServerSeat, first: int, last: int
+) -> list[Fight]:
+    """The fights `seat` won from day `first` to day `last` that Giant Slayer
+    counts: the ones they picked the fighters for. By day."""
+    return list(
+        session.scalars(
+            select(Fight)
+            .where(
+                Fight.owner_seat_id == seat.id,
+                Fight.day >= first,
+                Fight.day <= last,
+                Fight.by_chance.is_(False),
+                Fight.fighters_win.is_(True),
+            )
+            .order_by(Fight.day, Fight.id)
+        )
+    )
+
+
+def received_hurries(
+    session: Session, server: Server, seat: ServerSeat, first: int, last: int
+) -> list[Hurry]:
+    """The hurries that hit `seat` from day `first` to day `last`, the ones
+    Hurry Crew counts: by day, then in the order they were sent."""
+    return list(
+        session.scalars(
+            select(Hurry)
+            .where(
+                Hurry.target_seat_id == seat.id,
+                Hurry.day >= first,
+                Hurry.day <= last,
+                _hurry_hit(server),
+            )
+            .order_by(Hurry.day, Hurry.sent_at, Hurry.id)
+        )
+    )
 
 
 def portrayed(session: Session, server: Server, week_end: int) -> dict[uuid.UUID, int]:

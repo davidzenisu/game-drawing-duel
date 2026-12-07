@@ -1,19 +1,28 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/palette.dart';
+import '../game_session.dart';
 import '../rules/daily_loop.dart';
+import '../rules/models.dart';
+import 'player_week_view.dart';
 
 /// How every player did in [week], a category at a time: chips, wrapping
 /// onto more lines where the screen is too narrow, pick the category, whose
 /// players are ranked below with the trophies they won in it. Each
 /// category's first places win a trophy once the week is over.
+///
+/// Last week's, with a [controller], shows below the leaderboard what a
+/// player's count is made of ([PlayerWeekView]), yours first; the player
+/// picked stays when the category changes.
 class PlayerStatsView extends StatefulWidget {
-  const PlayerStatsView({super.key, required this.stats, required this.week});
+  const PlayerStatsView({super.key, required this.stats, required this.week, this.controller});
 
   final PlayerStats stats;
 
   /// The number of the week the stats count, see `GameSession.weekOf`.
   final int week;
+
+  final GameSession? controller;
 
   @override
   State<PlayerStatsView> createState() => _PlayerStatsViewState();
@@ -21,6 +30,9 @@ class PlayerStatsView extends StatefulWidget {
 
 class _PlayerStatsViewState extends State<PlayerStatsView> {
   PlayerStatKind _kind = PlayerStatKind.mostWins;
+
+  /// Whose count [PlayerWeekView] shows: yours until another is picked.
+  late Player? _player = widget.controller?.you;
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +57,19 @@ class _PlayerStatsViewState extends State<PlayerStatsView> {
         const SizedBox(height: 12),
         if (stats.stats.where((s) => s.kind == _kind).firstOrNull case final stat?)
           StatLeaderboard(stat: stat, over: stats.period == StatPeriod.lastWeek),
+        if (stats.stats.where((s) => s.kind == _kind).firstOrNull case final stat?
+            when stats.period == StatPeriod.lastWeek &&
+                playerWeekKinds.contains(_kind) &&
+                stat.players.isNotEmpty &&
+                widget.controller != null) ...[
+          const SizedBox(height: 16),
+          PlayerWeekView(
+            controller: widget.controller!,
+            stat: stat,
+            player: _player ?? stat.players.first.player,
+            onPlayerChanged: (player) => setState(() => _player = player),
+          ),
+        ],
       ],
     );
   }

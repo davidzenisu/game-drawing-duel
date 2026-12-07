@@ -7,11 +7,14 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import boost_balance, days, finale, rules, speed
-from app.models import Boost, Character, Player, Server, WeeklyHero
+from app import boost_balance, days, fights, finale, rules, speed
+from app.models import Boost, Character, Fight, Player, Server, WeeklyHero
 from app.schemas import (
     BoostBalanceResponse,
     CharacterResponse,
+    FighterResponse,
+    FightResponse,
+    OutcomeResponse,
     RankedBoost,
     RankedChallenger,
     RankedFight,
@@ -146,3 +149,33 @@ def ranked_challengers(
             )
         )
     return entries
+
+
+def fight_response(session: Session, server: Server, fight: Fight) -> FightResponse:
+    """A fight as replays show it, with the stars that decided it."""
+    positions = {s.id: s.position for s in server.seats}
+    result = fights.outcome(session, fight)
+    return FightResponse(
+        id=fight.id,
+        day=fight.day,
+        owner_position=positions[fight.owner_seat_id],
+        challenger=character_response(fight.challenger),
+        fighters=[
+            FighterResponse(
+                character=character_response(f.character),
+                upgrades=f.upgrades.split(",") if f.upgrades else [],
+                element=f.element,
+                extra_stars=f.extra_stars,
+            )
+            for f in fight.fighters
+        ],
+        by_chance=fight.by_chance,
+        outcome=OutcomeResponse(
+            fighter_stars=result.fighter_stars,
+            boost_stars=result.boosts,
+            challenger_stars=result.challenger_stars,
+            fighter_extra_stars=result.fighter_extra_stars,
+            challenger_extra_stars=result.challenger_extra_stars,
+            fighters_win=result.fighters_win,
+        ),
+    )

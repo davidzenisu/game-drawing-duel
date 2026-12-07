@@ -2043,6 +2043,38 @@ class ApiGameSession extends GameSession {
   }
 
   @override
+  Future<PlayerWeekDetails?> playerWeek(Player player, {bool refresh = false}) async {
+    final server = this.server;
+    if (server.isSpeed) return null;
+    final position = _seatPosition(player);
+    final json = await _kept(
+      'player-week:$position:${server.code}',
+      '/servers/${server.code}/player-stats/last-week/$position',
+      refresh: refresh,
+      // Until the next week is over, like last week's stats.
+      stillCurrent: (json, _) => json is Map && json['to_day'] is int && day <= (json['to_day'] as int) + 7,
+    );
+    return switch (json) {
+      null => null,
+      {'from_day': int fromDay, 'to_day': int toDay, 'fights': List fights, 'hurries': List hurries} =>
+        PlayerWeekDetails(
+          player: player,
+          fromDay: fromDay,
+          toDay: toDay,
+          fights: [for (final fight in fights) await _parseFight(server, fight)],
+          hurries: [
+            for (final hurry in hurries)
+              if (hurry case {'day': int day, 'date': String date, 'sender_position': int sender})
+                ReceivedHurry(day: day, date: DateTime.parse('${date}T00:00:00Z'), sender: _seat(server, sender))
+              else
+                throw const FormatException('Unexpected received hurry.'),
+          ],
+        ),
+      _ => throw const FormatException('Unexpected player week.'),
+    };
+  }
+
+  @override
   Future<Map<Rarity, Progress>> playerProgress(Player player) async {
     final json = await _get('/servers/${server.code}/seats/${_seatPosition(player)}/progress');
     final result = {for (final rarity in Rarity.values) rarity: Progress.empty};
