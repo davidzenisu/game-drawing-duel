@@ -189,6 +189,57 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
     }
   });
+
+  testWidgets('sharing a hero, and borrowing one for a stage, shown in the roster', (tester) async {
+    tester.view.physicalSize = const Size(420, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(create: RichGame.new, day: 15, drawing: true) as RichGame;
+    final world = (await game.campaignWorlds()).single;
+    final stage = world.stages.first;
+
+    await tester.pumpWidget(MaterialApp(home: CampaignScreen(controller: game)));
+    await tester.pumpAndSettle();
+    expect(find.text('Your shared hero'), findsOneWidget);
+    expect(find.text('None shared yet.'), findsOneWidget);
+    await tester.tap(find.text('Share'));
+    await tester.pumpAndSettle();
+    final mine = game.collection.first;
+    await tester.tap(find.text(mine.card.title).first);
+    await tester.pumpAndSettle();
+    expect(game.campaignSharing.yours?.hero.card.id, mine.card.id);
+    expect(find.text('${mine.card.subject}, ${mine.card.title}'), findsOneWidget);
+
+    await tester.tap(find.text(world.title));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(stage.title));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Supporting hero: none'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Borrow'));
+    await tester.pumpAndSettle();
+    final shared = game.campaignSharing.others.firstWhere((s) => !s.owned);
+    await tester.tap(find.text("${shared.owner.name}'s hero"));
+    await tester.pumpAndSettle();
+    expect(find.text("Supporting hero: ${shared.owner.name}'s"), findsOneWidget);
+    expect(find.text('Change'), findsOneWidget, reason: 'before the first fight');
+
+    // In the roster, first, as the owner's.
+    await tester.ensureVisible(find.byIcon(Icons.sports_martial_arts_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.sports_martial_arts_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Heroes'));
+    await tester.pumpAndSettle();
+    final challengers = {for (final f in stage.fights.first.foes) f.card.subject};
+    expect(
+      find.text(
+        challengers.contains(shared.hero.card.subject)
+            ? '${shared.hero.card.subject} is a challenger'
+            : "${shared.owner.name}'s hero",
+      ),
+      findsOneWidget,
+    );
+  });
 }
 
 /// A mockup game played by someone who doesn't manage servers.

@@ -210,4 +210,48 @@ void main() {
     expect(result.pulls, 0);
     expect(result.medals, isEmpty, reason: 'the same team earns no new medal');
   });
+
+  test('sharing a hero, and borrowing one for a stage: it fights as one of yours, once per stage', () async {
+    final game = await launchedGame(create: RichGame.new, day: 15, drawing: true) as RichGame;
+    var world = (await game.campaignWorlds()).single;
+    final stage = world.stages.first;
+
+    // Yours: one you own, or none.
+    expect(game.campaignSharing.yours, isNull, reason: 'none until picked');
+    final mine = game.collection.first;
+    expect((await game.shareCampaignHero(mine)).yours!.hero.card.id, mine.card.id);
+    expect((await game.shareCampaignHero(null)).yours, isNull);
+
+    // The friends share theirs, each a different one.
+    final others = game.campaignSharing.others;
+    expect(others, isNotEmpty);
+    expect(others.map((s) => s.owner.isYou), everyElement(isFalse));
+    expect({for (final s in others) s.hero.card.id}, hasLength(others.length));
+    final borrowable = others.firstWhere((s) => !s.owned);
+    for (final owned in others.where((s) => s.owned)) {
+      await expectLater(game.campaignSupport(world, stage, owned), throwsArgumentError);
+    }
+
+    world = await game.campaignSupport(world, stage, borrowable);
+    expect(world.progressOf(stage).support?.owner.id, borrowable.owner.id);
+    // It fights as one of yours, once per stage, and the support is locked
+    // in once the attempt started.
+    final challengers = {for (final f in stage.fights.first.foes) f.card.subject};
+    final hero = world.progressOf(stage).support!.hero;
+    final team = [
+      if (!challengers.contains(hero.card.subject)) hero,
+      ...game.team(world, stage).where((o) => o.card.subject != hero.card.subject).take(3),
+    ];
+    final result = await game.campaignFight(world, stage, team);
+    world = result.world;
+    expect(world.progressOf(stage).support?.owner.id, borrowable.owner.id);
+    await expectLater(game.campaignSupport(world, stage, null), throwsArgumentError);
+    if (team.contains(hero) && result.fight.fightersWin) {
+      await expectLater(game.campaignFight(world, stage, [hero]), throwsArgumentError);
+    }
+
+    // A retry ends it.
+    world = await game.campaignRetry(world, stage);
+    expect(world.progressOf(stage).support, isNull);
+  });
 }

@@ -14,6 +14,12 @@ server's are the ones that count online.
 
 A stage's first clear gives its pull, and each medal its stars, once
 (`app.routers.campaign`).
+
+A player can share one of their heroes, and borrow another player's shared
+hero as a supporting hero for an attempt at a stage: it fights as one of
+theirs, once per stage like any hero. Their first clear of a stage with one
+gives its owner `SUPPORT_STARS` stars, as a gift
+(`app.campaign_support`).
 """
 
 import math
@@ -41,6 +47,9 @@ MAX_CHALLENGERS = 3
 MAX_DRAWINGS_PER_PLAYER = 3
 # What clearing a stage earns, the first time.
 STAGE_PULLS = 1
+# What a player's first clear of a stage with a supporting hero gives the
+# hero's owner.
+SUPPORT_STARS = 1
 # A challenger that beats an average drawing at least this often in the
 # Arena is a crowd favourite, with these extra stars (best first).
 FAVOURITES = ((0.85, 2), (0.70, 1))

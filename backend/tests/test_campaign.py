@@ -7,10 +7,10 @@ from sqlalchemy import select
 
 from app import arena, campaign, campaign_worlds, finale, rules
 from app.campaign import Ability, Foe, Hero, Medal, Twist, WinRate
-from app.models import CampaignProgress, CampaignWorld, Server
+from app.models import CampaignProgress, CampaignWorld, Gift, GiftDelivery, Server
 from tests.helpers import SeededTestCase, bearer, make_token
 from tests.test_arena import ArenaTestCase
-from tests.test_fights import ADMIN
+from tests.test_fights import ADMIN, SAM
 
 PLAYERS = ["alex", "sam", "robin", "kim", "jo"]
 
@@ -351,6 +351,7 @@ class CampaignSharedRulesTests(SeededTestCase):
                 campaign.MAX_CHALLENGERS,
                 campaign.MAX_DRAWINGS_PER_PLAYER,
                 campaign.STAGE_PULLS,
+                campaign.SUPPORT_STARS,
             ),
             (
                 shared["min_fights"],
@@ -361,6 +362,7 @@ class CampaignSharedRulesTests(SeededTestCase):
                 shared["max_challengers"],
                 shared["max_drawings_per_player"],
                 shared["stage_pulls"],
+                shared["support_stars"],
             ),
         )
         self.assertEqual([list(f) for f in campaign.FAVOURITES], shared["favourites"])
@@ -420,7 +422,7 @@ class CampaignApiTests(ArenaTestCase):
         self.assertEqual(world["week"], 7)
 
     def test_every_player_of_the_server(self) -> None:
-        self.assertEqual(self.campaign(), {"worlds": []}, "no world before its Arena")
+        self.assertEqual(self.campaign()["worlds"], [], "no world before its Arena")
         response = self.client.get(f"/servers/{self.code}/campaign", headers=bearer(make_token("stranger")))
         self.assertIn(response.status_code, (403, 404), "only the server's players")
 
@@ -525,3 +527,176 @@ class CampaignApiTests(ArenaTestCase):
         again = response.json()
         self.assertEqual(again["pulls"], campaign.STAGE_PULLS, "shown as a first clear")
         self.assertEqual((again["tickets"], again["stars"]), (after["tickets"], after["stars"]), "but given once")
+
+    def share(self, character_id: str | None, subject: str = ADMIN):
+        return self.client.put(
+            f"/servers/{self.code}/campaign/shared-hero",
+            json={"character_id": character_id},
+            headers=bearer(make_token(subject)),
+        )
+
+    def borrow(self, stage: int, owner_position: int | None, subject: str = SAM, week: int = 7):
+        return self.client.put(
+            f"/servers/{self.code}/campaign/{week}/stages/{stage}/support",
+            json={"owner_position": owner_position},
+            headers=bearer(make_token(subject)),
+        )
+
+    def collection(self, subject: str) -> list[dict]:
+        return [o["character"] for o in self.get(f"/servers/{self.code}/collection", subject).json()]
+
+    def test_share_a_hero_you_own_or_none(self) -> None:
+        self.to_the_first_world()
+        mine = self.collection(ADMIN)
+        theirs = self.first(
+            (c for c in self.collection(SAM) if c["id"] not in {m["id"] for m in mine}),
+            "a hero only Sam owns",
+        )
+        self.assertEqual(self.share(theirs["id"]).status_code, 409, "only a hero you own")
+        response = self.share(mine[0]["id"])
+        self.assertEqual(response.status_code, 200, response.text)
+        shared = response.json()
+        self.assertEqual(shared["shared_hero"]["character"]["id"], mine[0]["id"])
+        self.assertEqual(shared["shared_heroes"], [], "nobody else shares one")
+        self.assertEqual(self.share(mine[1]["id"]).json()["shared_hero"]["character"]["id"], mine[1]["id"])
+
+        sams = self.get(f"/servers/{self.code}/campaign", SAM).json()
+        [admins] = sams["shared_heroes"]
+        self.assertEqual(sams["shared_hero"], None, "none until picked")
+        self.assertEqual(admins["owner_position"], 0)
+        self.assertEqual(admins["character"]["id"], mine[1]["id"])
+        self.assertEqual(admins["owned"], mine[1]["id"] in {c["id"] for c in self.collection(SAM)})
+
+        self.assertEqual(self.share(None).json()["shared_hero"], None)
+        self.assertEqual(self.get(f"/servers/{self.code}/campaign", SAM).json()["shared_heroes"], [])
+
+    def test_a_supporting_hero_fights_once_and_thanks_its_owner_once(self) -> None:
+        world = self.to_the_first_world()
+        stage = world["stages"][0]
+        sams = {c["id"] for c in self.collection(SAM)}
+        challengers = {c["ranked"]["character"]["id"]: c["ranked"]["character"] for c in world["challengers"]}
+        # One of the admin's heroes Sam doesn't own, who can fight one of the
+        # stage's fights.
+        lent = self.first(
+            (
+                c
+                for c in self.collection(ADMIN)
+                if c["id"] not in sams
+                and any(
+                    c["subject_position"] not in {challengers[id]["subject_position"] for id in fight}
+                    for fight in stage["fights"]
+                )
+            ),
+            "a hero of the admin's Sam can borrow",
+        )
+
+        self.assertEqual(self.borrow(1, 0).status_code, 409, "the admin shares no hero yet")
+        self.share(lent["id"])
+        self.assertEqual(self.borrow(1, self.position(SAM)).status_code, 409, "not your own")
+        self.assertEqual(self.borrow(2, 0).status_code, 409, "stage 2 isn't open")
+        owned = next((c for c in self.collection(ADMIN) if c["id"] in sams), None)
+        if owned is not None:
+            self.share(owned["id"])
+            self.assertEqual(self.borrow(1, 0).status_code, 409, "not one you own a copy of")
+            self.share(lent["id"])
+
+        response = self.borrow(1, 0)
+        self.assertEqual(response.status_code, 200, response.text)
+        support = response.json()["stages"][0]["support"]
+        self.assertEqual((support["owner_position"], support["character"]["id"]), (0, lent["id"]))
+        # Shared another hero meanwhile, the attempt keeps the one it picked.
+        self.share(None)
+        self.assertEqual(
+            self.get(f"/servers/{self.code}/campaign", SAM).json()["worlds"][0]["stages"][0]["support"]["character"]["id"],
+            lent["id"],
+        )
+
+        def fight(fighters: list[str]):
+            return self.client.post(
+                f"/servers/{self.code}/campaign/7/stages/1/fights",
+                json={"fighter_ids": fighters},
+                headers=bearer(make_token(SAM)),
+            )
+
+        def sams_free(fight: int) -> list[str]:
+            taken = {challengers[id]["subject_position"] for id in stage["fights"][fight]}
+            return [c["id"] for c in self.collection(SAM) if c["subject_position"] not in taken]
+
+        def sams_free_or_lent(fight: int) -> list[str]:
+            taken = {challengers[id]["subject_position"] for id in stage["fights"][fight]}
+            return [*sams_free(fight), *([lent["id"]] if lent["subject_position"] not in taken else [])]
+
+        def gifts() -> list[tuple[str, int]]:
+            with self.session_factory() as session:
+                return [
+                    (gift.message, gift.stars)
+                    for gift in session.scalars(
+                        select(Gift).join(GiftDelivery).where(Gift.reason.is_not(None))
+                    )
+                ]
+
+        with patch.object(campaign.FightResult, "fighters_win", property(lambda self: True)):
+            used: set[str] = set()
+            for i in range(len(stage["fights"])):
+                if lent["id"] not in used and lent["id"] in sams_free_or_lent(i):
+                    response = fight([lent["id"]])
+                    self.assertEqual(response.status_code, 200, response.text)
+                    [fighter] = response.json()["fight"]["fighters"]
+                    self.assertEqual(fighter["character"]["id"], lent["id"], "it fights as one of yours")
+                    used.add(lent["id"])
+                    if i + 1 < len(stage["fights"]):
+                        self.assertEqual(fight([lent["id"]]).status_code, 409, "once per stage")
+                else:
+                    hero = next(id for id in sams_free(i) if id not in used)
+                    used.add(hero)
+                    response = fight([hero])
+                    self.assertEqual(response.status_code, 200, response.text)
+                if i == 0:
+                    self.assertEqual(self.borrow(1, None).status_code, 409, "locked in once the attempt started")
+            self.assertIn(lent["id"], used, "the borrowed hero fought")
+        result = response.json()
+        self.assertTrue(result["cleared"])
+        self.assertEqual(result["world"]["stages"][0]["support"], None, "a clear ends it")
+        [(message, stars)] = gifts()
+        self.assertEqual(stars, campaign.SUPPORT_STARS)
+        self.assertIn("cleared stage 1", message)
+        pending = self.get(f"/servers/{self.code}/gifts", ADMIN).json()
+        self.assertIn((message, campaign.SUPPORT_STARS), [(g["message"], g["stars"]) for g in pending], "on the admin's board")
+
+        # Cleared again with support, after a reset: no second gift.
+        self.share(lent["id"])
+        with self.session_factory() as session:
+            for progress in session.scalars(select(CampaignProgress)):
+                session.delete(progress)
+            session.commit()
+        self.assertEqual(self.borrow(1, 0).status_code, 200)
+        with patch.object(campaign.FightResult, "fighters_win", property(lambda self: True)):
+            used = set()
+            for i in range(len(stage["fights"])):
+                hero = next(id for id in sams_free(i) if id not in used)
+                used.add(hero)
+                self.assertEqual(fight([hero]).status_code, 200)
+        self.assertEqual(len(gifts()), 1, "once per player and stage")
+
+    def test_a_retry_ends_the_supporting_hero(self) -> None:
+        self.to_the_first_world()
+        lent = self.first(
+            (c for c in self.collection(ADMIN) if c["id"] not in {s["id"] for s in self.collection(SAM)}),
+            "a hero Sam doesn't own",
+        )
+        self.share(lent["id"])
+        self.assertEqual(self.borrow(1, 0).status_code, 200)
+        response = self.client.post(f"/servers/{self.code}/campaign/7/stages/1/retry", headers=bearer(make_token(SAM)))
+        self.assertEqual(response.json()["stages"][0]["support"], None)
+
+    def test_a_first_clear_without_support_thanks_nobody(self) -> None:
+        world = self.to_the_first_world()
+        stage = world["stages"][0]
+        with patch.object(campaign.FightResult, "fighters_win", property(lambda self: True)):
+            used: set[str] = set()
+            for i in range(len(stage["fights"])):
+                hero = next(id for id in self.free(world, 1, i) if id not in used)
+                used.add(hero)
+                self.assertEqual(self.fight(1, [hero]).status_code, 200)
+        with self.session_factory() as session:
+            self.assertIsNone(session.scalar(select(Gift).where(Gift.reason.is_not(None))))

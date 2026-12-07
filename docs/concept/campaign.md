@@ -10,7 +10,7 @@ The campaign lets players revisit the drawings of past weeks, outside the daily 
 
 Every player of a server has it, with the **Campaign** button on the daily hub, below Heroes; its routes (`/servers/{code}/campaign`) take any player of the game. The mockup has it too (**Start on day 15** on the sign-up screen starts with week 1's world open). Speed mode has no campaign, as it has no weeks.
 
-The first time a player opens it, an intro shows (replayable under **How to play**, like the others): *A world a week*, *Clear the stages*, *Pick your team* (the team rules), *The boss* (its ability, e.g. Crowd) and *Pulls and medals* (the rewards below).
+The first time a player opens it, an intro shows (replayable under **How to play**, like the others): *A world a week*, *Clear the stages*, *Pick your team* (the team rules, and borrowing a shared hero), *The boss* (its ability, e.g. Crowd) and *Pulls and medals* (the rewards below).
 
 # Worlds
 
@@ -61,6 +61,15 @@ In the boss fight, a hero's "−N ★" in the roster and on the stage counts wha
 - **Stars shown**: the challengers of a fight stand side by side at the top, each with its nameplate below it: who it portrays, its title and its stars (its own, boost and Arena stars) in red, as an enemy's, on as many rows as they take. The picked team shows whether it would win against them all: "Your 12 ★ against 11 ★: a win.". Win rates add stars as in the daily fight, with the world's frozen win rates, for every hero against every challenger of the fight: every hero shows its "+N ★" or "−N ★".
 - **Crowd favourites**: a challenger that beats an average drawing at least **70%** of the time in its Arena (see [The Arena](./premise.md#the-arena)) gets **+1★**, from **85%** **+2★**, shown in the fight as "+N from the Arena".
 - **Clearing a stage**: win all its fights in a row. A lost fight (ties go to the challenger) ends the attempt: **Try again** starts the stage over with every hero back; **Start over** does the same during an attempt. A cleared stage can be played again, for the medals still missing.
+
+# Supporting heroes
+
+- **Your shared hero**: the **Campaign** screen has a card "Your shared hero", below the intro. A player shares one hero of their collection there, with its upgrades, or none; nobody shares one until they pick it. **Share** (or **Change**) opens the collection to pick from, with **Share none** once one is shared. It can change any time.
+- **Borrowing**: before the first fight of an attempt, the stage page has a card "Supporting hero: none" with **Borrow**: it lists the other players' shared heroes ("Sam's hero", with who it portrays and its title). Only a hero you don't own a copy of can be borrowed ("You own Kim, Ranger of the Dog Park: borrow one you don't have."); anyone can borrow the same hero at the same time, and there's no limit for now. The card then shows "Supporting hero: Sam's", with **Change** and **No supporting hero**.
+- **Locked in**: from the attempt's first fight on, the supporting hero can't change ("Locked in for this attempt."), even if its owner shares another hero or upgrades it meanwhile: it stays as it was when picked. **Try again**, **Start over** and a clear end it; the next attempt starts without one.
+- **Fighting**: the supporting hero comes first in the roster, as "Sam's hero", with its owner's upgrades and element. It fights as one of yours: one of the 4 fighters, once per stage, with the same team rules, and it counts for every medal like any hero.
+- **Thanks**: a player's **first clear** of a stage with a supporting hero picked for the attempt (whether it fought or not) gives its owner **1 ⭐**, as a gift to accept on the notification board ("Alex cleared stage 3 of The Realm of Unread Group Chats with your hero Kim, Ranger of the Dog Park. Thanks for the help!"). It's given once per player and stage, even if their progress is reset; a stage cleared before without a supporting hero gives nothing later.
+- **Mockup**: the friends each share a different hero, the rarest of the pool first, none portraying its owner. Nobody borrows yours there.
 
 # Rewards
 

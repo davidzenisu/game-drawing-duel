@@ -393,6 +393,8 @@ class MockGameSession extends GameSession {
     _crowned.clear();
     _campaignWorlds.clear();
     _campaignProgress.clear();
+    _sharedHeroId = null;
+    _friendsShared.clear();
     _hurrySentTo = null;
     _hurryMessage = null;
     _setPhase(GamePhase.server);
@@ -1710,7 +1712,12 @@ class MockGameSession extends GameSession {
     final attempt = [...progress.attempt, fight];
     final stages = _campaignProgress.putIfAbsent(world.week, () => {});
     if (!fight.fightersWin || attempt.length < st.fights.length) {
-      stages[st.number] = StageProgress(cleared: progress.cleared, medals: progress.medals, attempt: attempt);
+      stages[st.number] = StageProgress(
+        cleared: progress.cleared,
+        medals: progress.medals,
+        attempt: attempt,
+        support: progress.support,
+      );
       notifyListeners();
       return CampaignFightResult(world: _world(world.week), fight: fight);
     }
@@ -1736,6 +1743,74 @@ class MockGameSession extends GameSession {
     final stages = _campaignProgress.putIfAbsent(world.week, () => {});
     final progress = stages[stage.number] ?? StageProgress.none;
     stages[stage.number] = StageProgress(cleared: progress.cleared, medals: progress.medals);
+    notifyListeners();
+    return _world(world.week);
+  }
+
+  /// The id of the hero you share; null for none.
+  String? _sharedHeroId;
+
+  /// The hero each friend shares, by their id: picked the first time it's
+  /// asked, the rarest drawings of the pool first, none portraying its
+  /// owner, a different one each. Nobody borrows yours in the mockup.
+  final Map<String, String> _friendsShared = {};
+
+  @override
+  CampaignSharing get campaignSharing {
+    if (server.isSpeed) return CampaignSharing.none;
+    final friends = [
+      for (final p in server.players)
+        if (!p.isYou) p,
+    ];
+    if (_friendsShared.isEmpty) {
+      final cards = [..._pool]
+        ..sort((a, b) {
+          final byRarity = b.rarity.stars.compareTo(a.rarity.stars);
+          return byRarity != 0 ? byRarity : a.id.compareTo(b.id);
+        });
+      for (final friend in friends) {
+        final card = cards.where((c) => c.subject != friend.name && !_friendsShared.containsValue(c.id)).firstOrNull;
+        if (card != null) _friendsShared[friend.id] = card.id;
+      }
+    }
+    final byId = {for (final c in _pool) c.id: c};
+    final yours = _sharedHeroId == null ? null : _owned[_sharedHeroId];
+    return CampaignSharing(
+      yours: yours == null ? null : SharedHero(owner: you, hero: yours),
+      others: [
+        for (final friend in friends)
+          if (byId[_friendsShared[friend.id]] case final card?)
+            SharedHero(owner: friend, hero: OwnedCard(card), owned: _owned.containsKey(card.id)),
+      ],
+    );
+  }
+
+  @override
+  Future<CampaignSharing> shareCampaignHero(OwnedCard? hero) async {
+    if (hero != null && !_owned.containsKey(hero.card.id)) throw ArgumentError('Share a hero you own.');
+    _sharedHeroId = hero?.card.id;
+    notifyListeners();
+    return campaignSharing;
+  }
+
+  @override
+  Future<CampaignWorld> campaignSupport(CampaignWorld world, CampaignStage stage, SharedHero? support) async {
+    final current = _world(world.week);
+    final st = current.stages[stage.number - 1];
+    if (!current.isOpen(st)) throw ArgumentError('Clear the stage before it first.');
+    final progress = current.progressOf(st);
+    if (!progress.canPickSupport) throw ArgumentError("Pick a supporting hero before the stage's first fight.");
+    SharedHero? picked;
+    if (support != null) {
+      picked = campaignSharing.others.where((s) => s.owner.id == support.owner.id).firstOrNull;
+      if (picked == null) throw ArgumentError('${support.owner.name} shares no hero.');
+      if (picked.owned) throw ArgumentError("You own this hero: borrow one you don't have.");
+    }
+    _campaignProgress.putIfAbsent(world.week, () => {})[st.number] = StageProgress(
+      cleared: progress.cleared,
+      medals: progress.medals,
+      support: picked,
+    );
     notifyListeners();
     return _world(world.week);
   }

@@ -42,6 +42,19 @@ class CampaignFightResponse(BaseModel):
     fighters_win: bool
 
 
+class CampaignSharedHero(BaseModel):
+    """A player's shared hero, which other players can borrow as a
+    supporting hero for a stage: its owner (by position), the character,
+    and the owner's upgrades and element for it. `owned`: whether you own a
+    copy of it already, so can't borrow it."""
+
+    owner_position: int
+    character: CharacterResponse
+    upgrades: list[str]
+    element: str | None
+    owned: bool = False
+
+
 class CampaignStageResponse(BaseModel):
     number: int
     # An `app.rules.Theme`.
@@ -62,6 +75,9 @@ class CampaignStageResponse(BaseModel):
     cleared: bool
     medals: list[str]
     attempt: list[CampaignFightResponse]
+    # The supporting hero picked for the current attempt, as it was when
+    # picked; None without one.
+    support: CampaignSharedHero | None = None
 
 
 class CampaignWorldResponse(BaseModel):
@@ -81,9 +97,25 @@ class CampaignWorldResponse(BaseModel):
 
 
 class CampaignResponse(BaseModel):
-    """The campaign's worlds, newest first."""
+    """The campaign's worlds, newest first, the hero you share (None for
+    none) and the other players' shared heroes, by position."""
 
     worlds: list[CampaignWorldResponse]
+    shared_hero: CampaignSharedHero | None = None
+    shared_heroes: list[CampaignSharedHero] = []
+
+
+class CampaignShareSubmit(BaseModel):
+    """The hero you share, or None for none."""
+
+    character_id: uuid.UUID | None
+
+
+class CampaignSupportSubmit(BaseModel):
+    """The player whose shared hero supports you in the next attempt, by
+    position; None for none."""
+
+    owner_position: int | None
 
 
 class CampaignFightSubmit(BaseModel):

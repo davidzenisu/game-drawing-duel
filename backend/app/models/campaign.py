@@ -48,7 +48,11 @@ class CampaignProgress(Base):
     """A player's progress in a stage of a campaign world: whether they
     cleared it, the medals they earned (`app.campaign.Medal` values), and
     the fights of their current attempt, in order (each its heroes'
-    character ids and whether it was won; empty before an attempt)."""
+    character ids and whether it was won; empty before an attempt), and the
+    supporting hero picked for that attempt: another player's shared hero
+    (`CampaignSharedHero`), locked in as it was when picked (`support`: its
+    character id `hero`, its owner's seat id `owner`, and the owner's
+    `upgrades` and `element` for it), or None."""
 
     __tablename__ = "campaign_progress"
     __table_args__ = (UniqueConstraint("world_id", "seat_id", "stage"),)
@@ -67,3 +71,20 @@ class CampaignProgress(Base):
     )
     medals: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     attempt: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    support: Mapped[dict | None] = mapped_column(JSON)
+
+
+class CampaignSharedHero(Base):
+    """The hero a player shares for the campaign: one of theirs, which the
+    other players of the server can borrow as a supporting hero for a
+    stage. A seat without one shares none."""
+
+    __tablename__ = "campaign_shared_hero"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    seat_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    character_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("character.id", ondelete="CASCADE"), nullable=False, index=True
+    )

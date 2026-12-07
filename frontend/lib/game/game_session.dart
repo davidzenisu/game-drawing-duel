@@ -623,6 +623,21 @@ abstract class GameSession extends ChangeNotifier {
   Future<CampaignWorld> campaignRetry(CampaignWorld world, CampaignStage stage) =>
       Future.error(UnsupportedError(_noCampaign));
 
+  /// Who shares which hero in the campaign, as of the last
+  /// [campaignWorlds] or [shareCampaignHero].
+  CampaignSharing get campaignSharing => CampaignSharing.none;
+
+  /// Shares [hero], one of yours, with the other players, for them to
+  /// borrow as a supporting hero; null shares none. Attempts that borrowed
+  /// the one before keep it.
+  Future<CampaignSharing> shareCampaignHero(OwnedCard? hero) => Future.error(UnsupportedError(_noCampaign));
+
+  /// Borrows [support], another player's shared hero, as the supporting
+  /// hero of your next attempt at [stage] in [world], or none; only before
+  /// the attempt's first fight. Completes with the world after it.
+  Future<CampaignWorld> campaignSupport(CampaignWorld world, CampaignStage stage, SharedHero? support) =>
+      Future.error(UnsupportedError(_noCampaign));
+
   static const _noCampaign = 'This game has no campaign.';
 
   /// Loads how far another [player]'s collection has come, per rarity: only

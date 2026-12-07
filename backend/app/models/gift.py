@@ -6,6 +6,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     String,
+    Text,
     UniqueConstraint,
     Uuid,
     func,
@@ -20,7 +21,9 @@ class Gift(Base):
     """Pulls and stars an admin (`auth.ADMIN_PERMISSION`) gave players outside
     the regular rewards, with a message (neither, for just a message): to
     everyone on every server, to everyone on one server, or to chosen players
-    of one. Each recipient's seat gets a `GiftDelivery` to accept."""
+    of one. Each recipient's seat gets a `GiftDelivery` to accept. The game
+    sends some too, e.g. a trophy's stars; one it must send only once has a
+    `reason` that names it."""
 
     __tablename__ = "gift"
 
@@ -36,6 +39,7 @@ class Gift(Base):
     server_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("server.id", ondelete="CASCADE"), index=True
     )
+    reason: Mapped[str | None] = mapped_column(Text, unique=True)
     sent_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
