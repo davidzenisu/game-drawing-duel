@@ -330,7 +330,27 @@ class FakeBackend {
   final Map<String, List<int?>> failures = {};
   int _nextCode = 123456;
 
+  /// Whether each request takes a moment, so requests sent together are
+  /// in flight together.
+  bool slow = false;
+
+  /// The requests in flight, and the most there were at once.
+  int inFlight = 0;
+  int mostInFlight = 0;
+
   MockClient get client => MockClient((request) async {
+    if (!slow) return _handle(request);
+    inFlight++;
+    mostInFlight = max(mostInFlight, inFlight);
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      return await _handle(request);
+    } finally {
+      inFlight--;
+    }
+  });
+
+  Future<http.Response> _handle(http.Request request) async {
     requests.add(request);
     if (rejectAll != null) return _json(rejectAll!.status, {'detail': rejectAll!.detail});
     if (failures[request.url.path] case [final failure, ...] && final queue) {
@@ -940,7 +960,7 @@ class FakeBackend {
       return drawing == null ? _json(404, {'detail': 'No such character'}) : _json(200, drawing.sketch);
     }
     return _json(404, {'detail': 'No server with this code'});
-  });
+  }
 
   Map<String, Object?> _server(String code, String playerId) {
     final server = servers[code]!;

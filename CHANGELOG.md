@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.74.6] - 2026-12-08
+
+### Fixed
+- **Faster answers**: sending your fighters or your challenger drawing
+  finishes sooner, since what they update now loads all at once. A summon
+  reveals its heroes straight away, while achievements catch up behind it.
+
 ## [0.74.5] - 2026-12-08
 
 ### Fixed
