@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../theme/palette.dart';
 import '../game_session.dart';
 import '../rules/achievements.dart';
+import '../widgets/session_builder.dart';
 import '../widgets/game_action.dart';
 
 /// Your achievements and their rewards, in the heroes menu: collecting
@@ -25,9 +26,9 @@ class RewardsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    return SessionBuilder(
       listenable: controller,
-      builder: (context, _) {
+      builder: (context) {
         final achievements = AchievementRewards.nextLevels(controller.achievements);
         bool aboutFights(Achievement a) => a.kind.leveled;
         final sections = [

@@ -604,6 +604,11 @@ void main() {
       await admin.refreshServer();
       expect(admin.phase, GamePhase.daily);
       expect(admin.collection.map((o) => o.card.title), ['A legend', 'Knight', 'Basic'], reason: 'rarest first');
+      expect(identical(admin.collection, admin.collection), isTrue, reason: 'sorted once, not on every read');
+      final before = admin.collection;
+      await admin.refreshServer();
+      expect(identical(admin.collection, before), isFalse, reason: 'sorted again once the collection was reloaded');
+      expect(admin.collection.first.card.title, 'A legend');
       expect(admin.tickets, 10, reason: 'the launch bonus');
       expect(admin.isMockup, isFalse);
       expect(admin.refreshInterval, const Duration(seconds: 5));

@@ -1458,11 +1458,24 @@ class ApiGameSession extends GameSession {
   Set<String> get arenaRateUp => _arenaRateUp;
 
   @override
-  List<OwnedCard> get collection => _collection.toList()
-    ..sort((a, b) {
-      final byRarity = b.card.rarity.stars.compareTo(a.card.rarity.stars);
-      return byRarity != 0 ? byRarity : a.card.subject.compareTo(b.card.subject);
-    });
+  List<OwnedCard> get collection {
+    // Sorted once per change of the collection, not on every read: screens
+    // read it many times a build.
+    if (!identical(_sortedFrom, _collection)) {
+      _sortedFrom = _collection;
+      _sortedCollection = List.unmodifiable(
+        _collection.toList()..sort((a, b) {
+          final byRarity = b.card.rarity.stars.compareTo(a.card.rarity.stars);
+          return byRarity != 0 ? byRarity : a.card.subject.compareTo(b.card.subject);
+        }),
+      );
+    }
+    return _sortedCollection;
+  }
+
+  /// [collection] as sorted from [_sortedFrom].
+  List<OwnedCard> _sortedCollection = const [];
+  List<OwnedCard>? _sortedFrom;
 
   @override
   int get day => _day;

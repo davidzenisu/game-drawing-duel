@@ -6,6 +6,7 @@ import '../../theme/palette.dart';
 import '../rules/daily_loop.dart';
 import '../game_session.dart';
 import '../sound.dart';
+import '../widgets/session_builder.dart';
 import '../widgets/card_art.dart';
 import '../widgets/game_action.dart';
 import '../widgets/key_controls.dart';
@@ -118,9 +119,9 @@ class _BoostScreenState extends State<BoostScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    return SessionBuilder(
       listenable: widget.controller,
-      builder: (context, _) {
+      builder: (context) {
         // The challengers with the stars as set here.
         final targets = [
           for (final t in widget.controller.boostTargets)

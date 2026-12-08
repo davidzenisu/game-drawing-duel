@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../theme/palette.dart';
 import '../game_session.dart';
 import '../rules/daily_loop.dart';
+import '../widgets/session_builder.dart';
 import '../widgets/card_art.dart';
 import '../widgets/game_action.dart';
 
@@ -15,9 +16,9 @@ class ChallengersScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    return SessionBuilder(
       listenable: controller,
-      builder: (context, _) {
+      builder: (context) {
         final challengers = controller.challengers;
         return Scaffold(
           appBar: AppBar(title: const Text('Challengers')),

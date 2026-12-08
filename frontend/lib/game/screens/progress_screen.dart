@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../game_session.dart';
 import '../rules/models.dart';
 import '../rules/progress.dart';
+import '../widgets/session_builder.dart';
 import '../widgets/card_art.dart';
 
 /// How far a collection has come: characters collected out of the pool,
@@ -36,13 +37,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
-    return ListenableBuilder(
+    return SessionBuilder(
       listenable: controller,
-      builder: (context, _) {
-        final players = [
-          ...controller.server.players.where((p) => p.isYou),
-          ...controller.otherPlayers,
-        ];
+      builder: (context) {
+        final players = [...controller.server.players.where((p) => p.isYou), ...controller.otherPlayers];
         final picker = DropdownButtonFormField<String>(
           initialValue: players.firstWhere((p) => p.id == _player?.id, orElse: () => players.first).id,
           decoration: const InputDecoration(labelText: 'Player', border: OutlineInputBorder()),
