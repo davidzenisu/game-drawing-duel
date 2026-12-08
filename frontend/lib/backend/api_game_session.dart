@@ -107,7 +107,13 @@ class ApiGameSession extends GameSession {
     await start();
   }
 
-  Future<Object?> _get(String path) => _guard(() => _api!.get(path));
+  /// The answer to GET [path]. A game's answers start loading the drawings
+  /// of the characters in them right away, all at once.
+  Future<Object?> _get(String path) async {
+    final json = await _guard(() => _api!.get(path));
+    if (path.startsWith('/servers/')) _prefetchSketches(json);
+    return json;
+  }
 
   /// [_get], tried up to [_retries] more times when the network or the API
   /// hiccups. Loading the game downloads every drawing of the pool at once,
@@ -1161,6 +1167,50 @@ class ApiGameSession extends GameSession {
     return sketch;
   }
 
+  /// The drawings being loaded, by character id, so a character that shows
+  /// up twice, or in two answers at once, loads once.
+  final Map<String, Future<Sketch>> _sketchLoads = {};
+
+  /// The drawing of character [id], loaded once however many ask for it.
+  Future<Sketch> _characterSketch(String id) {
+    if (_sketches[id] case final sketch?) return Future.value(sketch);
+    return _sketchLoads[id] ??= _sketch(id, '/characters/$id/sketch')
+        .then((sketch) => _sketches[id] = sketch)
+        .whenComplete(() {
+          // A block: returning the removed future would wait on itself.
+          _sketchLoads.remove(id);
+        });
+  }
+
+  /// Starts loading the drawing of every character in [json] at once,
+  /// instead of one after another as the answer is read. Reading it then
+  /// finds them loaded or on their way.
+  void _prefetchSketches(Object? json) {
+    switch (json) {
+      case {
+        'id': String id,
+        'title': String _,
+        'rarity': String _,
+        'artist_position': int _,
+        'subject_position': int _,
+      }:
+        if (!_sketches.containsKey(id)) {
+          unawaited(
+            _characterSketch(id).then(
+              (_) {},
+              onError: (Object _) {
+                // Reading the answer reports it, or loads it again once this load is over.
+              },
+            ),
+          );
+        }
+      case Map map:
+        map.values.forEach(_prefetchSketches);
+      case List list:
+        list.forEach(_prefetchSketches);
+    }
+  }
+
   /// Keeps a drawing for the next visit, if the device lets us.
   Future<void> _keep(String id, Object? json) async {
     try {
@@ -1182,7 +1232,7 @@ class ApiGameSession extends GameSession {
     }) {
       // What you just drew is kept for the next visit, instead of downloaded.
       if (known != null && !_sketches.containsKey(id)) unawaited(_keep(id, SketchJson.encode(known)));
-      final sketch = _sketches[id] = known ?? _sketches[id] ?? await _sketch(id, '/characters/$id/sketch');
+      final sketch = _sketches[id] = known ?? _sketches[id] ?? await _characterSketch(id);
       final theme = switch (json['theme']) {
         final String name => _theme(name),
         _ => null,
@@ -1254,6 +1304,7 @@ class ApiGameSession extends GameSession {
     // The next player on this device shouldn't find your drawings. Before
     // Auth0, which may leave the page.
     _sketches.clear();
+    _sketchLoads.clear();
     try {
       await _sketchStore.clear();
       _localCache.clear();
@@ -1562,6 +1613,7 @@ class ApiGameSession extends GameSession {
             'asked_on': int askedOn,
             'json': final cached,
           } when stillCurrent(cached, askedOn)) {
+            _prefetchSketches(cached);
             return cached;
           }
         }
