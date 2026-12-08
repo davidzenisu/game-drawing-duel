@@ -57,7 +57,8 @@ enum ArenaRankingOf {
 ///   last week's, next to everyone's places once it's decided.
 ///
 /// Answers are kept on the device: this week's for the day, last week's
-/// until the next week is over; the refresh button asks again.
+/// until the next week is over; the refresh button asks again, the
+/// breakdowns behind the players' ranking included.
 ///
 /// Server admins ([GameSession.canManageServers]) can reveal what this week
 /// keeps secret, to debug: the secret player stats, the challengers ranked
@@ -95,6 +96,10 @@ class _RankingScreenState extends State<RankingScreen> {
   final Map<StatPeriod, ArenaRanking?> _myArenas = {};
   bool _loading = true;
 
+  /// How often the refresh button was pressed: the breakdowns behind the
+  /// players' ranking ([PlayerWeekView]) are asked again too.
+  int _refreshes = 0;
+
   /// Whether a server admin revealed this week's secrets.
   bool _reveal = false;
 
@@ -129,7 +134,10 @@ class _RankingScreenState extends State<RankingScreen> {
   /// What the current view and week show: as kept on the device, unless
   /// [refresh].
   Future<void> _load({bool refresh = false}) async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      if (refresh) _refreshes++;
+    });
     final controller = widget.controller;
     final period = _period;
     final reveal = _revealing;
@@ -343,7 +351,13 @@ class _RankingScreenState extends State<RankingScreen> {
     if (stats == null) return null;
     final week = widget.controller.weekOf(stats.toDay);
     if (_view == RankingView.players) {
-      return PlayerStatsView(key: ValueKey(_period), stats: stats, week: week, controller: widget.controller);
+      return PlayerStatsView(
+        key: ValueKey(_period),
+        stats: stats,
+        week: week,
+        controller: widget.controller,
+        refreshes: _refreshes,
+      );
     }
     final total = stats.portrayed.fold(0, (sum, p) => sum + p.$2);
     return Column(

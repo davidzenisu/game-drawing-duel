@@ -9,6 +9,7 @@ import 'package:frontend/game/screens/player_week_view.dart';
 import 'package:frontend/game/screens/ranking_detail_screen.dart';
 import 'package:frontend/game/screens/ranking_screen.dart';
 import 'package:frontend/game/widgets/card_art.dart';
+import 'package:frontend/mockup/mock_game_session.dart';
 
 import '../helpers.dart';
 
@@ -405,6 +406,42 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets("the refresh button asks last week's breakdowns again", (tester) async {
+    _phone(tester);
+    final controller =
+        await launchedGame(
+              launchDate: firstMonday,
+              create: () => _CountingSession(seed: 1, launchDate: firstMonday),
+            )
+            as _CountingSession;
+    for (var day = 1; day < 15; day++) {
+      await controller.advanceDay();
+    }
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RankingScreen(controller: controller, period: StatPeriod.lastWeek),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.playerWeeks, [false], reason: 'yours, as kept on the device');
+
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(controller.playerWeeks, [false, true], reason: 'asked again');
+    expect(find.text('Behind the ranking'), findsOneWidget);
+
+    // Once refreshed, another player's is asked again too.
+    final other = controller.server.players.firstWhere((p) => !p.isYou);
+    await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(other.name).last);
+    await tester.pumpAndSettle();
+    expect(controller.playerWeeks, [false, true, true]);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets("this week's players show nothing behind the ranking: it's last week's alone", (tester) async {
     _phone(tester);
     final controller = await launchedGame(launchDate: firstMonday);
@@ -511,4 +548,17 @@ void main() {
     expect(find.byType(FullScreenDrawing), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
+}
+
+/// A mockup that records each `playerWeek` call's `refresh`.
+class _CountingSession extends MockGameSession {
+  _CountingSession({super.seed, super.launchDate});
+
+  final List<bool> playerWeeks = [];
+
+  @override
+  Future<PlayerWeekDetails?> playerWeek(Player player, {bool refresh = false}) {
+    playerWeeks.add(refresh);
+    return super.playerWeek(player, refresh: refresh);
+  }
 }

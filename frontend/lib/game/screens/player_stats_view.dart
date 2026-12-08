@@ -15,7 +15,7 @@ import 'player_week_view.dart';
 /// player's count is made of ([PlayerWeekView]), yours first; the player
 /// picked stays when the category changes.
 class PlayerStatsView extends StatefulWidget {
-  const PlayerStatsView({super.key, required this.stats, required this.week, this.controller});
+  const PlayerStatsView({super.key, required this.stats, required this.week, this.controller, this.refreshes = 0});
 
   final PlayerStats stats;
 
@@ -23,6 +23,9 @@ class PlayerStatsView extends StatefulWidget {
   final int week;
 
   final GameSession? controller;
+
+  /// See [PlayerWeekView.refreshes].
+  final int refreshes;
 
   @override
   State<PlayerStatsView> createState() => _PlayerStatsViewState();
@@ -68,6 +71,7 @@ class _PlayerStatsViewState extends State<PlayerStatsView> {
             stat: stat,
             player: _player ?? stat.players.first.player,
             onPlayerChanged: (player) => setState(() => _player = player),
+            refreshes: widget.refreshes,
           ),
         ],
       ],

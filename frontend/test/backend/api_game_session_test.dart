@@ -1912,10 +1912,16 @@ void main() {
       expect(requests('/fights/4'), 1);
 
       // Last week's breakdown of a player: kept until the next week is over.
+      // One kept before 0.74.0, with their wins alone, is asked again.
       final sam = alex.server.players[1];
+      cache.entries['player-week:1:123456'] = jsonEncode({
+        'asked_on': alex.day,
+        'json': {'from_day': 1, 'to_day': 7, 'player_position': 1, 'fights': [], 'hurries': []},
+      });
       await alex.playerWeek(sam);
       await alex.playerWeek(sam);
-      expect(requests('/player-stats/last-week/1'), 1);
+      expect(requests('/player-stats/last-week/1'), 1, reason: 'not the one kept before 0.74.0');
+      expect(cache.entries.keys, contains('player-week:v2:1:123456'));
       await alex.playerWeek(sam, refresh: true);
       expect(requests('/player-stats/last-week/1'), 2);
       backend.days['123456'] = 15;
