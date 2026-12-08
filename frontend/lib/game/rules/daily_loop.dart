@@ -352,6 +352,7 @@ class FightSetup {
     this.companionStarList = const [],
     this.campaign = false,
     this.bossAbilityStars = 0,
+    this.byChance = false,
   }) : assert(fighters.isNotEmpty && fighters.length <= maxFighters);
 
   static const maxFighters = 4;
@@ -368,6 +369,10 @@ class FightSetup {
 
   /// The day the fighters were picked.
   final int day;
+
+  /// Whether chance picked the fighters, as [owner] picked none: Giant
+  /// Slayer ([PlayerStatKind.mostWins]) doesn't count it.
+  final bool byChance;
 
   /// The boost stars the challenger got the day before.
   final int boostStars;
@@ -992,8 +997,9 @@ class ReceivedHurry {
 }
 
 /// What a player's counts of the latest finished week are made of, from
-/// [fromDay] to [toDay]: the fights [PlayerStatKind.mostWins] counted and
-/// the hurries [PlayerStatKind.mostHurried] counted. The challengers
+/// [fromDay] to [toDay]: all their fights, the ones [PlayerStatKind.mostWins]
+/// counted among them ([countedFights]), and the hurries
+/// [PlayerStatKind.mostHurried] counted. The challengers
 /// behind [PlayerStatKind.mostBoosted] and [PlayerStatKind.mostPrompted]
 /// are the week ranking's own ([WeekRanking]).
 class PlayerWeekDetails {
@@ -1009,8 +1015,12 @@ class PlayerWeekDetails {
   final int fromDay;
   final int toDay;
 
-  /// The fights they won with the fighters they picked, by day.
+  /// Every fight they had, picked or by chance, won or lost, by day.
   final List<FightSetup> fights;
+
+  /// The [fights] [PlayerStatKind.mostWins] counted: the ones they won with
+  /// the fighters they picked.
+  Iterable<FightSetup> get countedFights => fights.where((f) => f.fightersWin && !f.byChance);
 
   /// The hurries that hit them, by day, then in the order they were sent.
   final List<ReceivedHurry> hurries;

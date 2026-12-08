@@ -746,9 +746,11 @@ void openRankingDetails(BuildContext context, RankedChallenger entry) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RankingDetailScreen(entry: entry)));
 
 /// [entry]'s card in the week ranking: big for a weekly hero, a row for the
-/// others. A tap opens its details, or does [onTap].
-Widget rankedChallengerCard(RankedChallenger entry, {VoidCallback? onTap}) =>
-    entry.isWeeklyHero ? WeeklyHeroCard(entry: entry, onTap: onTap) : RankTile(entry: entry, onTap: onTap);
+/// others. A tap opens its details, or does [onTap]. A [mark] shows below
+/// its nameplate or stars, e.g. how a fight against it went.
+Widget rankedChallengerCard(RankedChallenger entry, {VoidCallback? onTap, Widget? mark}) => entry.isWeeklyHero
+    ? WeeklyHeroCard(entry: entry, onTap: onTap, mark: mark)
+    : RankTile(entry: entry, onTap: onTap, mark: mark);
 
 /// How often a player was chosen as a challenger in a week: the challengers
 /// portraying them.
@@ -942,12 +944,15 @@ class _PiePainter extends CustomPainter {
 /// large, its place, its nameplate and its stars, framed in the colour of
 /// the rarity it was crowned with.
 class WeeklyHeroCard extends StatelessWidget {
-  const WeeklyHeroCard({super.key, required this.entry, this.onTap});
+  const WeeklyHeroCard({super.key, required this.entry, this.onTap, this.mark});
 
   final RankedChallenger entry;
 
   /// What a tap does; it opens its details by default.
   final VoidCallback? onTap;
+
+  /// Shown below its stars, if any.
+  final Widget? mark;
 
   @override
   Widget build(BuildContext context) {
@@ -985,6 +990,7 @@ class WeeklyHeroCard extends StatelessWidget {
               Nameplate(name: card.subject, title: card.title, rarity: card.rarity),
               const SizedBox(height: 8),
               Text('${entry.stars} ★', style: text.headlineSmall?.copyWith(color: rarity.color)),
+              if (mark case final mark?) ...[const SizedBox(height: 4), mark],
             ],
           ),
         ),
@@ -994,12 +1000,15 @@ class WeeklyHeroCard extends StatelessWidget {
 }
 
 class RankTile extends StatelessWidget {
-  const RankTile({super.key, required this.entry, this.onTap});
+  const RankTile({super.key, required this.entry, this.onTap, this.mark});
 
   final RankedChallenger entry;
 
   /// What a tap does; it opens its details by default.
   final VoidCallback? onTap;
+
+  /// Shown below its nameplate, if any.
+  final Widget? mark;
 
   @override
   Widget build(BuildContext context) {
@@ -1024,7 +1033,13 @@ class RankTile extends StatelessWidget {
               SizedBox(width: 44, child: CardboardCard(child: SketchView(card.sketch))),
               const SizedBox(width: 8),
               Expanded(
-                child: Nameplate(name: card.subject, title: card.title, rarity: card.rarity, compact: true),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Nameplate(name: card.subject, title: card.title, rarity: card.rarity, compact: true),
+                    if (mark case final mark?) ...[const SizedBox(height: 4), mark],
+                  ],
+                ),
               ),
               const SizedBox(width: 12),
               Text('${entry.stars} ★', style: textTheme.titleMedium),

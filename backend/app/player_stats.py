@@ -31,8 +31,8 @@ seen: one that would tell more is secret until the week is over.
   Secret during the ongoing week, like Grand Artist.
 
 Once a week is over, what each player's count is made of shows too: the
-fights Giant Slayer counted (`won_fights`) and who sent the hurries Hurry
-Crew counted (`received_hurries`), never their messages. Grand Artist's and
+player's fights, the ones Giant Slayer counted among them (`week_fights`),
+and who sent the hurries Hurry Crew counted (`received_hurries`), never their messages. Grand Artist's and
 Prompt Engineer's challengers are the week ranking's own.
 """
 
@@ -314,11 +314,12 @@ def values(
     return stats
 
 
-def won_fights(
+def week_fights(
     session: Session, server: Server, seat: ServerSeat, first: int, last: int
 ) -> list[Fight]:
-    """The fights `seat` won from day `first` to day `last` that Giant Slayer
-    counts: the ones they picked the fighters for. By day."""
+    """Every fight `seat` had from day `first` to day `last`, picked or by
+    chance, won or lost, by day. Giant Slayer counts the ones they won with
+    the fighters they picked."""
     return list(
         session.scalars(
             select(Fight)
@@ -326,8 +327,6 @@ def won_fights(
                 Fight.owner_seat_id == seat.id,
                 Fight.day >= first,
                 Fight.day <= last,
-                Fight.by_chance.is_(False),
-                Fight.fighters_win.is_(True),
             )
             .order_by(Fight.day, Fight.id)
         )

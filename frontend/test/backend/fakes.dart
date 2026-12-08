@@ -731,9 +731,10 @@ class FakeBackend {
           'from_day': 1,
           'to_day': 7,
           'player_position': position,
+          // All of their fights, won or lost, by day.
           'fights': [
-            for (final f in _wins(code, position))
-              if (f.day <= 7) _fightJson(f),
+            for (final f in [...?fights[code]]..sort((a, b) => a.day.compareTo(b.day)))
+              if (f.owner == position && f.day <= 7) _fightJson(f),
           ],
           'hurries': [
             for (final (day, sender, _) in receivedHurries[(code, position)] ?? const <(int, int, String?)>[])

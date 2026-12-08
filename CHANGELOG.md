@@ -9,6 +9,15 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.74.0] - 2026-12-08
+
+### Changed
+- **Behind the ranking**: last week's Giant Slayer now shows all of a
+  player's fights of the week, by day, each marked **Won** in green or
+  **Lost** in red, and **By chance** when chance picked the fighters.
+  Above them, how many Giant Slayer counted (the ones won with fighters
+  they picked), e.g. "3 counted of 7".
+
 ## [0.73.0] - 2026-12-07
 
 ### Added

@@ -929,6 +929,7 @@ class ApiGameSession extends GameSession {
         day: day,
         boostStars: boostStars,
         challengerExtraStars: challengerExtraStars,
+        byChance: (json as Map)['by_chance'] == true,
       );
     }
     throw const FormatException('Unexpected fight.');

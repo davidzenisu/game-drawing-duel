@@ -17,9 +17,10 @@ const playerWeekKinds = {
 
 /// What [player]'s count of [stat] last week is made of, below its
 /// leaderboard: a dropdown of every player, in the leaderboard's order,
-/// picks whose. Giant Slayer shows the fights they won with the fighters
-/// they picked (a tap replays one), Grand Artist the challengers they drew
-/// and Prompt Engineer the ones drawn from titles they wrote (a tap opens
+/// picks whose. Giant Slayer shows every fight they had, by day, each
+/// marked won or lost (and by chance when chance picked the fighters), how
+/// many it counted above them (a tap replays one); Grand Artist the
+/// challengers they drew and Prompt Engineer the ones drawn from titles they wrote (a tap opens
 /// its details), each on its card of last week's challengers ranking.
 /// Hurry Crew shows who sent the hurries that hit them, by day, never their
 /// messages.
@@ -81,7 +82,8 @@ class _PlayerWeekViewState extends State<PlayerWeekView> {
   }
 
   static String _intro(PlayerStatKind kind) => switch (kind) {
-    PlayerStatKind.mostWins => 'The fights a player won with the fighters they picked. Tap one to replay it.',
+    PlayerStatKind.mostWins =>
+      'Every fight a player had, by day: the ones they won with fighters they picked count. Tap one to replay it.',
     PlayerStatKind.mostBoosted => 'The challengers a player drew. Tap one for its details.',
     PlayerStatKind.mostHurried => 'Who hurried a player, by the day it hit.',
     PlayerStatKind.mostPrompted => 'The challengers drawn from titles a player wrote. Tap one for its details.',
@@ -92,14 +94,29 @@ class _PlayerWeekViewState extends State<PlayerWeekView> {
     PlayerStatKind.mostWins => _load(Future.wait([_week(player), _ranking]), (answers) {
       final week = answers[0] as PlayerWeekDetails?;
       final ranking = answers[1] as WeekRanking?;
-      return _cards(context, 'No fights won with fighters they picked.', [
-        for (final fight in week?.fights ?? const <FightSetup>[])
+      final fights = week?.fights ?? const <FightSetup>[];
+      final cards = _cards(context, 'No fights.', [
+        for (final fight in fights)
           rankedChallengerCard(
             _entryOf(fight, ranking),
+            mark: FightResultMark(fight: fight),
             onTap: () =>
                 Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FightReplayScreen(fight: fight))),
           ),
       ]);
+      if (week == null || fights.isEmpty) return cards;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '${week.countedFights.length} counted of ${fights.length}',
+            key: const ValueKey('player-week-counted'),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 8),
+          cards,
+        ],
+      );
     }),
     PlayerStatKind.mostBoosted => _load(
       _ranking,
@@ -179,6 +196,38 @@ class _PlayerWeekViewState extends State<PlayerWeekView> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// How [fight] went for its owner, in coloured text: "Won" in green or
+/// "Lost" in red, and "By chance" when chance picked the fighters, which
+/// Giant Slayer doesn't count.
+class FightResultMark extends StatelessWidget {
+  const FightResultMark({super.key, required this.fight});
+
+  final FightSetup fight;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final won = fight.fightersWin;
+    final style = theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700);
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: won ? 'Won' : 'Lost',
+            style: TextStyle(color: won ? Colors.green.shade700 : Colors.red.shade700),
+          ),
+          if (fight.byChance)
+            TextSpan(
+              text: ' · By chance',
+              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+            ),
+        ],
+      ),
+      style: style,
     );
   }
 }

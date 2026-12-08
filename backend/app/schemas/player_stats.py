@@ -69,14 +69,17 @@ class ReceivedHurry(BaseModel):
 
 class PlayerWeekResponse(BaseModel):
     """What a player's counts of the latest finished week are made of, from
-    `from_day` to `to_day`: the fights Giant Slayer counted and the hurries
-    Hurry Crew counted. Grand Artist's and Prompt Engineer's challengers are
-    the week ranking's own (`GET /servers/{code}/ranking`)."""
+    `from_day` to `to_day`: their fights, the ones Giant Slayer counted among
+    them, and the hurries Hurry Crew counted. Grand Artist's and Prompt
+    Engineer's challengers are the week ranking's own
+    (`GET /servers/{code}/ranking`)."""
 
     from_day: int
     to_day: int
     player_position: int
-    # The fights they won with the fighters they picked, by day.
+    # Every fight they had, picked or by chance, won or lost, by day: Giant
+    # Slayer counts the ones they won with fighters they picked (`by_chance`
+    # false, `outcome.fighters_win` true).
     fights: list[FightResponse]
     # The hurries that hit them, by day, then in the order they were sent.
     hurries: list[ReceivedHurry]

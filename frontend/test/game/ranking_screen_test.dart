@@ -291,7 +291,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'fits a phone');
 
-    // Giant Slayer: yours first, the fights you won with fighters you picked.
+    // Giant Slayer: yours first, every fight you had, marked won or lost, and
+    // how many it counted.
     expect(find.text('Behind the ranking'), findsOneWidget);
     expect(find.text('${you.name} (you)'), findsWidgets, reason: 'in the leaderboard and the dropdown');
     final yourWeek = (await controller.playerWeek(you))!;
@@ -299,6 +300,17 @@ void main() {
       find.byType(RankTile).evaluate().length + find.byType(WeeklyHeroCard).evaluate().length,
       yourWeek.fights.length,
     );
+    expect(find.text('${yourWeek.countedFights.length} counted of ${yourWeek.fights.length}'), findsOneWidget);
+    expect(find.byType(FightResultMark).evaluate().length, yourWeek.fights.length);
+    final marks = [
+      for (final mark in tester.widgetList<FightResultMark>(find.byType(FightResultMark)))
+        (find.descendant(of: find.byWidget(mark), matching: find.byType(RichText)).evaluate().single.widget as RichText)
+            .text
+            .toPlainText(),
+    ];
+    expect(marks, [
+      for (final f in yourWeek.fights) '${f.fightersWin ? 'Won' : 'Lost'}${f.byChance ? ' · By chance' : ''}',
+    ]);
 
     // The dropdown lists the players in the leaderboard's order.
     await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
@@ -309,7 +321,8 @@ void main() {
     final menu = [
       for (final item in tester.widgetList<DropdownMenuItem<String>>(find.byType(DropdownMenuItem<String>))) item.value,
     ];
-    expect(menu.toSet().toList(), [for (final p in wins.players) p.player.id]);
+    // The open menu's items come last, after the button's own.
+    expect(menu.sublist(menu.length - wins.players.length), [for (final p in wins.players) p.player.id]);
 
     // Picks the player with the most fights won, which stays in Grand Artist.
     final top = wins.players.firstWhere((p) => !p.player.isYou).player;
