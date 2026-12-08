@@ -580,6 +580,34 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('drawing and the clock repaint the pad and the clock, not the whole screen', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: DrawingScreen(subject: 'Sam', prompt: 'Basic', hint: 'Them by day', rarity: Rarity.basic),
+      ),
+    );
+    final undo = find.widgetWithIcon(IconButton, Icons.undo_rounded);
+    final gesture = await tester.startGesture(tester.getCenter(find.byType(SketchPad)));
+    await gesture.moveBy(const Offset(20, 10));
+    await tester.pump();
+    // The stroke began: undo turned on.
+    final toolbar = tester.widget<IconButton>(undo);
+    expect(toolbar.onPressed, isNotNull);
+    String clock() => tester.widget<Text>(find.textContaining(RegExp(r'^\d+:\d\d$'))).data!;
+    final before = clock();
+    for (var i = 0; i < 20; i++) {
+      await gesture.moveBy(const Offset(4, 3));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(clock(), isNot(before), reason: 'the clock ticks');
+    expect(tester.widget<IconButton>(undo), same(toolbar), reason: 'nothing else was built again');
+    await gesture.up();
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a clear takes one undo to bring the drawing back, and redo goes forward again', (tester) async {
     tester.view.physicalSize = const Size(1200, 2000);
     tester.view.devicePixelRatio = 1;
