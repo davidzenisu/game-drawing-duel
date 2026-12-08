@@ -20,17 +20,20 @@ Future<String?> pickTextFile({required String accept}) {
     input.remove();
   }
 
+  Future<void> read(web.File file) async {
+    try {
+      done((await file.text().toDart).toDart);
+    } catch (error, stack) {
+      if (!picked.isCompleted) picked.completeError(error, stack);
+      input.remove();
+    }
+  }
+
   input.addEventListener(
     'change',
-    ((web.Event _) async {
+    ((web.Event _) {
       final file = input.files?.item(0);
-      if (file == null) return done(null);
-      try {
-        done((await file.text().toDart).toDart);
-      } catch (error, stack) {
-        if (!picked.isCompleted) picked.completeError(error, stack);
-        input.remove();
-      }
+      file == null ? done(null) : read(file);
     }).toJS,
   );
   input.addEventListener('cancel', ((web.Event _) => done(null)).toJS);
