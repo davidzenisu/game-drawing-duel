@@ -342,15 +342,23 @@ class FakeBackend {
   int inFlight = 0;
   int mostInFlight = 0;
 
+  /// While [slow]: how many drawings were downloaded, and how many of them
+  /// only started once another had arrived, so one after another.
+  int sketchesDownloaded = 0;
+  int sketchesStartedLate = 0;
+
   MockClient get client => MockClient((request) async {
     if (!slow) return _handle(request);
+    final sketch = request.url.path.endsWith('/sketch');
+    if (sketch && sketchesDownloaded > 0) sketchesStartedLate++;
     inFlight++;
     mostInFlight = max(mostInFlight, inFlight);
     try {
-      await Future<void>.delayed(const Duration(milliseconds: 5));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
       return await _handle(request);
     } finally {
       inFlight--;
+      if (sketch) sketchesDownloaded++;
     }
   });
 

@@ -814,7 +814,7 @@ void main() {
       bool achievementsLoaded() => backend.requests.last.url.path == '/servers/123456/achievements';
       final outcomes = await admin.pull(4);
       expect(achievementsLoaded(), isFalse, reason: 'the reveal starts while achievements still load');
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(achievementsLoaded(), isTrue);
       backend.slow = false;
       final pull = backend.requests.lastWhere((r) => r.method == 'POST');
@@ -1226,6 +1226,23 @@ void main() {
           (6, DateTime.utc(2026, 10, 10), 'Sam'),
         ],
       );
+
+      // On a new device, the game's drawings download all at once, each
+      // once, rather than one after another as the answers are read.
+      store = FakeSketchStore();
+      backend
+        ..slow = true
+        ..requests.clear();
+      final device = await signedUpAgain('robin');
+      await device.fightsOn(4);
+      backend.slow = false;
+      final sketches = [
+        for (final r in backend.requests)
+          if (r.url.path.endsWith('/sketch')) r.url.path,
+      ];
+      expect(sketches.toSet(), hasLength(sketches.length), reason: 'each once');
+      expect(device.challengers, isNotEmpty, reason: 'drawings beyond the pool too');
+      expect(backend.sketchesStartedLate, 0);
     });
 
     test('the campaign, for every player: its worlds, a fight and a retry', () async {

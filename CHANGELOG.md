@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.74.8] - 2026-12-08
+
+### Fixed
+- **Faster loading on a new device**: the game, fights and rankings
+  download the drawings they show all at once, rather than one after
+  another, and the same drawing only once.
+
 ## [0.74.7] - 2026-12-08
 
 ### Fixed
