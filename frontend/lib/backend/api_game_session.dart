@@ -600,8 +600,9 @@ class ApiGameSession extends GameSession {
   @override
   Future<void> collectAchievement(Achievement achievement) async {
     final server = this.server;
-    _setAchievements(server, await _post('/servers/${server.code}/achievements/${achievement.key}/collect'));
-    _setGacha(await _get('/servers/${server.code}/gacha'));
+    final json = await _post('/servers/${server.code}/achievements/${achievement.key}/collect');
+    _setAchievements(server, _items(json));
+    _setGacha(await _gachaOf(json));
     notifyListeners();
   }
 
@@ -630,8 +631,9 @@ class ApiGameSession extends GameSession {
   @override
   Future<void> acceptGift(Gift gift) async {
     final server = this.server;
-    _gifts = _parseGifts(await _post('/servers/${server.code}/gifts/${gift.id}/accept'));
-    _setGacha(await _get('/servers/${server.code}/gacha'));
+    final json = await _post('/servers/${server.code}/gifts/${gift.id}/accept');
+    _gifts = _parseGifts(_items(json));
+    _setGacha(await _gachaOf(json));
     notifyListeners();
   }
 
@@ -878,8 +880,9 @@ class ApiGameSession extends GameSession {
   @override
   Future<void> collectChallengerStars(ChallengerRecord challenger) async {
     final server = this.server;
-    await _setChallengers(server, await _post('/servers/${server.code}/challengers/${challenger.card.id}/stars'));
-    _setGacha(await _get('/servers/${server.code}/gacha'));
+    final json = await _post('/servers/${server.code}/challengers/${challenger.card.id}/stars');
+    final (_, gacha) = await (_setChallengers(server, _items(json)), _gachaOf(json)).wait;
+    _setGacha(gacha);
     notifyListeners();
   }
 
@@ -932,14 +935,34 @@ class ApiGameSession extends GameSession {
   }
 
   /// Today's step 1 and 2 from the API; [known] is the challenger you just drew.
+  /// The pulls and stars an action answers with, or, from a backend older
+  /// than that, asked for.
+  Future<Object?> _gachaOf(Object? json) async => switch (json) {
+    {'gacha': final Map<String, Object?> gacha} => gacha,
+    _ => _get('/servers/${server.code}/gacha'),
+  };
+
+  /// The list an action answers with: alone from an older backend, or
+  /// with your pulls and stars, `{items, gacha}`.
+  static Object? _items(Object? json) => switch (json) {
+    {'items': final items} => items,
+    _ => json,
+  };
+
   /// The last today loaded, to tell whether a poll brought anything new.
   String? _todayJson;
 
   Future<void> _setToday(ServerSession server, Object? json, {Sketch? known}) async {
     _todayJson = null;
     await _applyToday(server, json, known: known);
-    _todayJson = jsonEncode(json);
+    _todayJson = _todayKey(json);
   }
+
+  /// Today as a poll sees it: without the pulls and stars actions add.
+  static String _todayKey(Object? json) => jsonEncode(switch (json) {
+    Map today => {...today}..remove('gacha'),
+    _ => json,
+  });
 
   Future<void> _applyToday(ServerSession server, Object? json, {Sketch? known}) async {
     if (json case {'day': int day, 'theme': String theme, 'prompt': final prompt, 'day_ended': List ended}) {
@@ -1466,15 +1489,13 @@ class ApiGameSession extends GameSession {
 
   @override
   Future<void> submitPrompt(String title, Player subject) async {
-    await _setToday(
-      server,
-      await _post('/servers/${server.code}/today/prompt', {
-        'title': title.trim(),
-        'subject_position': _seatPosition(subject),
-      }),
-    );
+    final json = await _post('/servers/${server.code}/today/prompt', {
+      'title': title.trim(),
+      'subject_position': _seatPosition(subject),
+    });
     // The title earns stars: show them now, not with the next reward.
-    _setGacha(await _get('/servers/${server.code}/gacha'));
+    final (_, gacha) = await (_setToday(server, json), _gachaOf(json)).wait;
+    _setGacha(gacha);
     notifyListeners();
   }
 
@@ -1488,7 +1509,7 @@ class ApiGameSession extends GameSession {
     final (_, challengers, gacha) = await (
       _setToday(server, json, known: sketch),
       _get('/servers/${server.code}/challengers'),
-      _get('/servers/${server.code}/gacha'),
+      _gachaOf(json),
     ).wait;
     await _setChallengers(server, challengers);
     _setGacha(gacha);
@@ -1505,7 +1526,7 @@ class ApiGameSession extends GameSession {
       _setToday(server, json),
       _get('/servers/${server.code}/challengers'),
       _get('/servers/${server.code}/achievements'),
-      _get('/servers/${server.code}/gacha'),
+      _gachaOf(json),
     ).wait;
     await _setChallengers(server, challengers);
     _setAchievements(server, achievements);
@@ -2393,7 +2414,7 @@ class ApiGameSession extends GameSession {
     final server = this.server;
     final today = await _get('/servers/${server.code}/today');
     if (today case {'day': int day} when day != _day) return refreshDay();
-    if (jsonEncode(today) == _todayJson) return;
+    if (_todayKey(today) == _todayJson) return;
     await _setToday(server, today);
     notifyListeners();
   }

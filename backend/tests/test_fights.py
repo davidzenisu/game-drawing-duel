@@ -472,9 +472,11 @@ class FightTests(FightTestCase):
         self.next_day()
         gacha = self.get(f"/servers/{self.code}/gacha").json()
         with patch.object(rules, "team_stars", lambda team: 99):
-            won = self.pick(self.team(1)).json()["fight"]["yours"]["outcome"]
+            picked = self.pick(self.team(1)).json()
+        won = picked["fight"]["yours"]["outcome"]
         self.assertTrue(won["fighters_win"])
         after = self.get(f"/servers/{self.code}/gacha").json()
+        self.assertEqual(picked["gacha"], after, "the pull and stars come with the answer")
         self.assertEqual(after["tickets"], gacha["tickets"] + 1, "a pull")
         self.assertEqual(after["stars"], gacha["stars"] + won["challenger_stars"])
         self.assertEqual(after["victory_stars"], after["stars"], "for older apps")

@@ -19,7 +19,7 @@ from app.deps import (
 )
 from app.gacha import Banner
 from app.models import Character, Server, ServerSeat
-from app.responses import character_response
+from app.responses import character_response, gacha_response
 from app.schemas import (
     BuyPullsRequest,
     CharacterResponse,
@@ -77,28 +77,11 @@ def get_pool(
     )
 
 
-def _gacha(session: Session, seat: ServerSeat) -> GachaResponse:
-    state = pulls.gacha_state(session, seat.id)
-    balance = stars.balance(session, seat.id)
-    return GachaResponse(
-        tickets=pulls.tickets(session, seat.id),
-        total_pulls=state.total_pulls,
-        pulls_until_legend=state.pulls_until_legend,
-        beginner_pulls_left=state.beginner_pulls_left,
-        rate_up=sorted(pulls.rate_up(session, seat.server_id)),
-        arena_rate_up=sorted(pulls.arena_rate_up(session, seat.server_id)),
-        stars=balance,
-        victory_stars=balance,
-    )
-
-
 @router.get("/{code}/gacha", response_model=GachaResponse)
 def get_gacha(code: Code, player: CurrentPlayer, session: DbSession) -> GachaResponse:
     """Your pulls left, pity progress and this week's rate-up characters."""
     _, seat = running_game(session, code, player.id)
-    # A week's hero joins the pool, and the rate-up, once its finale is over.
-    finale.settle(session, seat.server)
-    return _gacha(session, seat)
+    return gacha_response(session, seat)
 
 
 @router.post("/{code}/stars/pull", response_model=GachaResponse)
@@ -119,7 +102,7 @@ def buy_pulls(
         session.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, detail=str(error)) from error
     session.commit()
-    return _gacha(session, seat)
+    return gacha_response(session, seat)
 
 
 @router.post("/{code}/pulls", response_model=PullsResponse)
@@ -160,7 +143,7 @@ def pull(
             )
             for o in outcomes
         ],
-        gacha=_gacha(session, seat),
+        gacha=gacha_response(session, seat),
     )
 
 

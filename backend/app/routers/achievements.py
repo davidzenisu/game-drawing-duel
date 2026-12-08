@@ -8,7 +8,8 @@ from app import achievements
 from app.auth import CurrentPlayer
 from app.deps import Code, DbSession, running_game
 from app.models import Server, ServerSeat
-from app.schemas import AchievementResponse
+from app.responses import gacha_response
+from app.schemas import AchievementResponse, AchievementsCollected
 
 router = APIRouter(prefix="/servers", tags=["achievements"])
 
@@ -42,17 +43,19 @@ def get_achievements(
     return _achievements(session, server, seat)
 
 
-@router.post(
-    "/{code}/achievements/{key}/collect", response_model=list[AchievementResponse]
-)
+@router.post("/{code}/achievements/{key}/collect", response_model=AchievementsCollected)
 def collect_achievement(
     code: Code, key: str, player: CurrentPlayer, session: DbSession
-) -> list[AchievementResponse]:
+) -> AchievementsCollected:
     """Collects the stars of an achievement you reached. Returns your
-    achievements. Collecting again changes nothing."""
+    achievements, and your pulls and stars. Collecting again changes
+    nothing."""
     server, seat = running_game(session, code, player.id)
     try:
         achievements.collect(session, server, seat, key)
     except achievements.CantCollect as error:
         raise HTTPException(status.HTTP_409_CONFLICT, detail=str(error)) from error
-    return _achievements(session, server, seat)
+    return AchievementsCollected(
+        items=_achievements(session, server, seat),
+        gacha=gacha_response(session, seat),
+    )
