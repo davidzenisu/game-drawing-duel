@@ -16,9 +16,12 @@ class ThemedBackground extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 800),
-          child: CustomPaint(key: ValueKey(theme), painter: _SceneryPainter(theme), size: Size.infinite),
+        // Painted once, not again with whatever moves in front of it.
+        RepaintBoundary(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 800),
+            child: CustomPaint(key: ValueKey(theme), painter: _SceneryPainter(theme), size: Size.infinite),
+          ),
         ),
         child,
       ],

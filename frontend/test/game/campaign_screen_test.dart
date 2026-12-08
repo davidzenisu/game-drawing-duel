@@ -6,6 +6,7 @@ import 'package:frontend/game/screens/daily_hub_screen.dart';
 import 'package:frontend/game/screens/fight_replay_screen.dart';
 import 'package:frontend/game/screens/heroes_menu_screen.dart';
 import 'package:frontend/game/tutorials.dart';
+import 'package:frontend/game/widgets/card_art.dart';
 import 'package:frontend/game/widgets/hub_tile.dart';
 
 import 'package:frontend/mockup/mock_game_session.dart';
@@ -204,6 +205,9 @@ void main() {
     expect(find.text('None shared yet.'), findsOneWidget);
     await tester.tap(find.text('Share'));
     await tester.pumpAndSettle();
+    final inGrid = find.descendant(of: find.byType(HeroGrid), matching: find.byType(Standee));
+    expect(inGrid, findsWidgets);
+    expect(tester.widgetList<Standee>(inGrid).every((s) => s.still), isTrue, reason: 'upgrades show still in a grid');
     final mine = game.collection.first;
     await tester.tap(find.text(mine.card.title).first);
     await tester.pumpAndSettle();

@@ -5,6 +5,7 @@ import 'package:frontend/game/rules/daily_loop.dart';
 import 'package:frontend/game/rules/models.dart';
 import 'package:frontend/game/rules/upgrades.dart';
 import 'package:frontend/game/screens/fight_setup_screen.dart';
+import 'package:frontend/game/widgets/card_art.dart';
 import 'package:frontend/game/widgets/rest_badge.dart';
 import 'package:frontend/game/widgets/fight_stage.dart';
 
@@ -178,6 +179,10 @@ void main() {
     expect(find.text('Resting, back in ${Rarity.legend.restDays} days'), findsOneWidget);
     expect(find.text('${Rarity.legend.restDays}d'), findsOneWidget);
     expect(tester.takeException(), isNull, reason: 'fits a phone');
+    // A grid of many cards: their upgrades show still.
+    final inRoster = find.descendant(of: find.byType(BottomSheet), matching: find.byType(Standee));
+    expect(inRoster, findsWidgets);
+    expect(tester.widgetList<Standee>(inRoster).every((s) => s.still), isTrue);
     await tester.pumpWidget(const SizedBox());
   });
 }

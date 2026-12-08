@@ -15,5 +15,5 @@ category: concept
 	- Any duplicates provide "upgrades" for special effects. These includes shadows and light effects (different elements?)
 	- Should be done via a skill tree
 	- Different rarities should have different trees.
-	- A character's upgrades show in the collection, the fighter picker and fights. Summons and the pool of what you can pull show characters plain, so the drawing stays the focus; a summoned duplicate that pays for the next upgrade says "Upgrade ready!". Challengers show plain.
+	- A character's upgrades show in the collection, the fighter picker and fights. In the fighter picker and the campaign's hero grids (and the campaign's small hero pictures: your shared hero, the heroes to borrow), they show as a still picture, so many cards at once stay smooth; they play in fights and on a character's own card. Summons and the pool of what you can pull show characters plain, so the drawing stays the focus; a summoned duplicate that pays for the next upgrade says "Upgrade ready!". Challengers show plain.
 	- General idea: Different "classes" for different roles?
