@@ -9,6 +9,17 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.74.4] - 2026-12-08
+
+### Fixed
+- **Picking heroes**: the roster of **Pick your fighters** and the
+  campaign's hero grid were still slow to scroll and to pick from with
+  many heroes. Each card is now drawn once as a single picture, so
+  scrolling stays smooth from the first time, and picking a hero no
+  longer stutters. A card may show without its upgrades for a moment,
+  until its picture is ready, and hero tiles no longer ripple when
+  tapped: the border shows your pick.
+
 ## [0.74.3] - 2026-12-08
 
 ### Fixed
