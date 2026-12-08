@@ -67,7 +67,14 @@ class ApiClient {
     final response = await http.Response.fromStream(await _http.send(request).timeout(_timeout));
     final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      final detail = decoded is Map && decoded['detail'] is String ? decoded['detail'] as String : null;
+      final detail = switch (decoded) {
+        {'detail': String detail} => detail,
+        // A list of problems, e.g. the rows of a content batch.
+        {'detail': List<Object?> details} when details.isNotEmpty && details.every((d) => d is String) => details.join(
+          '\n',
+        ),
+        _ => null,
+      };
       if (response.statusCode == 401) {
         throw SignInRequired('The server rejected your sign-in: ${detail ?? 'status ${response.statusCode}'}.');
       }

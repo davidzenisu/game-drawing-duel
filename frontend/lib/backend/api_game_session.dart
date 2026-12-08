@@ -264,6 +264,22 @@ class ApiGameSession extends GameSession {
   }
 
   @override
+  Future<ContentAddResult> addContentBatch(List<ThemedHintDraft> hints) async {
+    final json = await _post('/content/hints/batch', {
+      'hints': [
+        for (final hint in hints) {'theme': hint.theme.name, 'text': hint.text, 'premade_title': hint.premadeTitle},
+      ],
+    });
+    if (json case {'added': List added, 'skipped': List skipped}) {
+      return ContentAddResult(
+        added: [for (final entry in added) _contentEntry(entry)],
+        skipped: [for (final text in skipped) text as String],
+      );
+    }
+    throw const FormatException('Unexpected content response.');
+  }
+
+  @override
   Future<void> retireContent(ContentEntry entry) async {
     await _delete('/content/hints/${entry.id}');
   }
@@ -290,6 +306,22 @@ class ApiGameSession extends GameSession {
   @override
   Future<SetupHintAddResult> addSetupHints(SetupPrompt prompt, List<String> texts) async {
     final json = await _post('/content/setup-hints', {'prompt': prompt.name, 'texts': texts});
+    if (json case {'added': List added, 'skipped': List skipped}) {
+      return SetupHintAddResult(
+        added: [for (final entry in added) _setupHintEntry(entry)],
+        skipped: [for (final text in skipped) text as String],
+      );
+    }
+    throw const FormatException('Unexpected starter prompts response.');
+  }
+
+  @override
+  Future<SetupHintAddResult> addSetupHintsBatch(List<SetupHintDraft> hints) async {
+    final json = await _post('/content/setup-hints/batch', {
+      'hints': [
+        for (final hint in hints) {'prompt': hint.prompt.name, 'text': hint.text},
+      ],
+    });
     if (json case {'added': List added, 'skipped': List skipped}) {
       return SetupHintAddResult(
         added: [for (final entry in added) _setupHintEntry(entry)],

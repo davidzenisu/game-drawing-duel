@@ -428,6 +428,35 @@ class FakeBackend {
             added.add(entry);
           }
           return _json(201, {'added': added, 'skipped': skipped});
+        case ('POST', 3) when path[2] == 'batch':
+          // Like the real API: all or none, a repeated row rejects the batch.
+          final drafts = (body!['hints'] as List).cast<Map<String, Object?>>();
+          final keys = [for (final d in drafts) '${d['theme']} ${(d['text'] as String).trim().toLowerCase()}'];
+          if (keys.toSet().length < keys.length) {
+            return _json(422, {
+              'detail': ['A row repeats another one'],
+            });
+          }
+          final added = <Map<String, Object?>>[];
+          final skipped = <String>[];
+          for (final draft in drafts) {
+            final text = (draft['text'] as String).trim();
+            final known = entries.any((e) => e['retired'] != true && e['theme'] == draft['theme'] && e['text'] == text);
+            if (known) {
+              skipped.add(text);
+              continue;
+            }
+            final entry = {
+              'id': 'content-${entries.length + 1}',
+              'theme': draft['theme'],
+              'text': text,
+              'premade_title': (draft['premade_title'] as String).trim(),
+              'created_at': '2026-10-12T10:00:00Z',
+            };
+            entries.add(entry);
+            added.add(entry);
+          }
+          return _json(201, {'added': added, 'skipped': skipped});
         case ('DELETE', 3):
           final entry = entries.where((e) => e['id'] == path[2] && e['retired'] != true).firstOrNull;
           if (entry == null) return _json(404, {'detail': 'No such hint'});
@@ -1461,6 +1490,36 @@ class FakeBackend {
           final entry = {
             'id': 'setup-hint-${setupHints.length + 1}',
             'prompt': body['prompt'],
+            'text': text,
+            'created_at': '2026-10-12T10:00:00Z',
+          };
+          setupHints.add(entry);
+          added.add(entry);
+        }
+        return _json(201, {'added': added, 'skipped': skipped});
+      case ('POST', 3) when path[2] == 'batch':
+        // Like the real API: all or none, a repeated row rejects the batch.
+        final drafts = (body!['hints'] as List).cast<Map<String, Object?>>();
+        final keys = [for (final d in drafts) '${d['prompt']} ${(d['text'] as String).trim().toLowerCase()}'];
+        if (keys.toSet().length < keys.length) {
+          return _json(422, {
+            'detail': ['A row repeats another one'],
+          });
+        }
+        final added = <Map<String, Object?>>[];
+        final skipped = <String>[];
+        for (final draft in drafts) {
+          final text = (draft['text'] as String).trim();
+          final known = setupHints.any(
+            (e) => e['retired'] != true && e['prompt'] == draft['prompt'] && e['text'] == text,
+          );
+          if (known) {
+            skipped.add(text);
+            continue;
+          }
+          final entry = {
+            'id': 'setup-hint-${setupHints.length + 1}',
+            'prompt': draft['prompt'],
             'text': text,
             'created_at': '2026-10-12T10:00:00Z',
           };

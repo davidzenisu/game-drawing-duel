@@ -4,6 +4,7 @@ import '../game/game_session.dart';
 import '../game/rules/achievements.dart';
 import '../game/rules/campaign.dart';
 import '../game/rules/content.dart';
+import '../game/rules/content_csv.dart';
 import '../game/rules/daily_loop.dart';
 import '../game/rules/gacha.dart';
 import '../game/rules/models.dart';
@@ -988,6 +989,33 @@ class MockGameSession extends GameSession {
     return ContentAddResult(added: added, skipped: skipped);
   }
 
+  /// Like online: checks every row first, so a batch is added whole or not
+  /// at all.
+  @override
+  Future<ContentAddResult> addContentBatch(List<ThemedHintDraft> hints) async {
+    final drafts = [for (final h in hints) (h.theme, h.text.trim(), h.premadeTitle.trim())];
+    if (drafts.isEmpty || drafts.length > ContentCsv.maxRows) {
+      throw ArgumentError('A batch has 1 to ${ContentCsv.maxRows} hints.');
+    }
+    if (drafts.any((d) => d.$2.isEmpty || d.$3.isEmpty)) {
+      throw ArgumentError("A description and its premade title can't be empty.");
+    }
+    if (drafts.any((d) => d.$3.length > CharacterCard.maxTitleLength)) {
+      throw ArgumentError('A premade title has at most ${CharacterCard.maxTitleLength} characters.');
+    }
+    if ({for (final d in drafts) (d.$1, d.$2.toLowerCase())}.length < drafts.length) {
+      throw ArgumentError('A description comes twice for the same theme.');
+    }
+    final added = <ContentEntry>[];
+    final skipped = <String>[];
+    for (final (theme, text, premadeTitle) in drafts) {
+      final result = await addContent(theme, [HintDraft(text: text, premadeTitle: premadeTitle)]);
+      added.addAll(result.added);
+      skipped.addAll(result.skipped);
+    }
+    return ContentAddResult(added: added, skipped: skipped);
+  }
+
   @override
   Future<void> retireContent(ContentEntry entry) async {
     final content = _content.where((c) => c.entry.id == entry.id && c.retiredOn == null).firstOrNull;
@@ -1024,6 +1052,28 @@ class MockGameSession extends GameSession {
       );
       _setupContent.add(entry);
       added.add(entry);
+    }
+    return SetupHintAddResult(added: added, skipped: skipped);
+  }
+
+  /// Like online: checks every row first, so a batch is added whole or not
+  /// at all.
+  @override
+  Future<SetupHintAddResult> addSetupHintsBatch(List<SetupHintDraft> hints) async {
+    final drafts = [for (final h in hints) (h.prompt, h.text.trim())];
+    if (drafts.isEmpty || drafts.length > ContentCsv.maxRows) {
+      throw ArgumentError('A batch has 1 to ${ContentCsv.maxRows} starter prompts.');
+    }
+    if (drafts.any((d) => d.$2.isEmpty)) throw ArgumentError("A starter prompt can't be empty.");
+    if ({for (final d in drafts) (d.$1, d.$2.toLowerCase())}.length < drafts.length) {
+      throw ArgumentError('A starter prompt comes twice for the same type.');
+    }
+    final added = <SetupHintEntry>[];
+    final skipped = <String>[];
+    for (final (prompt, text) in drafts) {
+      final result = await addSetupHints(prompt, [text]);
+      added.addAll(result.added);
+      skipped.addAll(result.skipped);
     }
     return SetupHintAddResult(added: added, skipped: skipped);
   }

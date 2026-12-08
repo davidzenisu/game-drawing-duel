@@ -2129,6 +2129,63 @@ void main() {
       expect((await editor.contentEntries(DailyTheme.volcano)).map((e) => e.text), ['a toast burner']);
     });
 
+    test('content editors add hints of several themes at once', () async {
+      backend.contentEditors.add('kim');
+      final editor = await signedUp('kim', 'Kim');
+      await editor.addContent(DailyTheme.volcano, const [
+        HintDraft(text: 'a sauna regular', premadeTitle: 'Lord of the Top Bench'),
+      ]);
+      final added = await editor.addContentBatch(const [
+        ThemedHintDraft(theme: DailyTheme.volcano, text: 'a toast burner', premadeTitle: 'The Toast Incinerator'),
+        ThemedHintDraft(theme: DailyTheme.snow, text: 'a skier', premadeTitle: 'Slope Lord'),
+        ThemedHintDraft(theme: DailyTheme.volcano, text: 'a sauna regular', premadeTitle: 'Another'),
+      ]);
+      final post = backend.requests.last;
+      expect((post.method, post.url.path), ('POST', '/content/hints/batch'));
+      expect(jsonDecode(post.body), {
+        'hints': [
+          {'theme': 'volcano', 'text': 'a toast burner', 'premade_title': 'The Toast Incinerator'},
+          {'theme': 'snow', 'text': 'a skier', 'premade_title': 'Slope Lord'},
+          {'theme': 'volcano', 'text': 'a sauna regular', 'premade_title': 'Another'},
+        ],
+      });
+      expect(added.added.map((e) => (e.theme, e.text)), [
+        (DailyTheme.volcano, 'a toast burner'),
+        (DailyTheme.snow, 'a skier'),
+      ]);
+      expect(added.skipped, ['a sauna regular']);
+
+      // A rejected batch shows the API's problems.
+      await expectLater(
+        editor.addContentBatch(const [
+          ThemedHintDraft(theme: DailyTheme.snow, text: 'a skater', premadeTitle: 'A'),
+          ThemedHintDraft(theme: DailyTheme.snow, text: 'A Skater', premadeTitle: 'B'),
+        ]),
+        throwsA(isA<ApiException>().having((e) => e.message, 'message', 'A row repeats another one')),
+      );
+      expect(await editor.contentEntries(DailyTheme.snow), hasLength(1));
+    });
+
+    test('content editors add starter prompts of several types at once', () async {
+      backend.contentEditors.add('kim');
+      final editor = await signedUp('kim', 'Kim');
+      await editor.addSetupHints(SetupPrompt.mage, const ['their sidekick']);
+      final added = await editor.addSetupHintsBatch(const [
+        SetupHintDraft(prompt: SetupPrompt.alter, text: 'Them by night'),
+        SetupHintDraft(prompt: SetupPrompt.mage, text: 'their sidekick'),
+      ]);
+      final post = backend.requests.last;
+      expect((post.method, post.url.path), ('POST', '/content/setup-hints/batch'));
+      expect(jsonDecode(post.body), {
+        'hints': [
+          {'prompt': 'alter', 'text': 'Them by night'},
+          {'prompt': 'mage', 'text': 'their sidekick'},
+        ],
+      });
+      expect(added.added.map((e) => (e.prompt, e.text)), [(SetupPrompt.alter, 'Them by night')]);
+      expect(added.skipped, ['their sidekick']);
+    });
+
     test('content editors manage the starter prompts', () async {
       backend.contentEditors.add('kim');
       final editor = await signedUp('kim', 'Kim');

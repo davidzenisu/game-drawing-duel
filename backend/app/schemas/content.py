@@ -37,6 +37,23 @@ class ContentAdd(BaseModel):
     hints: list[HintDraft] = Field(min_length=1, max_length=200)
 
 
+# The most rows one upload (a CSV file of the Game content screen) adds.
+MAX_UPLOAD_ROWS = 1000
+
+
+class ThemedHintDraft(HintDraft):
+    """A hint with the theme it's added to."""
+
+    theme: Theme
+
+
+class ContentBatchAdd(BaseModel):
+    """Hints to add to several themes at once, e.g. from a CSV file: all of
+    them or none."""
+
+    hints: list[ThemedHintDraft] = Field(min_length=1, max_length=MAX_UPLOAD_ROWS)
+
+
 class ContentAdded(BaseModel):
     added: list[ContentItem]
     # Descriptions left out: the theme has them already (ignoring case), or
@@ -67,3 +84,17 @@ class SetupHintAdded(BaseModel):
     # Texts left out: the prompt type has them already (ignoring case), or
     # they came twice.
     skipped: list[str]
+
+
+class SetupHintDraft(BaseModel):
+    """A starter prompt with the setup prompt type it's added to."""
+
+    prompt: SetupPrompt
+    text: Text
+
+
+class SetupHintBatchAdd(BaseModel):
+    """Starter prompts to add to several setup prompt types at once, e.g.
+    from a CSV file: all of them or none."""
+
+    hints: list[SetupHintDraft] = Field(min_length=1, max_length=MAX_UPLOAD_ROWS)

@@ -41,9 +41,11 @@ class ContentPermissionTests(ContentTestCase):
         self.assertEqual(self.request("GET", "hints").status_code, 200)
         for method, path in (
             ("POST", "hints"),
+            ("POST", "hints/batch"),
             ("DELETE", "hints/00000000-0000-0000-0000-000000000000"),
             ("GET", "setup-hints"),
             ("POST", "setup-hints"),
+            ("POST", "setup-hints/batch"),
             ("DELETE", "setup-hints/00000000-0000-0000-0000-000000000000"),
         ):
             response = self.request(method, path, permissions=["read:api"])
@@ -135,6 +137,69 @@ class ContentTests(ContentTestCase):
         self.assertEqual(tomorrow, [])
 
 
+class ContentBatchTests(ContentTestCase):
+    def add_batch(self, rows: list[tuple[str, str, str]]):
+        return self.request(
+            "POST",
+            "hints/batch",
+            json={
+                "hints": [
+                    {"theme": theme, "text": text, "premade_title": title}
+                    for theme, text, title in rows
+                ]
+            },
+        )
+
+    def test_adds_hints_of_several_themes_at_once(self) -> None:
+        self.add("volcano", [("a sauna regular", "Lord of the Top Bench")])
+        response = self.add_batch(
+            [
+                ("volcano", " a toast burner ", " The Toast Incinerator "),
+                ("snow", "a toast burner", "Frozen Toast"),
+                ("volcano", "A Sauna Regular", "Another"),
+            ]
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+        body = response.json()
+        self.assertEqual(
+            [(h["theme"], h["text"], h["premade_title"]) for h in body["added"]],
+            [
+                ("volcano", "a toast burner", "The Toast Incinerator"),
+                ("snow", "a toast burner", "Frozen Toast"),
+            ],
+        )
+        # The theme had it already: skipped, as with a single add.
+        self.assertEqual(body["skipped"], ["A Sauna Regular"])
+        self.assertEqual(len(self.request("GET", "hints").json()), 3)
+
+    def test_a_wrong_row_rejects_the_whole_batch(self) -> None:
+        ok = ("volcano", "a toast burner", "The Toast Incinerator")
+        for wrong in (
+            ("moon", "a moon walker", "Moon Walker"),
+            ("snow", "  ", "Nobody"),
+            ("snow", "a skier", "  "),
+            ("snow", "a skier", "x" * 61),
+        ):
+            response = self.add_batch([ok, wrong])
+            self.assertEqual(response.status_code, 422, wrong)
+        self.assertEqual(self.add_batch([]).status_code, 422)
+        repeated = self.add_batch(
+            [ok, ("snow", "a skier", "Ski"), ("volcano", "A TOAST BURNER", "X")]
+        )
+        self.assertEqual(repeated.status_code, 422)
+        self.assertEqual(
+            repeated.json()["detail"], ["Row 3 repeats row 1: A TOAST BURNER"]
+        )
+        self.assertEqual(self.request("GET", "hints").json(), [])
+
+    def test_takes_up_to_a_thousand_rows(self) -> None:
+        rows = [("forest", f"a walker no. {i}", f"Walker {i}") for i in range(1001)]
+        self.assertEqual(self.add_batch(rows).status_code, 422)
+        response = self.add_batch(rows[:1000])
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertEqual(len(response.json()["added"]), 1000)
+
+
 class SetupHintContentTests(ContentTestCase):
     def add_setup(self, prompt: str, texts: list[str]):
         return self.request(
@@ -184,3 +249,42 @@ class SetupHintContentTests(ContentTestCase):
             assignments = [SetupAssignment(prompt="knight") for _ in range(4)]
             give_hints(session, assignments)
             self.assertEqual({a.hint.text for a in assignments}, {kept["text"]})
+
+    def add_setup_batch(self, rows: list[tuple[str, str]]):
+        return self.request(
+            "POST",
+            "setup-hints/batch",
+            json={"hints": [{"prompt": p, "text": t} for p, t in rows]},
+        )
+
+    def test_starter_prompts_of_several_types_at_once(self) -> None:
+        self.add_setup("alter", ["Them by night"])
+        response = self.add_setup_batch(
+            [
+                ("alter", "Them on holiday"),
+                ("mage", "Their hidden talent"),
+                ("alter", " them BY night "),
+            ]
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+        body = response.json()
+        self.assertEqual(
+            [(h["prompt"], h["text"]) for h in body["added"]],
+            [("alter", "Them on holiday"), ("mage", "Their hidden talent")],
+        )
+        self.assertEqual(body["skipped"], ["them BY night"])
+
+    def test_a_wrong_starter_row_rejects_the_whole_batch(self) -> None:
+        ok = ("alter", "Them on holiday")
+        self.assertEqual(
+            self.add_setup_batch([ok, ("wizard", "Them")]).status_code, 422
+        )
+        self.assertEqual(self.add_setup_batch([ok, ("mage", " ")]).status_code, 422)
+        repeated = self.add_setup_batch([ok, ("alter", "THEM ON HOLIDAY")])
+        self.assertEqual(repeated.status_code, 422)
+        self.assertEqual(
+            repeated.json()["detail"], ["Row 2 repeats row 1: THEM ON HOLIDAY"]
+        )
+        too_many = [("basic", f"Them no. {i}") for i in range(1001)]
+        self.assertEqual(self.add_setup_batch(too_many).status_code, 422)
+        self.assertEqual(self.request("GET", "setup-hints").json(), [])
