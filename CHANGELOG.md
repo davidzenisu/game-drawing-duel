@@ -13,8 +13,9 @@ the game is in early development (0.x), versions stay below 1.0.
 
 ### Changed
 - **Behind the ranking**: last week's Giant Slayer now shows all of a
-  player's fights of the week, by day, each marked **Won** in green or
-  **Lost** in red, and **By chance** when chance picked the fighters.
+  player's fights of the week, by day, each marked with a green ✓ and
+  **Won** or a red ✗ and **Lost**, and **By chance** when chance picked
+  the fighters.
   Above them, how many Giant Slayer counted (the ones won with fighters
   they picked), e.g. "3 counted of 7".
 

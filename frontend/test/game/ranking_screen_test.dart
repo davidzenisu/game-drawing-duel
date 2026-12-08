@@ -304,12 +304,20 @@ void main() {
     expect(find.byType(FightResultMark).evaluate().length, yourWeek.fights.length);
     final marks = [
       for (final mark in tester.widgetList<FightResultMark>(find.byType(FightResultMark)))
-        (find.descendant(of: find.byWidget(mark), matching: find.byType(RichText)).evaluate().single.widget as RichText)
-            .text
-            .toPlainText(),
+        (
+          tester.widget<Icon>(find.descendant(of: find.byWidget(mark), matching: find.byType(Icon))).icon,
+          tester
+              .widget<Text>(find.descendant(of: find.byWidget(mark), matching: find.byType(Text)))
+              .textSpan!
+              .toPlainText(),
+        ),
     ];
     expect(marks, [
-      for (final f in yourWeek.fights) '${f.fightersWin ? 'Won' : 'Lost'}${f.byChance ? ' · By chance' : ''}',
+      for (final f in yourWeek.fights)
+        (
+          f.fightersWin ? Icons.check_rounded : Icons.close_rounded,
+          '${f.fightersWin ? 'Won' : 'Lost'}${f.byChance ? ' · By chance' : ''}',
+        ),
     ]);
 
     // The dropdown lists the players in the leaderboard's order.

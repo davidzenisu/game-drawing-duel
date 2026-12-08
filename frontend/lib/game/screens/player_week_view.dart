@@ -18,8 +18,8 @@ const playerWeekKinds = {
 /// What [player]'s count of [stat] last week is made of, below its
 /// leaderboard: a dropdown of every player, in the leaderboard's order,
 /// picks whose. Giant Slayer shows every fight they had, by day, each
-/// marked won or lost (and by chance when chance picked the fighters), how
-/// many it counted above them (a tap replays one); Grand Artist the
+/// marked won (a green check) or lost (a red X), and by chance when chance
+/// picked the fighters, how many it counted above them (a tap replays one); Grand Artist the
 /// challengers they drew and Prompt Engineer the ones drawn from titles they wrote (a tap opens
 /// its details), each on its card of last week's challengers ranking.
 /// Hurry Crew shows who sent the hurries that hit them, by day, never their
@@ -200,9 +200,9 @@ class _PlayerWeekViewState extends State<PlayerWeekView> {
   }
 }
 
-/// How [fight] went for its owner, in coloured text: "Won" in green or
-/// "Lost" in red, and "By chance" when chance picked the fighters, which
-/// Giant Slayer doesn't count.
+/// How [fight] went for its owner: a green check and "Won", or a red X and
+/// "Lost", the words in the usual text colour; and "By chance" when chance
+/// picked the fighters, which Giant Slayer doesn't count.
 class FightResultMark extends StatelessWidget {
   const FightResultMark({super.key, required this.fight});
 
@@ -212,22 +212,31 @@ class FightResultMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final won = fight.fightersWin;
-    final style = theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700);
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: won ? 'Won' : 'Lost',
-            style: TextStyle(color: won ? Colors.green.shade700 : Colors.red.shade700),
-          ),
-          if (fight.byChance)
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          won ? Icons.check_rounded : Icons.close_rounded,
+          size: 18,
+          color: won ? Colors.green.shade700 : Colors.red.shade700,
+        ),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text.rich(
             TextSpan(
-              text: ' · By chance',
-              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+              children: [
+                TextSpan(text: won ? 'Won' : 'Lost'),
+                if (fight.byChance)
+                  TextSpan(
+                    text: ' · By chance',
+                    style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+              ],
             ),
-        ],
-      ),
-      style: style,
+            style: theme.textTheme.labelLarge,
+          ),
+        ),
+      ],
     );
   }
 }
