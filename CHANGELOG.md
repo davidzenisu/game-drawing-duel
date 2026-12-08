@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.74.7] - 2026-12-08
+
+### Fixed
+- **Faster answers**: writing a title, drawing a challenger, sending your
+  fighters, collecting an achievement or a challenger's stars, and
+  accepting a gift now come back with your new pulls and stars, so your
+  summons and stars update without waiting for a second answer.
+
 ## [0.74.6] - 2026-12-08
 
 ### Fixed

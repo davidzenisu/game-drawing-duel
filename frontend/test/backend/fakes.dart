@@ -330,6 +330,10 @@ class FakeBackend {
   final Map<String, List<int?>> failures = {};
   int _nextCode = 123456;
 
+  /// Answers as the backend did before actions came with your pulls and
+  /// stars: an app still open during a deploy reads both.
+  bool oldBackend = false;
+
   /// Whether each request takes a moment, so requests sent together are
   /// in flight together.
   bool slow = false;
@@ -873,6 +877,7 @@ class FakeBackend {
             return _json(404, {'detail': 'No such gift for you'});
           }
           (acceptedGifts[(code, yours)] ??= {}).add(path[3]);
+          return _json(200, _withGacha(_giftsFor(code, yours), code, myId));
         }
         return _json(200, _giftsFor(code, yours));
       }
@@ -889,7 +894,7 @@ class FakeBackend {
           return _json(404, {'detail': "You didn't draw this challenger"});
         }
         collectedChallengers.add((code, path[3]));
-        return _json(200, _challengers(code, myId));
+        return _json(200, _withGacha(_challengers(code, myId), code, myId));
       }
       if (request.method == 'GET' && path.length == 3 && path[2] == 'achievements') {
         return _json(200, _achievements(code, myId));
@@ -899,7 +904,7 @@ class FakeBackend {
         if (achievement == null) return _json(409, {'detail': 'No such achievement'});
         if (achievement['done'] != true) return _json(409, {'detail': 'Not achieved yet'});
         collectedAchievements.add((code, myId, path[3]));
-        return _json(200, _achievements(code, myId));
+        return _json(200, _withGacha(_achievements(code, myId), code, myId));
       }
       if (request.method == 'GET' && path.length == 3 && path[2] == 'challengers') {
         return _json(200, _challengers(code, myId));
@@ -1332,8 +1337,15 @@ class FakeBackend {
       'weekly_heroes': [...?weeklyHeroes[code]],
       'arena': arenaStatus[code],
       'arena_heroes': [...?arenaWinners[code]],
+      if (!oldBackend && method != 'GET' && const {'prompt', 'challenger', 'fighters'}.contains(path.last))
+        'gacha': _gacha(code, playerId),
     });
   }
+
+  /// A list an action answers with, and your pulls and stars, unless
+  /// [oldBackend].
+  Object? _withGacha(List<Object?> items, String code, String playerId) =>
+      oldBackend ? items : {'items': items, 'gacha': _gacha(code, playerId)};
 
   /// The challengers you drew, fought or boosted; fights count once their
   /// day is over.

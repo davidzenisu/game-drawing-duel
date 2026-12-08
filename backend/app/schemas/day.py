@@ -12,6 +12,7 @@ from app.rules import (
 )
 from app.schemas.arena import ArenaHeroResponse, ArenaStatus
 from app.schemas.character import CharacterResponse
+from app.schemas.gacha import GachaResponse
 
 
 class YourPrompt(BaseModel):
@@ -259,6 +260,9 @@ class TodayResponse(BaseModel):
     # The latest Arena's winners, by place; empty before the first one is
     # decided and after an Arena without any.
     arena_heroes: list[ArenaHeroResponse] = []
+    # Your pulls and stars, from the actions that change them (prompt,
+    # challenger, fighters); null from `GET /today`, which polls.
+    gacha: GachaResponse | None = None
 
 
 class ChallengerResponse(BaseModel):
@@ -272,6 +276,14 @@ class ChallengerResponse(BaseModel):
     # ones collected already.
     stars_to_collect: int = 0
     stars_collected: int = 0
+
+
+class ChallengersCollected(BaseModel):
+    """The challengers you encountered after collecting one's stars, and
+    your pulls and stars."""
+
+    items: list[ChallengerResponse]
+    gacha: GachaResponse
 
 
 class FightersSubmit(BaseModel):

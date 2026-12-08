@@ -67,8 +67,11 @@ class GiftTests(GiftTestCase):
 
         accepted = self.accept(gift["id"], SAM)
         self.assertEqual(accepted.status_code, 200, accepted.text)
-        self.assertEqual(accepted.json(), [], "nothing left waiting")
+        self.assertEqual(accepted.json()["items"], [], "nothing left waiting")
         self.assertEqual(self.tickets(SAM), before + 3)
+        self.assertEqual(
+            accepted.json()["gacha"]["tickets"], before + 3, "no need to ask again"
+        )
         # Again: nothing more.
         self.assertEqual(self.accept(gift["id"], SAM).status_code, 200)
         self.assertEqual(self.tickets(SAM), before + 3)
@@ -127,7 +130,7 @@ class GiftTests(GiftTestCase):
         [gift] = self.gifts()
         self.assertEqual((gift["message"], gift["pulls"], gift["stars"]), ("Sorry for the downtime!", 0, 0))
         tickets, stars = self.tickets(), self.stars()
-        self.assertEqual(self.accept(gift["id"]).json(), [], "read: off the board")
+        self.assertEqual(self.accept(gift["id"]).json()["items"], [], "read: off the board")
         self.assertEqual((self.tickets(), self.stars()), (tickets, stars))
 
     def test_invalid_gifts_are_refused(self) -> None:

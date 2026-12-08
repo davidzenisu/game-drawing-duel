@@ -1,4 +1,4 @@
-from app.schemas.achievement import AchievementResponse
+from app.schemas.achievement import AchievementResponse, AchievementsCollected
 from app.schemas.admin_drawing import AdminDrawing, DrawingExport
 from app.schemas.arena import (
     ArenaHeroResponse,
@@ -44,6 +44,7 @@ from app.schemas.day import (
     BoostSubmit,
     BoostTarget,
     ChallengerResponse,
+    ChallengersCollected,
     FightDay,
     FighterResponse,
     FightersSubmit,
@@ -78,6 +79,7 @@ from app.schemas.gift import (
     AdminPlayer,
     AdminServer,
     GiftResponse,
+    GiftsAccepted,
     GiftSend,
     GiftSent,
 )
@@ -107,6 +109,7 @@ from app.schemas.suggestion import (
 
 __all__ = [
     "AchievementResponse",
+    "AchievementsCollected",
     "AdminDrawing",
     "AdminPlayer",
     "AdminServer",
@@ -137,6 +140,7 @@ __all__ = [
     "CampaignWorldResponse",
     "ChallengerResponse",
     "ChallengerSubmit",
+    "ChallengersCollected",
     "CharacterResponse",
     "CleanupResponse",
     "ContentAdd",
@@ -155,6 +159,7 @@ __all__ = [
     "GiftResponse",
     "GiftSend",
     "GiftSent",
+    "GiftsAccepted",
     "HurrySubmit",
     "IncomingHurry",
     "MeResponse",

@@ -8,7 +8,8 @@ from app import gifts
 from app.auth import CurrentPlayer
 from app.deps import Code, DbSession, running_game
 from app.models import Gift
-from app.schemas import GiftResponse
+from app.responses import gacha_response
+from app.schemas import GiftResponse, GiftsAccepted
 
 router = APIRouter(prefix="/servers", tags=["gifts"])
 
@@ -33,15 +34,19 @@ def get_gifts(
     return [_response(g) for g in gifts.pending(session, seat)]
 
 
-@router.post("/{code}/gifts/{gift_id}/accept", response_model=list[GiftResponse])
+@router.post("/{code}/gifts/{gift_id}/accept", response_model=GiftsAccepted)
 def accept_gift(
     code: Code, gift_id: uuid.UUID, player: CurrentPlayer, session: DbSession
-) -> list[GiftResponse]:
+) -> GiftsAccepted:
     """Accepts a gift: its pulls are yours now. Returns the gifts still
-    waiting. Accepting one again changes nothing."""
+    waiting, and your pulls and stars. Accepting one again changes
+    nothing."""
     _, seat = running_game(session, code, player.id)
     try:
         gifts.accept(session, seat, gift_id)
     except gifts.GiftError as error:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail=str(error)) from error
-    return [_response(g) for g in gifts.pending(session, seat)]
+    return GiftsAccepted(
+        items=[_response(g) for g in gifts.pending(session, seat)],
+        gacha=gacha_response(session, seat),
+    )

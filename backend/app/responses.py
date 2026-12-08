@@ -7,13 +7,22 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import boost_balance, days, fights, finale, rules, speed
-from app.models import Boost, Character, Fight, Player, Server, WeeklyHero
+from app import boost_balance, days, fights, finale, pulls, rules, speed, stars
+from app.models import (
+    Boost,
+    Character,
+    Fight,
+    Player,
+    Server,
+    ServerSeat,
+    WeeklyHero,
+)
 from app.schemas import (
     BoostBalanceResponse,
     CharacterResponse,
     FighterResponse,
     FightResponse,
+    GachaResponse,
     OutcomeResponse,
     RankedBoost,
     RankedChallenger,
@@ -178,4 +187,24 @@ def fight_response(session: Session, server: Server, fight: Fight) -> FightRespo
             challenger_extra_stars=result.challenger_extra_stars,
             fighters_win=result.fighters_win,
         ),
+    )
+
+
+def gacha_response(session: Session, seat: ServerSeat) -> GachaResponse:
+    """Your pulls, pity progress, stars and the rate-up characters: from
+    `GET /gacha`, and with the actions that change them, so the app needs
+    no second request."""
+    # A week's hero joins the pool, and the rate-up, once its finale is over.
+    finale.settle(session, seat.server)
+    state = pulls.gacha_state(session, seat.id)
+    balance = stars.balance(session, seat.id)
+    return GachaResponse(
+        tickets=pulls.tickets(session, seat.id),
+        total_pulls=state.total_pulls,
+        pulls_until_legend=state.pulls_until_legend,
+        beginner_pulls_left=state.beginner_pulls_left,
+        rate_up=sorted(pulls.rate_up(session, seat.server_id)),
+        arena_rate_up=sorted(pulls.arena_rate_up(session, seat.server_id)),
+        stars=balance,
+        victory_stars=balance,
     )

@@ -36,6 +36,7 @@ from app.responses import (
     balance_response,
     character_response,
     fight_response,
+    gacha_response,
     ranked_challengers,
 )
 from app.routers import arena as arena_routes
@@ -57,6 +58,7 @@ from app.schemas import (
     BoostSubmit,
     BoostTarget,
     ChallengerResponse,
+    ChallengersCollected,
     ChallengerSubmit,
     FightDay,
     FightersSubmit,
@@ -248,6 +250,15 @@ def _fight_step(
     )
 
 
+def _with_gacha(
+    session: Session, today: TodayResponse, seat: ServerSeat
+) -> TodayResponse:
+    """An action that changes your pulls or stars answers with them too, so
+    the app doesn't have to ask `GET /gacha` after it."""
+    today.gacha = gacha_response(session, seat)
+    return today
+
+
 @router.get("/{code}/today", response_model=TodayResponse)
 def get_today(code: Code, player: CurrentPlayer, session: DbSession) -> TodayResponse:
     """Today's day and theme, your prompt to write and your prompt to draw."""
@@ -305,7 +316,7 @@ def write_prompt(
             status.HTTP_409_CONFLICT, detail="You wrote today's prompt already"
         ) from error
     day_flow.end_speed_day_if_done(session, server)
-    return _today(session, server, seat)
+    return _with_gacha(session, _today(session, server, seat), seat)
 
 
 @router.put("/{code}/today/challenger", response_model=TodayResponse)
@@ -358,7 +369,7 @@ def draw_challenger(
         before_insert=reward,
     )
     day_flow.end_speed_day_if_done(session, server)
-    return _today(session, server, seat)
+    return _with_gacha(session, _today(session, server, seat), seat)
 
 
 @router.put("/{code}/today/fighters", response_model=TodayResponse)
@@ -421,7 +432,7 @@ def pick_fighters(
             status.HTTP_409_CONFLICT, detail="You picked today's fighters already"
         ) from error
     day_flow.end_speed_day_if_done(session, server)
-    return _today(session, server, seat)
+    return _with_gacha(session, _today(session, server, seat), seat)
 
 
 @router.put("/{code}/today/boosts", response_model=TodayResponse)
@@ -574,14 +585,15 @@ def _challengers(
 
 @router.post(
     "/{code}/challengers/{challenger_id}/stars",
-    response_model=list[ChallengerResponse],
+    response_model=ChallengersCollected,
 )
 def collect_challenger_stars(
     code: Code, challenger_id: uuid.UUID, player: CurrentPlayer, session: DbSession
-) -> list[ChallengerResponse]:
+) -> ChallengersCollected:
     """Collects the stars your challenger won in its fights: its stars in
     each, once that fight's day is over. Returns the challengers you
-    encountered. Collecting again changes nothing."""
+    encountered, and your pulls and stars. Collecting again changes
+    nothing."""
     server, seat = running_game(session, code, player.id)
     fights.complete_fights(session, server, days.current_day(server) - 1)
     record = next(
@@ -605,7 +617,9 @@ def collect_challenger_stars(
         session.commit()
     except IntegrityError:
         session.rollback()  # Collected at the same time elsewhere.
-    return _challengers(session, server, seat)
+    return ChallengersCollected(
+        items=_challengers(session, server, seat), gacha=gacha_response(session, seat)
+    )
 
 
 @router.get("/{code}/ranking", response_model=RankingResponse | None)

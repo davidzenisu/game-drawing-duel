@@ -151,6 +151,10 @@ void main() {
       admin = await signedUp('alex', 'Alex');
     });
 
+    /// Whether the app asked for your pulls and stars since the requests
+    /// were last cleared, rather than taking them from an action's answer.
+    bool gachaAsked() => backend.requests.any((r) => r.method == 'GET' && r.url.path.endsWith('/gacha'));
+
     test('creating a server opens its lobby with you as admin', () async {
       expect(admin.phase, GamePhase.server);
       await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
@@ -605,29 +609,38 @@ void main() {
       expect(admin.refreshInterval, const Duration(seconds: 5));
     });
 
-    test('gifts load with the day and their pulls count once accepted', () async {
-      await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
-      await admin.startSetup();
-      await drawAll(admin);
-      await admin.launch();
-      expect(admin.gifts, isEmpty);
+    for (final old in [false, true]) {
+      test(
+        'gifts load with the day and their pulls count once accepted${old ? ', from an older backend too' : ''}',
+        () async {
+          // An app still open while the backend deploys reads both answers.
+          backend.oldBackend = old;
+          await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
+          await admin.startSetup();
+          await drawAll(admin);
+          await admin.launch();
+          expect(admin.gifts, isEmpty);
 
-      // An admin sends one; it shows with the next refresh, not before.
-      backend.gifts.add((id: 'gift-1', message: 'Sorry!', pulls: 3, serverCode: '123456', positions: null));
-      expect(admin.gifts, isEmpty);
-      await admin.refreshDay();
-      expect(backend.requests.any((r) => r.url.path == '/servers/123456/gifts'), isTrue);
-      expect([for (final g in admin.gifts) (g.message, g.pulls)], [('Sorry!', 3)]);
-      final before = admin.tickets;
+          // An admin sends one; it shows with the next refresh, not before.
+          backend.gifts.add((id: 'gift-1', message: 'Sorry!', pulls: 3, serverCode: '123456', positions: null));
+          expect(admin.gifts, isEmpty);
+          await admin.refreshDay();
+          expect(backend.requests.any((r) => r.url.path == '/servers/123456/gifts'), isTrue);
+          expect([for (final g in admin.gifts) (g.message, g.pulls)], [('Sorry!', 3)]);
+          final before = admin.tickets;
 
-      await admin.acceptGift(admin.gifts.single);
-      expect(
-        backend.requests.any((r) => r.method == 'POST' && r.url.path == '/servers/123456/gifts/gift-1/accept'),
-        isTrue,
+          backend.requests.clear();
+          await admin.acceptGift(admin.gifts.single);
+          expect(
+            backend.requests.any((r) => r.method == 'POST' && r.url.path == '/servers/123456/gifts/gift-1/accept'),
+            isTrue,
+          );
+          expect(gachaAsked(), old, reason: 'the pulls come with the answer, if the backend sends them');
+          expect(admin.gifts, isEmpty);
+          expect(admin.tickets, before + 3);
+        },
       );
-      expect(admin.gifts, isEmpty);
-      expect(admin.tickets, before + 3);
-    });
+    }
 
     test("the server's players post suggestions and upvote each other's, already in the lobby", () async {
       await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
@@ -911,6 +924,15 @@ void main() {
       expect(polled(), ['/servers/123456/today']);
       expect(notified, 0);
 
+      // An action answers with today and your pulls and stars; polling
+      // today right after brings nothing new.
+      await sam.submitPrompt('Title', sam.server.players[2]);
+      notified = 0;
+      polled();
+      await sam.pollDay();
+      expect(polled(), ['/servers/123456/today']);
+      expect(notified, 0);
+
       // Someone ended their day: today alone changes.
       await admin.endDay();
       polled();
@@ -953,7 +975,9 @@ void main() {
       backend.leastPicked.remove('123456');
       await admin.refreshDay();
       final starsBefore = admin.stars;
+      backend.requests.clear();
       await admin.submitPrompt('  The Owl King ', admin.server.players[2]);
+      expect(gachaAsked(), isFalse, reason: 'the stars come with the answer');
       final prompt = backend.requests.lastWhere((r) => r.url.path == '/servers/123456/today/prompt');
       expect((jsonDecode(prompt.body) as Map)['subject_position'], 2);
       expect(admin.stars, starsBefore + StarRewards.prompt, reason: "the title's stars show right away");
@@ -1083,14 +1107,11 @@ void main() {
       expect((robin.canBoost, robin.boostStarsLeft), (true, 1));
       expect(robin.challengers.map((c) => c.card.id), isNot(contains(samsChallenger)), reason: 'only the ones drawn');
       // Challengers drawn today are fought on day 5.
-      backend
-        ..slow = true
-        ..mostInFlight = 0;
+      backend.requests.clear();
       for (final player in players) {
         await player.submitChallenger(doodle);
       }
-      backend.slow = false;
-      expect(backend.mostInFlight, greaterThanOrEqualTo(2), reason: 'challengers and gacha together');
+      expect(gachaAsked(), isFalse, reason: 'the pull and stars come with the drawing');
 
       // Day 4: Alex sends two fighters against Sam's challenger, decided
       // right away against its 3 + 2 stars, each side with its win rate
@@ -1102,9 +1123,11 @@ void main() {
       backend
         ..slow = true
         ..mostInFlight = 0;
+      backend.requests.clear();
       await admin.submitFighters(admin.collection.take(2).toList());
       backend.slow = false;
-      expect(backend.mostInFlight, greaterThanOrEqualTo(3), reason: 'challengers, achievements and gacha together');
+      expect(backend.mostInFlight, greaterThanOrEqualTo(2), reason: 'challengers and achievements together');
+      expect(gachaAsked(), isFalse, reason: 'the pull and stars come with the fight');
       final fighters = backend.requests.lastWhere((r) => r.method == 'PUT');
       expect(fighters.url.path, '/servers/123456/today/fighters');
       expect((jsonDecode(fighters.body) as Map)['character_ids'], hasLength(2));
@@ -1115,8 +1138,7 @@ void main() {
       expect((fight.fighterExtraStars, fight.challengerExtraStars), (2, 1));
       expect((fight.fighterTotal, fight.challengerTotal), (fight.fighterStars + 2, 6));
       expect(fight.fightersWin, fight.fighterStars + 2 > 6);
-      // A win earns a pull and the challenger's stars, reloaded right away.
-      expect(backend.requests.last.url.path, '/servers/123456/gacha');
+      // A win earns a pull and the challenger's stars, sent with the fight.
       expect(admin.stars - starsBefore, fight.fightersWin ? 5 : 0);
       expect(admin.challengers.map((c) => c.card.id), isNot(contains(samsChallenger)), reason: 'only the ones drawn');
       // Today's fighters rest from tomorrow on: a day more.
@@ -1128,7 +1150,9 @@ void main() {
       expect(admin.achievementsToCollect, fight.fightersWin ? 1 : 0);
       if (fight.fightersWin) {
         final before = admin.stars;
+        backend.requests.clear();
         await admin.collectAchievement(firstWin);
+        expect(gachaAsked(), isFalse);
         expect(
           backend.requests.lastWhere((r) => r.method == 'POST').url.path,
           '/servers/123456/achievements/wins:1/collect',
@@ -1150,7 +1174,9 @@ void main() {
       expect(sams.starsToCollect, fight.fightersWin ? 0 : 5);
       if (!fight.fightersWin) {
         final before = sam.stars;
+        backend.requests.clear();
         await sam.collectChallengerStars(sams);
+        expect(gachaAsked(), isFalse);
         expect(sam.stars, before + 5);
         final collected = sam.challengers.firstWhere((c) => c.card.id == samsChallenger);
         expect((collected.starsToCollect, collected.starsCollected), (0, 5));

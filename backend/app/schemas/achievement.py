@@ -1,5 +1,7 @@
 from pydantic import BaseModel
 
+from app.schemas.gacha import GachaResponse
+
 
 class AchievementResponse(BaseModel):
     """One of your achievements (`app.achievements`) and its reward."""
@@ -17,3 +19,10 @@ class AchievementResponse(BaseModel):
     stars: int
     done: bool
     collected: bool
+
+
+class AchievementsCollected(BaseModel):
+    """Your achievements after collecting one, and your pulls and stars."""
+
+    items: list[AchievementResponse]
+    gacha: GachaResponse

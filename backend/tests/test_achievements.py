@@ -151,8 +151,9 @@ class AchievementTests(FightTestCase):
         before = self.stars()
         collected = self.collect("artist:1")
         self.assertEqual(collected.status_code, 200, collected.text)
-        self.assertTrue({a["key"]: a for a in collected.json()}["artist:1"]["collected"])
+        self.assertTrue({a["key"]: a for a in collected.json()["items"]}["artist:1"]["collected"])
         self.assertEqual(self.stars(), before + artist["stars"])
+        self.assertEqual(collected.json()["gacha"]["stars"], before + artist["stars"], "no need to ask again")
         self.assertEqual(self.collect("artist:1").status_code, 200)
         self.assertEqual(self.stars(), before + artist["stars"], "only once")
         # Everyone has their own.

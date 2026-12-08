@@ -167,6 +167,12 @@ class TodayTests(TodayTestCase):
         self.assertEqual(
             self.get(f"/servers/{self.code}/gacha", SAM).json()["tickets"], 11
         )
+        self.assertEqual(
+            response.json()["gacha"],
+            self.get(f"/servers/{self.code}/gacha", SAM).json(),
+            "the pull and stars come with the answer",
+        )
+        self.assertIsNone(self.today(SAM)["gacha"], "polling today doesn't pay for it")
         self.assertEqual(self.files.files[challenger["id"]][2]["kind"], "challenger")
 
         again = self.draw(SAM)
@@ -212,6 +218,9 @@ class LeastPickedTests(TodayTestCase):
             server = session.scalar(select(Server).where(Server.code == self.code))
             picks = days.week_picks(session, server, days.current_day(server))
             return {s.position: picks[s.id] for s in server.seats}
+
+    def test_the_stars_come_with_the_answer(self) -> None:
+        self.assertEqual(self.prompt(2)["gacha"]["stars"], self.stars())
 
     def test_none_on_the_first_day_of_the_week(self) -> None:
         # Monday: nobody was picked yet, but there's no bonus either.

@@ -5,6 +5,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.rules import SERVER_CODE_LENGTH
+from app.schemas.gacha import GachaResponse
 
 # The most pulls and stars one gift gives each player.
 MAX_GIFT_PULLS = 100
@@ -20,6 +21,14 @@ class GiftResponse(BaseModel):
     pulls: int
     stars: int = 0
     sent_at: datetime
+
+
+class GiftsAccepted(BaseModel):
+    """The gifts still waiting after accepting one, and your pulls and
+    stars."""
+
+    items: list[GiftResponse]
+    gacha: GachaResponse
 
 
 class GiftSend(BaseModel):
