@@ -8,6 +8,7 @@ import '../rules/upgrades.dart';
 import '../widgets/card_art.dart';
 import '../widgets/fight_stage.dart';
 import '../widgets/game_action.dart';
+import '../widgets/hold_still.dart';
 import '../widgets/themed_background.dart';
 import '../widgets/ticket_chip.dart';
 import 'fight_replay_screen.dart';
@@ -1040,6 +1041,10 @@ class CampaignFightScreen extends StatefulWidget {
 class _CampaignFightScreenState extends State<CampaignFightScreen> {
   final List<OwnedCard> _picked = [];
 
+  /// While the roster is open over the stage, the stage holds still (see
+  /// [HoldStill]), so only the roster takes frames.
+  bool _rosterOpen = false;
+
   StageProgress get _progress => widget.world.progressOf(widget.stage);
 
   /// The attempt's supporting hero: it fights as one of yours.
@@ -1121,6 +1126,7 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
   }
 
   Future<void> _openRoster() async {
+    setState(() => _rosterOpen = true);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -1185,6 +1191,7 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
         },
       ),
     );
+    if (mounted) setState(() => _rosterOpen = false);
   }
 
   Future<void> _lockIn() async {
@@ -1210,15 +1217,18 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
       body: Column(
         children: [
           Expanded(
-            child: FightStage(
-              theme: stage.theme,
-              challenger: foe.lead.card,
-              companions: [for (final f in foe.foes.skip(1)) f.card],
-              challengerStars: [for (final f in foe.foes) f.stars],
-              fighters: fighters,
-              showEmptySlots: true,
-              onSlotTap: (_) => _openRoster(),
-              starChanges: [for (final o in _picked) _starChange(o)],
+            child: HoldStill(
+              still: _rosterOpen,
+              child: FightStage(
+                theme: stage.theme,
+                challenger: foe.lead.card,
+                companions: [for (final f in foe.foes.skip(1)) f.card],
+                challengerStars: [for (final f in foe.foes) f.stars],
+                fighters: fighters,
+                showEmptySlots: true,
+                onSlotTap: (_) => _openRoster(),
+                starChanges: [for (final o in _picked) _starChange(o)],
+              ),
             ),
           ),
           SafeArea(
