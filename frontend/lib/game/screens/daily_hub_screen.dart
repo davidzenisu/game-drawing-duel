@@ -43,27 +43,60 @@ class DailyHubScreen extends StatefulWidget {
 class _DailyHubScreenState extends State<DailyHubScreen> {
   GameSession get _controller => widget.controller;
   Timer? _speedTimer;
+  AppLifecycleListener? _lifecycle;
+
+  /// The refresh under way, so a tick or the countdown doesn't start another.
+  Future<void>? _refreshing;
+
+  /// Whether the hub is on top, not under a screen or a dialog it opened.
+  bool _onTop = true;
+
+  /// Whether the app is on screen, not in a hidden tab.
+  bool _shown = true;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _greet());
-    // In speed mode, a day ends early once everyone is done: keep up.
+    // In speed mode, a day ends early once everyone is done: keep up, while
+    // someone is looking at the hub.
     if (_controller.server.isSpeed) {
-      _speedTimer = Timer.periodic(_controller.refreshInterval, (_) => _refreshQuietly());
+      _speedTimer = Timer.periodic(_controller.refreshInterval, (_) {
+        if (_onTop && _shown) _refreshQuietly();
+      });
+      _lifecycle = AppLifecycleListener(
+        onHide: () => _shown = false,
+        onShow: () {
+          _shown = true;
+          if (_onTop) _refreshQuietly();
+        },
+      );
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final onTop = ModalRoute.of(context)?.isCurrent ?? true;
+    if (onTop == _onTop) return;
+    _onTop = onTop;
+    // Back on the hub: catch up at once.
+    if (onTop && _shown && _speedTimer != null) _refreshQuietly();
   }
 
   @override
   void dispose() {
     _speedTimer?.cancel();
+    _lifecycle?.dispose();
     super.dispose();
   }
 
-  Future<void> _refreshQuietly() async {
+  Future<void> _refreshQuietly() => _refreshing ??= _poll().whenComplete(() => _refreshing = null);
+
+  Future<void> _poll() async {
     if (_controller.sessionOver) return _speedTimer?.cancel();
     try {
-      await _controller.refreshDay();
+      await _controller.pollDay();
     } catch (_) {
       // Polling: try again on the next tick.
     }

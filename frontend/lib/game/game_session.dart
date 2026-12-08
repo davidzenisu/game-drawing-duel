@@ -959,6 +959,11 @@ abstract class GameSession extends ChangeNotifier {
 
   /// Reloads today: who ended the day, or a new day that started.
   Future<void> refreshDay();
+
+  /// Checks today only, as a speed day does on its own: everything else
+  /// reloads only once the day has moved on, and listeners only hear of a
+  /// change.
+  Future<void> pollDay();
 }
 
 /// When a character that rests [days] more days is back: "back tomorrow" or

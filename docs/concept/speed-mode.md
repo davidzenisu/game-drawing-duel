@@ -20,6 +20,8 @@ Speed mode is a "one-off" server session of about 17 minutes. It replaces the ol
 
 A day ends early once every player has done everything there is to do that day, or has ended their day. The admin can also skip to the next day.
 
+The hub keeps up on its own: every 5 seconds it checks today (who ended their day, whether a new day started), and reloads the pool, the collection, summons, challengers, gifts and achievements only once a new day starts. It only checks while the hub is on screen, not under another screen or in a hidden tab, and catches up as soon as you're back.
+
 ### Setup
 - Only two drawings per player, spread out across the different rarities:
 	- For 5 players: 5☆, 1☆☆, 2☆☆☆, 2☆☆☆☆

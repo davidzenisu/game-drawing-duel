@@ -53,6 +53,8 @@ void _phone(WidgetTester tester) {
 }
 
 void main() {
+  _speedPolling();
+
   testWidgets('a regular server greys out the steps that have not started', (tester) async {
     _phone(tester);
     expect(await _open(tester, await launchedGame(launchDate: firstMonday)), ['Choose a challenger']);
@@ -277,4 +279,79 @@ class _SlowUpload extends MockGameSession {
     await upload.future;
     await super.submitChallenger(sketch);
   }
+}
+
+/// Counts the hub's polls, and can hold one in flight.
+class _Polled extends MockGameSession {
+  _Polled({super.launchDate});
+
+  int polls = 0;
+  Completer<void>? hold;
+
+  @override
+  Future<void> pollDay() async {
+    polls++;
+    await hold?.future;
+  }
+}
+
+void _speedPolling() {
+  testWidgets('a speed day polls one at a time, and only while the hub is on screen', (tester) async {
+    _phone(tester);
+    final controller =
+        await launchedGame(
+              others: ['Alex', 'Sam', 'Robin', 'Kim'],
+              launchDate: firstMonday,
+              speed: true,
+              create: () => _Polled(launchDate: firstMonday),
+            )
+            as _Polled;
+    await _seenAll(controller);
+    final tick = controller.refreshInterval;
+    await tester.pumpWidget(MaterialApp(home: DailyHubScreen(controller: controller)));
+    await tester.pump();
+    // Not under the launch bonus's greeting.
+    await tester.pump(tick * 3);
+    expect(controller.polls, 0);
+    await tester.tap(find.text("Let's go"));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(controller.polls, 1, reason: 'back on the hub, it catches up at once');
+    await tester.pump(tick);
+    expect(controller.polls, 2);
+
+    // A slow poll: the next ticks wait for it.
+    controller.hold = Completer();
+    await tester.pump(tick);
+    await tester.pump(tick * 3);
+    expect(controller.polls, 3);
+    controller.hold!.complete();
+    controller.hold = null;
+    await tester.pump(tick);
+    expect(controller.polls, 4);
+
+    // Under another screen, it waits.
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => const Scaffold())));
+    await tester.pumpAndSettle();
+    final pushed = controller.polls;
+    await tester.pump(tick * 3);
+    expect(controller.polls, pushed);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(controller.polls, pushed + 1);
+
+    // In a hidden tab, too.
+    final binding = tester.binding;
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    final hidden = controller.polls;
+    await tester.pump(tick * 3);
+    expect(controller.polls, hidden);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(controller.polls, hidden + 1);
+
+    await tester.pumpWidget(const SizedBox());
+  });
 }

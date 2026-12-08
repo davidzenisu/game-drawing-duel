@@ -936,7 +936,16 @@ class ApiGameSession extends GameSession {
   }
 
   /// Today's step 1 and 2 from the API; [known] is the challenger you just drew.
+  /// The last today loaded, to tell whether a poll brought anything new.
+  String? _todayJson;
+
   Future<void> _setToday(ServerSession server, Object? json, {Sketch? known}) async {
+    _todayJson = null;
+    await _applyToday(server, json, known: known);
+    _todayJson = jsonEncode(json);
+  }
+
+  Future<void> _applyToday(ServerSession server, Object? json, {Sketch? known}) async {
     if (json case {'day': int day, 'theme': String theme, 'prompt': final prompt, 'day_ended': List ended}) {
       _day = day;
       _dayTheme = _theme(theme);
@@ -2361,5 +2370,17 @@ class ApiGameSession extends GameSession {
     await _loadPool(server);
     notifyListeners();
     unawaited(_refreshMyServersQuietly());
+  }
+
+  /// One request a tick. The pool, the collection, the gacha, challengers,
+  /// gifts and achievements only change with the day during a speed day.
+  @override
+  Future<void> pollDay() async {
+    final server = this.server;
+    final today = await _get('/servers/${server.code}/today');
+    if (today case {'day': int day} when day != _day) return refreshDay();
+    if (jsonEncode(today) == _todayJson) return;
+    await _setToday(server, today);
+    notifyListeners();
   }
 }

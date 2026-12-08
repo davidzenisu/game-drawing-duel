@@ -872,6 +872,54 @@ void main() {
       expect(backend.requests, hasLength(requests), reason: 'without asking');
     });
 
+    test('polling a day asks for today only, and reloads the rest once the day moves on', () async {
+      await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
+      final sam = await signedUp('sam', 'Sam');
+      final preview = await sam.previewServer('123456');
+      await sam.joinServer(preview, preview.players[1]);
+      await admin.refreshServer();
+      await admin.startSetup();
+      await sam.refreshServer();
+      for (final player in [admin, sam]) {
+        await drawAll(player);
+        await player.launch();
+      }
+      await pumpEventQueue();
+      var notified = 0;
+      sam.addListener(() => notified++);
+      List<String> polled() {
+        // Other servers refresh on their own, now and then.
+        final paths = [
+          for (final r in backend.requests)
+            if (r.url.path != '/servers/mine') r.url.path,
+        ];
+        backend.requests.clear();
+        return paths;
+      }
+
+      polled();
+      // Nothing new: one request, and nobody hears of it.
+      await sam.pollDay();
+      expect(polled(), ['/servers/123456/today']);
+      expect(notified, 0);
+
+      // Someone ended their day: today alone changes.
+      await admin.endDay();
+      polled();
+      await sam.pollDay();
+      expect(polled(), ['/servers/123456/today']);
+      expect(sam.dayEnded, {admin.you.id});
+      expect(notified, 1);
+
+      // A new day: everything reloads.
+      await admin.advanceDay();
+      polled();
+      await sam.pollDay();
+      expect(sam.day, 2);
+      expect(polled(), containsAll(['/servers/123456/pool', '/servers/123456/collection', '/servers/123456/gacha']));
+      expect(notified, 2);
+    });
+
     test('the daily loop: prompts, challengers and ending the day', () async {
       await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
       final sam = await signedUp('sam', 'Sam');
