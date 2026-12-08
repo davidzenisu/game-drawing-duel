@@ -7,6 +7,7 @@ import '../rules/upgrades.dart';
 import '../widgets/card_art.dart';
 import '../widgets/fight_stage.dart';
 import '../widgets/game_action.dart';
+import '../widgets/hold_still.dart';
 import '../widgets/rest_badge.dart';
 import 'fight_replay_screen.dart';
 
@@ -25,6 +26,10 @@ class FightSetupScreen extends StatefulWidget {
 
 class _FightSetupScreenState extends State<FightSetupScreen> {
   final List<OwnedCard> _picked = [];
+
+  /// While the roster is open over the stage, the stage holds still (see
+  /// [HoldStill]), so only the roster takes frames.
+  bool _rosterOpen = false;
 
   /// This week's win rates, once loaded: the star changes your fighters
   /// bring against the challenger's player.
@@ -120,6 +125,7 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
   }
 
   Future<void> _openRoster() async {
+    setState(() => _rosterOpen = true);
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -250,6 +256,7 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
         },
       ),
     );
+    if (mounted) setState(() => _rosterOpen = false);
   }
 
   @override
@@ -263,13 +270,16 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
       body: Column(
         children: [
           Expanded(
-            child: FightStage(
-              theme: challenger.scenery,
-              challenger: challenger,
-              fighters: fighters,
-              showEmptySlots: locked == null,
-              onSlotTap: locked == null ? (_) => _openRoster() : null,
-              starChanges: [for (final f in fighters) _starChange(f.card)],
+            child: HoldStill(
+              still: _rosterOpen,
+              child: FightStage(
+                theme: challenger.scenery,
+                challenger: challenger,
+                fighters: fighters,
+                showEmptySlots: locked == null,
+                onSlotTap: locked == null ? (_) => _openRoster() : null,
+                starChanges: [for (final f in fighters) _starChange(f.card)],
+              ),
             ),
           ),
           SafeArea(

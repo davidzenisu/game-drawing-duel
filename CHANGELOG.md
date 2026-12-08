@@ -9,6 +9,16 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.74.3] - 2026-12-08
+
+### Fixed
+- **Picking heroes**: with many heroes, the roster of **Pick your
+  fighters** and the campaign's hero grid were still slow. They now
+  scroll smoothly, and the fight behind the roster holds still until you
+  close it.
+- **Fights**: upgrade effects, fire above all, take much less work per
+  frame, so fights with upgraded heroes run smoother.
+
 ## [0.74.2] - 2026-12-08
 
 ### Changed

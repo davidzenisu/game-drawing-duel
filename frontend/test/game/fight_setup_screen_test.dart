@@ -8,6 +8,7 @@ import 'package:frontend/game/screens/fight_setup_screen.dart';
 import 'package:frontend/game/widgets/card_art.dart';
 import 'package:frontend/game/widgets/rest_badge.dart';
 import 'package:frontend/game/widgets/fight_stage.dart';
+import 'package:frontend/game/widgets/hold_still.dart';
 
 import '../helpers.dart';
 
@@ -183,6 +184,11 @@ void main() {
     final inRoster = find.descendant(of: find.byType(BottomSheet), matching: find.byType(Standee));
     expect(inRoster, findsWidgets);
     expect(tester.widgetList<Standee>(inRoster).every((s) => s.still), isTrue);
+    // Behind the roster, the stage holds still.
+    expect(tester.widget<HoldStill>(find.byType(HoldStill)).still, isTrue);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<HoldStill>(find.byType(HoldStill)).still, isFalse, reason: 'moving again once closed');
     await tester.pumpWidget(const SizedBox());
   });
 }

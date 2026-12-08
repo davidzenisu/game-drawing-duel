@@ -27,9 +27,12 @@ Color glowColor(Iterable<UpgradeEffect> effects, ElementKind? element, Color acc
 /// off the strokes, energy flowing along them, glitter, afterimages, a
 /// breathing sway and a golden shimmer.
 ///
-/// While they animate, the blurred layers (the ink shadow, afterimages,
-/// light and element glow) are drawn once per size into images, so a frame
-/// only moves and fades them instead of blurring every stroke again.
+/// While they animate, the layers that keep their shape (the drawing, its
+/// ink shadow, outline, afterimages, light and element glow) are drawn once
+/// per size into images, so a frame only moves and fades them instead of
+/// drawing and blurring every stroke again; the flames, crystals and
+/// sparkles are small pictures drawn all at once. A still frame is drawn
+/// once into an image, shared by every view showing it.
 class EffectSketchView extends StatefulWidget {
   const EffectSketchView({
     super.key,
@@ -62,7 +65,7 @@ class EffectSketchView extends StatefulWidget {
 class _EffectSketchViewState extends State<EffectSketchView> with SingleTickerProviderStateMixin {
   late final _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
   late _StrokeSamples _samples = _StrokeSamples(widget.sketch);
-  final _layers = _BlurLayers();
+  final _layers = _Layers();
 
   bool get _animated =>
       widget.animate && widget.effects.any((e) => e != UpgradeEffect.shadow && e != UpgradeEffect.outline);
@@ -100,7 +103,8 @@ class _EffectSketchViewState extends State<EffectSketchView> with SingleTickerPr
   @override
   Widget build(BuildContext context) {
     final animated = _animated;
-    if (animated) _layers.devicePixelRatio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
+    final ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
+    if (animated) _layers.devicePixelRatio = ratio;
     return RepaintBoundary(
       child: CustomPaint(
         size: Size.infinite,
@@ -110,8 +114,11 @@ class _EffectSketchViewState extends State<EffectSketchView> with SingleTickerPr
               : const AlwaysStoppedAnimation(EffectSketchView.stillFrame),
           sketch: widget.sketch,
           samples: _samples,
-          // A still frame is painted once: no need to keep images of it.
           layers: animated ? _layers : null,
+          // A still frame comes from an image, drawn once and shared by
+          // every view showing it: in a grid, it costs no more each frame
+          // than a plain picture.
+          stillRatio: widget.animate ? null : ratio,
           effects: widget.effects.toSet(),
           element: widget.element,
           accent: widget.accent,
@@ -169,11 +176,30 @@ class _StrokeSamples {
   List<List<ui.PathMetric>> get metrics => _metrics ??= [for (final path in _paths) path.computeMetrics().toList()];
 }
 
-/// The blurred layers of an [EffectSketchView], each drawn once into an
-/// image at its size, then drawn moved and faded every frame.
-enum _Layer { shadow, echo, light, glow }
+/// Still frames of [EffectSketchView]s, as images: the most recently shown
+/// ones are kept, so scrolling back through a grid doesn't draw them again.
+abstract final class _StillFrames {
+  /// About two screens of a hero grid.
+  static const _kept = 48;
+  static final _images = <Object, ui.Image>{};
 
-class _BlurLayers {
+  static ui.Image image(Object key, Size size, double ratio, void Function(Canvas canvas) draw) {
+    final image = _images.remove(key) ?? _Layers.rasterize(size, ratio, draw);
+    // Most recently used last.
+    _images[key] = image;
+    while (_images.length > _kept) {
+      final oldest = _images.keys.first;
+      _images.remove(oldest)!.dispose();
+    }
+    return image;
+  }
+}
+
+/// The layers of an [EffectSketchView] that keep their shape, each drawn
+/// once into an image at its size, then drawn moved and faded every frame.
+enum _Layer { shadow, echo, light, outline, glow, drawing, ember, emberCore, stormCore, iceCore, haloMask }
+
+class _Layers {
   final _images = <_Layer, ui.Image>{};
   Size? _size;
   double _devicePixelRatio = 1;
@@ -184,7 +210,7 @@ class _BlurLayers {
     _devicePixelRatio = value;
   }
 
-  static const _maxPixels = 1024;
+  static const _maxPixels = 2048;
 
   /// Room around the card for what glows beyond it.
   static double _margin(Size size) => size.width * 0.15 + 24;
@@ -198,10 +224,14 @@ class _BlurLayers {
     return _images[kind] ??= _rasterize(size, draw);
   }
 
-  ui.Image _rasterize(Size size, void Function(Canvas canvas) draw) {
+  ui.Image _rasterize(Size size, void Function(Canvas canvas) draw) =>
+      // A layer, even a large card's, needs no more than this many pixels across.
+      rasterize(size, min(_devicePixelRatio, _maxPixels / (max(size.width, size.height) + 2 * _margin(size))), draw);
+
+  /// [draw]n on a card of [size] with room around it, into an image at
+  /// [ratio] pixels per logical pixel.
+  static ui.Image rasterize(Size size, double ratio, void Function(Canvas canvas) draw) {
     final margin = _margin(size);
-    // Blurred, a layer needs no more than this many pixels across.
-    final ratio = min(_devicePixelRatio, _maxPixels / (max(size.width, size.height) + 2 * margin));
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)
       ..scale(ratio)
@@ -220,7 +250,11 @@ class _BlurLayers {
 
   /// Draws [image] over a card of [size], moved by [offset], [opacity]
   /// times as opaque.
-  void paint(Canvas canvas, ui.Image image, Size size, {Offset offset = Offset.zero, double opacity = 1}) {
+  void paint(Canvas canvas, ui.Image image, Size size, {Offset offset = Offset.zero, double opacity = 1}) =>
+      drawImage(canvas, image, size, offset: offset, opacity: opacity);
+
+  /// Draws an image made by [rasterize] over a card of [size].
+  static void drawImage(Canvas canvas, ui.Image image, Size size, {Offset offset = Offset.zero, double opacity = 1}) {
     final margin = _margin(size);
     canvas.drawImageRect(
       image,
@@ -247,6 +281,7 @@ class _EffectPainter extends CustomPainter {
     required this.sketch,
     required this.samples,
     required this.layers,
+    this.stillRatio,
     required this.effects,
     required this.element,
     required this.accent,
@@ -256,9 +291,13 @@ class _EffectPainter extends CustomPainter {
   final Sketch sketch;
   final _StrokeSamples samples;
 
-  /// The images of the blurred layers, or null to blur the strokes straight
-  /// onto the canvas.
-  final _BlurLayers? layers;
+  /// The images of the layers that keep their shape, or null to draw the
+  /// strokes straight onto the canvas.
+  final _Layers? layers;
+
+  /// The device pixel ratio to draw a still frame's image at, or null to
+  /// paint the frame straight onto the canvas.
+  final double? stillRatio;
   final Set<UpgradeEffect> effects;
   final ElementKind? element;
   final Color accent;
@@ -352,10 +391,61 @@ class _EffectPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final ratio = stillRatio;
+    if (ratio == null || size.isEmpty || !size.isFinite) return _paintFrame(canvas, size);
+    // A sketch is equal only to itself: a new drawing is a new sketch.
+    final effectsKey = ([...effects.map((e) => e.index)]..sort()).join(',');
+    final image = _StillFrames.image(
+      (sketch, effectsKey, element, accent, size, ratio),
+      size,
+      ratio,
+      (canvas) => _paintFrame(canvas, size),
+    );
+    _Layers.drawImage(canvas, image, size);
+  }
+
+  void _paintFrame(Canvas canvas, Size size) {
     final t = animation.value;
     final marks = samples.marks;
     final paths = samples.paths(size, (mark) => _markPath(mark, size));
     final pulse = 0.65 + 0.35 * sin(t * 2 * pi);
+    final layers = size.isEmpty || !size.isFinite ? null : this.layers;
+
+    // Every mark in [color] (its own if null), [widthFactor] times as wide.
+    void Function(Canvas canvas, double opacity) marksIn(Color? color, {double widthFactor = 1, double blur = 0}) =>
+        (canvas, opacity) {
+          for (final (i, mark) in marks.indexed) {
+            final c = color ?? mark.color;
+            _draw(
+              canvas,
+              paths[i],
+              mark,
+              size,
+              color: c.withValues(alpha: c.a * opacity),
+              widthFactor: widthFactor,
+              blur: blur,
+            );
+          }
+        };
+
+    // Draws a layer, moved by [offset], [opacity] times as opaque: from the
+    // [kind] layer's image while animating, else straight onto the canvas.
+    void layer(
+      _Layer kind,
+      void Function(Canvas canvas, double opacity) draw, {
+      Offset offset = Offset.zero,
+      double opacity = 1,
+    }) {
+      if (layers == null) {
+        canvas.save();
+        canvas.translate(offset.dx, offset.dy);
+        draw(canvas, opacity);
+        canvas.restore();
+      } else {
+        final image = layers.image(kind, size, (canvas) => draw(canvas, 1));
+        layers.paint(canvas, image, size, offset: offset, opacity: opacity);
+      }
+    }
 
     // Alive: the whole drawing breathes and sways on its card.
     canvas.save();
@@ -368,49 +458,11 @@ class _EffectPainter extends CustomPainter {
         ..translate(-center.dx, -center.dy - size.height * 0.4);
     }
 
-    // Draws every mark in [color], [opacity] times as opaque: from the
-    // [kind] layer's image while animating.
-    void blurred(
-      _Layer kind,
-      Color color, {
-      required double widthFactor,
-      required double blur,
-      Offset offset = Offset.zero,
-      double opacity = 1,
-    }) {
-      void draw(Canvas canvas, double opacity) {
-        for (final (i, mark) in marks.indexed) {
-          _draw(
-            canvas,
-            paths[i],
-            mark,
-            size,
-            color: color.withValues(alpha: color.a * opacity),
-            widthFactor: widthFactor,
-            blur: blur,
-          );
-        }
-      }
-
-      final layers = this.layers;
-      if (layers == null || size.isEmpty || !size.isFinite) {
-        canvas.save();
-        canvas.translate(offset.dx, offset.dy);
-        draw(canvas, opacity);
-        canvas.restore();
-      } else {
-        final image = layers.image(kind, size, (canvas) => draw(canvas, 1));
-        layers.paint(canvas, image, size, offset: offset, opacity: opacity);
-      }
-    }
-
     // Shadow: the ink casts a soft shadow onto the cardboard.
     if (effects.contains(UpgradeEffect.shadow)) {
-      blurred(
+      layer(
         _Layer.shadow,
-        Colors.black.withValues(alpha: 0.35),
-        widthFactor: 1.6,
-        blur: 3,
+        marksIn(Colors.black.withValues(alpha: 0.35), widthFactor: 1.6, blur: 3),
         offset: Offset(size.width * 0.025, size.width * 0.035),
       );
     }
@@ -419,11 +471,9 @@ class _EffectPainter extends CustomPainter {
     if (effects.contains(UpgradeEffect.echo)) {
       for (var k = 0; k < 2; k++) {
         final angle = (t + k / 2) * 2 * pi;
-        blurred(
+        layer(
           _Layer.echo,
-          _glow.withValues(alpha: 0.45),
-          widthFactor: 1.6,
-          blur: 1.5,
+          marksIn(_glow.withValues(alpha: 0.45), widthFactor: 1.6, blur: 1.5),
           offset: Offset(cos(angle) * size.width * 0.045, sin(angle) * size.width * 0.03),
         );
       }
@@ -431,17 +481,15 @@ class _EffectPainter extends CustomPainter {
 
     // Light: the strokes glow from behind.
     if (effects.contains(UpgradeEffect.light)) {
-      blurred(_Layer.light, _glow.withValues(alpha: 0.55), widthFactor: 5, blur: 6, opacity: pulse);
+      layer(_Layer.light, marksIn(_glow.withValues(alpha: 0.55), widthFactor: 5, blur: 6), opacity: pulse);
     }
 
     // Outline: a sticker edge, white inside a rim of the accent colour.
     if (effects.contains(UpgradeEffect.outline)) {
-      for (final (i, mark) in marks.indexed) {
-        _draw(canvas, paths[i], mark, size, color: _glow, widthFactor: 4);
-      }
-      for (final (i, mark) in marks.indexed) {
-        _draw(canvas, paths[i], mark, size, color: Colors.white, widthFactor: 2.8);
-      }
+      layer(_Layer.outline, (canvas, opacity) {
+        marksIn(_glow, widthFactor: 4)(canvas, opacity);
+        marksIn(Colors.white, widthFactor: 2.8)(canvas, opacity);
+      });
     }
 
     // Element: the ink itself burns, freezes or crackles.
@@ -450,42 +498,36 @@ class _EffectPainter extends CustomPainter {
     if (hasElement) {
       final strength = effects.contains(UpgradeEffect.aura) ? 1.0 : 0.75;
       // At its brightest while storming, dimmer and pulsing otherwise.
-      blurred(
+      layer(
         _Layer.glow,
-        _glow.withValues(alpha: 0.95 * strength),
-        widthFactor: 3.2,
-        blur: 3,
+        marksIn(_glow.withValues(alpha: 0.95 * strength), widthFactor: 3.2, blur: 3),
         opacity: storming ? 1 : 0.7 * pulse / 0.95,
       );
     }
 
     // The drawing itself.
-    for (final (i, mark) in marks.indexed) {
-      _draw(canvas, paths[i], mark, size);
-    }
+    layer(_Layer.drawing, marksIn(null));
     if (hasElement && element == ElementKind.fire) {
       // A flickering ember core inside every line.
-      for (final (i, mark) in marks.indexed) {
-        final flicker = 0.5 + 0.5 * sin(t * 2 * pi * 3 + i);
-        _draw(
-          canvas,
-          paths[i],
-          mark,
-          size,
-          color: Color.lerp(AppPalette.elementFire, AppPalette.elementFireCore, flicker)!,
-          widthFactor: 0.45,
+      if (layers == null) {
+        for (final (i, mark) in marks.indexed) {
+          final flicker = 0.5 + 0.5 * sin(t * 2 * pi * 3 + i);
+          final color = Color.lerp(AppPalette.elementFire, AppPalette.elementFireCore, flicker)!;
+          _draw(canvas, paths[i], mark, size, color: color, widthFactor: 0.45);
+        }
+      } else {
+        // Animated, all lines flicker together, from two images.
+        layer(_Layer.ember, marksIn(AppPalette.elementFire, widthFactor: 0.45));
+        layer(
+          _Layer.emberCore,
+          marksIn(AppPalette.elementFireCore, widthFactor: 0.45),
+          opacity: 0.5 + 0.5 * sin(t * 2 * pi * 3),
         );
       }
     }
-    if (storming) {
-      for (final (i, mark) in marks.indexed) {
-        _draw(canvas, paths[i], mark, size, color: Colors.white.withValues(alpha: 0.85), widthFactor: 0.4);
-      }
-    }
+    if (storming) layer(_Layer.stormCore, marksIn(Colors.white.withValues(alpha: 0.85), widthFactor: 0.4));
     if (element == ElementKind.ice && hasElement) {
-      for (final (i, mark) in marks.indexed) {
-        _draw(canvas, paths[i], mark, size, color: Colors.white.withValues(alpha: 0.7), widthFactor: 0.35);
-      }
+      layer(_Layer.iceCore, marksIn(Colors.white.withValues(alpha: 0.7), widthFactor: 0.35));
     }
 
     // Aura: pulses of energy run along every stroke and outline.
@@ -496,36 +538,54 @@ class _EffectPainter extends CustomPainter {
           final length = metric.length;
           final start = ((t * 1.5 + _hash(i)) % 1.0) * length;
           final segment = metric.extractPath(start, min(length, start + max(12, length * 0.25)));
-          canvas.drawPath(segment, _linePaint(mark, size, color: _glow, factor: 3, blur: 4));
+          if (layers == null) {
+            canvas.drawPath(segment, _linePaint(mark, size, color: _glow, factor: 3, blur: 4));
+          } else {
+            // Animated, a soft edge of wider, fainter lines instead of a blur.
+            for (final (factor, alpha) in const [(4.4, 0.16), (3.5, 0.28), (2.6, 0.6)]) {
+              canvas.drawPath(
+                segment,
+                _linePaint(
+                  mark,
+                  size,
+                  color: _glow.withValues(alpha: alpha),
+                  factor: factor,
+                ),
+              );
+            }
+          }
           canvas.drawPath(segment, _linePaint(mark, size, color: Colors.white, factor: 1.2));
         }
       }
     }
 
     if (effects.contains(UpgradeEffect.element) && element != null) {
+      final strong = effects.contains(UpgradeEffect.aura);
       switch (element!) {
         case ElementKind.fire:
-          _paintFire(canvas, size, t, strong: effects.contains(UpgradeEffect.aura));
+          _paintFire(canvas, size, t, strong: strong);
         case ElementKind.ice:
-          _paintIce(canvas, size, t, strong: effects.contains(UpgradeEffect.aura));
+          _paintIce(canvas, size, t, strong: strong);
         case ElementKind.storm:
-          _paintStorm(canvas, size, t, strong: effects.contains(UpgradeEffect.aura));
+          _paintStorm(canvas, size, t, strong: strong);
       }
     }
 
     // Glitter: sparkles twinkle up and down the lines.
     if (effects.contains(UpgradeEffect.glitter)) {
+      final sparkles = _Sprites();
       final points = samples.points;
       for (var i = 0; i < points.length; i += 2) {
         final phase = (t * 1.6 + _hash(i + 31)) % 1.0;
         final twinkle = max(0.0, sin(phase * 2 * pi));
-        _sparkle(
-          canvas,
+        sparkles.add(
+          _Sprite.sparkle,
           Offset(points[i].dx * size.width, points[i].dy * size.height),
           size.width * 0.045 * twinkle,
           _glitter[(i ~/ 2) % _glitter.length].withValues(alpha: twinkle),
         );
       }
+      sparkles.paint(canvas);
     }
 
     // Halo: a golden shimmer sweeps across the ink, sparkles at stroke ends.
@@ -543,19 +603,35 @@ class _EffectPainter extends CustomPainter {
         ],
         stops: [band - 0.15, band - 0.05, band, band + 0.05, band + 0.15].map((s) => s.clamp(0.0, 1.0)).toList(),
       ).createShader(Offset.zero & size);
-      for (final (i, mark) in marks.indexed) {
-        _draw(canvas, paths[i], mark, size, widthFactor: 1.8, shader: shader);
+      if (layers == null) {
+        for (final (i, mark) in marks.indexed) {
+          _draw(canvas, paths[i], mark, size, widthFactor: 1.8, shader: shader);
+        }
+      } else if (band > -0.15 && band < 1.15) {
+        // The ink's shape from its image, coloured by the shimmer.
+        final bounds = (Offset.zero & size).inflate(_Layers._margin(size));
+        canvas.saveLayer(bounds, Paint());
+        layer(_Layer.haloMask, marksIn(Colors.white, widthFactor: 1.8));
+        canvas.drawRect(
+          bounds,
+          Paint()
+            ..shader = shader
+            ..blendMode = BlendMode.srcIn,
+        );
+        canvas.restore();
       }
+      final sparkles = _Sprites();
       for (final (i, end) in samples.ends.indexed) {
         final phase = (t * 2 + _hash(i + 7)) % 1.0;
         final twinkle = sin(phase * pi);
-        _sparkle(
-          canvas,
+        sparkles.add(
+          _Sprite.sparkle,
           Offset(end.dx * size.width, end.dy * size.height),
           size.width * 0.035 * twinkle,
           Colors.white.withValues(alpha: twinkle),
         );
       }
+      sparkles.paint(canvas);
     }
     canvas.restore();
   }
@@ -563,6 +639,8 @@ class _EffectPainter extends CustomPainter {
   void _paintFire(Canvas canvas, Size size, double t, {required bool strong}) {
     final points = samples.points;
     final perPoint = strong ? 3 : 2;
+    final flames = _Sprites();
+    final cores = _Sprites();
     for (var i = 0; i < points.length; i++) {
       for (var k = 0; k < perPoint; k++) {
         final phase = (t * (1.8 + k * 0.6) + _hash(i * 5 + k)) % 1.0;
@@ -576,52 +654,51 @@ class _EffectPainter extends CustomPainter {
           AppPalette.elementFire,
           phase * 1.4 > 1 ? 1 : phase * 1.4,
         )!.withValues(alpha: 0.85 * (1 - phase));
-        _flame(canvas, tip, height, color);
+        // A teardrop flame with its point upwards and a bright core.
+        flames.add(_Sprite.flame, tip, height, color);
+        cores.add(
+          _Sprite.disc,
+          tip + Offset(0, -height * 0.28),
+          height * 0.42 * 0.45,
+          Colors.white.withValues(alpha: color.a * 0.7),
+        );
       }
     }
-  }
-
-  /// A teardrop flame with its point upwards and a bright core.
-  void _flame(Canvas canvas, Offset bottom, double height, Color color) {
-    final w = height * 0.42;
-    final path = Path()
-      ..moveTo(bottom.dx, bottom.dy - height)
-      ..quadraticBezierTo(bottom.dx + w * 1.2, bottom.dy - height * 0.35, bottom.dx, bottom.dy)
-      ..quadraticBezierTo(bottom.dx - w * 1.2, bottom.dy - height * 0.35, bottom.dx, bottom.dy - height)
-      ..close();
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = color
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
-    );
-    canvas.drawCircle(
-      bottom + Offset(0, -height * 0.28),
-      w * 0.45,
-      Paint()..color = Colors.white.withValues(alpha: color.a * 0.7),
-    );
+    flames.paint(canvas);
+    cores.paint(canvas);
   }
 
   void _paintIce(Canvas canvas, Size size, double t, {required bool strong}) {
     final points = samples.points;
     final every = strong ? 2 : 4;
+    final crystals = _Sprites();
     for (var i = 0; i < points.length; i += every) {
       final phase = (t * 1.2 + _hash(i)) % 1.0;
       final scale = sin(phase * pi);
       final center = Offset(points[i].dx * size.width, points[i].dy * size.height);
-      _crystal(canvas, center, size.width * (strong ? 0.05 : 0.035) * scale, phase * pi, AppPalette.elementIce);
+      crystals.add(
+        _Sprite.crystal,
+        center,
+        size.width * (strong ? 0.05 : 0.035) * scale,
+        AppPalette.elementIce,
+        rotation: phase * pi,
+      );
     }
+    crystals.paint(canvas);
     // Snow drifting down over the card.
+    final snow = _Sprites();
     final flakes = strong ? 24 : 12;
     for (var i = 0; i < flakes; i++) {
       final phase = (t + _hash(i + 100)) % 1.0;
       final x = (_hash(i + 200) + sin(phase * 4 + i) * 0.03) * size.width;
-      canvas.drawCircle(
+      snow.add(
+        _Sprite.disc,
         Offset(x, phase * size.height),
         size.width * 0.008,
-        Paint()..color = Colors.white.withValues(alpha: 0.9 * sin(phase * pi)),
+        Colors.white.withValues(alpha: 0.9 * sin(phase * pi)),
       );
     }
+    snow.paint(canvas);
   }
 
   void _paintStorm(Canvas canvas, Size size, double t, {required bool strong}) {
@@ -664,39 +741,13 @@ class _EffectPainter extends CustomPainter {
       );
     }
     // Static crackling on the strokes.
+    final sparks = _Sprites();
     for (var i = 0; i < points.length; i += strong ? 2 : 4) {
       if (rng.nextDouble() > 0.4) continue;
       final c = Offset(points[i].dx * size.width, points[i].dy * size.height);
-      canvas.drawCircle(c, size.width * 0.012, Paint()..color = AppPalette.elementStorm.withValues(alpha: 0.9));
+      sparks.add(_Sprite.disc, c, size.width * 0.012, AppPalette.elementStorm.withValues(alpha: 0.9));
     }
-  }
-
-  void _sparkle(Canvas canvas, Offset center, double radius, Color color) {
-    if (radius <= 0) return;
-    final path = Path();
-    for (var i = 0; i < 8; i++) {
-      final angle = i * pi / 4;
-      final r = i.isEven ? radius : radius * 0.25;
-      final p = center + Offset(cos(angle), sin(angle)) * r;
-      i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
-    }
-    canvas.drawPath(path..close(), Paint()..color = color);
-  }
-
-  void _crystal(Canvas canvas, Offset center, double radius, double rotation, Color color) {
-    if (radius <= 0) return;
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = max(1, radius * 0.18)
-      ..strokeCap = StrokeCap.round;
-    for (var i = 0; i < 6; i++) {
-      final angle = rotation + i * pi / 3;
-      final dir = Offset(cos(angle), sin(angle));
-      canvas.drawLine(center, center + dir * radius, paint);
-      final branch = center + dir * radius * 0.55;
-      canvas.drawLine(branch, branch + Offset(cos(angle + 0.7), sin(angle + 0.7)) * radius * 0.3, paint);
-      canvas.drawLine(branch, branch + Offset(cos(angle - 0.7), sin(angle - 0.7)) * radius * 0.3, paint);
-    }
+    sparks.paint(canvas);
   }
 
   @override
@@ -707,4 +758,126 @@ class _EffectPainter extends CustomPainter {
       !setEquals(oldDelegate.effects, effects) ||
       oldDelegate.animation != animation ||
       oldDelegate.layers != layers;
+}
+
+/// The small shapes effects scatter over a card: flames, discs, ice
+/// crystals and sparkles.
+enum _Sprite {
+  /// A teardrop flame, its point upwards, sized by its height, placed by
+  /// the middle of its bottom.
+  flame,
+
+  /// A round dot, sized and placed by its radius and centre.
+  disc,
+
+  /// A six-armed ice crystal, sized by its radius.
+  crystal,
+
+  /// An eight-pointed star, sized by its radius.
+  sparkle;
+
+  /// Each sprite's square in the atlas, in pixels.
+  static const cell = 64.0;
+  static const _flameHeight = 44.0;
+  static const _radius = 28.0;
+
+  Rect get rect => Rect.fromLTWH(index * cell, 0, cell, cell);
+
+  /// The point placed where it's drawn, within its square.
+  Offset get anchor => this == flame ? const Offset(cell / 2, cell - 6) : const Offset(cell / 2, cell / 2);
+
+  /// The size the sprite is drawn at in the atlas: a flame's height,
+  /// otherwise its radius.
+  double get size => this == flame ? _flameHeight : _radius;
+
+  /// All the sprites in white, side by side, drawn once.
+  static final ui.Image atlas = () {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final white = Paint()..color = Colors.white;
+    for (final sprite in values) {
+      final a = sprite.rect.topLeft + sprite.anchor;
+      switch (sprite) {
+        case flame:
+          const h = _flameHeight;
+          const w = h * 0.42;
+          canvas.drawPath(
+            Path()
+              ..moveTo(a.dx, a.dy - h)
+              ..quadraticBezierTo(a.dx + w * 1.2, a.dy - h * 0.35, a.dx, a.dy)
+              ..quadraticBezierTo(a.dx - w * 1.2, a.dy - h * 0.35, a.dx, a.dy - h)
+              ..close(),
+            Paint()
+              ..color = Colors.white
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+          );
+        case disc:
+          canvas.drawCircle(a, _radius, white);
+        case crystal:
+          final paint = Paint()
+            ..color = Colors.white
+            ..strokeWidth = _radius * 0.18
+            ..strokeCap = StrokeCap.round;
+          for (var i = 0; i < 6; i++) {
+            final angle = i * pi / 3;
+            final dir = Offset(cos(angle), sin(angle));
+            canvas.drawLine(a, a + dir * _radius, paint);
+            final branch = a + dir * _radius * 0.55;
+            canvas.drawLine(branch, branch + Offset(cos(angle + 0.7), sin(angle + 0.7)) * _radius * 0.3, paint);
+            canvas.drawLine(branch, branch + Offset(cos(angle - 0.7), sin(angle - 0.7)) * _radius * 0.3, paint);
+          }
+        case sparkle:
+          final path = Path();
+          for (var i = 0; i < 8; i++) {
+            final angle = i * pi / 4;
+            final p = a + Offset(cos(angle), sin(angle)) * (i.isEven ? _radius : _radius * 0.25);
+            i == 0 ? path.moveTo(p.dx, p.dy) : path.lineTo(p.dx, p.dy);
+          }
+          canvas.drawPath(path..close(), white);
+      }
+    }
+    final picture = recorder.endRecording();
+    try {
+      return picture.toImageSync((cell * values.length).toInt(), cell.toInt());
+    } finally {
+      picture.dispose();
+    }
+  }();
+}
+
+/// Sprites to draw in one go, each scaled, turned and tinted.
+class _Sprites {
+  final _transforms = <RSTransform>[];
+  final _rects = <Rect>[];
+  final _colors = <Color>[];
+
+  /// Adds [sprite] at [at], [size] large (see [_Sprite.size]), in [color].
+  void add(_Sprite sprite, Offset at, double size, Color color, {double rotation = 0}) {
+    if (size <= 0 || color.a <= 0) return;
+    _transforms.add(
+      RSTransform.fromComponents(
+        rotation: rotation,
+        scale: size / sprite.size,
+        anchorX: sprite.anchor.dx,
+        anchorY: sprite.anchor.dy,
+        translateX: at.dx,
+        translateY: at.dy,
+      ),
+    );
+    _rects.add(sprite.rect);
+    _colors.add(color);
+  }
+
+  void paint(Canvas canvas) {
+    if (_transforms.isEmpty) return;
+    canvas.drawAtlas(
+      _Sprite.atlas,
+      _transforms,
+      _rects,
+      _colors,
+      BlendMode.modulate,
+      null,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+  }
 }
