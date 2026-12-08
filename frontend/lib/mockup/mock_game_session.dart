@@ -2095,6 +2095,9 @@ class MockGameSession extends GameSession {
   Future<void> refreshDay() async {}
 
   @override
+  Future<void> pollDay() async {}
+
+  @override
   Future<void> advanceDay() async {
     _startDay();
     notifyListeners();

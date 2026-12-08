@@ -9,6 +9,15 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.74.5] - 2026-12-08
+
+### Fixed
+- **Speed mode**: uses much less data and battery. During a day, the hub
+  only checks today every few seconds, rather than reloading the whole
+  game, and the rest reloads when a new day starts. It no longer checks
+  while you're on another screen or in another tab, and catches up as
+  soon as you're back.
+
 ## [0.74.4] - 2026-12-08
 
 ### Fixed
