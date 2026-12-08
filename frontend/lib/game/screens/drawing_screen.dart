@@ -159,7 +159,8 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
     super.initState();
     // Created up front: creating it lazily in dispose() would fail.
     _shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
-    _pad.addListener(_rebuild);
+    _shownPadState = _padState();
+    _pad.addListener(_padChanged);
     _title.addListener(_rebuild);
     sound.duck();
     if (_started) {
@@ -186,6 +187,23 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
 
   void _rebuild() => setState(() {});
 
+  /// What the screen shows of the pad: its buttons and Done.
+  Object _padState() => (_pad.canUndo, _pad.canRedo, _pad.isEmpty, _pad.color, _pad.width, _pad.tool, _pad.enabled);
+
+  late Object _shownPadState;
+
+  /// The pad tells of every move of the finger; the screen only rebuilds
+  /// when its buttons change, the pad repaints by itself.
+  void _padChanged() {
+    final state = _padState();
+    if (state == _shownPadState) return;
+    _shownPadState = state;
+    setState(() {});
+  }
+
+  /// Ticks with the clock, for the clock and the hurry banner alone.
+  final _clock = ValueNotifier(0);
+
   void _tick() {
     // Each hurry takes away the same time when it hits; with many, several
     // can hit at once.
@@ -198,6 +216,7 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
       _bannerFrom = before;
       _hitAt = _stopwatch.elapsed;
       _shake.forward(from: 0);
+      setState(() {});
     }
     _tickSound();
     if (_remaining == Duration.zero) {
@@ -207,8 +226,9 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
       _pad.lock();
       _timeUp = true;
       if (!_locked) _leaveGuard.disable();
+      setState(() {});
     }
-    setState(() {});
+    _clock.value++;
   }
 
   /// A tick each second of the clock, a sharper beep each of the last 10.
@@ -229,6 +249,7 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
     _shake.dispose();
     _pad.dispose();
     _title.dispose();
+    _clock.dispose();
     super.dispose();
   }
 
@@ -434,7 +455,10 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
     );
   }
 
-  Widget _timer(BuildContext context) {
+  Widget _timer(BuildContext context) =>
+      ValueListenableBuilder(valueListenable: _clock, builder: (context, _, _) => _clockFace(context));
+
+  Widget _clockFace(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     if (_limit == null) {
       return const Tooltip(
@@ -485,6 +509,12 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
     return Positioned.fill(
       // The clock and the padding around it.
       right: _limit == null ? 0 : 60,
+      child: ValueListenableBuilder(valueListenable: _clock, builder: (context, _, _) => _hurryBannerFace()),
+    );
+  }
+
+  Widget _hurryBannerFace() {
+    return SizedBox.expand(
       child: IgnorePointer(
         child: AnimatedSlide(
           offset: _showBanner ? Offset.zero : const Offset(0, -0.3),

@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.74.9] - 2026-12-08
+
+### Fixed
+- **Drawing**: drawing stays smooth however much you draw. Only the line
+  you're drawing is redrawn as you move, not the whole drawing and screen,
+  and drawings save a little lighter.
+
 ## [0.74.8] - 2026-12-08
 
 ### Fixed

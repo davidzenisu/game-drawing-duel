@@ -1,4 +1,8 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/models.dart';
 import 'package:frontend/game/widgets/sketch_canvas.dart';
@@ -19,6 +23,67 @@ void main() {
 
   Future<void> stroke(WidgetTester tester) =>
       tester.dragFrom(tester.getCenter(find.byType(SketchPad)), const Offset(40, 20));
+
+  /// The pad as shown, and its marks painted the plain way, as pixels.
+  Future<(ByteData, ByteData)> looks(WidgetTester tester, SketchPadController controller) async {
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.descendant(of: find.byType(SketchPad), matching: find.byType(RepaintBoundary)),
+    );
+    final size = boundary.size;
+    return (await tester.runAsync(() async {
+      final shown = await boundary.toImage();
+      final recorder = ui.PictureRecorder();
+      SketchPainter(controller.marks).paint(Canvas(recorder), size);
+      final plain = await recorder.endRecording().toImage(size.width.round(), size.height.round());
+      final pixels = (
+        (await shown.toByteData(format: ui.ImageByteFormat.rawRgba))!,
+        (await plain.toByteData(format: ui.ImageByteFormat.rawRgba))!,
+      );
+      shown.dispose();
+      plain.dispose();
+      return pixels;
+    }))!;
+  }
+
+  testWidgets('the pad looks just like the drawing, also while a stroke is being drawn', (tester) async {
+    final controller = await pad(tester);
+    final center = tester.getCenter(find.byType(SketchPad));
+    await stroke(tester);
+    controller.setColor(Colors.red);
+    controller.setWidth(brushWidths.last);
+    // A background stroke, behind the first, while the finger is still down.
+    final gesture = await tester.startGesture(center + const Offset(-50, -40));
+    for (var i = 0; i < 6; i++) {
+      await gesture.moveBy(const Offset(15, 12));
+      await tester.pump();
+    }
+    var (shown, plain) = await looks(tester, controller);
+    expect(shown.buffer.asUint8List(), plain.buffer.asUint8List(), reason: 'mid-stroke');
+    await gesture.up();
+    controller.setColor(Colors.blue);
+    controller.setWidth(brushWidths.first);
+    await stroke(tester);
+    controller.undo();
+    await tester.pump();
+    (shown, plain) = await looks(tester, controller);
+    expect(shown.buffer.asUint8List(), plain.buffer.asUint8List(), reason: 'after an undo');
+    expect(controller.marks, hasLength(2));
+  });
+
+  testWidgets('moves too small to see add no point, and the stroke still ends where the finger lifted', (tester) async {
+    final controller = await pad(tester);
+    final gesture = await tester.startGesture(tester.getCenter(find.byType(SketchPad)));
+    await gesture.moveBy(const Offset(30, 0));
+    for (var i = 0; i < 10; i++) {
+      // A fifth of a pixel on a 200 px pad: well under the threshold.
+      await gesture.moveBy(const Offset(0.2, 0));
+    }
+    await gesture.up();
+    final points = (controller.marks.single as Stroke).points;
+    expect(points.length, lessThan(6));
+    final last = tester.getTopLeft(find.byType(SketchPad));
+    expect(points.last.dx * 200 + last.dx, closeTo(tester.getCenter(find.byType(SketchPad)).dx + 32, 0.01));
+  });
 
   testWidgets('undo goes back through strokes and clears in order', (tester) async {
     final controller = await pad(tester);

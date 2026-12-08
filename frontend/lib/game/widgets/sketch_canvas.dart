@@ -32,33 +32,38 @@ class SketchPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.clipRect(Offset.zero & size);
     for (final mark in Sketch.layer(marks)) {
-      final Stroke stroke;
-      switch (mark) {
-        case Fill():
-          canvas.drawPath(fillPath(mark, size), Paint()..color = mark.color);
-          continue;
-        case Stroke():
-          stroke = mark;
-      }
-      final paint = Paint()
-        ..color = stroke.color
-        ..strokeWidth = stroke.width * size.width
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..style = PaintingStyle.stroke;
-      final points = [for (final p in stroke.points) Offset(p.dx * size.width, p.dy * size.height)];
-      if (points.length == 1) {
-        canvas.drawCircle(points.first, paint.strokeWidth / 2, paint..style = PaintingStyle.fill);
-        continue;
-      }
-      final path = Path()..moveTo(points.first.dx, points.first.dy);
-      for (var i = 1; i < points.length - 1; i++) {
-        final mid = Offset.lerp(points[i], points[i + 1], 0.5)!;
-        path.quadraticBezierTo(points[i].dx, points[i].dy, mid.dx, mid.dy);
-      }
-      path.lineTo(points.last.dx, points.last.dy);
-      canvas.drawPath(path, paint);
+      paintMark(canvas, mark, size);
     }
+  }
+
+  /// One stroke or fill on a canvas of [size].
+  static void paintMark(Canvas canvas, SketchMark mark, Size size) {
+    final Stroke stroke;
+    switch (mark) {
+      case Fill():
+        canvas.drawPath(fillPath(mark, size), Paint()..color = mark.color);
+        return;
+      case Stroke():
+        stroke = mark;
+    }
+    final paint = Paint()
+      ..color = stroke.color
+      ..strokeWidth = stroke.width * size.width
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+    final points = [for (final p in stroke.points) Offset(p.dx * size.width, p.dy * size.height)];
+    if (points.length == 1) {
+      canvas.drawCircle(points.first, paint.strokeWidth / 2, paint..style = PaintingStyle.fill);
+      return;
+    }
+    final path = Path()..moveTo(points.first.dx, points.first.dy);
+    for (var i = 1; i < points.length - 1; i++) {
+      final mid = Offset.lerp(points[i], points[i + 1], 0.5)!;
+      path.quadraticBezierTo(points[i].dx, points[i].dy, mid.dx, mid.dy);
+    }
+    path.lineTo(points.last.dx, points.last.dy);
+    canvas.drawPath(path, paint);
   }
 
   @override
@@ -122,6 +127,24 @@ class SketchPadController extends ChangeNotifier {
 
   /// The stroke being drawn, until the finger lifts.
   Stroke? _current;
+
+  /// Moves closer than this to the last point, relative to the canvas, add
+  /// no point: they'd only make the drawing heavier, not look any different.
+  static const minStep = 0.003;
+
+  /// The latest move too close to add, added once the finger lifts so the
+  /// stroke still ends where it did.
+  Offset? _skipped;
+
+  /// Counts the changes to the marks other than the stroke being drawn, so
+  /// [SketchPad] knows when to draw them again.
+  int _version = 0;
+
+  /// The marks other than the stroke being drawn, behind it and in front of
+  /// it, as drawn at [_picturesVersion] and [_picturesSize].
+  ({ui.Picture behind, ui.Picture front})? _pictures;
+  int? _picturesVersion;
+  Size? _picturesSize;
   Color color = AppPalette.ink;
   double width = brushWidths[1];
   SketchTool tool = SketchTool.brush;
@@ -175,6 +198,7 @@ class SketchPadController extends ChangeNotifier {
         _marks.addAll(marks);
     }
     _current = null;
+    _version++;
     _undone.add(action);
     notifyListeners();
   }
@@ -191,6 +215,7 @@ class SketchPadController extends ChangeNotifier {
         _marks.clear();
     }
     _current = null;
+    _version++;
     _history.add(action);
     notifyListeners();
   }
@@ -202,12 +227,13 @@ class SketchPadController extends ChangeNotifier {
     _undone.clear();
     _marks.clear();
     _current = null;
+    _version++;
     notifyListeners();
   }
 
   void lock() {
     enabled = false;
-    _current = null;
+    _end();
     notifyListeners();
   }
 
@@ -217,7 +243,7 @@ class SketchPadController extends ChangeNotifier {
   }
 
   void _begin(Offset point) {
-    _current = null;
+    _end();
     if (!enabled) return;
     switch (tool) {
       case SketchTool.brush:
@@ -231,18 +257,90 @@ class SketchPadController extends ChangeNotifier {
 
   void _add(SketchMark mark) {
     _marks.add(mark);
+    _version++;
     _history.add(_Drawn(mark));
     _undone.clear();
     notifyListeners();
   }
 
   void _extend(Offset point) {
-    if (!enabled) return;
-    _current?.points.add(point);
-    if (_current != null) notifyListeners();
+    final current = _current;
+    if (!enabled || current == null) return;
+    if ((point - current.points.last).distance < minStep) {
+      _skipped = point;
+      return;
+    }
+    _skipped = null;
+    current.points.add(point);
+    notifyListeners();
   }
 
-  void _end() => _current = null;
+  /// The finger lifted: the stroke joins the other marks.
+  void _end() {
+    final current = _current;
+    if (current == null) return;
+    _current = null;
+    _version++;
+    if (_skipped case final last?) {
+      _skipped = null;
+      current.points.add(last);
+      notifyListeners();
+    }
+  }
+
+  /// The marks other than the stroke being drawn, drawn once per change
+  /// rather than on every move of the finger.
+  ({ui.Picture behind, ui.Picture front}) _picturesFor(Size size) {
+    if (_pictures case final pictures? when _picturesVersion == _version && _picturesSize == size) return pictures;
+    _disposePictures();
+    ui.Picture record(bool behind) {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      for (final mark in _marks) {
+        if (mark.isBackground == behind && !identical(mark, _current)) SketchPainter.paintMark(canvas, mark, size);
+      }
+      return recorder.endRecording();
+    }
+
+    _picturesVersion = _version;
+    _picturesSize = size;
+    return _pictures = (behind: record(true), front: record(false));
+  }
+
+  void _disposePictures() {
+    _pictures?.behind.dispose();
+    _pictures?.front.dispose();
+    _pictures = null;
+  }
+
+  @override
+  void dispose() {
+    _disposePictures();
+    super.dispose();
+  }
+}
+
+/// Paints [SketchPadController.marks] exactly like [SketchPainter], from
+/// pictures of the marks already drawn, with only the stroke being drawn
+/// painted anew: behind the others if it's a background stroke.
+class _PadPainter extends CustomPainter {
+  _PadPainter(this.controller) : super(repaint: controller);
+
+  final SketchPadController controller;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.clipRect(Offset.zero & size);
+    final pictures = controller._picturesFor(size);
+    final current = controller._current;
+    canvas.drawPicture(pictures.behind);
+    if (current != null && current.isBackground) SketchPainter.paintMark(canvas, current, size);
+    canvas.drawPicture(pictures.front);
+    if (current != null && !current.isBackground) SketchPainter.paintMark(canvas, current, size);
+  }
+
+  @override
+  bool shouldRepaint(_PadPainter oldDelegate) => oldDelegate.controller != controller;
 }
 
 /// A step [SketchPadController.undo] can take back.
@@ -283,9 +381,8 @@ class SketchPad extends StatelessWidget {
           onPanUpdate: (details) => controller._extend(normalise(details.localPosition)),
           onPanEnd: (_) => controller._end(),
           onPanCancel: controller._end,
-          child: CustomPaint(
-            painter: SketchPainter(controller.marks, repaint: controller),
-            size: size,
+          child: RepaintBoundary(
+            child: CustomPaint(painter: _PadPainter(controller), size: size),
           ),
         );
       },
