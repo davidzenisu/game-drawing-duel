@@ -795,7 +795,15 @@ void main() {
       expect(admin.gachaStatus.beginnerPullsLeft, 10);
 
       // The fake hands out the pool in order: Basic, Knight, A legend, …
+      backend
+        ..slow = true
+        ..mostInFlight = 0;
+      bool achievementsLoaded() => backend.requests.last.url.path == '/servers/123456/achievements';
       final outcomes = await admin.pull(4);
+      expect(achievementsLoaded(), isFalse, reason: 'the reveal starts while achievements still load');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(achievementsLoaded(), isTrue);
+      backend.slow = false;
       final pull = backend.requests.lastWhere((r) => r.method == 'POST');
       expect(pull.url.path, '/servers/123456/pulls');
       expect(jsonDecode(pull.body), {'count': 4, 'banner': 'standard'});
@@ -1075,9 +1083,14 @@ void main() {
       expect((robin.canBoost, robin.boostStarsLeft), (true, 1));
       expect(robin.challengers.map((c) => c.card.id), isNot(contains(samsChallenger)), reason: 'only the ones drawn');
       // Challengers drawn today are fought on day 5.
+      backend
+        ..slow = true
+        ..mostInFlight = 0;
       for (final player in players) {
         await player.submitChallenger(doodle);
       }
+      backend.slow = false;
+      expect(backend.mostInFlight, greaterThanOrEqualTo(2), reason: 'challengers and gacha together');
 
       // Day 4: Alex sends two fighters against Sam's challenger, decided
       // right away against its 3 + 2 stars, each side with its win rate
@@ -1086,7 +1099,12 @@ void main() {
       expect(admin.fightChallenger!.id, samsChallenger);
       backend.extraStars['fight-4-0'] = (challenger: 1, fighters: [2, 0]);
       final starsBefore = admin.stars;
+      backend
+        ..slow = true
+        ..mostInFlight = 0;
       await admin.submitFighters(admin.collection.take(2).toList());
+      backend.slow = false;
+      expect(backend.mostInFlight, greaterThanOrEqualTo(3), reason: 'challengers, achievements and gacha together');
       final fighters = backend.requests.lastWhere((r) => r.method == 'PUT');
       expect(fighters.url.path, '/servers/123456/today/fighters');
       expect((jsonDecode(fighters.body) as Map)['character_ids'], hasLength(2));

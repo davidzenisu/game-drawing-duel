@@ -883,10 +883,6 @@ class ApiGameSession extends GameSession {
     notifyListeners();
   }
 
-  /// Drawing, fighting and boosting add to the challengers you encountered.
-  Future<void> _reloadChallengers(ServerSession server) async =>
-      _setChallengers(server, await _get('/servers/${server.code}/challengers'));
-
   /// A character from the pool, or loaded if it isn't there (yet).
   Future<CharacterCard> _card(ServerSession server, Object? json) async {
     if (json case {'id': String id}) {
@@ -1488,9 +1484,14 @@ class ApiGameSession extends GameSession {
   Future<void> submitChallenger(Sketch sketch) async {
     final json = await _put('/servers/${server.code}/today/challenger', {'sketch': SketchJson.encode(sketch)});
     _localCache.remove(_playerStatsKey(StatPeriod.week, server));
-    await _setToday(server, json, known: sketch);
-    await _reloadChallengers(server);
-    _setGacha(await _get('/servers/${server.code}/gacha'));
+    // Together rather than one after another.
+    final (_, challengers, gacha) = await (
+      _setToday(server, json, known: sketch),
+      _get('/servers/${server.code}/challengers'),
+      _get('/servers/${server.code}/gacha'),
+    ).wait;
+    await _setChallengers(server, challengers);
+    _setGacha(gacha);
     notifyListeners();
   }
 
@@ -1499,11 +1500,16 @@ class ApiGameSession extends GameSession {
     final json = await _put('/servers/${server.code}/today/fighters', {
       'character_ids': [for (final owned in fighters) owned.card.id],
     });
-    await _setToday(server, json);
-    await _reloadChallengers(server);
-    await _reloadAchievements(server);
-    // A win earns a pull and stars.
-    _setGacha(await _get('/servers/${server.code}/gacha'));
+    // Together rather than one after another. A win earns a pull and stars.
+    final (_, challengers, achievements, gacha) = await (
+      _setToday(server, json),
+      _get('/servers/${server.code}/challengers'),
+      _get('/servers/${server.code}/achievements'),
+      _get('/servers/${server.code}/gacha'),
+    ).wait;
+    await _setChallengers(server, challengers);
+    _setAchievements(server, achievements);
+    _setGacha(gacha);
     notifyListeners();
   }
 
@@ -1514,8 +1520,8 @@ class ApiGameSession extends GameSession {
         for (final MapEntry(key: id, value: n) in stars.entries) {'challenger_id': id, 'stars': n},
       ],
     });
-    await _setToday(server, json);
-    await _reloadChallengers(server);
+    final (_, challengers) = await (_setToday(server, json), _get('/servers/${server.code}/challengers')).wait;
+    await _setChallengers(server, challengers);
     notifyListeners();
   }
 
@@ -2305,8 +2311,16 @@ class ApiGameSession extends GameSession {
         }
       }
       _setGacha(gacha);
-      await _reloadAchievements(server);
       notifyListeners();
+      // The reveal starts now; achievements catch up behind it.
+      unawaited(
+        _reloadAchievements(server).then(
+          (_) => notifyListeners(),
+          onError: (Object _) {
+            // They load again with the next action or day.
+          },
+        ),
+      );
       return results;
     }
     throw const FormatException('Unexpected pulls response.');
