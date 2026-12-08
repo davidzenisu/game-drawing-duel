@@ -9,6 +9,16 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.74.2] - 2026-12-08
+
+### Changed
+- **Picking heroes**: in **Pick your fighters** and the campaign's hero
+  grids, upgrade effects now show as a still picture, so the roster
+  scrolls smoothly. They still play in the fights and when you open a
+  card.
+- **Fights**: daily and campaign fights run smoother, upgrade effects
+  included.
+
 ## [0.74.1] - 2026-12-08
 
 ### Fixed

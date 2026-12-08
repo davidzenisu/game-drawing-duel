@@ -197,6 +197,7 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                                               width: 90,
                                               effects: owned.shown,
                                               element: owned.element,
+                                              still: true,
                                             ),
                                             if (restDays > 0)
                                               Positioned(top: 0, right: 0, child: RestBadge(days: restDays)),

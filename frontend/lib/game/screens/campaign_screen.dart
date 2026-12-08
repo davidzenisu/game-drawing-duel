@@ -166,7 +166,13 @@ class SharedHeroCard extends StatelessWidget {
               if (shared != null)
                 Padding(
                   padding: const EdgeInsets.only(right: 12),
-                  child: Standee(card: shared.card, width: 56, effects: shared.shown, element: shared.element),
+                  child: Standee(
+                    card: shared.card,
+                    width: 56,
+                    effects: shared.shown,
+                    element: shared.element,
+                    still: true,
+                  ),
                 )
               else
                 const Padding(padding: EdgeInsets.only(right: 12), child: Icon(Icons.handshake_rounded, size: 32)),
@@ -468,7 +474,7 @@ class HeroGrid extends StatelessWidget {
             opacity: blocked(owned) ? 0.4 : 1,
             child: Column(
               children: [
-                Standee(card: owned.card, width: 90, effects: owned.shown, element: owned.element),
+                Standee(card: owned.card, width: 90, effects: owned.shown, element: owned.element, still: true),
                 const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -942,7 +948,7 @@ class _SmallStandee extends StatelessWidget {
     width: 40,
     height: 48,
     child: FittedBox(
-      child: Standee(card: hero.card, width: 40, effects: hero.shown, element: hero.element),
+      child: Standee(card: hero.card, width: 40, effects: hero.shown, element: hero.element, still: true),
     ),
   );
 }

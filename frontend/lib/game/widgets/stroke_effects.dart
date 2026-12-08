@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -25,6 +26,10 @@ Color glowColor(Iterable<UpgradeEffect> effects, ElementKind? element, Color acc
 /// ink shadows, a sticker outline, glowing lines, elemental particles rising
 /// off the strokes, energy flowing along them, glitter, afterimages, a
 /// breathing sway and a golden shimmer.
+///
+/// While they animate, the blurred layers (the ink shadow, afterimages,
+/// light and element glow) are drawn once per size into images, so a frame
+/// only moves and fades them instead of blurring every stroke again.
 class EffectSketchView extends StatefulWidget {
   const EffectSketchView({
     super.key,
@@ -32,6 +37,7 @@ class EffectSketchView extends StatefulWidget {
     required this.effects,
     this.element,
     this.accent = AppPalette.rarityHero,
+    this.animate = true,
   });
 
   final Sketch sketch;
@@ -41,6 +47,14 @@ class EffectSketchView extends StatefulWidget {
   /// Glow colour when no element was chosen.
   final Color accent;
 
+  /// Plays the effects. Off, they show as one still frame, painted once:
+  /// for grids, where many cards show at once.
+  final bool animate;
+
+  /// Where in the effects' loop a still frame shows them: the light
+  /// glowing, the shimmer on the ink.
+  static const stillFrame = 0.4;
+
   @override
   State<EffectSketchView> createState() => _EffectSketchViewState();
 }
@@ -48,8 +62,10 @@ class EffectSketchView extends StatefulWidget {
 class _EffectSketchViewState extends State<EffectSketchView> with SingleTickerProviderStateMixin {
   late final _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
   late _StrokeSamples _samples = _StrokeSamples(widget.sketch);
+  final _layers = _BlurLayers();
 
-  bool get _animated => widget.effects.any((e) => e != UpgradeEffect.shadow && e != UpgradeEffect.outline);
+  bool get _animated =>
+      widget.animate && widget.effects.any((e) => e != UpgradeEffect.shadow && e != UpgradeEffect.outline);
 
   @override
   void initState() {
@@ -61,6 +77,12 @@ class _EffectSketchViewState extends State<EffectSketchView> with SingleTickerPr
   void didUpdateWidget(EffectSketchView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.sketch != widget.sketch) _samples = _StrokeSamples(widget.sketch);
+    if (oldWidget.sketch != widget.sketch ||
+        oldWidget.element != widget.element ||
+        oldWidget.accent != widget.accent ||
+        !listEquals(oldWidget.effects, widget.effects)) {
+      _layers.clear();
+    }
     if (_animated && !_controller.isAnimating) {
       _controller.repeat();
     } else if (!_animated && _controller.isAnimating) {
@@ -71,18 +93,25 @@ class _EffectSketchViewState extends State<EffectSketchView> with SingleTickerPr
   @override
   void dispose() {
     _controller.dispose();
+    _layers.clear();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final animated = _animated;
+    if (animated) _layers.devicePixelRatio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
     return RepaintBoundary(
       child: CustomPaint(
         size: Size.infinite,
         painter: _EffectPainter(
-          animation: _controller,
+          animation: animated || widget.animate
+              ? _controller
+              : const AlwaysStoppedAnimation(EffectSketchView.stillFrame),
           sketch: widget.sketch,
           samples: _samples,
+          // A still frame is painted once: no need to keep images of it.
+          layers: animated ? _layers : null,
           effects: widget.effects.toSet(),
           element: widget.element,
           accent: widget.accent,
@@ -121,6 +150,95 @@ class _StrokeSamples {
   final List<SketchMark> marks;
   late final List<Offset> points;
   final List<Offset> ends = [];
+
+  Size? _pathSize;
+  List<Path> _paths = const [];
+  List<List<ui.PathMetric>>? _metrics;
+
+  /// The marks' paths at [size], built by [build] once per size.
+  List<Path> paths(Size size, Path Function(SketchMark mark) build) {
+    if (size != _pathSize) {
+      _pathSize = size;
+      _paths = [for (final mark in marks) build(mark)];
+      _metrics = null;
+    }
+    return _paths;
+  }
+
+  /// The metrics of the last [paths], for effects running along them.
+  List<List<ui.PathMetric>> get metrics => _metrics ??= [for (final path in _paths) path.computeMetrics().toList()];
+}
+
+/// The blurred layers of an [EffectSketchView], each drawn once into an
+/// image at its size, then drawn moved and faded every frame.
+enum _Layer { shadow, echo, light, glow }
+
+class _BlurLayers {
+  final _images = <_Layer, ui.Image>{};
+  Size? _size;
+  double _devicePixelRatio = 1;
+
+  set devicePixelRatio(double value) {
+    if (value == _devicePixelRatio) return;
+    clear();
+    _devicePixelRatio = value;
+  }
+
+  static const _maxPixels = 1024;
+
+  /// Room around the card for what glows beyond it.
+  static double _margin(Size size) => size.width * 0.15 + 24;
+
+  /// The [kind] layer at [size], drawn by [draw] the first time.
+  ui.Image image(_Layer kind, Size size, void Function(Canvas canvas) draw) {
+    if (size != _size) {
+      clear();
+      _size = size;
+    }
+    return _images[kind] ??= _rasterize(size, draw);
+  }
+
+  ui.Image _rasterize(Size size, void Function(Canvas canvas) draw) {
+    final margin = _margin(size);
+    // Blurred, a layer needs no more than this many pixels across.
+    final ratio = min(_devicePixelRatio, _maxPixels / (max(size.width, size.height) + 2 * margin));
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)
+      ..scale(ratio)
+      ..translate(margin, margin);
+    draw(canvas);
+    final picture = recorder.endRecording();
+    try {
+      return picture.toImageSync(
+        ((size.width + 2 * margin) * ratio).ceil(),
+        ((size.height + 2 * margin) * ratio).ceil(),
+      );
+    } finally {
+      picture.dispose();
+    }
+  }
+
+  /// Draws [image] over a card of [size], moved by [offset], [opacity]
+  /// times as opaque.
+  void paint(Canvas canvas, ui.Image image, Size size, {Offset offset = Offset.zero, double opacity = 1}) {
+    final margin = _margin(size);
+    canvas.drawImageRect(
+      image,
+      Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+      Rect.fromLTWH(offset.dx - margin, offset.dy - margin, size.width + 2 * margin, size.height + 2 * margin),
+      Paint()
+        ..color = Color.fromRGBO(0, 0, 0, opacity.clamp(0.0, 1.0))
+        ..filterQuality = FilterQuality.medium,
+    );
+  }
+
+  void clear() {
+    for (final image in _images.values) {
+      image.dispose();
+    }
+    _images.clear();
+    _size = null;
+  }
 }
 
 class _EffectPainter extends CustomPainter {
@@ -128,6 +246,7 @@ class _EffectPainter extends CustomPainter {
     required this.animation,
     required this.sketch,
     required this.samples,
+    required this.layers,
     required this.effects,
     required this.element,
     required this.accent,
@@ -136,6 +255,10 @@ class _EffectPainter extends CustomPainter {
   final Animation<double> animation;
   final Sketch sketch;
   final _StrokeSamples samples;
+
+  /// The images of the blurred layers, or null to blur the strokes straight
+  /// onto the canvas.
+  final _BlurLayers? layers;
   final Set<UpgradeEffect> effects;
   final ElementKind? element;
   final Color accent;
@@ -231,7 +354,7 @@ class _EffectPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final t = animation.value;
     final marks = samples.marks;
-    final paths = [for (final mark in marks) _markPath(mark, size)];
+    final paths = samples.paths(size, (mark) => _markPath(mark, size));
     final pulse = 0.65 + 0.35 * sin(t * 2 * pi);
 
     // Alive: the whole drawing breathes and sways on its card.
@@ -245,34 +368,70 @@ class _EffectPainter extends CustomPainter {
         ..translate(-center.dx, -center.dy - size.height * 0.4);
     }
 
+    // Draws every mark in [color], [opacity] times as opaque: from the
+    // [kind] layer's image while animating.
+    void blurred(
+      _Layer kind,
+      Color color, {
+      required double widthFactor,
+      required double blur,
+      Offset offset = Offset.zero,
+      double opacity = 1,
+    }) {
+      void draw(Canvas canvas, double opacity) {
+        for (final (i, mark) in marks.indexed) {
+          _draw(
+            canvas,
+            paths[i],
+            mark,
+            size,
+            color: color.withValues(alpha: color.a * opacity),
+            widthFactor: widthFactor,
+            blur: blur,
+          );
+        }
+      }
+
+      final layers = this.layers;
+      if (layers == null || size.isEmpty || !size.isFinite) {
+        canvas.save();
+        canvas.translate(offset.dx, offset.dy);
+        draw(canvas, opacity);
+        canvas.restore();
+      } else {
+        final image = layers.image(kind, size, (canvas) => draw(canvas, 1));
+        layers.paint(canvas, image, size, offset: offset, opacity: opacity);
+      }
+    }
+
     // Shadow: the ink casts a soft shadow onto the cardboard.
     if (effects.contains(UpgradeEffect.shadow)) {
-      canvas.save();
-      canvas.translate(size.width * 0.025, size.width * 0.035);
-      for (final (i, mark) in marks.indexed) {
-        _draw(canvas, paths[i], mark, size, color: Colors.black.withValues(alpha: 0.35), widthFactor: 1.6, blur: 3);
-      }
-      canvas.restore();
+      blurred(
+        _Layer.shadow,
+        Colors.black.withValues(alpha: 0.35),
+        widthFactor: 1.6,
+        blur: 3,
+        offset: Offset(size.width * 0.025, size.width * 0.035),
+      );
     }
 
     // Echo: two glowing afterimages circle the drawing.
     if (effects.contains(UpgradeEffect.echo)) {
       for (var k = 0; k < 2; k++) {
         final angle = (t + k / 2) * 2 * pi;
-        canvas.save();
-        canvas.translate(cos(angle) * size.width * 0.045, sin(angle) * size.width * 0.03);
-        for (final (i, mark) in marks.indexed) {
-          _draw(canvas, paths[i], mark, size, color: _glow.withValues(alpha: 0.45), widthFactor: 1.6, blur: 1.5);
-        }
-        canvas.restore();
+        blurred(
+          _Layer.echo,
+          _glow.withValues(alpha: 0.45),
+          widthFactor: 1.6,
+          blur: 1.5,
+          offset: Offset(cos(angle) * size.width * 0.045, sin(angle) * size.width * 0.03),
+        );
       }
     }
 
     // Light: the strokes glow from behind.
     if (effects.contains(UpgradeEffect.light)) {
-      for (final (i, mark) in marks.indexed) {
-        _draw(canvas, paths[i], mark, size, color: _glow.withValues(alpha: 0.55 * pulse), widthFactor: 5, blur: 6);
-      }
+      blurred(_Layer.light, _glow.withValues(alpha: 0.55), widthFactor: 5, blur: 6, opacity: pulse);
     }
 
     // Outline: a sticker edge, white inside a rim of the accent colour.
@@ -290,17 +449,14 @@ class _EffectPainter extends CustomPainter {
     final storming = hasElement && element == ElementKind.storm && (t * 14).floor().isEven;
     if (hasElement) {
       final strength = effects.contains(UpgradeEffect.aura) ? 1.0 : 0.75;
-      for (final (i, mark) in marks.indexed) {
-        _draw(
-          canvas,
-          paths[i],
-          mark,
-          size,
-          color: _glow.withValues(alpha: (storming ? 0.95 : 0.7 * pulse) * strength),
-          widthFactor: 3.2,
-          blur: 3,
-        );
-      }
+      // At its brightest while storming, dimmer and pulsing otherwise.
+      blurred(
+        _Layer.glow,
+        _glow.withValues(alpha: 0.95 * strength),
+        widthFactor: 3.2,
+        blur: 3,
+        opacity: storming ? 1 : 0.7 * pulse / 0.95,
+      );
     }
 
     // The drawing itself.
@@ -334,8 +490,9 @@ class _EffectPainter extends CustomPainter {
 
     // Aura: pulses of energy run along every stroke and outline.
     if (effects.contains(UpgradeEffect.aura)) {
+      final metrics = samples.metrics;
       for (final (i, mark) in marks.indexed) {
-        for (final metric in paths[i].computeMetrics()) {
+        for (final metric in metrics[i]) {
           final length = metric.length;
           final start = ((t * 1.5 + _hash(i)) % 1.0) * length;
           final segment = metric.extractPath(start, min(length, start + max(12, length * 0.25)));
@@ -547,5 +704,7 @@ class _EffectPainter extends CustomPainter {
       oldDelegate.sketch != sketch ||
       oldDelegate.element != element ||
       oldDelegate.accent != accent ||
-      !setEquals(oldDelegate.effects, effects);
+      !setEquals(oldDelegate.effects, effects) ||
+      oldDelegate.animation != animation ||
+      oldDelegate.layers != layers;
 }

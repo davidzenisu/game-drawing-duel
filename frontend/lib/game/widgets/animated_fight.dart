@@ -212,10 +212,12 @@ class _AnimatedFightState extends State<AnimatedFight> with TickerProviderStateM
         challengerStars: fight.campaign ? fight.challengerStarList : null,
         wrapChallenger: (context, standee) => _animated(FightBeat.challenger, standee),
         wrapFighter: (context, index, standee) => _animated(index, standee),
-        wrapNameplate: (context, index, plate) => AnimatedBuilder(
-          animation: _entrance,
-          child: plate,
-          builder: (context, plate) => _enteringNameplate(index, plate!),
+        wrapNameplate: (context, index, plate) => RepaintBoundary(
+          child: AnimatedBuilder(
+            animation: _entrance,
+            child: plate,
+            builder: (context, plate) => _enteringNameplate(index, plate!),
+          ),
         ),
       ),
     );
@@ -300,11 +302,14 @@ class _AnimatedFightState extends State<AnimatedFight> with TickerProviderStateM
     return AppPalette.rarityLegend;
   }
 
-  Widget _animated(int index, Widget standee) => AnimatedBuilder(
-    animation: _ticks,
-    // Effects keep animating inside without repainting the rest.
-    child: RepaintBoundary(child: standee),
-    builder: (context, standee) => _standee(index, standee!),
+  /// Its moves repaint only itself, not the rest of the stage.
+  Widget _animated(int index, Widget standee) => RepaintBoundary(
+    child: AnimatedBuilder(
+      animation: _ticks,
+      // Effects keep animating inside without repainting the rest.
+      child: RepaintBoundary(child: standee),
+      builder: (context, standee) => _standee(index, standee!),
+    ),
   );
 
   Widget _standee(int index, Widget standee) {

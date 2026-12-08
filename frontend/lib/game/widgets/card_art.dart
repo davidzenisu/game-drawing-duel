@@ -48,12 +48,17 @@ class Standee extends StatelessWidget {
     this.effects = const [],
     this.element,
     this.hidden = false,
+    this.still = false,
   });
 
   final CharacterCard card;
   final double width;
   final List<UpgradeEffect> effects;
   final ElementKind? element;
+
+  /// Shows the [effects] as one still frame instead of animating them: for
+  /// grids and lists, where many cards show at once.
+  final bool still;
 
   /// Shows a question mark instead of the drawing, for a character you
   /// don't own yet.
@@ -90,6 +95,7 @@ class Standee extends StatelessWidget {
                             sketch: card.sketch,
                             effects: effects,
                             element: element,
+                            animate: !still,
                             // The basics' grey would hardly glow.
                             accent: card.rarity == Rarity.basic ? AppPalette.brushBlue : card.rarity.color,
                           ),
