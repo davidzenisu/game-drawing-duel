@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
 import '../../theme/palette.dart';
 import '../game_session.dart';
@@ -448,6 +449,9 @@ class HeroGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) => GridView.builder(
     padding: const EdgeInsets.all(16),
+    // Every hero built at once, so their pictures are made right away
+    // rather than while scrolling to them.
+    scrollCacheExtent: const ScrollCacheExtent.pixels(5000),
     gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
       maxCrossAxisExtent: 130,
       mainAxisExtent: 210,
@@ -459,6 +463,9 @@ class HeroGrid extends StatelessWidget {
       final owned = heroes[index];
       final change = starChange?.call(owned) ?? 0;
       return InkWell(
+        // No ripple: it repaints the whole sheet for every frame it spreads; the
+        // border shows the pick.
+        splashFactory: NoSplash.splashFactory,
         borderRadius: BorderRadius.circular(12),
         onTap: () => onTap(context, owned),
         child: AnimatedContainer(

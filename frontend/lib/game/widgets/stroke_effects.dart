@@ -103,8 +103,7 @@ class _EffectSketchViewState extends State<EffectSketchView> with SingleTickerPr
   @override
   Widget build(BuildContext context) {
     final animated = _animated;
-    final ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
-    if (animated) _layers.devicePixelRatio = ratio;
+    if (animated) _layers.devicePixelRatio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
     return RepaintBoundary(
       child: CustomPaint(
         size: Size.infinite,
@@ -115,10 +114,6 @@ class _EffectSketchViewState extends State<EffectSketchView> with SingleTickerPr
           sketch: widget.sketch,
           samples: _samples,
           layers: animated ? _layers : null,
-          // A still frame comes from an image, drawn once and shared by
-          // every view showing it: in a grid, it costs no more each frame
-          // than a plain picture.
-          stillRatio: widget.animate ? null : ratio,
           effects: widget.effects.toSet(),
           element: widget.element,
           accent: widget.accent,
@@ -127,6 +122,25 @@ class _EffectSketchViewState extends State<EffectSketchView> with SingleTickerPr
     );
   }
 }
+
+/// Paints [sketch] onto [canvas] at [size] with [effects] as one still frame,
+/// see [EffectSketchView.stillFrame]: for a picture painted once.
+void paintStillEffects(
+  Canvas canvas,
+  Size size, {
+  required Sketch sketch,
+  required List<UpgradeEffect> effects,
+  ElementKind? element,
+  Color accent = AppPalette.rarityHero,
+}) => _EffectPainter(
+  animation: const AlwaysStoppedAnimation(EffectSketchView.stillFrame),
+  sketch: sketch,
+  samples: _StrokeSamples(sketch),
+  layers: null,
+  effects: effects.toSet(),
+  element: element,
+  accent: accent,
+).paint(canvas, size);
 
 /// Points along all strokes and fill outlines, normalised, used to emit
 /// particles.
@@ -176,28 +190,24 @@ class _StrokeSamples {
   List<List<ui.PathMetric>> get metrics => _metrics ??= [for (final path in _paths) path.computeMetrics().toList()];
 }
 
-/// Still frames of [EffectSketchView]s, as images: the most recently shown
-/// ones are kept, so scrolling back through a grid doesn't draw them again.
-abstract final class _StillFrames {
-  /// About two screens of a hero grid.
-  static const _kept = 48;
-  static final _images = <Object, ui.Image>{};
-
-  static ui.Image image(Object key, Size size, double ratio, void Function(Canvas canvas) draw) {
-    final image = _images.remove(key) ?? _Layers.rasterize(size, ratio, draw);
-    // Most recently used last.
-    _images[key] = image;
-    while (_images.length > _kept) {
-      final oldest = _images.keys.first;
-      _images.remove(oldest)!.dispose();
-    }
-    return image;
-  }
-}
-
 /// The layers of an [EffectSketchView] that keep their shape, each drawn
 /// once into an image at its size, then drawn moved and faded every frame.
-enum _Layer { shadow, echo, light, outline, glow, drawing, ember, emberCore, stormCore, iceCore, haloMask }
+enum _Layer {
+  shadow,
+  echo,
+  light,
+  outline,
+  glow,
+  drawing,
+  ember,
+  emberCore,
+  stormCore,
+  iceCore,
+  haloMask;
+
+  /// Soft anyway, so drawn at a low resolution: far cheaper to blur.
+  bool get blurred => this == shadow || this == echo || this == light || this == glow;
+}
 
 class _Layers {
   final _images = <_Layer, ui.Image>{};
@@ -221,12 +231,19 @@ class _Layers {
       clear();
       _size = size;
     }
-    return _images[kind] ??= _rasterize(size, draw);
+    return _images[kind] ??= rasterize(
+      size,
+      // A layer, even a large card's, needs no more than this many pixels
+      // across; a blurred one no more than one per logical pixel.
+      min(
+        kind.blurred ? _blurredRatio : _devicePixelRatio,
+        _maxPixels / (max(size.width, size.height) + 2 * _margin(size)),
+      ),
+      draw,
+    );
   }
 
-  ui.Image _rasterize(Size size, void Function(Canvas canvas) draw) =>
-      // A layer, even a large card's, needs no more than this many pixels across.
-      rasterize(size, min(_devicePixelRatio, _maxPixels / (max(size.width, size.height) + 2 * _margin(size))), draw);
+  static const _blurredRatio = 1.0;
 
   /// [draw]n on a card of [size] with room around it, into an image at
   /// [ratio] pixels per logical pixel.
@@ -281,7 +298,6 @@ class _EffectPainter extends CustomPainter {
     required this.sketch,
     required this.samples,
     required this.layers,
-    this.stillRatio,
     required this.effects,
     required this.element,
     required this.accent,
@@ -295,9 +311,6 @@ class _EffectPainter extends CustomPainter {
   /// strokes straight onto the canvas.
   final _Layers? layers;
 
-  /// The device pixel ratio to draw a still frame's image at, or null to
-  /// paint the frame straight onto the canvas.
-  final double? stillRatio;
   final Set<UpgradeEffect> effects;
   final ElementKind? element;
   final Color accent;
@@ -390,26 +403,16 @@ class _EffectPainter extends CustomPainter {
   }
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final ratio = stillRatio;
-    if (ratio == null || size.isEmpty || !size.isFinite) return _paintFrame(canvas, size);
-    // A sketch is equal only to itself: a new drawing is a new sketch.
-    final effectsKey = ([...effects.map((e) => e.index)]..sort()).join(',');
-    final image = _StillFrames.image(
-      (sketch, effectsKey, element, accent, size, ratio),
-      size,
-      ratio,
-      (canvas) => _paintFrame(canvas, size),
-    );
-    _Layers.drawImage(canvas, image, size);
-  }
+  void paint(Canvas canvas, Size size) => _paintFrame(canvas, size, layers);
 
-  void _paintFrame(Canvas canvas, Size size) {
+  void _paintFrame(Canvas canvas, Size size, _Layers? layers) {
     final t = animation.value;
     final marks = samples.marks;
     final paths = samples.paths(size, (mark) => _markPath(mark, size));
     final pulse = 0.65 + 0.35 * sin(t * 2 * pi);
-    final layers = size.isEmpty || !size.isFinite ? null : this.layers;
+    if (size.isEmpty || !size.isFinite) layers = null;
+    // Animated: every layer from its image.
+    final animated = layers != null;
 
     // Every mark in [color] (its own if null), [widthFactor] times as wide.
     void Function(Canvas canvas, double opacity) marksIn(Color? color, {double widthFactor = 1, double blur = 0}) =>
@@ -509,7 +512,7 @@ class _EffectPainter extends CustomPainter {
     layer(_Layer.drawing, marksIn(null));
     if (hasElement && element == ElementKind.fire) {
       // A flickering ember core inside every line.
-      if (layers == null) {
+      if (!animated) {
         for (final (i, mark) in marks.indexed) {
           final flicker = 0.5 + 0.5 * sin(t * 2 * pi * 3 + i);
           final color = Color.lerp(AppPalette.elementFire, AppPalette.elementFireCore, flicker)!;
@@ -538,21 +541,17 @@ class _EffectPainter extends CustomPainter {
           final length = metric.length;
           final start = ((t * 1.5 + _hash(i)) % 1.0) * length;
           final segment = metric.extractPath(start, min(length, start + max(12, length * 0.25)));
-          if (layers == null) {
-            canvas.drawPath(segment, _linePaint(mark, size, color: _glow, factor: 3, blur: 4));
-          } else {
-            // Animated, a soft edge of wider, fainter lines instead of a blur.
-            for (final (factor, alpha) in const [(4.4, 0.16), (3.5, 0.28), (2.6, 0.6)]) {
-              canvas.drawPath(
-                segment,
-                _linePaint(
-                  mark,
-                  size,
-                  color: _glow.withValues(alpha: alpha),
-                  factor: factor,
-                ),
-              );
-            }
+          // A soft edge of wider, fainter lines rather than a blur.
+          for (final (factor, alpha) in const [(4.4, 0.16), (3.5, 0.28), (2.6, 0.6)]) {
+            canvas.drawPath(
+              segment,
+              _linePaint(
+                mark,
+                size,
+                color: _glow.withValues(alpha: alpha),
+                factor: factor,
+              ),
+            );
           }
           canvas.drawPath(segment, _linePaint(mark, size, color: Colors.white, factor: 1.2));
         }
@@ -603,7 +602,7 @@ class _EffectPainter extends CustomPainter {
         ],
         stops: [band - 0.15, band - 0.05, band, band + 0.05, band + 0.15].map((s) => s.clamp(0.0, 1.0)).toList(),
       ).createShader(Offset.zero & size);
-      if (layers == null) {
+      if (!animated) {
         for (final (i, mark) in marks.indexed) {
           _draw(canvas, paths[i], mark, size, widthFactor: 1.8, shader: shader);
         }

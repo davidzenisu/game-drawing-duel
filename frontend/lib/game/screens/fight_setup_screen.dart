@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 
 import '../game_session.dart';
 import '../rules/daily_loop.dart';
@@ -165,6 +166,9 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                         Expanded(
                           child: GridView.builder(
                             padding: const EdgeInsets.all(16),
+                            // Every hero built at once, so their pictures are made right away
+                            // rather than while scrolling to them.
+                            scrollCacheExtent: const ScrollCacheExtent.pixels(5000),
                             gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                               maxCrossAxisExtent: 130,
                               // Room for a label over three lines, at larger font sizes too.
@@ -179,6 +183,9 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                               final blocked = _blocked(owned);
                               final restDays = controller.restDaysLeft(owned);
                               return InkWell(
+                                // No ripple: it repaints the whole sheet for every frame it spreads; the
+                                // border shows the pick.
+                                splashFactory: NoSplash.splashFactory,
                                 borderRadius: BorderRadius.circular(12),
                                 onTap: blocked == null ? () => toggle(owned) : () => _explain(context, blocked.reason),
                                 child: AnimatedContainer(
