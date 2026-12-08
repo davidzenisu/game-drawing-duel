@@ -28,6 +28,24 @@ class HintDraft {
   final String premadeTitle;
 }
 
+/// A description and its premade title to add to [theme], e.g. a row of a
+/// CSV file.
+class ThemedHintDraft {
+  const ThemedHintDraft({required this.theme, required this.text, required this.premadeTitle});
+
+  final DailyTheme theme;
+  final String text;
+  final String premadeTitle;
+}
+
+/// A starter prompt to add to [prompt], e.g. a row of a CSV file.
+class SetupHintDraft {
+  const SetupHintDraft({required this.prompt, required this.text});
+
+  final SetupPrompt prompt;
+  final String text;
+}
+
 class ContentAddResult {
   const ContentAddResult({required this.added, required this.skipped});
 

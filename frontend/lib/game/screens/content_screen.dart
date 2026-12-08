@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../platform/pick_file.dart';
 import '../game_session.dart';
 import '../rules/content.dart';
+import '../rules/content_csv.dart';
 import '../rules/models.dart';
 import '../rules/setup_plan.dart';
 import '../rules/themes.dart';
@@ -14,10 +16,17 @@ import '../widgets/game_action.dart';
 ///
 /// And the starter prompts of the setup drawings per prompt type, given out
 /// from the next setup on.
+///
+/// Both can also be added many at once from a CSV file (see [ContentCsv]):
+/// a file with any wrong row adds nothing.
 class ContentScreen extends StatefulWidget {
-  const ContentScreen({super.key, required this.controller});
+  const ContentScreen({super.key, required this.controller, this.pickCsv});
 
   final GameSession controller;
+
+  /// Picks a CSV file and reads it, null if none was picked: the browser's
+  /// file picker unless given, e.g. by tests. No upload where there's none.
+  final Future<String?> Function()? pickCsv;
 
   @override
   State<ContentScreen> createState() => _ContentScreenState();
@@ -54,6 +63,134 @@ class _ContentScreenState extends State<ContentScreen> {
     _title.dispose();
     _starter.dispose();
     super.dispose();
+  }
+
+  Future<String?> Function()? get _pickCsv =>
+      widget.pickCsv ?? (canPickFile ? () => pickTextFile(accept: '.csv,text/csv') : null);
+
+  /// The text of a CSV file the editor picks, null if none.
+  Future<String?> _readCsv() async {
+    try {
+      return await _pickCsv!();
+    } catch (_) {
+      if (mounted) _say("Couldn't read the file. Is it a text file in UTF-8?");
+      return null;
+    }
+  }
+
+  void _say(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Shows why a CSV file was rejected: nothing of it was added.
+  Future<void> _showRejected(List<String> problems) {
+    const shown = 50;
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Nothing was added'),
+        content: SingleChildScrollView(
+          child: Text(
+            [
+              'Fix the file and upload it again:',
+              '',
+              ...problems.take(shown),
+              if (problems.length > shown) '… and ${problems.length - shown} more.',
+            ].join('\n'),
+          ),
+        ),
+        actions: [FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK'))],
+      ),
+    );
+  }
+
+  /// "Added 3: Volcano Lair 2, Frozen Peaks 1." and what was there already.
+  static String _uploaded<K>(Iterable<K> added, String Function(K) label, int skipped, String when) {
+    final counts = <String, int>{};
+    for (final key in added) {
+      counts.update(label(key), (n) => n + 1, ifAbsent: () => 1);
+    }
+    return [
+      if (counts.isEmpty)
+        'Nothing new to add.'
+      else
+        'Added ${added.length}: ${[for (final MapEntry(:key, :value) in counts.entries) '$key $value'].join(', ')}. $when',
+      if (skipped > 0) '$skipped already there, skipped.',
+    ].join(' ');
+  }
+
+  Future<void> _uploadHints() async {
+    final csv = await _readCsv();
+    if (csv == null || !mounted) return;
+    final read = ContentCsv.hints(csv);
+    if (read.isRejected) return _showRejected(read.problems);
+    setState(() => _busy = true);
+    final result = await runGameQuery(context, () => widget.controller.addContentBatch(read.drafts), sends: true);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (result == null) return;
+    _say(
+      _uploaded(
+        [for (final e in result.added) e.theme],
+        (t) => t.label,
+        result.skipped.length,
+        'Used from tomorrow on.',
+      ),
+    );
+    await _load();
+  }
+
+  Future<void> _uploadSetup() async {
+    final csv = await _readCsv();
+    if (csv == null || !mounted) return;
+    final read = ContentCsv.setupHints(csv);
+    if (read.isRejected) return _showRejected(read.problems);
+    setState(() => _busy = true);
+    final result = await runGameQuery(context, () => widget.controller.addSetupHintsBatch(read.drafts), sends: true);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (result == null) return;
+    _say(
+      _uploaded(
+        [for (final e in result.added) e.prompt],
+        (p) => p.label,
+        result.skipped.length,
+        'Given out from the next setup on.',
+      ),
+    );
+    await _loadSetup();
+  }
+
+  /// The upload button with the file's format: its [header] and the keys
+  /// of its first column.
+  Widget _upload(BuildContext context, List<String> header, Iterable<String> keys, Future<void> Function() upload) {
+    return Card.outlined(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Many at once', style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 4),
+            Text(
+              'Upload a CSV file (UTF-8, commas, at most ${ContentCsv.maxRows} rows) whose first line is '
+              '"${header.join(',')}", with ${header.first} one of: ${keys.join(', ')}. '
+              'Put a field with a comma in double quotes. A file with any wrong row adds nothing.',
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: BusyButton.outlined(
+                onPressed: _busy ? null : upload,
+                icon: const Icon(Icons.upload_file_rounded),
+                child: const Text('Upload CSV'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   bool get _canAdd =>
@@ -226,6 +363,10 @@ class _ContentScreenState extends State<ContentScreen> {
                     child: const Text('Add'),
                   ),
                 ),
+                if (_pickCsv != null) ...[
+                  const SizedBox(height: 8),
+                  _upload(context, ContentCsv.hintsHeader, [for (final t in DailyTheme.values) t.name], _uploadHints),
+                ],
                 const SizedBox(height: 16),
                 if (entries == null)
                   const Center(
@@ -298,6 +439,10 @@ class _ContentScreenState extends State<ContentScreen> {
           child: const Text('Add'),
         ),
       ),
+      if (_pickCsv != null) ...[
+        const SizedBox(height: 8),
+        _upload(context, ContentCsv.setupHeader, [for (final p in SetupPrompt.values) p.name], _uploadSetup),
+      ],
       const SizedBox(height: 16),
       if (entries == null)
         const Center(

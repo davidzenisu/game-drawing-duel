@@ -225,6 +225,43 @@ void main() {
     expect(game.pool, hasLength(2 * SetupPlan.testPrompts.length), reason: 'only Pat and Alex drew');
   });
 
+  test('the mockup adds content in batches, whole or not at all', () async {
+    final game = MockGameSession(seed: 1);
+    await game.signUp('Pat');
+    final before = (await game.contentEntries(DailyTheme.snow)).length;
+    final added = await game.addContentBatch(const [
+      ThemedHintDraft(theme: DailyTheme.snow, text: ' a skier ', premadeTitle: 'Slope Lord'),
+      ThemedHintDraft(theme: DailyTheme.volcano, text: 'a skier', premadeTitle: 'Lava Skier'),
+    ]);
+    expect(added.added.map((e) => (e.theme, e.text)), [(DailyTheme.snow, 'a skier'), (DailyTheme.volcano, 'a skier')]);
+    expect(await game.contentEntries(DailyTheme.snow), hasLength(before + 1));
+    await expectLater(
+      game.addContentBatch([
+        const ThemedHintDraft(theme: DailyTheme.snow, text: 'a skater', premadeTitle: 'Ice Lord'),
+        ThemedHintDraft(theme: DailyTheme.snow, text: 'a long one', premadeTitle: 'x' * 61),
+      ]),
+      throwsArgumentError,
+    );
+    await expectLater(
+      game.addContentBatch(const [
+        ThemedHintDraft(theme: DailyTheme.snow, text: 'a skater', premadeTitle: 'A'),
+        ThemedHintDraft(theme: DailyTheme.snow, text: 'A Skater', premadeTitle: 'B'),
+      ]),
+      throwsArgumentError,
+    );
+    expect(await game.contentEntries(DailyTheme.snow), hasLength(before + 1));
+
+    final starters = await game.addSetupHintsBatch(const [
+      SetupHintDraft(prompt: SetupPrompt.mage, text: 'their sidekick'),
+      SetupHintDraft(prompt: SetupPrompt.rogue, text: 'their sidekick'),
+    ]);
+    expect(starters.added.map((e) => e.prompt), [SetupPrompt.mage, SetupPrompt.rogue]);
+    await expectLater(
+      game.addSetupHintsBatch(const [SetupHintDraft(prompt: SetupPrompt.mage, text: ' ')]),
+      throwsArgumentError,
+    );
+  });
+
   test('the mockup gives out the starter prompts as edited', () async {
     final game = MockGameSession(seed: 1);
     await game.signUp('Pat');

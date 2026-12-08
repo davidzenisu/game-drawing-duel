@@ -201,4 +201,95 @@ void main() {
     );
     expect(await adminMenuItems(tester), ['Game content'], reason: 'only what the permission allows');
   });
+
+  testWidgets('content editors add many prompts at once from a CSV file', (tester) async {
+    tester.view.physicalSize = const Size(1000, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend()..contentEditors.add('kim');
+    final editor = ApiGameSession(
+      api: ApiClient(
+        baseUrl: 'https://api.example',
+        auth: FakeAuthClient(token: 'kim', profile: const AuthProfile()),
+        httpClient: backend.client,
+      ),
+    );
+    await tester.runAsync(() async {
+      await editor.start();
+      await editor.signUp('Kim');
+    });
+    Future<void> settle() async {
+      for (var i = 0; i < 5; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    }
+
+    var csv = '';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ContentScreen(controller: editor, pickCsv: () async => csv),
+      ),
+    );
+    await settle();
+    expect(find.textContaining('"theme,description,premade_title"'), findsOneWidget);
+
+    // A file with a wrong row adds nothing and says why.
+    csv = 'theme,description,premade_title\nvolcano,a toast burner,The Toast Incinerator\nmoon,a moon walker,Moon\n';
+    await tester.tap(find.text('Upload CSV'));
+    await settle();
+    expect(find.text('Nothing was added'), findsOneWidget);
+    expect(find.textContaining('Line 3: unknown theme "moon"'), findsOneWidget);
+    expect(backend.hints, isEmpty);
+    await tester.tap(find.text('OK'));
+    await settle();
+
+    // A good one adds every row, across themes.
+    backend.hints.add({
+      'id': 'content-0',
+      'theme': 'volcano',
+      'text': 'a sauna regular',
+      'premade_title': 'Lord of the Top Bench',
+      'created_at': '2026-10-12T10:00:00Z',
+    });
+    csv =
+        'theme,description,premade_title\n'
+        'volcano,a toast burner,The Toast Incinerator\n'
+        'snow,"a skier, mostly falling",Slope Lord\n'
+        'forest,a dog walker,Ranger of the Dog Park\n'
+        'volcano,a sauna regular,Again\n';
+    await tester.tap(find.text('Upload CSV'));
+    await settle();
+    expect(
+      find.text(
+        'Added 3: Volcano Lair 1, Frozen Peaks 1, Enchanted Forest 1. Used from tomorrow on. 1 already there, skipped.',
+      ),
+      findsOneWidget,
+    );
+    expect(backend.hints.map((h) => h['text']), [
+      'a sauna regular',
+      'a toast burner',
+      'a skier, mostly falling',
+      'a dog walker',
+    ]);
+    expect(find.text('Ranger of the Dog Park'), findsOneWidget, reason: 'Enchanted Forest is shown');
+
+    // Starter prompts too.
+    await tester.tap(find.text('Setup'));
+    await settle();
+    csv = 'prompt,text\nalter,Them by night\nmage,Their hidden talent\n';
+    await tester.tap(find.text('Upload CSV'));
+    await settle();
+    expect(find.text('Added 2: Alter 1, Mage 1. Given out from the next setup on.'), findsOneWidget);
+    expect(backend.setupHints.map((h) => (h['prompt'], h['text'])), [
+      ('alter', 'Them by night'),
+      ('mage', 'Their hidden talent'),
+    ]);
+  });
+
+  testWidgets('no upload where files can\'t be picked', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: ContentScreen(controller: MockGameSession(seed: 1))));
+    await tester.pump();
+    expect(find.text('Upload CSV'), findsNothing);
+  });
 }

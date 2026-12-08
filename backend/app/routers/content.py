@@ -2,6 +2,10 @@
 starter prompts of the setup drawings, for the accounts with the content
 permission (`auth.CONTENT_PERMISSION`).
 
+Both can also be added in batches of several themes or types at once, e.g.
+from a CSV file of the Game content screen: every row is checked before
+any is added, so a batch is added whole or not at all.
+
 New hints are used from the day after they were added. Retiring a hint keeps
 it for the rest of the day, so the picks of a day never change (see
 `days.hints_on`); a retired hint stays in the database but isn't listed.
@@ -23,9 +27,11 @@ from app.rules import SetupPrompt, Theme
 from app.schemas import (
     ContentAdd,
     ContentAdded,
+    ContentBatchAdd,
     ContentItem,
     SetupHintAdd,
     SetupHintAdded,
+    SetupHintBatchAdd,
     SetupHintItem,
 )
 
@@ -72,6 +78,49 @@ def add_hints(body: ContentAdd, session: DbSession) -> ContentAdded:
         known.add(draft.text.casefold())
         hint = ThemeHint(
             theme=body.theme.value, text=draft.text, premade_title=draft.premade_title
+        )
+        session.add(hint)
+        added.append(hint)
+    session.commit()
+    return ContentAdded(added=[_item(hint) for hint in added], skipped=skipped)
+
+
+def _repeated_rows(keys: list[tuple[str, str]]) -> list[str]:
+    """The problems of a batch whose rows repeat a description of the same
+    theme or type (ignoring case), by row number from 1."""
+    first: dict[tuple[str, str], int] = {}
+    problems = []
+    for row, (group, text) in enumerate(keys, start=1):
+        key = (group, text.casefold())
+        if key in first:
+            problems.append(f"Row {row} repeats row {first[key]}: {text}")
+        else:
+            first[key] = row
+    return problems
+
+
+@router.post(
+    "/hints/batch",
+    response_model=ContentAdded,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_hints_batch(body: ContentBatchAdd, session: DbSession) -> ContentAdded:
+    """Adds prompt hints to several themes at once, all or none: a row that
+    repeats another one's description in the same theme rejects the batch.
+    Descriptions a theme has already are skipped, as with `add_hints`."""
+    problems = _repeated_rows([(draft.theme.value, draft.text) for draft in body.hints])
+    if problems:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=problems)
+    known = {
+        (hint.theme, hint.text.casefold()) for hint in _in_use(session, theme=None)
+    }
+    added, skipped = [], []
+    for draft in body.hints:
+        if (draft.theme.value, draft.text.casefold()) in known:
+            skipped.append(draft.text)
+            continue
+        hint = ThemeHint(
+            theme=draft.theme.value, text=draft.text, premade_title=draft.premade_title
         )
         session.add(hint)
         added.append(hint)
@@ -129,6 +178,39 @@ def add_setup_hints(body: SetupHintAdd, session: DbSession) -> SetupHintAdded:
             continue
         known.add(text.casefold())
         hint = SetupHint(prompt=body.prompt.value, text=text)
+        session.add(hint)
+        added.append(hint)
+    session.commit()
+    return SetupHintAdded(added=[_setup_item(h) for h in added], skipped=skipped)
+
+
+@router.post(
+    "/setup-hints/batch",
+    response_model=SetupHintAdded,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_setup_hints_batch(
+    body: SetupHintBatchAdd, session: DbSession
+) -> SetupHintAdded:
+    """Adds starter prompts to several setup prompt types at once, all or
+    none: a row that repeats another one's text for the same type rejects
+    the batch. Texts a type has already are skipped, as with
+    `add_setup_hints`."""
+    problems = _repeated_rows(
+        [(draft.prompt.value, draft.text) for draft in body.hints]
+    )
+    if problems:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail=problems)
+    known = {
+        (hint.prompt, hint.text.casefold())
+        for hint in _setup_in_use(session, prompt=None)
+    }
+    added, skipped = [], []
+    for draft in body.hints:
+        if (draft.prompt.value, draft.text.casefold()) in known:
+            skipped.append(draft.text)
+            continue
+        hint = SetupHint(prompt=draft.prompt.value, text=draft.text)
         session.add(hint)
         added.append(hint)
     session.commit()

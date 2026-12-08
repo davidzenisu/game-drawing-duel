@@ -917,6 +917,11 @@ abstract class GameSession extends ChangeNotifier {
   Future<ContentAddResult> addContent(DailyTheme theme, List<HintDraft> hints) =>
       Future.error(UnsupportedError('Only content editors can manage the content.'));
 
+  /// Adds hints to several themes at once, e.g. from a CSV file, used from
+  /// tomorrow on: all of them or none.
+  Future<ContentAddResult> addContentBatch(List<ThemedHintDraft> hints) =>
+      Future.error(UnsupportedError('Only content editors can manage the content.'));
+
   /// Retires a hint; it's still used for the rest of the day.
   Future<void> retireContent(ContentEntry entry) =>
       Future.error(UnsupportedError('Only content editors can manage the content.'));
@@ -927,6 +932,11 @@ abstract class GameSession extends ChangeNotifier {
 
   /// Adds starter prompts to [prompt], given out from the next setup on.
   Future<SetupHintAddResult> addSetupHints(SetupPrompt prompt, List<String> texts) =>
+      Future.error(UnsupportedError('Only content editors can manage the content.'));
+
+  /// Adds starter prompts to several setup prompt types at once, e.g. from a
+  /// CSV file, given out from the next setup on: all of them or none.
+  Future<SetupHintAddResult> addSetupHintsBatch(List<SetupHintDraft> hints) =>
       Future.error(UnsupportedError('Only content editors can manage the content.'));
 
   /// Retires a starter prompt: setups started from now on don't get it.
