@@ -2109,7 +2109,9 @@ class ApiGameSession extends GameSession {
     if (server.isSpeed) return null;
     final position = _seatPosition(player);
     final json = await _kept(
-      'player-week:$position:${server.code}',
+      // v2: with all of their fights, won or lost (0.74.0); the ones kept
+      // before, their wins alone, are asked again.
+      'player-week:v2:$position:${server.code}',
       '/servers/${server.code}/player-stats/last-week/$position',
       refresh: refresh,
       // Until the next week is over, like last week's stats.

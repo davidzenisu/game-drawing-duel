@@ -31,6 +31,7 @@ class PlayerWeekView extends StatefulWidget {
     required this.stat,
     required this.player,
     required this.onPlayerChanged,
+    this.refreshes = 0,
   });
 
   final GameSession controller;
@@ -40,17 +41,34 @@ class PlayerWeekView extends StatefulWidget {
   final Player player;
   final ValueChanged<Player> onPlayerChanged;
 
+  /// How often the screen was refreshed: once it was, the answers are
+  /// asked again rather than taken as kept on the device, and each new
+  /// refresh asks them again.
+  final int refreshes;
+
   @override
   State<PlayerWeekView> createState() => _PlayerWeekViewState();
 }
 
 class _PlayerWeekViewState extends State<PlayerWeekView> {
-  /// Asked once each, the answers kept on the device anyway.
-  late final Future<WeekRanking?> _ranking = widget.controller.weekRanking();
+  /// Asked once each (until the next refresh), the answers kept on the
+  /// device anyway.
+  late Future<WeekRanking?> _ranking = widget.controller.weekRanking(refresh: _refreshed);
   final Map<String, Future<PlayerWeekDetails?>> _weeks = {};
 
+  bool get _refreshed => widget.refreshes > 0;
+
   Future<PlayerWeekDetails?> _week(Player player) =>
-      _weeks.putIfAbsent(player.id, () => widget.controller.playerWeek(player));
+      _weeks.putIfAbsent(player.id, () => widget.controller.playerWeek(player, refresh: _refreshed));
+
+  @override
+  void didUpdateWidget(PlayerWeekView old) {
+    super.didUpdateWidget(old);
+    if (widget.refreshes != old.refreshes) {
+      _weeks.clear();
+      _ranking = widget.controller.weekRanking(refresh: true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {

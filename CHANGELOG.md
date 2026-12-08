@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.74.1] - 2026-12-08
+
+### Fixed
+- **Behind the ranking**: Giant Slayer showed only the won fights of a
+  player whose breakdown you'd opened before 0.74.0, as it was kept on
+  your device. It now shows all of their fights, won or lost. The refresh
+  button now asks the breakdowns again too.
+
 ## [0.74.0] - 2026-12-08
 
 ### Changed
