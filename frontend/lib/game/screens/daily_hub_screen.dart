@@ -9,6 +9,7 @@ import '../rules/models.dart';
 import '../rules/themes.dart';
 import '../tutorials.dart';
 import '../unavailable.dart';
+import '../widgets/session_builder.dart';
 import '../widgets/admin_menu.dart';
 import '../widgets/game_action.dart';
 import '../widgets/notification_board.dart';
@@ -303,9 +304,9 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    return SessionBuilder(
       listenable: _controller,
-      builder: (context, _) {
+      builder: (context) {
         final theme = _controller.theme;
         final onScenery = theme.isDark ? Colors.white : Colors.black87;
         return Scaffold(

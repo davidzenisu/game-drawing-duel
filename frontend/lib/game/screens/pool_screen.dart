@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../game_session.dart';
 import '../rules/gacha.dart';
 import '../rules/models.dart';
+import '../widgets/session_builder.dart';
 import '../widgets/card_art.dart';
 
 /// Formats a chance in percent: whole numbers as they are, small ones with
@@ -25,9 +26,9 @@ class PoolScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    return SessionBuilder(
       listenable: controller,
-      builder: (context, _) {
+      builder: (context) {
         final pool = banner.poolOf(controller.pool);
         final owned = {for (final o in controller.collection) o.card.id};
         final byRarity = {

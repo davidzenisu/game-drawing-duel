@@ -7,6 +7,7 @@ import '../game_session.dart';
 import '../rules/daily_loop.dart';
 import '../rules/models.dart';
 import '../sound.dart';
+import '../widgets/session_builder.dart';
 import '../widgets/card_art.dart';
 import '../widgets/game_action.dart';
 import '../widgets/key_controls.dart';
@@ -178,9 +179,9 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
   @override
   Widget build(BuildContext context) {
     final canPick = _current != null && !_voting;
-    return ListenableBuilder(
+    return SessionBuilder(
       listenable: controller,
-      builder: (context, _) => KeyControls(
+      builder: (context) => KeyControls(
         onLeft: canPick ? () => _vote(_Pick.left) : null,
         onRight: canPick ? () => _vote(_Pick.right) : null,
         onDown: canPick ? () => _vote(_Pick.draw) : null,

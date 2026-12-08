@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.74.10] - 2026-12-08
+
+### Fixed
+- **Snappier screens**: votes, fights and other changes no longer redraw the
+  screens hidden behind the one you're on, only it, and your collection is
+  sorted once rather than every time a screen looks at it. The screens
+  behind catch up when you go back to them.
+
 ## [0.74.9] - 2026-12-08
 
 ### Fixed

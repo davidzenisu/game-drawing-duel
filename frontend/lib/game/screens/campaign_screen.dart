@@ -6,6 +6,7 @@ import '../game_session.dart';
 import '../rules/campaign.dart';
 import '../rules/daily_loop.dart';
 import '../rules/upgrades.dart';
+import '../widgets/session_builder.dart';
 import '../widgets/card_art.dart';
 import '../widgets/fight_stage.dart';
 import '../widgets/game_action.dart';
@@ -155,9 +156,9 @@ class SharedHeroCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget build(BuildContext context) => SessionBuilder(
     listenable: controller,
-    builder: (context, _) {
+    builder: (context) {
       final text = Theme.of(context).textTheme;
       final shared = controller.campaignSharing.yours?.hero;
       return Card(

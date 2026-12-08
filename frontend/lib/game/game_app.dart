@@ -13,6 +13,7 @@ import 'screens/sign_in_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/signup_screen.dart';
 import 'widgets/game_action.dart';
+import 'widgets/session_builder.dart';
 import 'widgets/key_controls.dart';
 
 /// The game for a [GameSession], e.g. the offline mockup enabled through
@@ -103,11 +104,42 @@ class _GameRootState extends State<GameRoot> {
 
   GameSession get session => widget.session;
 
+  /// The phase shown: the switch between screens only rebuilds when it
+  /// changes, not on every change of the session.
+  late GamePhase _phase = session.phase;
+
+  @override
+  void initState() {
+    super.initState();
+    session.addListener(_sessionChanged);
+  }
+
+  @override
+  void didUpdateWidget(GameRoot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.session != session) {
+      oldWidget.session.removeListener(_sessionChanged);
+      session.addListener(_sessionChanged);
+      _phase = session.phase;
+    }
+  }
+
+  @override
+  void dispose() {
+    session.removeListener(_sessionChanged);
+    super.dispose();
+  }
+
+  void _sessionChanged() {
+    if (session.phase != _phase) setState(() => _phase = session.phase);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: session,
-      builder: (context, _) => AnimatedSwitcher(
+    // Its own, so a screen fading out never builds as the next phase's.
+    final phase = _phase;
+    return Builder(
+      builder: (context) => AnimatedSwitcher(
         duration: const Duration(milliseconds: 500),
         switchInCurve: Curves.easeOutCubic,
         switchOutCurve: Curves.easeInCubic,
@@ -118,10 +150,18 @@ class _GameRootState extends State<GameRoot> {
         child: _onSplash
             ? SplashScreen(
                 key: const ValueKey('splash'),
-                ready: session.phase != GamePhase.loading,
+                ready: phase != GamePhase.loading,
                 onStart: () => setState(() => _onSplash = false),
               )
-            : KeyedSubtree(key: ValueKey(session.phase), child: _screenFor(session.phase)),
+            : KeyedSubtree(
+                key: ValueKey(phase),
+                // The screen keeps up with the session on its own.
+                child: SessionBuilder(
+                  listenable: session,
+                  live: () => session.phase == phase,
+                  builder: (context) => _screenFor(phase),
+                ),
+              ),
       ),
     );
   }

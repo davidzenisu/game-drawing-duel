@@ -7,6 +7,7 @@ import '../rules/gacha.dart';
 import '../game_session.dart';
 import '../rules/models.dart';
 import '../../theme/palette.dart';
+import '../widgets/session_builder.dart';
 import '../widgets/banner_art.dart';
 import '../widgets/card_art.dart';
 import '../widgets/countdown.dart';
@@ -143,9 +144,9 @@ class _GachaScreenState extends State<GachaScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    return SessionBuilder(
       listenable: controller,
-      builder: (context, _) {
+      builder: (context) {
         final gacha = controller.gachaStatus;
         final textTheme = Theme.of(context).textTheme;
         final banner = _banner;

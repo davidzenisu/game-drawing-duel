@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../game_session.dart';
 import '../tutorials.dart';
 import '../unavailable.dart';
+import '../widgets/session_builder.dart';
 import '../widgets/hub_tile.dart';
 import '../widgets/notification_board.dart';
 import '../widgets/ticket_chip.dart';
@@ -31,9 +32,9 @@ class HeroesMenuScreen extends StatelessWidget {
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
     }
 
-    return ListenableBuilder(
+    return SessionBuilder(
       listenable: controller,
-      builder: (context, _) {
+      builder: (context) {
         final c = controller;
         return Scaffold(
           appBar: AppBar(

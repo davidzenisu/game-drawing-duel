@@ -6,6 +6,7 @@ import '../../theme/palette.dart';
 import '../game_session.dart';
 import '../rules/models.dart';
 import '../rules/upgrades.dart';
+import '../widgets/session_builder.dart';
 import '../widgets/download_drawing_button.dart';
 import '../widgets/card_art.dart';
 import '../widgets/game_action.dart';
@@ -101,17 +102,20 @@ class _CollectionScreenState extends State<CollectionScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
-    return ListenableBuilder(
+    return SessionBuilder(
       listenable: controller,
-      builder: (context, _) {
+      builder: (context) {
         // Every character of the pool, owned or not yet, plus anything you
         // own from outside it (challengers pulled before they left it).
-        final owned = {for (final o in controller.collection) o.card.id: o};
+        final collection = controller.collection;
+        final pool = controller.pool;
+        final owned = {for (final o in collection) o.card.id: o};
+        final inPool = {for (final card in pool) card.id};
         final matching = <_Entry>[
-          for (final card in controller.pool)
+          for (final card in pool)
             if (_matches(card, owned[card.id])) (card: card, owned: owned[card.id]),
-          for (final o in controller.collection)
-            if (!controller.pool.any((c) => c.id == o.card.id) && _matches(o.card, o)) (card: o.card, owned: o),
+          for (final o in collection)
+            if (!inPool.contains(o.card.id) && _matches(o.card, o)) (card: o.card, owned: o),
         ];
         // Ties keep the pool's order.
         final entries = [
@@ -395,9 +399,9 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
     final owned = widget.owned;
     final card = owned.card;
     final textTheme = Theme.of(context).textTheme;
-    return ListenableBuilder(
+    return SessionBuilder(
       listenable: widget.controller,
-      builder: (context, _) => Scaffold(
+      builder: (context) => Scaffold(
         appBar: AppBar(title: Text(card.subject), actions: [DownloadDrawingButton.card(card)]),
         body: ListView(
           controller: _scroll,
