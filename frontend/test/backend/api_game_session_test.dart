@@ -1114,8 +1114,8 @@ void main() {
       expect(replays.single.owner.name, 'Alex');
       expect(replays.single.fightersWin, fight.fightersWin);
 
-      // Last week's breakdown, once the week is over: the fights Alex won
-      // with fighters they picked, and who hurried them, without messages.
+      // Last week's breakdown, once the week is over: all of Alex's fights,
+      // won or lost, and who hurried them, without messages.
       final alex = sam.server.players.firstWhere((p) => p.name == 'Alex');
       expect(await sam.playerWeek(alex), isNull, reason: 'before the first week is over');
       backend.receivedHurries[('123456', 0)] = [(5, 1, 'Go go'), (5, 2, null), (6, 1, null)];
@@ -1124,7 +1124,8 @@ void main() {
       final week = (await sam.playerWeek(alex))!;
       expect(backend.requests.last.url.path, '/servers/123456/player-stats/last-week/0');
       expect((week.player.name, week.fromDay, week.toDay), ('Alex', 1, 7));
-      expect([for (final f in week.fights) f.id], [if (fight.fightersWin) fight.id]);
+      expect([for (final f in week.fights) (f.id, f.fightersWin, f.byChance)], [(fight.id, fight.fightersWin, false)]);
+      expect(week.countedFights.length, fight.fightersWin ? 1 : 0);
       expect(
         [for (final h in week.hurries) (h.day, h.date, h.sender.name)],
         [

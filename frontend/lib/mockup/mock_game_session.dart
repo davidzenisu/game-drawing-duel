@@ -1569,7 +1569,7 @@ class MockGameSession extends GameSession {
     final weeks = period == StatPeriod.lastWeek ? [for (final player in server.players) _playerWeek(player)!] : null;
     int boosted(bool Function(RankedChallenger c) by) => portrayed.where(by).fold(0, (sum, c) => sum + c.boostStars);
     int value(PlayerStatKind kind, int i) => switch (kind) {
-      PlayerStatKind.mostWins when weeks != null => weeks[i].fights.length,
+      PlayerStatKind.mostWins when weeks != null => weeks[i].countedFights.length,
       PlayerStatKind.mostHurried when weeks != null => weeks[i].hurries.length,
       PlayerStatKind.mostBoosted when weeks != null => boosted((c) => c.card.artist == server.players[i].name),
       PlayerStatKind.mostPrompted when weeks != null => boosted(
@@ -1975,7 +1975,7 @@ class MockGameSession extends GameSession {
     final yours = friendsDrawn.last;
     final others = [...friendsDrawn.take(DemoDays.slots - 1), ?_yourChallengers[drawn]];
     final fought = <String>{};
-    final fights = [_yourFights[day] ?? _cannedFight(day, yours, you)];
+    final fights = [_yourFights[day] ?? _cannedFight(day, yours, you, byChance: true)];
     for (final (i, drew) in friendsDrawn.indexed) {
       final friend = _days.friends.firstWhere((p) => p.name == drew.artist);
       final candidates = [
@@ -1983,7 +1983,8 @@ class MockGameSession extends GameSession {
       ].where((c) => c.artist != friend.name);
       final challenger = candidates.firstWhere((c) => !fought.contains(c.id), orElse: () => candidates.first);
       fought.add(challenger.id);
-      fights.add(_cannedFight(day, challenger, friend));
+      // Now and then a friend picks no fighters and chance sends a team.
+      fights.add(_cannedFight(day, challenger, friend, byChance: Random(day * 149 + i).nextInt(4) == 0));
     }
     return fights;
   }
@@ -2007,8 +2008,8 @@ class MockGameSession extends GameSession {
     return to < 7 ? null : (max(weekStart - 7, 1), to);
   }
 
-  /// Like online: [player]'s fights won last week (the demo's are all
-  /// picked, none by chance) and who sent the hurries that hit them.
+  /// Like online: all of [player]'s fights last week, won or lost, picked
+  /// or by chance, and who sent the hurries that hit them.
   PlayerWeekDetails? _playerWeek(Player player) {
     if (server.isSpeed) return null;
     final (from, to) = _lastWeek ?? (0, 0);
@@ -2020,7 +2021,7 @@ class MockGameSession extends GameSession {
       fights: [
         for (var day = from; day <= to; day++)
           for (final fight in _allFightsOn(day))
-            if (fight.owner.id == player.id && fight.fightersWin) fight,
+            if (fight.owner.id == player.id) fight,
       ],
       hurries: [
         for (var day = from; day <= to; day++)
@@ -2036,8 +2037,8 @@ class MockGameSession extends GameSession {
   /// A friend's (or chance's) fighters from the pool against [challenger]:
   /// too weak to beat it if it was drawn on a [challengerWins] day, strong
   /// enough if not. Each fighter portrays a different player, none of them
-  /// the challenger's.
-  FightSetup _cannedFight(int day, CharacterCard challenger, Player owner) {
+  /// the challenger's. [byChance] when chance picked them.
+  FightSetup _cannedFight(int day, CharacterCard challenger, Player owner, {bool byChance = false}) {
     final challengerStars = Stars.ofChallenger(_boostStars(challenger));
     final win = !challengerWins(challenger.day);
     final shuffled = [..._pool]..shuffle(Random('${challenger.id}-${owner.id}'.hashCode));
@@ -2063,6 +2064,7 @@ class MockGameSession extends GameSession {
       fighters: [for (final card in team) FighterEntry(card: card)],
       day: day,
       boostStars: _boostStars(challenger),
+      byChance: byChance,
     );
   }
 

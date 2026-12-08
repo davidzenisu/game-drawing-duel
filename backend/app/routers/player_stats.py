@@ -128,8 +128,9 @@ def get_player_stats(
 def get_player_week(
     code: Code, player_position: int, player: CurrentPlayer, session: DbSession
 ) -> PlayerWeekResponse | None:
-    """What a player's counts of the latest finished week are made of: the
-    fights Giant Slayer counted, to replay, and who sent the hurries Hurry
+    """What a player's counts of the latest finished week are made of: all
+    their fights, won or lost, the ones Giant Slayer counted among them, to
+    replay, and who sent the hurries Hurry
     Crew counted, never their messages. Null before the first week is over.
     Only ever the finished week: the ongoing one stays the players' own.
     Speed mode sessions have none."""
@@ -153,7 +154,7 @@ def get_player_week(
         player_position=seat.position,
         fights=[
             fight_response(session, server, fight)
-            for fight in player_stats.won_fights(session, server, seat, first, last)
+            for fight in player_stats.week_fights(session, server, seat, first, last)
         ],
         hurries=[
             ReceivedHurry(

@@ -409,7 +409,7 @@ class PlayerStatsTests(PlayerStatsTestCase):
         )
         self.assertEqual(self.player_week(0)["hurries"], [])
 
-    def test_last_weeks_fights_are_the_ones_giant_slayer_counted(self) -> None:
+    def test_last_weeks_fights_are_all_of_them_won_or_lost(self) -> None:
         with self.without_rest():
             self.go_to_day(8)
         # Chance fought for everyone. Make it the admin's own first fight, a
@@ -433,17 +433,29 @@ class PlayerStatsTests(PlayerStatsTestCase):
             mine[0].by_chance, mine[0].fighters_win = False, True
             mine[1].by_chance, mine[1].fighters_win = True, True
             theirs[0].by_chance, theirs[0].fighters_win = False, False
-            won_day = mine[0].day
+            expected = {
+                position: [(f.day, f.by_chance, f.fighters_win) for f in fights]
+                for position, fights in ((0, mine), (1, theirs))
+            }
             session.commit()
         wins = {p: v for p, v, _ in self.stat(self.stats("last-week"), "most-wins")}
         self.assertEqual(wins, {0: 1, 1: 0, 2: 0})
-        fights = self.player_week(0, PLAYERS[1])["fights"]
-        self.assertEqual([f["day"] for f in fights], [won_day])
-        self.assertEqual(fights[0]["owner_position"], 0)
-        self.assertFalse(fights[0]["by_chance"])
-        self.assertTrue(fights[0]["outcome"]["fighters_win"])
-        self.assertTrue(fights[0]["fighters"], "to replay")
-        self.assertEqual(self.player_week(1)["fights"], [])
+        for position, subject in ((0, PLAYERS[1]), (1, ADMIN)):
+            fights = self.player_week(position, subject)["fights"]
+            # Every fight of the week, by day, picked or by chance, won or lost.
+            self.assertEqual(
+                [
+                    (f["day"], f["by_chance"], f["outcome"]["fighters_win"])
+                    for f in fights
+                ],
+                expected[position],
+            )
+            self.assertTrue(all(f["owner_position"] == position for f in fights))
+            self.assertTrue(all(f["fighters"] for f in fights), "to replay")
+            counted = [
+                f for f in fights if not f["by_chance"] and f["outcome"]["fighters_win"]
+            ]
+            self.assertEqual(len(counted), wins[position])
 
     def test_an_unknown_player_has_no_week(self) -> None:
         response = self.get(f"/servers/{self.code}/player-stats/last-week/9")

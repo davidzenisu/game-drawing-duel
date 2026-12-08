@@ -70,12 +70,18 @@ void main() {
     int count(PlayerStatKind kind, Player player) =>
         last.stats.firstWhere((s) => s.kind == kind).players.firstWhere((p) => p.player.id == player.id).value!;
     var fights = 0;
+    var lost = 0;
+    var byChance = 0;
     var hurries = 0;
     for (final player in game.server.players) {
       final week = (await game.playerWeek(player))!;
       expect((week.fromDay, week.toDay), (last.fromDay, last.toDay));
-      expect(week.fights.length, count(PlayerStatKind.mostWins, player));
-      expect(week.fights.every((f) => f.owner.id == player.id && f.fightersWin), isTrue);
+      // Every fight of theirs, by day: Giant Slayer counts the ones won with
+      // fighters they picked.
+      expect(week.fights, isNotEmpty);
+      expect(week.countedFights.length, count(PlayerStatKind.mostWins, player));
+      expect(week.fights.every((f) => f.owner.id == player.id), isTrue);
+      expect([for (final f in week.fights) f.day], [for (final f in week.fights) f.day]..sort());
       expect(week.fights.every((f) => f.day >= week.fromDay && f.day <= week.toDay), isTrue);
       expect(week.hurries.length, count(PlayerStatKind.mostHurried, player));
       expect(week.hurries.every((h) => h.sender.id != player.id), isTrue, reason: 'nobody hurries themselves');
@@ -90,10 +96,14 @@ void main() {
             .fold(0, (sum, c) => sum + c.boostStars),
         count(PlayerStatKind.mostPrompted, player),
       );
-      fights += week.fights.length;
+      fights += week.countedFights.length;
+      lost += week.fights.where((f) => !f.fightersWin).length;
+      byChance += week.fights.where((f) => f.byChance).length;
       hurries += week.hurries.length;
     }
     expect(fights, greaterThan(0));
+    expect(lost, greaterThan(0), reason: 'lost fights show too');
+    expect(byChance, greaterThan(0), reason: 'and fights by chance');
     expect(hurries, greaterThan(0));
   });
 
