@@ -591,9 +591,13 @@ class ApiGameSession extends GameSession {
     await _setToday(server, today);
     _gifts = _parseGifts(gifts);
     _setAchievements(server, achievements);
-    // Rewards held from a chain of wins whose result screen was left (the
-    // app was closed on it): leaving it was stopping.
-    if (rewardsHeld) await _declineOneMore(server);
+    // A chain of wins whose screen was left (the app was closed on it):
+    // leaving an accepted One more abandons it, else it was stopping.
+    if (oneMoreAccepted) {
+      await _abandonOneMore(server);
+    } else if (rewardsHeld) {
+      await _declineOneMore(server);
+    }
   }
 
   List<Achievement> _achievements = const [];
@@ -881,6 +885,7 @@ class ApiGameSession extends GameSession {
   FightSetup? _yourFight;
   List<FightSetup> _oneMoreFights = const [];
   CharacterCard? _oneMoreChallenger;
+  bool _oneMoreAccepted = false;
   Map<String, int> _restDays = const {};
   List<BoostTarget> _boostTargets = const [];
   bool _boostForfeited = false;
@@ -1083,6 +1088,7 @@ class ApiGameSession extends GameSession {
       _yourFight = null;
       _oneMoreFights = const [];
       _oneMoreChallenger = null;
+      _oneMoreAccepted = false;
       if (json['fight'] case {'challenger': final challenger, 'yours': final yours}) {
         _fightChallenger = await _card(server, challenger);
         _yourFight = yours == null ? null : await _parseFight(server, yours);
@@ -1092,6 +1098,7 @@ class ApiGameSession extends GameSession {
           _ => const [],
         };
         if (fight['one_more'] case final Object offered) _oneMoreChallenger = await _card(server, offered);
+        _oneMoreAccepted = fight['one_more_accepted'] == true;
       }
       // Sent every day, with a fight or not.
       _restDays = switch (json['rest_days']) {
@@ -1557,6 +1564,9 @@ class ApiGameSession extends GameSession {
   CharacterCard? get oneMoreChallenger => _oneMoreChallenger;
 
   @override
+  bool get oneMoreAccepted => _oneMoreAccepted;
+
+  @override
   Map<String, int> get restDays => _restDays;
 
   @override
@@ -1673,6 +1683,35 @@ class ApiGameSession extends GameSession {
     _setAchievements(server, achievements);
     _setGacha(gacha);
     notifyListeners();
+  }
+
+  @override
+  Future<void> acceptOneMore() async {
+    final json = await _post('/servers/${server.code}/today/one-more/accept');
+    await _setToday(server, json);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> abandonOneMore() async {
+    if (!oneMoreAccepted) return;
+    await _abandonOneMore(server);
+    notifyListeners();
+  }
+
+  /// Leaves the accepted One more: chance fights it, and the held rewards
+  /// are lost; a loss counts for achievements too.
+  Future<void> _abandonOneMore(ServerSession server) async {
+    final json = await _post('/servers/${server.code}/today/one-more/abandon');
+    final (_, challengers, achievements, gacha) = await (
+      _setToday(server, json),
+      _get('/servers/${server.code}/challengers'),
+      _get('/servers/${server.code}/achievements'),
+      _gachaOf(json),
+    ).wait;
+    await _setChallengers(server, challengers);
+    _setAchievements(server, achievements);
+    _setGacha(gacha);
   }
 
   @override

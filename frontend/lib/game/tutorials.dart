@@ -164,8 +164,9 @@ enum Tutorial {
         title: 'One more?',
         text:
             'After a win, press One more to fight another of today\'s challengers right away: double or '
-            'nothing. Win and keep both wins, lose and both are lost, with their rewards. It goes on while '
-            'challengers are left, and the rewards wait until you stop. Not in speed mode.',
+            'nothing. Win and keep both wins, lose and both are lost, with their rewards. Twice a day at most, '
+            'and the rewards wait until you stop. Once you go, you have to fight: leave and the rewards are '
+            'lost, and the fight is decided at random. Not in speed mode.',
       ),
       const TutorialPage(
         icon: Icons.bedtime_rounded,

@@ -164,6 +164,9 @@ class FightStep(BaseModel):
     one_more: CharacterResponse | None = None
     # Whether rewards of today's wins are held.
     held: bool = False
+    # Whether you accepted `one_more` (`POST .../today/one-more/accept`): it
+    # must be fought now; leaving it loses the held rewards.
+    one_more_accepted: bool = False
 
 
 class IncomingHurry(BaseModel):

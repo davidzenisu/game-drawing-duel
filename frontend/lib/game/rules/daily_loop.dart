@@ -370,6 +370,10 @@ class FightSetup {
 
   static const maxFighters = 4;
 
+  /// One more fights a day at most, after winning your own: up to three
+  /// fights a day.
+  static const maxOneMore = 2;
+
   /// Whether [cards] could fight in one team: each portrays a different
   /// player, the challenger's player included.
   static bool differentPlayers(Iterable<CharacterCard> cards) =>

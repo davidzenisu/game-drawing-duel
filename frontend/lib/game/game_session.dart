@@ -452,6 +452,10 @@ abstract class GameSession extends ChangeNotifier {
   /// none is left, or in speed mode.
   CharacterCard? get oneMoreChallenger;
 
+  /// Whether you accepted the One more offered ([acceptOneMore]) and have
+  /// yet to fight it: leaving it now loses today's held rewards.
+  bool get oneMoreAccepted;
+
   /// Your latest fight of today: the last One more, or [yourFight].
   FightSetup? get latestFight => oneMoreFights.lastOrNull ?? yourFight;
 
@@ -872,7 +876,19 @@ abstract class GameSession extends ChangeNotifier {
   /// stars. Not in speed mode.
   Future<void> surrender();
 
-  /// Step 4, double or nothing: after a win, locks in up to four fighters
+  /// Step 4, double or nothing: accepts the One more offered
+  /// ([oneMoreChallenger]), up to [FightSetup.maxOneMore] a day. From then
+  /// on you must fight it ([fightOneMore]): leaving it ([abandonOneMore])
+  /// loses today's held rewards, and chance fights it with a random team.
+  Future<void> acceptOneMore();
+
+  /// Leaves the One more you accepted without fighting it: today's held
+  /// rewards are lost, and chance fights it with a random team of your
+  /// ready characters (the last of [oneMoreFights], if it had anyone to
+  /// send). A loss still loses today's wins.
+  Future<void> abandonOneMore();
+
+  /// Step 4, double or nothing: once accepted, locks in up to four fighters
   /// against [oneMoreChallenger]. A win's rewards are held with the
   /// earlier ones, and One more is offered again while challengers are
   /// left; a loss loses today's earlier wins too, and all their rewards.

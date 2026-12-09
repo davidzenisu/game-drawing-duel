@@ -61,6 +61,12 @@ class Fight(Base):
     held: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
+    # On the chain's latest win: the owner accepted One more after it, so
+    # they must fight it. If they leave instead, chance sends a random team
+    # and the chain's held rewards are lost (`app.fights.abandon_one_more`).
+    one_more_accepted: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     # A win the stars decided, lost because a later One more of its chain
     # was: `fighters_win` is false, it counts as a loss everywhere.
     forfeited: Mapped[bool] = mapped_column(

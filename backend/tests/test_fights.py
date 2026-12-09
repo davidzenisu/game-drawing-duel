@@ -1049,6 +1049,9 @@ class OneMoreTests(FightTestCase):
 
     def fight(self, path: str, size: int, against):
         team = self.team(size) if against is None else self.team_against(against, size)
+        if path == "one-more":
+            accepted = self.post("today/one-more/accept")
+            self.assertEqual(accepted.status_code, 200, accepted.text)
         response = self.client.put(
             f"/servers/{self.code}/today/{path}",
             json={"character_ids": team},
@@ -1199,3 +1202,89 @@ class OneMoreTests(FightTestCase):
         self.assertEqual(wins(), 0, "held")
         self.lose("one-more", against=first["one_more"])
         self.assertEqual(wins(), 0, "forfeited")
+
+    def test_one_more_is_accepted_before_it_is_fought(self) -> None:
+        offered = self.win()["fight"]["one_more"]
+        response = self.client.put(
+            f"/servers/{self.code}/today/one-more",
+            json={"character_ids": self.team_against(offered)},
+            headers=bearer(make_token(ADMIN)),
+        )
+        self.assertEqual(response.status_code, 409, response.text)
+        self.assertIn("Accept", response.json()["detail"])
+        accepted = self.post("today/one-more/accept").json()["fight"]
+        self.assertTrue(accepted["one_more_accepted"])
+        self.assertEqual(accepted["one_more"], offered, "the same challenger")
+        self.assertEqual(self.post("today/one-more/accept").status_code, 200, "again")
+
+    def test_once_accepted_it_must_be_fought(self) -> None:
+        before = self.gacha()
+        self.win()
+        self.post("today/one-more/accept")
+        declined = self.post("today/one-more/decline")
+        self.assertEqual(declined.status_code, 409, declined.text)
+        self.assertEqual(self.gacha(), before, "still held")
+
+    def leave_one_more(self, team_stars: int, daily_counts: bool) -> None:
+        """Alex wins, accepts One more and leaves it: chance's random team
+        has `team_stars`."""
+        before = self.gacha()
+        first = self.win()["fight"]
+        self.post("today/one-more/accept")
+        with patch.object(rules, "team_stars", lambda team: team_stars):
+            step = self.post("today/one-more/abandon").json()["fight"]
+        [chance] = step["one_more_fights"]
+        self.assertTrue(chance["by_chance"])
+        self.assertEqual(chance["challenger"]["id"], first["one_more"]["id"])
+        self.assertTrue(1 <= len(chance["fighters"]) <= rules.MAX_FIGHTERS)
+        # A random team: ready characters of different players.
+        sent = {f["character"]["id"] for f in first["yours"]["fighters"]}
+        picked = [f["character"]["id"] for f in chance["fighters"]]
+        self.assertFalse(sent & set(picked), "the ones sent before rest")
+        self.assertEqual(
+            step["yours"]["outcome"]["fighters_win"],
+            daily_counts,
+            "a loss still loses the win",
+        )
+        self.assertFalse(step["held"] or step["one_more_accepted"])
+        self.assertIsNone(step["one_more"])
+        self.assertEqual(self.gacha(), before, "no rewards either way")
+        # It replays with the chain.
+        self.next_day()
+        replays = self.get(f"/servers/{self.code}/fights/4").json()
+        mine = [f["one_more"] for f in replays if f["owner_position"] == 0]
+        self.assertEqual(mine, [0, 1])
+
+
+    def test_leaving_an_accepted_one_more_loses_the_rewards(self) -> None:
+        self.leave_one_more(99, daily_counts=True)
+
+    def test_a_random_team_that_loses_it_loses_the_win_too(self) -> None:
+        self.leave_one_more(0, daily_counts=False)
+
+    def test_an_accepted_one_more_left_open_is_abandoned_once_the_day_is_over(
+        self,
+    ) -> None:
+        before = self.gacha()
+        self.win()
+        self.post("today/one-more/accept")
+        self.next_day()
+        self.today()
+        self.assertEqual(self.gacha(), before, "no rewards")
+        with self.session_factory() as session:
+            chain = session.scalars(
+                select(Fight).where(Fight.day == 4).order_by(Fight.one_more)
+            ).all()
+            mine = [f for f in chain if f.one_more > 0]
+            self.assertEqual(len(mine), 1)
+            self.assertTrue(mine[0].by_chance)
+            self.assertFalse(any(f.held or f.one_more_accepted for f in chain))
+
+    def test_at_most_max_one_more_a_day(self) -> None:
+        self.assertEqual(rules.MAX_ONE_MORE, 2)
+        with patch.object(rules, "MAX_ONE_MORE", 0):
+            before = self.gacha()
+            step = self.win()["fight"]
+            self.assertIsNone(step["one_more"])
+            self.assertFalse(step["held"], "paid at once")
+            self.assertEqual(self.gacha()[0], before[0] + 1)

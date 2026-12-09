@@ -252,6 +252,7 @@ def _fight_step(
         one_more_fights=[fight_response(session, server, f) for f in chain[1:]],
         one_more=None if one_more is None else character_response(one_more),
         held=any(f.held for f in chain),
+        one_more_accepted=fights.one_more_accepted(chain),
     )
 
 
@@ -506,7 +507,8 @@ def fight_one_more(
     code: Code, body: FightersSubmit, player: CurrentPlayer, session: DbSession
 ) -> TodayResponse:
     """Step 4, double or nothing: after winning today's fight (or a One
-    more), sends up to four fighters against the challenger One more offers
+    more) and accepting One more (`POST /servers/{code}/today/one-more/accept`),
+    sends up to four fighters against the challenger it offers
     (`fight.one_more`, `fights.one_more_challenger`), with the rules of
     `PUT /servers/{code}/today/fighters`; fighters sent earlier today rest.
     A win's rewards are held with the chain's, and One more is offered again
@@ -527,6 +529,11 @@ def fight_one_more(
         )
     fighters = _fighters(session, server, seat, day, challenger, body)
     chain = fights.chain_of(session, seat, day)
+    if not fights.one_more_accepted(chain):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="Accept One more first"
+        )
+    chain[-1].one_more_accepted = False
     fight = fights.new_fight(
         session, seat, day, challenger, fighters, one_more=len(chain)
     )
@@ -544,6 +551,48 @@ def fight_one_more(
     return _with_gacha(session, _today(session, server, seat), seat)
 
 
+@router.post("/{code}/today/one-more/accept", response_model=TodayResponse)
+def accept_one_more(
+    code: Code, player: CurrentPlayer, session: DbSession
+) -> TodayResponse:
+    """Step 4: accepts the One more offered (`fight.one_more`), before
+    picking its fighters with `PUT /servers/{code}/today/one-more`. From
+    then on, it must be fought: leaving it
+    (`POST /servers/{code}/today/one-more/abandon`, or once the day is over)
+    loses today's held rewards, and chance fights it with a random team.
+    Accepting again changes nothing. At most `rules.MAX_ONE_MORE` a day; not
+    in speed mode."""
+    server, seat = running_game(session, code, player.id)
+    day = days.current_day(server)
+    chain = fights.chain_of(session, seat, day)
+    if not fights.one_more_accepted(chain):
+        if not fights.accept_one_more(session, server, seat, day):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, detail="There's no One more to fight"
+            )
+        session.commit()
+    return _today(session, server, seat)
+
+
+@router.post("/{code}/today/one-more/abandon", response_model=TodayResponse)
+def abandon_one_more(
+    code: Code, player: CurrentPlayer, session: DbSession
+) -> TodayResponse:
+    """Step 4: leaves the One more you accepted without fighting it. Today's
+    held rewards are lost, and chance fights it with a random team of your
+    ready characters: a loss still turns today's wins into losses
+    (`fights.abandon_one_more`). Changes nothing without an accepted One
+    more."""
+    server, seat = running_game(session, code, player.id)
+    day = days.current_day(server)
+    try:
+        fights.abandon_one_more(session, server, seat, day)
+        session.commit()
+    except IntegrityError:
+        session.rollback()  # Abandoned at the same time elsewhere.
+    return _with_gacha(session, _today(session, server, seat), seat)
+
+
 @router.post("/{code}/today/one-more/decline", response_model=TodayResponse)
 def decline_one_more(
     code: Code, player: CurrentPlayer, session: DbSession
@@ -554,6 +603,11 @@ def decline_one_more(
     rewards."""
     server, seat = running_game(session, code, player.id)
     day = days.current_day(server)
+    if fights.one_more_accepted(fights.chain_of(session, seat, day)):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="Fight the One more you accepted, or leave it",
+        )
     try:
         if fights.pay_held(session, server, seat, day):
             session.commit()
@@ -845,7 +899,11 @@ def get_fight_days(
         .where(
             Fight.day < today,
             or_(
-                and_(Fight.owner_seat_id == seat.id, Fight.by_chance.is_(False)),
+                and_(
+                    Fight.owner_seat_id == seat.id,
+                    # Chance's One more fights too: ones the owner left.
+                    or_(Fight.by_chance.is_(False), Fight.one_more > 0),
+                ),
                 Character.artist_seat_id == seat.id,
             ),
         )

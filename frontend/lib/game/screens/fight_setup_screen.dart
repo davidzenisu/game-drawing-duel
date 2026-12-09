@@ -20,8 +20,9 @@ import 'fight_replay_screen.dart';
 ///
 /// With [oneMore], double or nothing after a win: the same against the
 /// challenger One more offers ([GameSession.oneMoreChallenger]), with the
-/// fighters sent earlier today resting. Leaving without fighting stops
-/// there, and today's held rewards are paid.
+/// fighters sent earlier today resting. It was accepted, so it must be
+/// fought: leaving asks first, then loses today's held rewards, and chance
+/// fights it with a random team ([GameSession.abandonOneMore]).
 class FightSetupScreen extends StatefulWidget {
   const FightSetupScreen({super.key, required this.controller, this.oneMore = false});
 
@@ -49,8 +50,46 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
       ? widget.controller.oneMoreChallenger!
       : widget.controller.fightChallenger!;
 
-  /// Whether the One more fight was fought: leaving before stops the chain.
+  /// Whether the One more fight was fought: leaving before abandons it.
   bool _fought = false;
+
+  /// Leaves the accepted One more once confirmed: the held rewards are
+  /// lost, and chance's fight shows.
+  Future<void> _leaveOneMore() async {
+    final controller = widget.controller;
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Leave without fighting?'),
+        content: const Text(
+          "You accepted One more, so it has to be fought. If you leave, today's rewards are lost, and the fight is "
+          'decided at random: chance sends a random team of your ready characters. If it loses, today\'s wins are '
+          'lost too.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep picking')),
+          FilledButton(
+            key: const ValueKey('confirm-leave-one-more'),
+            onPressed: () => Navigator.of(context).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            child: const Text('Leave'),
+          ),
+        ],
+      ),
+    );
+    if (leave != true || !mounted) return;
+    final done = await runGameAction(context, controller.abandonOneMore);
+    if (!done || !mounted) return;
+    _fought = true;
+    final fight = controller.oneMoreFights.lastOrNull;
+    if (fight == null || !fight.byChance) {
+      Navigator.of(context).pop();
+      return;
+    }
+    await Navigator.of(
+      context,
+    ).pushReplacement(MaterialPageRoute<bool>(builder: (_) => FightReplayScreen(fight: fight)));
+  }
 
   @override
   void initState() {
@@ -327,9 +366,10 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
     final locked = widget.oneMore ? null : controller.yourFight;
     final List<FighterEntry> fighters = locked?.fighters ?? [for (final o in _picked) FighterEntry.fromOwned(o)];
     return PopScope(
+      // An accepted One more must be fought: leaving asks first.
+      canPop: !widget.oneMore || _fought,
       onPopInvokedWithResult: (didPop, _) {
-        // Backing out of One more stops there: today's held rewards are paid.
-        if (didPop && widget.oneMore && !_fought) declineOneMoreQuietly(controller);
+        if (!didPop && widget.oneMore && !_fought) _leaveOneMore();
       },
       child: Scaffold(
         appBar: AppBar(

@@ -9,6 +9,7 @@ import '../rules/daily_loop.dart';
 import '../sound.dart';
 import '../widgets/animated_fight.dart';
 import '../widgets/fight_stage.dart';
+import '../widgets/game_action.dart';
 import 'fight_setup_screen.dart';
 
 /// Stops today's One more chain as you leave its result: the held rewards
@@ -55,9 +56,35 @@ class _FightReplayScreenState extends State<FightReplayScreen> {
   /// Whether you pressed One more: leaving for it doesn't stop the chain.
   bool _oneMore = false;
 
+  /// Asks first: once accepted, One more must be fought.
   Future<void> _fightOneMore() async {
     final controller = widget.controller;
     if (controller == null) return;
+    final left = FightSetup.maxOneMore - controller.oneMoreFights.length;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Fight One more?'),
+        content: Text(
+          "Double or nothing: fight another of today's challengers. Win and keep it all, lose and today's wins "
+          'are lost too, with their rewards (+${controller.heldPulls} pull${controller.heldPulls == 1 ? '' : 's'} · '
+          '+${controller.heldStars} ★).\n\n'
+          "Once you go, you have to fight: leave without fighting and you lose today's rewards, and the fight is "
+          'decided at random. ${left == 1 ? 'This is your last One more today.' : 'Up to $left more today.'}',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep my rewards')),
+          FilledButton(
+            key: const ValueKey('confirm-one-more'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Fight One more'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final accepted = await runGameAction(context, controller.acceptOneMore);
+    if (!accepted || !mounted) return;
     _oneMore = true;
     await Navigator.of(
       context,

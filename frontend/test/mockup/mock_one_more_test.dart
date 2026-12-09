@@ -33,6 +33,10 @@ void main() {
 
     // The weakest one alone, to lose more likely; the stars decide.
     final weakest = [...available]..sort((a, b) => a.card.rarity.stars.compareTo(b.card.rarity.stars));
+    await expectLater(game.fightOneMore([weakest.first]), throwsStateError, reason: 'accept first');
+    await game.acceptOneMore();
+    await game.declineOneMore();
+    expect(game.rewardsHeld, isTrue, reason: 'accepted: it must be fought');
     await game.fightOneMore([weakest.first]);
     final more = game.oneMoreFights.single;
     expect((more.oneMore, more.challenger.id), (1, offered.id));
@@ -52,6 +56,37 @@ void main() {
       expect(game.oneMoreChallenger, isNull);
       expect(game.rewardsHeld, isFalse);
     }
+  });
+
+  test('leaving an accepted One more loses the rewards, and chance fights it with a random team', () async {
+    final game = await wonFirstFight();
+    final offered = game.oneMoreChallenger!;
+    final sent = {for (final f in game.yourFight!.fighters) f.card.id};
+    final (tickets, stars) = (game.tickets, game.stars);
+    await game.acceptOneMore();
+    expect(game.oneMoreAccepted, isTrue);
+    await game.abandonOneMore();
+    expect(game.oneMoreAccepted, isFalse);
+    final chance = game.oneMoreFights.single;
+    expect((chance.byChance, chance.challenger.id), (true, offered.id));
+    expect(chance.fighters.map((f) => f.card.id), isNot(containsAll(sent)));
+    expect(FightSetup.differentPlayers(chance.fighters.map((f) => f.card)), isTrue);
+    expect((game.tickets, game.stars), (tickets, stars), reason: 'no rewards either way');
+    expect(game.yourFight!.forfeited, !chance.fightersWin);
+    expect((game.rewardsHeld, game.oneMoreChallenger), (false, null));
+  });
+
+  test('at most two One more a day', () async {
+    final game = await wonFirstFight();
+    for (var n = 1; n <= FightSetup.maxOneMore && game.oneMoreChallenger != null; n++) {
+      await game.acceptOneMore();
+      final team = strongest(game.fightersAgainst(game.oneMoreChallenger!));
+      if (team.isEmpty) return;
+      await game.fightOneMore(team);
+      if (!game.oneMoreFights.last.fightersWin) return;
+    }
+    expect(game.oneMoreChallenger, isNull, reason: 'three fights at most');
+    expect(game.oneMoreFights.length, lessThanOrEqualTo(FightSetup.maxOneMore));
   });
 
   test('no One more in speed mode', () async {

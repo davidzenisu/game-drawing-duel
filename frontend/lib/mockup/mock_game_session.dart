@@ -384,6 +384,7 @@ class MockGameSession extends GameSession {
     _yourChallengers.clear();
     _yourFights.clear();
     _oneMore.clear();
+    _accepted.clear();
     _collectedChallengers.clear();
     _collectedAchievements.clear();
     _yourBoosts.clear();
@@ -918,7 +919,9 @@ class MockGameSession extends GameSession {
   @override
   CharacterCard? get oneMoreChallenger {
     final fought = [?yourFight, ...oneMoreFights];
-    if (server.isSpeed || fought.isEmpty || !fought.every((f) => f.held)) return null;
+    if (server.isSpeed || fought.isEmpty || fought.length > FightSetup.maxOneMore || !fought.every((f) => f.held)) {
+      return null;
+    }
     final ids = {for (final f in fought) f.challenger.id};
     for (var slot = 0; slot < DemoDays.slots; slot++) {
       final challenger = _challenger(_day - 2, slot);
@@ -2178,6 +2181,9 @@ class MockGameSession extends GameSession {
 
   @override
   Future<void> advanceDay() async {
+    // Like online, a chain left open ends with the day.
+    if (oneMoreAccepted) await abandonOneMore();
+    if (rewardsHeld) _payHeld();
     _startDay();
     notifyListeners();
   }
@@ -2235,10 +2241,48 @@ class MockGameSession extends GameSession {
     notifyListeners();
   }
 
+  /// The days you accepted a One more you haven't fought yet.
+  final Set<int> _accepted = {};
+
+  @override
+  bool get oneMoreAccepted => _accepted.contains(_day);
+
+  @override
+  Future<void> acceptOneMore() async {
+    if (oneMoreChallenger == null) throw StateError("There's no One more to fight.");
+    _accepted.add(_day);
+    notifyListeners();
+  }
+
+  /// Like online: chance fights it with a random team of your ready
+  /// characters, and the held rewards are lost.
+  @override
+  Future<void> abandonOneMore() async {
+    final challenger = oneMoreChallenger;
+    if (!_accepted.remove(_day) || challenger == null) return;
+    final random = Random(_day * 31 + oneMoreFights.length);
+    final team = oneEachShuffled(fightersAgainst(challenger), random);
+    if (team.isNotEmpty) {
+      final fighters = team.take(1 + random.nextInt(min(FightSetup.maxFighters, team.length))).toList();
+      final fight = _newFight(challenger, fighters, oneMore: oneMoreFights.length + 1, byChance: true);
+      _oneMore[_day] = [...oneMoreFights, fight];
+      if (!fight.fightersWin) _settle(forfeited: true);
+    }
+    _settle(forfeited: false);
+    notifyListeners();
+  }
+
+  /// [owned] in a random order, one per player.
+  static List<OwnedCard> oneEachShuffled(List<OwnedCard> owned, Random random) {
+    final seen = <String>{};
+    return ([...owned]..shuffle(random)).where((o) => seen.add(o.card.subject)).toList();
+  }
+
   @override
   Future<void> fightOneMore(List<OwnedCard> fighters) async {
     final challenger = oneMoreChallenger;
     if (challenger == null) return;
+    if (!_accepted.remove(_day)) throw StateError('Accept One more first.');
     final fight = _newFight(challenger, fighters, oneMore: oneMoreFights.length + 1);
     _oneMore[_day] = [...oneMoreFights, fight];
     if (fight.fightersWin) {
@@ -2251,7 +2295,7 @@ class MockGameSession extends GameSession {
 
   @override
   Future<void> declineOneMore() async {
-    if (!rewardsHeld) return;
+    if (!rewardsHeld || oneMoreAccepted) return;
     _payHeld();
     notifyListeners();
   }
@@ -2291,7 +2335,7 @@ class MockGameSession extends GameSession {
 
   /// A fight of yours against [challenger] today, decided right away with
   /// both sides' win rate extra stars.
-  FightSetup _newFight(CharacterCard challenger, List<OwnedCard> fighters, {int oneMore = 0}) {
+  FightSetup _newFight(CharacterCard challenger, List<OwnedCard> fighters, {int oneMore = 0, bool byChance = false}) {
     if (fighters.isEmpty || fighters.length > FightSetup.maxFighters) {
       throw ArgumentError('Pick between 1 and ${FightSetup.maxFighters} fighters.');
     }
@@ -2316,6 +2360,7 @@ class MockGameSession extends GameSession {
       boostStars: _boostStars(challenger),
       challengerExtraStars: fighters.fold(0, (sum, o) => sum + rates.extraStars(against, o.card.subject)),
       oneMore: oneMore,
+      byChance: byChance,
     );
   }
 
