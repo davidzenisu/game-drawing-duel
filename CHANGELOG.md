@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.75.1] - 2026-12-09
+
+### Fixed
+- **Smoother arena and fights in the browser**: drawings are now drawn once
+  and then reused, instead of being redrawn stroke by stroke on every frame.
+  The arena's swaying cards and the fight screens no longer stutter or keep
+  your computer or phone busy while you look at them.
+
 ## [0.75.0] - 2026-12-09
 
 ### Added

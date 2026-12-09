@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -93,16 +94,127 @@ Future<Uint8List> sketchPng(Sketch sketch, {int width = 800}) async {
 }
 
 /// Read-only rendering of a [Sketch].
-class SketchView extends StatelessWidget {
+///
+/// The sketch is drawn once per size into an image, and every frame after
+/// that only draws the image: on the web, a picture of strokes is drawn
+/// again stroke by stroke on every frame, so a card that sways, glows or
+/// slides along an animation would otherwise cost as much as drawing every
+/// one of its strokes, every frame. The images are shared by every view
+/// showing the same sketch at the same size, see [_SketchImages].
+class SketchView extends StatefulWidget {
   const SketchView(this.sketch, {super.key});
 
   final Sketch sketch;
 
   @override
+  State<SketchView> createState() => _SketchViewState();
+}
+
+class _SketchViewState extends State<SketchView> {
+  /// This view's own handle on the image it shows, to dispose.
+  ui.Image? _image;
+  Object? _key;
+
+  @override
+  void dispose() {
+    _image?.dispose();
+    super.dispose();
+  }
+
+  /// The image of the sketch on a canvas of [size], [ratio] pixels per
+  /// logical pixel, made the first time it's needed.
+  ui.Image _imageFor(Size size, double ratio) {
+    final scale = min(ratio, _SketchImages.maxPixels / max(size.width, size.height));
+    final width = max(1, (size.width * scale).ceil());
+    final height = max(1, (size.height * scale).ceil());
+    final key = (widget.sketch, width, height);
+    if (key != _key || _image == null) {
+      _image?.dispose();
+      _key = key;
+      _image = _SketchImages.image(key, () => _SketchImages.draw(widget.sketch, size, width, height));
+    }
+    return _image!;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
     return RepaintBoundary(
-      child: CustomPaint(painter: SketchPainter(sketch.marks), size: Size.infinite),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final size = constraints.biggest;
+          if (widget.sketch.isEmpty || !size.isFinite || size.isEmpty) {
+            // Nothing to draw once, or no size to draw it at: drawn as is.
+            return CustomPaint(painter: SketchPainter(widget.sketch.marks), size: Size.infinite);
+          }
+          return CustomPaint(painter: _ImagePainter(_imageFor(size, ratio)), size: size);
+        },
+      ),
     );
+  }
+}
+
+/// Draws [image] over the whole canvas.
+class _ImagePainter extends CustomPainter {
+  _ImagePainter(this.image);
+
+  final ui.Image image;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawImageRect(
+      image,
+      Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+      Offset.zero & size,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ImagePainter oldDelegate) => oldDelegate.image != image;
+}
+
+/// The images of sketches drawn by [SketchView], kept while they fit, the
+/// ones shown last kept longest.
+abstract final class _SketchImages {
+  /// About forty large cards, or many more small ones.
+  static const _maxBytes = 48 << 20;
+
+  /// An image needs no more pixels across than this, even for a big card.
+  static const maxPixels = 2048;
+
+  static final _images = <Object, ui.Image>{};
+  static var _bytes = 0;
+
+  /// The image for [key], its own handle to dispose, made by [make] if it
+  /// isn't kept yet.
+  static ui.Image image(Object key, ui.Image Function() make) {
+    var image = _images.remove(key);
+    if (image == null) {
+      image = make();
+      _bytes += image.width * image.height * 4;
+      while (_bytes > _maxBytes && _images.isNotEmpty) {
+        final dropped = _images.remove(_images.keys.first)!;
+        _bytes -= dropped.width * dropped.height * 4;
+        dropped.dispose();
+      }
+    }
+    _images[key] = image;
+    return image.clone();
+  }
+
+  /// [sketch] drawn on a canvas of [size], into an image [width] by
+  /// [height] pixels.
+  static ui.Image draw(Sketch sketch, Size size, int width, int height) {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..scale(width / size.width, height / size.height);
+    SketchPainter(sketch.marks).paint(canvas, size);
+    final picture = recorder.endRecording();
+    try {
+      return picture.toImageSync(width, height);
+    } finally {
+      picture.dispose();
+    }
   }
 }
 
