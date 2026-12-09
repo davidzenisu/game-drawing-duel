@@ -518,6 +518,11 @@ void main() {
     final starsBefore = game.stars;
     final team = oneEach(game.availableFighters);
     await game.submitFighters(team);
+    // A win's rewards are held while One more is offered, until you stop.
+    expect(game.rewardsHeld, game.yourFight!.fightersWin);
+    expect(game.oneMoreChallenger != null, game.yourFight!.fightersWin);
+    await game.declineOneMore();
+    expect(game.oneMoreChallenger, isNull);
     final fight = game.yourFight!;
     // A win earns a pull and the challenger's stars.
     expect(game.tickets, ticketsBefore + (fight.fightersWin ? 1 : 0));

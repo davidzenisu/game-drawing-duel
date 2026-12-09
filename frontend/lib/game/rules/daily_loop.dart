@@ -363,9 +363,15 @@ class FightSetup {
     this.bossAbilityStars = 0,
     this.byChance = false,
     this.surrendered = false,
+    this.oneMore = 0,
+    this.held = false,
+    this.forfeited = false,
   }) : assert(surrendered ? fighters.isEmpty : fighters.isNotEmpty && fighters.length <= maxFighters);
 
   static const maxFighters = 4;
+
+  /// One more fights a day at most.
+  static const maxOneMore = 2;
 
   /// Whether [cards] could fight in one team: each portrays a different
   /// player, the challenger's player included.
@@ -387,6 +393,15 @@ class FightSetup {
   /// Whether [owner] gave up instead of picking fighters: there are none,
   /// and the challenger wins ([GameSession.surrender]).
   final bool surrendered;
+
+  /// 0 for the day's own fight, n for the n-th One more.
+  final int oneMore;
+
+  /// A win whose rewards wait for its One more chain to end.
+  final bool held;
+
+  /// A win lost on a later One more: it counts as a loss.
+  final bool forfeited;
 
   /// Whether it was given up against an unwinnable challenger
   /// ([Stars.isUnwinnable]): it still earned the win's pull, without the
@@ -446,8 +461,31 @@ class FightSetup {
   int get fighterTotal => fighterStars + fighterExtraStars + fighterAbilityStars;
   int get challengerTotal => challengerStars + arenaStars + companionStars + challengerExtraStars + bossAbilityStars;
 
+  /// A copy with other [held] and [forfeited].
+  FightSetup withChain({bool held = false, bool forfeited = false}) => FightSetup(
+    id: id,
+    owner: owner,
+    challenger: challenger,
+    fighters: fighters,
+    day: day,
+    boostStars: boostStars,
+    challengerExtraStars: challengerExtraStars,
+    arenaStars: arenaStars,
+    companions: companions,
+    companionStarList: companionStarList,
+    campaign: campaign,
+    bossAbilityStars: bossAbilityStars,
+    byChance: byChance,
+    surrendered: surrendered,
+    oneMore: oneMore,
+    held: held,
+    forfeited: forfeited,
+  );
+
   /// Ties go to the challenger, and so does a fight given up.
-  bool get fightersWin => !surrendered && fighterTotal > challengerTotal;
+  bool get wonOnStars => !surrendered && fighterTotal > challengerTotal;
+
+  bool get fightersWin => wonOnStars && !forfeited;
 }
 
 /// Step 3 of the daily loop: one of yesterday's challengers you may boost,

@@ -442,6 +442,23 @@ abstract class GameSession extends ChangeNotifier {
 
   FightSetup? get yourFight;
 
+  /// Your One more fights after [yourFight] today.
+  List<FightSetup> get oneMoreFights;
+
+  /// The challenger One more offers, while today's fights are all held wins.
+  CharacterCard? get oneMoreChallenger;
+
+  /// Whether you accepted One more and must fight it now.
+  bool get oneMoreAccepted;
+
+  /// Today's wins whose rewards wait until you stop.
+  List<FightSetup> get heldWins => [?yourFight, ...oneMoreFights].where((f) => f.held).toList();
+
+  bool get rewardsHeld => heldWins.isNotEmpty;
+
+  int get heldPulls => heldWins.fold(0, (sum, f) => sum + pullsForWin(f));
+  int get heldStars => heldWins.fold(0, (sum, f) => sum + f.challengerStars);
+
   /// Your characters that rest after a fight, by id, with how many days
   /// each still rests from today on (1: back tomorrow). After a fight, a
   /// character rests [Rarity.restDays] days, from 1 for a basic one to 4 for
@@ -695,13 +712,17 @@ abstract class GameSession extends ChangeNotifier {
   /// How many days [owned] still rests from today on: 0 when it can fight.
   int restDaysLeft(OwnedCard owned) => restDays[owned.card.id] ?? 0;
 
-  /// Whether [owned] portrays the player today's challenger portrays: it
-  /// can't fight that challenger.
-  bool portraysChallenger(OwnedCard owned) => owned.card.subject == fightChallenger?.subject;
+  /// Whether [owned] portrays [challenger]'s player (today's by default): it
+  /// can't fight it.
+  bool portraysChallenger(OwnedCard owned, [CharacterCard? challenger]) =>
+      owned.card.subject == (challenger ?? fightChallenger)?.subject;
 
-  /// Your characters that can fight today: not resting, and not portraying
-  /// the challenger's player.
-  List<OwnedCard> get availableFighters => collection.where((o) => !isResting(o) && !portraysChallenger(o)).toList();
+  /// Your characters that can fight [challenger] now.
+  List<OwnedCard> fightersAgainst(CharacterCard? challenger) =>
+      collection.where((o) => !isResting(o) && !portraysChallenger(o, challenger)).toList();
+
+  /// Your characters that can fight today's challenger.
+  List<OwnedCard> get availableFighters => fightersAgainst(fightChallenger);
 
   /// The boost stars you give a day this week; one challenger takes all of
   /// them at most.
@@ -843,6 +864,19 @@ abstract class GameSession extends ChangeNotifier {
   /// ([Stars.isUnwinnable]) it still earns the win's pull, without the
   /// stars. Not in speed mode.
   Future<void> surrender();
+
+  /// Accepts the One more offered: it must be fought now.
+  Future<void> acceptOneMore();
+
+  /// Leaves the accepted One more unfought: the held rewards are lost.
+  Future<void> abandonOneMore();
+
+  /// Fights the accepted One more: a win is held with the others, a loss
+  /// loses them all.
+  Future<void> fightOneMore(List<OwnedCard> fighters);
+
+  /// Stops without (another) One more: the held rewards are paid.
+  Future<void> declineOneMore();
 
   /// Whether you can give up today's fight: there is one, you haven't
   /// fought it yet, and it isn't speed mode.

@@ -346,6 +346,10 @@ def balanced_boost_stars(previous: int, step: int) -> int:
 UNWINNABLE_STARS = MAX_FIGHTERS * Rarity.LEGEND.stars
 
 
+# One more fights a day at most, after a win.
+MAX_ONE_MORE = 2
+
+
 def unwinnable(boost_stars: int) -> bool:
     """Whether a challenger with `boost_stars` is unwinnable: giving up
     against it earns the win's pull, without its stars."""

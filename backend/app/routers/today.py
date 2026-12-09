@@ -243,10 +243,16 @@ def _fight_step(
     challenger = fights.fight_challenger(session, server, day, seat)
     if challenger is None:
         return None
-    yours = fights.fight_of(session, seat, day)
+    chain = fights.chain_of(session, seat, day)
+    yours = chain[0] if chain else None
+    one_more = fights.one_more_challenger(session, server, day, seat)
     return FightStep(
         challenger=character_response(challenger),
         yours=None if yours is None else fight_response(session, server, yours),
+        one_more_fights=[fight_response(session, server, f) for f in chain[1:]],
+        one_more=None if one_more is None else character_response(one_more),
+        held=any(f.held for f in chain),
+        one_more_accepted=fights.one_more_accepted(chain),
     )
 
 
@@ -372,27 +378,17 @@ def draw_challenger(
     return _with_gacha(session, _today(session, server, seat), seat)
 
 
-@router.put("/{code}/today/fighters", response_model=TodayResponse)
-def pick_fighters(
-    code: Code, body: FightersSubmit, player: CurrentPlayer, session: DbSession
-) -> TodayResponse:
-    """Step 4: sends up to four of your characters against today's
-    challenger, boosted yesterday, each portraying a different player, none
-    of them the challenger's. The stars decide right away: a win earns
-    a pull (`fight:day-N`), or in speed mode one per challenger star
-    (`fight:day-N:1`, …), and the challenger's stars as stars (`app.stars`).
-    Once a day, with characters that don't rest after a fight
-    (`rules.REST_DAYS`)."""
-    server, seat = running_game(session, code, player.id)
-    day = days.current_day(server)
-    fights.complete_boosts(session, server, day - 1)
-    # Last week's fights give this week's win rates.
-    fights.complete_fights(session, server, day - 1)
-    challenger = fights.fight_challenger(session, server, day, seat)
-    if challenger is None:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, detail="There's no challenger to fight today"
-        )
+def _fighters(
+    session: Session,
+    server: Server,
+    seat: ServerSeat,
+    day: int,
+    challenger: Character,
+    body: FightersSubmit,
+) -> list[Character]:
+    """The fighters of `body`, if `seat` may send them against `challenger`:
+    their own, each once, not resting, of different players, none the
+    challenger's."""
     if len(set(body.character_ids)) != len(body.character_ids):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Pick every fighter once"
@@ -402,7 +398,8 @@ def pick_fighters(
         raise HTTPException(
             status.HTTP_409_CONFLICT, detail="You can only send your own characters"
         )
-    if fights.resting(session, server, seat, day).keys() & set(body.character_ids):
+    resting = fights.resting(session, server, seat, day, sent_today=True)
+    if resting.keys() & set(body.character_ids):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             detail="A character rests for a few days after a fight",
@@ -417,14 +414,40 @@ def pick_fighters(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Pick fighters of other players than the challenger's",
         )
-    fight = fights.new_fight(session, seat, day, challenger, fighters)
-    if fight.fighters_win:
-        session.add_all(
-            PullGrant(seat_id=seat.id, reason=reason)
-            for reason in fights.win_rewards(server, day, fight)
+    return fighters
+
+
+@router.put("/{code}/today/fighters", response_model=TodayResponse)
+def pick_fighters(
+    code: Code, body: FightersSubmit, player: CurrentPlayer, session: DbSession
+) -> TodayResponse:
+    """Step 4: sends up to four of your characters against today's
+    challenger, boosted yesterday, each portraying a different player, none
+    of them the challenger's. The stars decide right away: a win earns
+    a pull (`fight:day-N`), or in speed mode one per challenger star
+    (`fight:day-N:1`, …), and the challenger's stars as stars (`app.stars`).
+    Once a day, with characters that don't rest after a fight
+    (`rules.REST_DAYS`). Outside speed mode, a win's rewards are held while
+    One more is offered (`fights.hold_win`)."""
+    server, seat = running_game(session, code, player.id)
+    day = days.current_day(server)
+    fights.complete_boosts(session, server, day - 1)
+    # Last week's fights give this week's win rates.
+    fights.complete_fights(session, server, day - 1)
+    challenger = fights.fight_challenger(session, server, day, seat)
+    if challenger is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="There's no challenger to fight today"
         )
-        session.add(stars.grant(seat.id, f"fight:day-{day}", fight.challenger_stars))
+    if fights.fight_of(session, seat, day) is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="You picked today's fighters already"
+        )
+    fighters = _fighters(session, server, seat, day, challenger, body)
+    fight = fights.new_fight(session, seat, day, challenger, fighters)
     try:
+        if fight.fighters_win:
+            fights.hold_win(session, server, seat, fight)
         session.commit()
     except IntegrityError as error:
         session.rollback()
@@ -471,6 +494,100 @@ def surrender(code: Code, player: CurrentPlayer, session: DbSession) -> TodayRes
         raise HTTPException(
             status.HTTP_409_CONFLICT, detail="You picked today's fighters already"
         ) from error
+    return _with_gacha(session, _today(session, server, seat), seat)
+
+
+@router.put("/{code}/today/one-more", response_model=TodayResponse)
+def fight_one_more(
+    code: Code, body: FightersSubmit, player: CurrentPlayer, session: DbSession
+) -> TodayResponse:
+    """Step 4, double or nothing: fights the accepted One more, like
+    `PUT .../today/fighters`. A win's rewards are held with the chain's; a
+    loss loses them all and turns its wins into losses."""
+    server, seat = running_game(session, code, player.id)
+    if speed.is_speed(server):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="There's no One more in speed mode"
+        )
+    day = days.current_day(server)
+    fights.complete_boosts(session, server, day - 1)
+    fights.complete_fights(session, server, day - 1)
+    challenger = fights.one_more_challenger(session, server, day, seat)
+    if challenger is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="There's no One more to fight"
+        )
+    fighters = _fighters(session, server, seat, day, challenger, body)
+    chain = fights.chain_of(session, seat, day)
+    if not fights.one_more_accepted(chain):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="Accept One more first"
+        )
+    chain[-1].chain_status = fights.HELD
+    fight = fights.new_fight(
+        session, seat, day, challenger, fighters, one_more=len(chain)
+    )
+    try:
+        if fight.fighters_win:
+            fights.hold_win(session, server, seat, fight)
+        else:
+            fights.forfeit_chain(session, seat, day)
+        session.commit()
+    except IntegrityError as error:
+        session.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="You fought this One more already"
+        ) from error
+    return _with_gacha(session, _today(session, server, seat), seat)
+
+
+@router.post("/{code}/today/one-more/accept", response_model=TodayResponse)
+def accept_one_more(
+    code: Code, player: CurrentPlayer, session: DbSession
+) -> TodayResponse:
+    """Step 4: accepts the One more offered. It must be fought now: leaving
+    it (`.../one-more/abandon`, or the day ending) loses the held rewards."""
+    server, seat = running_game(session, code, player.id)
+    day = days.current_day(server)
+    chain = fights.chain_of(session, seat, day)
+    if not fights.one_more_accepted(chain):
+        if not fights.accept_one_more(session, server, seat, day):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, detail="There's no One more to fight"
+            )
+        session.commit()
+    return _today(session, server, seat)
+
+
+@router.post("/{code}/today/one-more/abandon", response_model=TodayResponse)
+def abandon_one_more(
+    code: Code, player: CurrentPlayer, session: DbSession
+) -> TodayResponse:
+    """Step 4: leaves the accepted One more unfought: the held rewards are
+    lost."""
+    server, seat = running_game(session, code, player.id)
+    if fights.abandon_one_more(session, seat, days.current_day(server)):
+        session.commit()
+    return _today(session, server, seat)
+
+
+@router.post("/{code}/today/one-more/decline", response_model=TodayResponse)
+def decline_one_more(
+    code: Code, player: CurrentPlayer, session: DbSession
+) -> TodayResponse:
+    """Step 4: stops without (another) One more: pays the held rewards."""
+    server, seat = running_game(session, code, player.id)
+    day = days.current_day(server)
+    if fights.one_more_accepted(fights.chain_of(session, seat, day)):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="Fight the One more you accepted, or leave it",
+        )
+    try:
+        if fights.pay_held(session, server, seat, day):
+            session.commit()
+    except IntegrityError:
+        session.rollback()  # Paid at the same time elsewhere.
     return _with_gacha(session, _today(session, server, seat), seat)
 
 

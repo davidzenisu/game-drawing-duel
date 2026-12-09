@@ -383,6 +383,8 @@ class MockGameSession extends GameSession {
     _yourPrompts.clear();
     _yourChallengers.clear();
     _yourFights.clear();
+    _oneMore.clear();
+    _accepted.clear();
     _collectedChallengers.clear();
     _collectedAchievements.clear();
     _yourBoosts.clear();
@@ -906,14 +908,39 @@ class MockGameSession extends GameSession {
   @override
   FightSetup? get yourFight => _yourFights[_day];
 
+  /// Your One more fights, by day, in order.
+  final Map<int, List<FightSetup>> _oneMore = {};
+
+  @override
+  List<FightSetup> get oneMoreFights => _oneMore[_day] ?? const [];
+
+  /// Like online: while today's fights are all held wins, one of the
+  /// friends' challengers of two days ago you haven't fought today.
+  @override
+  CharacterCard? get oneMoreChallenger {
+    final fought = [?yourFight, ...oneMoreFights];
+    if (server.isSpeed || fought.isEmpty || fought.length > FightSetup.maxOneMore || !fought.every((f) => f.held)) {
+      return null;
+    }
+    final ids = {for (final f in fought) f.challenger.id};
+    for (var slot = 0; slot < DemoDays.slots; slot++) {
+      final challenger = _challenger(_day - 2, slot);
+      if (!ids.contains(challenger.id)) return challenger;
+    }
+    return null;
+  }
+
+  /// Your fights of [day]: your own, then your One more fights.
+  List<FightSetup> _chainOn(int day) => [?_yourFights[day], ...?_oneMore[day]];
+
   /// Like online: your characters that rest after a fight, with the days
   /// they still rest; today's fighters rest from tomorrow on.
   @override
   Map<String, int> get restDays {
     final left = <String, int>{};
-    for (final MapEntry(key: day, value: fight) in _yourFights.entries) {
+    for (final day in _yourFights.keys) {
       if (day > _day) continue;
-      for (final fighter in fight.fighters) {
+      for (final fighter in _chainOn(day).expand((f) => f.fighters)) {
         final days = day + fighter.card.rarity.restDays + 1 - _day;
         if (days > (left[fighter.card.id] ?? 0)) left[fighter.card.id] = days;
       }
@@ -1968,10 +1995,12 @@ class MockGameSession extends GameSession {
     pool: _pool,
     owned: _owned.keys.toSet(),
     fights: [
-      // Giving up against an unwinnable challenger counts for nothing here.
+      // Giving up against an unwinnable challenger counts for nothing here,
+      // nor do wins held for a One more chain; a forfeited one is a loss.
       for (final day in _yourFights.keys.toList()..sort())
-        if (!_yourFights[day]!.unwinnable)
-          (fighters: _yourFights[day]!.fighterTotal, challenger: _yourFights[day]!.challengerTotal),
+        for (final fight in _chainOn(day))
+          if (!fight.unwinnable && !fight.held)
+            (fighters: fight.fighterTotal, challenger: fight.forfeited ? fight.fighterTotal : fight.challengerTotal),
     ],
     collected: _collectedAchievements,
     speed: server.isSpeed,
@@ -2017,6 +2046,7 @@ class MockGameSession extends GameSession {
     // and the ones against your challenger.
     for (final fight in _allFightsOn(day))
       if (fight == _yourFights[day] || fight.challenger.artist == you.name) fight,
+    ...?_oneMore[day],
   ];
 
   /// Everyone's fights of [day], see [fightsOn].
@@ -2151,6 +2181,9 @@ class MockGameSession extends GameSession {
 
   @override
   Future<void> advanceDay() async {
+    // Like online, a chain left open ends with the day.
+    if (oneMoreAccepted) await abandonOneMore();
+    if (rewardsHeld) _payHeld();
     _startDay();
     notifyListeners();
   }
@@ -2203,6 +2236,87 @@ class MockGameSession extends GameSession {
   Future<void> submitFighters(List<OwnedCard> fighters) async {
     final challenger = fightChallenger;
     if (challenger == null || yourFight != null) return;
+    final fight = _yourFights[_day] = _newFight(challenger, fighters);
+    if (fight.fightersWin) _holdWin(fight);
+    notifyListeners();
+  }
+
+  final Set<int> _accepted = {};
+
+  @override
+  bool get oneMoreAccepted => _accepted.contains(_day);
+
+  @override
+  Future<void> acceptOneMore() async {
+    if (oneMoreChallenger == null) throw StateError("There's no One more to fight.");
+    _accepted.add(_day);
+    notifyListeners();
+  }
+
+  /// Like online: the held rewards are lost.
+  @override
+  Future<void> abandonOneMore() async {
+    if (!_accepted.remove(_day)) return;
+    _settle(forfeited: false);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> fightOneMore(List<OwnedCard> fighters) async {
+    final challenger = oneMoreChallenger;
+    if (challenger == null) return;
+    if (!_accepted.remove(_day)) throw StateError('Accept One more first.');
+    final fight = _newFight(challenger, fighters, oneMore: oneMoreFights.length + 1);
+    _oneMore[_day] = [...oneMoreFights, fight];
+    if (fight.fightersWin) {
+      _holdWin(fight);
+    } else {
+      _settle(forfeited: true);
+    }
+    notifyListeners();
+  }
+
+  @override
+  Future<void> declineOneMore() async {
+    if (!rewardsHeld || oneMoreAccepted) return;
+    _payHeld();
+    notifyListeners();
+  }
+
+  /// Like online: held while One more is offered, else paid.
+  void _holdWin(FightSetup fight) {
+    if (server.isSpeed) {
+      _tickets += pullsForWin(fight);
+      _stars += fight.challengerStars;
+      return;
+    }
+    _replaceToday(fight, fight.withChain(held: true));
+    if (oneMoreChallenger == null) _payHeld();
+  }
+
+  void _payHeld() {
+    _tickets += heldPulls;
+    _stars += heldStars;
+    _settle(forfeited: false);
+  }
+
+  /// Ends today's chain: its held wins are paid, or [forfeited].
+  void _settle({required bool forfeited}) {
+    for (final fight in heldWins) {
+      _replaceToday(fight, fight.withChain(forfeited: forfeited));
+    }
+  }
+
+  void _replaceToday(FightSetup old, FightSetup fight) {
+    if (_yourFights[_day] == old) {
+      _yourFights[_day] = fight;
+    } else {
+      _oneMore[_day] = [for (final f in oneMoreFights) f == old ? fight : f];
+    }
+  }
+
+  /// A fight of yours against [challenger] today, decided right away.
+  FightSetup _newFight(CharacterCard challenger, List<OwnedCard> fighters, {int oneMore = 0}) {
     if (fighters.isEmpty || fighters.length > FightSetup.maxFighters) {
       throw ArgumentError('Pick between 1 and ${FightSetup.maxFighters} fighters.');
     }
@@ -2210,13 +2324,13 @@ class MockGameSession extends GameSession {
     if (!FightSetup.differentPlayers(fighters.map((o) => o.card))) {
       throw ArgumentError('Pick fighters of different players.');
     }
-    if (fighters.any(portraysChallenger)) {
+    if (fighters.any((o) => portraysChallenger(o, challenger))) {
       throw ArgumentError("Pick fighters of other players than the challenger's.");
     }
     final rates = _days.winRates(_day, you);
     final against = challenger.subject;
-    final fight = _yourFights[_day] = FightSetup(
-      id: 'fight$_day-${you.id}',
+    return FightSetup(
+      id: 'fight$_day-${you.id}${oneMore == 0 ? '' : '-more$oneMore'}',
       owner: you,
       challenger: challenger,
       fighters: [
@@ -2226,13 +2340,8 @@ class MockGameSession extends GameSession {
       day: _day,
       boostStars: _boostStars(challenger),
       challengerExtraStars: fighters.fold(0, (sum, o) => sum + rates.extraStars(against, o.card.subject)),
+      oneMore: oneMore,
     );
-    // A win earns pulls and the challenger's stars.
-    if (fight.fightersWin) {
-      _tickets += pullsForWin(fight);
-      _stars += fight.challengerStars;
-    }
-    notifyListeners();
   }
 
   /// Step 4, giving up instead of picking fighters: the challenger wins;

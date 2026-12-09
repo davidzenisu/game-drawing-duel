@@ -136,6 +136,7 @@ class SharedRulesTest(SeededTestCase):
         self.assertEqual(rules.MAX_FIGHTERS, fights["max_fighters"])
         self.assertEqual(rules.CHALLENGER_STARS, fights["challenger_stars"])
         self.assertEqual(rules.UNWINNABLE_STARS, fights["unwinnable_stars"])
+        self.assertEqual(rules.MAX_ONE_MORE, fights["max_one_more"])
         for boost_stars, unwinnable in fights["unwinnable_cases"]:
             self.assertEqual(rules.unwinnable(boost_stars), unwinnable, boost_stars)
         self.assertEqual(

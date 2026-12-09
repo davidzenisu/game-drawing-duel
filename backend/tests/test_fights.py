@@ -475,8 +475,11 @@ class FightTests(FightTestCase):
             picked = self.pick(self.team(1)).json()
         won = picked["fight"]["yours"]["outcome"]
         self.assertTrue(won["fighters_win"])
+        # Held while One more is offered, paid once it's declined.
+        self.assertEqual(picked["gacha"], gacha, "held")
+        declined = self.post("today/one-more/decline").json()
         after = self.get(f"/servers/{self.code}/gacha").json()
-        self.assertEqual(picked["gacha"], after, "the pull and stars come with the answer")
+        self.assertEqual(declined["gacha"], after, "the pull and stars come with the answer")
         self.assertEqual(after["tickets"], gacha["tickets"] + 1, "a pull")
         self.assertEqual(after["stars"], gacha["stars"] + won["challenger_stars"])
         self.assertEqual(after["victory_stars"], after["stars"], "for older apps")
@@ -1022,3 +1025,235 @@ class SurrenderBeforeFightsTests(FightTestCase):
         self.assertIsNone(self.today()["fight"], "day 3: no fights yet")
         response = self.post("today/surrender")
         self.assertEqual(response.status_code, 409, response.text)
+
+
+class OneMoreTests(FightTestCase):
+    """After winning their fight, a player may risk it on One more (#474)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.pull_launch_bonus()
+        self.next_day()
+
+    def gacha(self, subject: str = ADMIN) -> tuple[int, int]:
+        gacha = self.get(f"/servers/{self.code}/gacha", subject).json()
+        return gacha["tickets"], gacha["stars"]
+
+    def win(self, path: str = "fighters", size: int = 1, against=None):
+        with patch.object(rules, "team_stars", lambda team: 99):
+            return self.fight(path, size, against)
+
+    def lose(self, path: str = "fighters", size: int = 1, against=None):
+        with patch.object(rules, "team_stars", lambda team: 0):
+            return self.fight(path, size, against)
+
+    def fight(self, path: str, size: int, against):
+        team = self.team(size) if against is None else self.team_against(against, size)
+        if path == "one-more":
+            accepted = self.post("today/one-more/accept")
+            self.assertEqual(accepted.status_code, 200, accepted.text)
+        response = self.client.put(
+            f"/servers/{self.code}/today/{path}",
+            json={"character_ids": team},
+            headers=bearer(make_token(ADMIN)),
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()
+
+    def team_against(self, challenger: dict, size: int = 1) -> list[str]:
+        """Up to `size` of Alex's characters that may fight `challenger`
+        now: of different players, not the challenger's, not resting."""
+        subjects = self.subjects()
+        resting = self.today()["rest_days"]
+        seen = {challenger["subject_position"]}
+        picks = []
+        for character, subject in subjects.items():
+            if subject not in seen and character not in resting:
+                seen.add(subject)
+                picks.append(character)
+        self.assertTrue(picks, "no character that may fight the challenger")
+        return picks[:size]
+
+    def test_a_win_offers_one_more_and_holds_its_rewards(self) -> None:
+        before = self.gacha()
+        step = self.win()["fight"]
+        self.assertTrue(step["held"] and step["yours"]["held"])
+        offered = step["one_more"]
+        self.assertIsNotNone(offered)
+        self.assertNotIn(offered["id"], {step["challenger"]["id"]})
+        self.assertNotEqual(offered["artist_position"], 0, "not the one Alex drew")
+        self.assertNotIn("stars", offered, "its stars stay secret")
+        self.assertEqual(self.gacha(), before, "held")
+
+        declined = self.post("today/one-more/decline").json()
+        tickets, stars_ = self.gacha()
+        self.assertEqual(tickets, before[0] + 1)
+        self.assertEqual(
+            stars_, before[1] + step["yours"]["outcome"]["challenger_stars"]
+        )
+        self.assertIsNone(declined["fight"]["one_more"], "gone for the day")
+        self.assertFalse(declined["fight"]["held"])
+        response = self.client.put(
+            f"/servers/{self.code}/today/one-more",
+            json={"character_ids": self.team_against(offered)},
+            headers=bearer(make_token(ADMIN)),
+        )
+        self.assertEqual(response.status_code, 409, response.text)
+        # Declining again changes nothing.
+        self.post("today/one-more/decline")
+        self.assertEqual(self.gacha(), (tickets, stars_))
+
+    def test_a_won_one_more_pays_both_once_no_challenger_is_left(self) -> None:
+        before = self.gacha()
+        first = self.win()["fight"]
+        offered = first["one_more"]
+        step = self.win("one-more", against=offered)["fight"]
+        [more] = step["one_more_fights"]
+        self.assertEqual(more["one_more"], 1)
+        self.assertEqual(more["challenger"]["id"], offered["id"])
+        self.assertTrue(more["outcome"]["fighters_win"])
+        # Three players: the one Alex drew and the two fought are all.
+        self.assertIsNone(step["one_more"])
+        self.assertFalse(step["held"], "paid at once")
+        won_stars = (
+            first["yours"]["outcome"]["challenger_stars"]
+            + more["outcome"]["challenger_stars"]
+        )
+        self.assertEqual(self.gacha(), (before[0] + 2, before[1] + won_stars))
+
+        # Both count, and both replay.
+        self.next_day()
+        days = self.get(f"/servers/{self.code}/fights").json()
+        replays = self.get(f"/servers/{self.code}/fights/{days[0]['day']}").json()
+        mine = [f for f in replays if f["owner_position"] == 0]
+        self.assertEqual([f["one_more"] for f in mine], [0, 1])
+
+    def test_a_lost_one_more_loses_everything(self) -> None:
+        before = self.gacha()
+        first = self.win()["fight"]
+        step = self.lose("one-more", against=first["one_more"])["fight"]
+        yours = step["yours"]
+        self.assertTrue(yours["forfeited"])
+        self.assertFalse(yours["held"])
+        self.assertFalse(yours["outcome"]["fighters_win"], "lost too")
+        [more] = step["one_more_fights"]
+        self.assertFalse(more["outcome"]["fighters_win"] or more["forfeited"])
+        self.assertIsNone(step["one_more"])
+        self.assertEqual(self.gacha(), before, "nothing paid")
+        self.post("today/one-more/decline")
+        self.assertEqual(self.gacha(), before, "nothing to pay")
+
+        # The challengers' artists get their stars, as from any fight lost.
+        self.next_day()
+        with self.session_factory() as session:
+            for fight in (yours, more):
+                challenger = session.get(
+                    Character, uuid.UUID(fight["challenger"]["id"])
+                )
+                server = session.get(Server, challenger.server_id)
+                artist = session.get(ServerSeat, challenger.artist_seat_id)
+                [record] = [
+                    r
+                    for r in fights.encountered_challengers(session, server, artist)
+                    if r.challenger.id == challenger.id
+                ]
+                self.assertEqual(record.wins, 1)
+
+    def test_fighters_sent_today_rest(self) -> None:
+        first = self.win()["fight"]
+        sent = [f["character"]["id"] for f in first["yours"]["fighters"]]
+        offered = first["one_more"]
+        response = self.client.put(
+            f"/servers/{self.code}/today/one-more",
+            json={"character_ids": sent},
+            headers=bearer(make_token(ADMIN)),
+        )
+        if offered["subject_position"] != self.subjects()[sent[0]]:
+            self.assertEqual(response.status_code, 409, response.text)
+            self.assertIn("rests", response.json()["detail"])
+
+    def test_no_one_more_after_a_loss_or_giving_up(self) -> None:
+        self.assertIsNone(self.lose()["fight"]["one_more"])
+        self.assertIsNone(self.post("today/surrender", SAM).json()["fight"]["one_more"])
+        response = self.client.put(
+            f"/servers/{self.code}/today/one-more",
+            json={"character_ids": self.owned()[:1]},
+            headers=bearer(make_token(ADMIN)),
+        )
+        self.assertEqual(response.status_code, 409, response.text)
+
+    def test_a_chain_left_open_is_paid_once_the_day_is_over(self) -> None:
+        before = self.gacha()
+        self.win()
+        self.next_day()
+        self.today()
+        self.assertEqual(self.gacha()[0], before[0] + 1)
+        with self.session_factory() as session:
+            self.assertFalse(
+                session.scalar(select(func.count()).where(Fight.chain_status.in_(("held", "accepted"))))
+            )
+
+    def test_held_wins_count_for_achievements_once_paid(self) -> None:
+        def wins() -> int:
+            achievements = self.get(f"/servers/{self.code}/achievements").json()
+            return next(a for a in achievements if a["key"] == "wins:1")["progress"]
+
+        first = self.win()["fight"]
+        self.assertEqual(wins(), 0, "held")
+        self.lose("one-more", against=first["one_more"])
+        self.assertEqual(wins(), 0, "forfeited")
+
+    def test_one_more_is_accepted_before_it_is_fought(self) -> None:
+        offered = self.win()["fight"]["one_more"]
+        response = self.client.put(
+            f"/servers/{self.code}/today/one-more",
+            json={"character_ids": self.team_against(offered)},
+            headers=bearer(make_token(ADMIN)),
+        )
+        self.assertEqual(response.status_code, 409, response.text)
+        self.assertIn("Accept", response.json()["detail"])
+        accepted = self.post("today/one-more/accept").json()["fight"]
+        self.assertTrue(accepted["one_more_accepted"])
+        self.assertEqual(accepted["one_more"], offered, "the same challenger")
+        self.assertEqual(self.post("today/one-more/accept").status_code, 200, "again")
+
+    def test_once_accepted_it_must_be_fought(self) -> None:
+        before = self.gacha()
+        self.win()
+        self.post("today/one-more/accept")
+        declined = self.post("today/one-more/decline")
+        self.assertEqual(declined.status_code, 409, declined.text)
+        self.assertEqual(self.gacha(), before, "still held")
+
+    def test_leaving_an_accepted_one_more_loses_the_rewards(self) -> None:
+        before = self.gacha()
+        self.win()
+        self.post("today/one-more/accept")
+        step = self.post("today/one-more/abandon").json()["fight"]
+        self.assertEqual(step["one_more_fights"], [], "no fight")
+        self.assertTrue(step["yours"]["outcome"]["fighters_win"], "still a win")
+        self.assertFalse(step["held"] or step["one_more_accepted"])
+        self.assertIsNone(step["one_more"])
+        self.assertEqual(self.gacha(), before, "no rewards")
+
+    def test_an_accepted_one_more_left_open_is_abandoned_once_the_day_is_over(
+        self,
+    ) -> None:
+        before = self.gacha()
+        self.win()
+        self.post("today/one-more/accept")
+        self.next_day()
+        self.today()
+        self.assertEqual(self.gacha(), before, "no rewards")
+        with self.session_factory() as session:
+            chain = session.scalars(select(Fight).where(Fight.day == 4)).all()
+            self.assertFalse(any(f.held for f in chain))
+
+    def test_at_most_max_one_more_a_day(self) -> None:
+        self.assertEqual(rules.MAX_ONE_MORE, 2)
+        with patch.object(rules, "MAX_ONE_MORE", 0):
+            before = self.gacha()
+            step = self.win()["fight"]
+            self.assertIsNone(step["one_more"])
+            self.assertFalse(step["held"], "paid at once")
+            self.assertEqual(self.gacha()[0], before[0] + 1)

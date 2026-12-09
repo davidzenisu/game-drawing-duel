@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:frontend/game/rules/daily_loop.dart';
 import 'package:frontend/game/rules/models.dart';
 import 'package:frontend/game/rules/upgrades.dart';
 import 'package:frontend/mockup/mock_game_session.dart';
@@ -79,4 +80,23 @@ Future<void> openAdminMenu(WidgetTester tester, String item) async {
 List<OwnedCard> oneEach(Iterable<OwnedCard> owned, [int max = 4]) {
   final seen = <String>{};
   return owned.where((o) => seen.add(o.card.subject)).take(max).toList();
+}
+
+/// The strongest team of [owned]: the rarest first, each of a different
+/// player.
+List<OwnedCard> strongest(List<OwnedCard> owned) =>
+    oneEach([...owned]..sort((a, b) => b.card.rarity.stars.compareTo(a.card.rarity.stars)));
+
+/// A game on its first fight day, its fight won with the strongest team.
+/// Seeds are tried until one wins.
+Future<MockGameSession> wonFirstFight() async {
+  for (var seed = 1; seed < 40; seed++) {
+    final game = await launchedGame(seed: seed);
+    for (var day = 1; day < LoopStep.fight; day++) {
+      await game.advanceDay();
+    }
+    await game.submitFighters(strongest(game.availableFighters));
+    if (game.yourFight!.fightersWin) return game;
+  }
+  throw StateError('No seed won its first fight.');
 }

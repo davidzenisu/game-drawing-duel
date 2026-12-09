@@ -9,6 +9,20 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.76.0] - 2026-12-09
+
+### Added
+- **One more**: won your fight? The result now offers **One more**: fight
+  another of today's challengers right away, double or nothing. Win and
+  keep both wins, lose and both are lost, with their pulls and stars. Win
+  again and you get one more chance: two One more a day at most, so three
+  fights. The fighters you sent earlier rest as usual. Your rewards wait
+  until you stop: press **Keep them** or leave the result, and they're
+  yours. One more asks first, because once you go you have to fight: leave
+  without fighting and your rewards are lost (your wins stay wins). The
+  offer is only there, right after the result. Every One more counts like
+  a daily fight, and replays under Fight replay. Not in speed mode.
+
 ## [0.75.1] - 2026-12-09
 
 ### Fixed

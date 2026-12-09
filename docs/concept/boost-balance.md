@@ -12,7 +12,7 @@ This works the following way:
 - In the first week, every player gives **3** boost stars a day.
 - The balance starts with the week of Monday, 23 November 2026, so servers running when it came in switched between two weeks, not in the middle of one: the weeks before kept 3 boost stars a day, and their first week with it started from 3, changed by the week before's fights.
 - A week's boost stars are the ones its challengers are boosted with. A challenger is boosted the day before it's fought, and it counts for the week it's fought in, so a week's stars start on the **Sunday before** it and end on its Saturday: Sunday's boosts already give next week's stars, and every challenger of a week ranking was boosted with the same stars.
-- Each following week starts from the week before's boost stars and changes them by the heroes' share of the week before's fights from **Monday to Saturday** (every decided fight counts, also the ones chance picked the fighters for, and a fight given up counts as one the challenger won, unwinnable or not). Sunday's fights are left out: they aren't over yet when Sunday's boosts start. The change is set once Saturday is over.
+- Each following week starts from the week before's boost stars and changes them by the heroes' share of the week before's fights from **Monday to Saturday** (every decided fight counts, also the ones chance picked the fighters for, and a fight given up counts as one the challenger won, unwinnable or not; **One more** fights count like any other, and a win lost on a later One more counts as one the challenger won). Sunday's fights are left out: they aren't over yet when Sunday's boosts start. The change is set once Saturday is over.
 
 | Heroes won | Boost stars |
 |---|---|

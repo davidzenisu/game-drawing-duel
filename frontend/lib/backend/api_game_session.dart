@@ -591,6 +591,12 @@ class ApiGameSession extends GameSession {
     await _setToday(server, today);
     _gifts = _parseGifts(gifts);
     _setAchievements(server, achievements);
+    // The app was closed mid-chain: that was leaving it.
+    if (oneMoreAccepted) {
+      await _abandonOneMore(server);
+    } else if (rewardsHeld) {
+      await _declineOneMore(server);
+    }
   }
 
   List<Achievement> _achievements = const [];
@@ -876,6 +882,9 @@ class ApiGameSession extends GameSession {
   String? _hurryMessage;
   List<HurryPlan> _incomingHurries = const [];
   FightSetup? _yourFight;
+  List<FightSetup> _oneMoreFights = const [];
+  CharacterCard? _oneMoreChallenger;
+  bool _oneMoreAccepted = false;
   Map<String, int> _restDays = const {};
   List<BoostTarget> _boostTargets = const [];
   bool _boostForfeited = false;
@@ -968,6 +977,12 @@ class ApiGameSession extends GameSession {
         challengerExtraStars: challengerExtraStars,
         byChance: (json as Map)['by_chance'] == true,
         surrendered: json['surrendered'] == true,
+        oneMore: switch (json['one_more']) {
+          int n => n,
+          _ => 0,
+        },
+        held: json['held'] == true,
+        forfeited: json['forfeited'] == true,
       );
     }
     throw const FormatException('Unexpected fight.');
@@ -1070,9 +1085,19 @@ class ApiGameSession extends GameSession {
       _dayEnded = {for (final position in ended) _seat(server, position as int).id};
       _fightChallenger = null;
       _yourFight = null;
+      _oneMoreFights = const [];
+      _oneMoreChallenger = null;
+      _oneMoreAccepted = false;
       if (json['fight'] case {'challenger': final challenger, 'yours': final yours}) {
         _fightChallenger = await _card(server, challenger);
         _yourFight = yours == null ? null : await _parseFight(server, yours);
+        final fight = json['fight'] as Map;
+        _oneMoreFights = switch (fight['one_more_fights']) {
+          List more => [for (final f in more) await _parseFight(server, f)],
+          _ => const [],
+        };
+        if (fight['one_more'] case final Object offered) _oneMoreChallenger = await _card(server, offered);
+        _oneMoreAccepted = fight['one_more_accepted'] == true;
       }
       // Sent every day, with a fight or not.
       _restDays = switch (json['rest_days']) {
@@ -1532,6 +1557,15 @@ class ApiGameSession extends GameSession {
   FightSetup? get yourFight => _yourFight;
 
   @override
+  List<FightSetup> get oneMoreFights => _oneMoreFights;
+
+  @override
+  CharacterCard? get oneMoreChallenger => _oneMoreChallenger;
+
+  @override
+  bool get oneMoreAccepted => _oneMoreAccepted;
+
+  @override
   Map<String, int> get restDays => _restDays;
 
   @override
@@ -1629,6 +1663,58 @@ class ApiGameSession extends GameSession {
     _setAchievements(server, achievements);
     _setGacha(gacha);
     notifyListeners();
+  }
+
+  @override
+  Future<void> fightOneMore(List<OwnedCard> fighters) async {
+    final json = await _put('/servers/${server.code}/today/one-more', {
+      'character_ids': [for (final owned in fighters) owned.card.id],
+    });
+    final (_, challengers, achievements, gacha) = await (
+      _setToday(server, json),
+      _get('/servers/${server.code}/challengers'),
+      _get('/servers/${server.code}/achievements'),
+      _gachaOf(json),
+    ).wait;
+    await _setChallengers(server, challengers);
+    _setAchievements(server, achievements);
+    _setGacha(gacha);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> acceptOneMore() async {
+    final json = await _post('/servers/${server.code}/today/one-more/accept');
+    await _setToday(server, json);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> abandonOneMore() async {
+    if (!oneMoreAccepted) return;
+    await _abandonOneMore(server);
+    notifyListeners();
+  }
+
+  Future<void> _abandonOneMore(ServerSession server) async =>
+      _setToday(server, await _post('/servers/${server.code}/today/one-more/abandon'));
+
+  @override
+  Future<void> declineOneMore() async {
+    if (!rewardsHeld) return;
+    await _declineOneMore(server);
+    notifyListeners();
+  }
+
+  Future<void> _declineOneMore(ServerSession server) async {
+    final json = await _post('/servers/${server.code}/today/one-more/decline');
+    final (_, achievements, gacha) = await (
+      _setToday(server, json),
+      _get('/servers/${server.code}/achievements'),
+      _gachaOf(json),
+    ).wait;
+    _setAchievements(server, achievements);
+    _setGacha(gacha);
   }
 
   @override

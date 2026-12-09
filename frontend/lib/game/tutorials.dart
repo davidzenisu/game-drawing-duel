@@ -160,6 +160,15 @@ enum Tutorial {
             'as stars of yours, shown under your pulls.',
       ),
       const TutorialPage(
+        icon: Icons.replay_rounded,
+        title: 'One more?',
+        text:
+            'After a win, press One more to fight another of today\'s challengers right away: double or '
+            'nothing. Win and keep both wins, lose and both are lost, with their rewards. Twice a day at most, '
+            'and the rewards wait until you stop. Once you go, you have to fight: leave and the rewards are '
+            'lost. Not in speed mode.',
+      ),
+      const TutorialPage(
         icon: Icons.bedtime_rounded,
         title: 'Rest days',
         text:

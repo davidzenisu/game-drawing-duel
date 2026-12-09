@@ -11,22 +11,27 @@ from sqlalchemy import (
     Uuid,
     false,
     func,
+    or_,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.database import Base, utc_now
 from app.models.character import Character
 from app.randomness import new_id
+
+HELD, ACCEPTED, FORFEITED = "held", "accepted", "forfeited"
 
 
 class Fight(Base):
     """Step 4 of the daily loop: up to four fighters a seat sent against a
     challenger drawn two days before, which the others boosted the day
     before. Decided right away: the stars decide. Or, with no fighters, a
-    fight the owner gave up (`surrendered`): the challenger wins it."""
+    fight the owner gave up (`surrendered`): the challenger wins it.
+    After a win, One more fights may follow (`app.fights`)."""
 
     __tablename__ = "fight"
-    __table_args__ = (UniqueConstraint("owner_seat_id", "day"),)
+    __table_args__ = (UniqueConstraint("owner_seat_id", "day", "one_more"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     owner_seat_id: Mapped[uuid.UUID] = mapped_column(
@@ -46,6 +51,14 @@ class Fight(Base):
     surrendered: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
+    # 0 for the day's own fight, n for the n-th One more.
+    one_more: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    # Where a win stands in its One more chain: HELD (its rewards wait),
+    # ACCEPTED (held, and a One more accepted after it must be fought) or
+    # FORFEITED (lost on a later One more: `fighters_win` is false).
+    chain_status: Mapped[str | None] = mapped_column(String(10))
     # The result, stored when the fight is decided under the rules of that
     # time: `boosts` holds the challenger's boost stars. Null for fights
     # picked before results were stored, until `app.fights.decide_fights`.
@@ -64,6 +77,19 @@ class Fight(Base):
         default=utc_now,
         server_default=func.now(),
     )
+
+    @property
+    def held(self) -> bool:
+        return self.chain_status in (HELD, ACCEPTED)
+
+    @property
+    def forfeited(self) -> bool:
+        return self.chain_status == FORFEITED
+
+    @classmethod
+    def settled(cls) -> ColumnElement[bool]:
+        """Fights whose rewards don't wait for a One more chain."""
+        return or_(cls.chain_status.is_(None), cls.chain_status == FORFEITED)
 
     challenger: Mapped[Character] = relationship()
     fighters: Mapped[list[Fighter]] = relationship(

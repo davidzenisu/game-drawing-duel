@@ -111,6 +111,7 @@ void main() {
     expect(FightSetup.maxFighters, fights['max_fighters']);
     expect(Stars.challengerBase, fights['challenger_stars']);
     expect(Stars.unwinnable, fights['unwinnable_stars']);
+    expect(FightSetup.maxOneMore, fights['max_one_more']);
     expect(Stars.unwinnable, FightSetup.maxFighters * Rarity.legend.stars, reason: 'four legends at most tie it');
     for (final [int boostStars, bool unwinnable] in (fights['unwinnable_cases'] as List).cast<List>()) {
       expect(Stars.isUnwinnable(boostStars), unwinnable, reason: '$boostStars boost stars');
