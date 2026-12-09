@@ -8,6 +8,12 @@ spreads the ones they left. The fight is decided as soon as the fighters are
 picked: they win with more stars than the challenger with its boost stars
 (`rules.fighters_win`). Players who pick no fighters get their strongest
 team from their collection once the day is over, by rarity.
+
+After winning their own fight, a player may risk it on One more fight
+against another of the day's challengers (`one_more_challenger`), and again
+after each win. The chain's rewards are held until it ends (`pay_held`); a
+lost One more turns its earlier wins into losses (`forfeit_chain`). Not in
+speed mode.
 """
 
 import random
@@ -19,8 +25,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.orm.attributes import set_committed_value
 
-from app import boost_balance, days, pulls, rules, speed, upgrades, win_rates
-from app.models import Boost, Character, Fight, Fighter, Server, ServerSeat
+from app import boost_balance, days, pulls, rules, speed, stars, upgrades, win_rates
+from app.models import (
+    Boost,
+    Character,
+    Fight,
+    Fighter,
+    PullGrant,
+    Server,
+    ServerSeat,
+)
 from app.request_cache import cached
 from app.rules import (
     BOOST_CHALLENGERS,
@@ -355,11 +369,122 @@ def characters(session: Session, ids: list[uuid.UUID]) -> list[Character]:
 
 
 def fight_of(session: Session, seat: ServerSeat, day: int) -> Fight | None:
+    """`seat`'s own fight of `day`, not its One more fights."""
     return session.scalar(
         select(Fight)
-        .where(Fight.owner_seat_id == seat.id, Fight.day == day)
+        .where(Fight.owner_seat_id == seat.id, Fight.day == day, Fight.one_more == 0)
         .options(*_FIGHT_RESPONSE)
     )
+
+
+def chain_of(session: Session, seat: ServerSeat, day: int) -> list[Fight]:
+    """`seat`'s fights of `day`: its own, then its One more fights in the
+    order they were fought."""
+    return list(
+        session.scalars(
+            select(Fight)
+            .where(Fight.owner_seat_id == seat.id, Fight.day == day)
+            .options(*_FIGHT_RESPONSE)
+            .order_by(Fight.one_more)
+        )
+    )
+
+
+def one_more_challenger(
+    session: Session, server: Server, day: int, seat: ServerSeat
+) -> Character | None:
+    """The challenger `seat` may fight One more against on `day`: offered
+    while every fight of their chain is a win whose rewards are held, that
+    is from their own fight's win until they stop or lose. One of `day`'s
+    challengers (drawn two days before) they didn't draw and haven't fought
+    that day, picked by chance, the same for the day and chain; none once
+    there are none left. Not in speed mode."""
+    if speed.is_speed(server):
+        return None
+    chain = chain_of(session, seat, day)
+    if not chain or not all(f.held for f in chain):
+        return None
+    fought = {f.challenger_id for f in chain}
+    left = sorted(
+        (
+            c
+            for c in _drawn(session, server, day - 2).values()
+            if c.artist_seat_id != seat.id and c.id not in fought
+        ),
+        key=lambda c: c.id,
+    )
+    if not left:
+        return None
+    return _rng(server.id, day, seat.id, "one-more", len(chain)).choice(left)
+
+
+def win_reason(day: int, fight: Fight) -> str:
+    """What a won fight's stars (and outside speed mode, its pull) are
+    granted for: `fight:day-N`, or for the n-th One more
+    `fight:day-N:more-n`."""
+    if fight.one_more == 0:
+        return f"fight:day-{day}"
+    return f"fight:day-{day}:more-{fight.one_more}"
+
+
+def reward(session: Session, server: Server, seat: ServerSeat, fight: Fight) -> None:
+    """Grants `seat` what its won `fight` earns: its pulls (`win_rewards`)
+    and the challenger's stars."""
+    session.add_all(
+        PullGrant(seat_id=seat.id, reason=reason)
+        for reason in win_rewards(server, fight.day, fight)
+    )
+    session.add(
+        stars.grant(seat.id, win_reason(fight.day, fight), fight.challenger_stars)
+    )
+
+
+def hold_win(session: Session, server: Server, seat: ServerSeat, fight: Fight) -> None:
+    """After `seat` won `fight`, its own or a One more: outside speed mode,
+    its rewards are held while a One more is offered, and paid with the
+    chain's at once when none is left; in speed mode, paid right away."""
+    if speed.is_speed(server):
+        reward(session, server, seat, fight)
+        return
+    fight.held = True
+    session.flush()
+    if one_more_challenger(session, server, fight.day, seat) is None:
+        pay_held(session, server, seat, fight.day)
+
+
+def pay_held(session: Session, server: Server, seat: ServerSeat, day: int) -> bool:
+    """Ends `seat`'s One more chain of `day` by paying the rewards held for
+    its wins. Whether there were any."""
+    held = [f for f in chain_of(session, seat, day) if f.held]
+    for fight in held:
+        reward(session, server, seat, fight)
+        fight.held = False
+    return bool(held)
+
+
+def forfeit_chain(session: Session, seat: ServerSeat, day: int) -> None:
+    """After `seat` lost a One more on `day`: the chain's earlier wins are
+    lost too, everywhere, and their held rewards never paid."""
+    for fight in chain_of(session, seat, day):
+        if fight.held:
+            fight.held = False
+            fight.forfeited = True
+            fight.fighters_win = False
+
+
+def pay_all_held(session: Session, server: Server, day: int) -> None:
+    """Once `day` is over, pays the rewards of every chain left open that
+    day: their players left without stopping."""
+    owners = session.scalars(
+        select(ServerSeat)
+        .join(Fight, Fight.owner_seat_id == ServerSeat.id)
+        .where(
+            ServerSeat.server_id == server.id, Fight.day == day, Fight.held.is_(True)
+        )
+        .distinct()
+    ).all()
+    for seat in owners:
+        pay_held(session, server, seat, day)
 
 
 def new_fight(
@@ -370,11 +495,13 @@ def new_fight(
     fighters: list[Character],
     *,
     by_chance: bool = False,
+    one_more: int = 0,
 ) -> Fight:
     """A fight with the fighters' upgrades as they are now, without the
     effects their owner switched off, decided right away with both sides'
     win rate extra stars (`app.win_rates`). The boosts of the day before
-    must be complete (`complete_boosts`)."""
+    must be complete (`complete_boosts`). `one_more`: the n-th One more of
+    the day, 0 for the day's own fight."""
     unlocked = upgrades.unlocked(session, seat.id)
     fighter_stars = rules.team_stars([Rarity(c.rarity) for c in fighters])
     boosted = boost_stars(session, challenger.id)
@@ -384,6 +511,7 @@ def new_fight(
         day=day,
         challenger_id=challenger.id,
         by_chance=by_chance,
+        one_more=one_more,
         boosts=boosted,
         fighter_stars=fighter_stars,
         challenger_stars=rules.challenger_stars(boosted),
@@ -493,6 +621,8 @@ def _complete_fights(session: Session, server: Server, day: int) -> None:
     if day < FIRST_FIGHT_DAY or _completed(server.fights_completed_through, day):
         return
     complete_boosts(session, server, day - 1)
+    # Chains nobody stopped are paid: leaving was stopping.
+    pay_all_held(session, server, day)
     for seat in days.active_seats(server):
         if fight_of(session, seat, day) is not None:
             continue
@@ -555,16 +685,16 @@ def fights_on(session: Session, server: Server, day: int) -> list[Fight]:
             .join(ServerSeat, ServerSeat.id == Fight.owner_seat_id)
             .where(ServerSeat.server_id == server.id, Fight.day == day)
             .options(*_FIGHT_RESPONSE)
-            .order_by(ServerSeat.position)
+            .order_by(ServerSeat.position, Fight.one_more)
         )
     )
 
 
 def win_rewards(server: Server, day: int, fight: Fight) -> list[str]:
-    """The reasons of the pulls a won fight on `day` earns: one, or in speed
-    mode one per star of the challenger."""
+    """The reasons of the pulls a won fight on `day` earns: one
+    (`win_reason`), or in speed mode one per star of the challenger."""
     if not speed.is_speed(server):
-        return [f"fight:day-{day}"]
+        return [win_reason(day, fight)]
     return [f"fight:day-{day}:{n}" for n in range(1, fight.challenger_stars + 1)]
 
 

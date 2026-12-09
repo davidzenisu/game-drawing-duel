@@ -1,24 +1,43 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 
 import '../../theme/palette.dart';
+import '../game_session.dart';
 import '../rules/daily_loop.dart';
 import '../sound.dart';
 import '../widgets/animated_fight.dart';
 import '../widgets/fight_stage.dart';
+import 'fight_setup_screen.dart';
+
+/// Stops today's One more chain as you leave its result: the held rewards
+/// are paid. Errors don't matter here: once the day is over, the server
+/// pays them anyway.
+void declineOneMoreQuietly(GameSession controller) {
+  if (!controller.rewardsHeld) return;
+  unawaited(controller.declineOneMore().catchError((Object _) {}));
+}
 
 /// Plays out a fight that ends with the outcome the stars decided. A fight
 /// given up has nothing to play out: the challenger stands alone and the
 /// outcome shows right away.
+///
+/// Right after a win of your own, with [controller], it offers One more
+/// while a challenger is left: double or nothing on today's wins. Leaving
+/// it any other way stops there, and their held rewards are paid.
 class FightReplayScreen extends StatefulWidget {
-  const FightReplayScreen({super.key, required this.fight, this.rewardPulls});
+  const FightReplayScreen({super.key, required this.fight, this.rewardPulls, this.controller});
 
   final FightSetup fight;
 
   /// The pulls a win earned you, shown right after you locked in your
   /// fighters; null for replays.
   final int? rewardPulls;
+
+  /// The session, right after you fought: to offer One more after a win,
+  /// and to stop the chain when you leave. Null for replays.
+  final GameSession? controller;
 
   @override
   State<FightReplayScreen> createState() => _FightReplayScreenState();
@@ -27,36 +46,64 @@ class FightReplayScreen extends StatefulWidget {
 class _FightReplayScreenState extends State<FightReplayScreen> {
   late final List<FightBeat> _beats = FightScript.build(
     fighterCount: widget.fight.fighters.length,
-    fightersWin: widget.fight.fightersWin,
+    fightersWin: widget.fight.wonOnStars,
     random: Random(widget.fight.id.hashCode),
   );
   bool _skip = false;
   late bool _finished = widget.fight.surrendered;
 
+  /// Whether you pressed One more: leaving for it doesn't stop the chain.
+  bool _oneMore = false;
+
+  Future<void> _fightOneMore() async {
+    final controller = widget.controller;
+    if (controller == null) return;
+    _oneMore = true;
+    await Navigator.of(
+      context,
+    ).pushReplacement(MaterialPageRoute<bool>(builder: (_) => FightSetupScreen(controller: controller, oneMore: true)));
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('The fight'),
-        actions: [if (!_finished) TextButton(onPressed: () => setState(() => _skip = true), child: const Text('Skip'))],
-      ),
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: widget.fight.surrendered
-                ? FightStage(theme: widget.fight.challenger.scenery, challenger: widget.fight.challenger, fighters: const [])
-                : AnimatedFight(
-                    fight: widget.fight,
-                    beats: _beats,
-                    skip: _skip,
-                    onFinished: () => setState(() => _finished = true),
-                  ),
-          ),
-          if (_finished)
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop && !_oneMore && widget.controller != null) declineOneMoreQuietly(widget.controller!);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('The fight'),
+          actions: [
+            if (!_finished) TextButton(onPressed: () => setState(() => _skip = true), child: const Text('Skip')),
+          ],
+        ),
+        body: Stack(
+          children: [
             Positioned.fill(
-              child: FightOutcome(fight: widget.fight, rewardPulls: widget.rewardPulls),
+              child: widget.fight.surrendered
+                  ? FightStage(
+                      theme: widget.fight.challenger.scenery,
+                      challenger: widget.fight.challenger,
+                      fighters: const [],
+                    )
+                  : AnimatedFight(
+                      fight: widget.fight,
+                      beats: _beats,
+                      skip: _skip,
+                      onFinished: () => setState(() => _finished = true),
+                    ),
             ),
-        ],
+            if (_finished)
+              Positioned.fill(
+                child: FightOutcome(
+                  fight: widget.fight,
+                  rewardPulls: widget.rewardPulls,
+                  controller: widget.controller,
+                  onOneMore: _fightOneMore,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -66,13 +113,21 @@ class _FightReplayScreenState extends State<FightReplayScreen> {
 /// more stands out and the winner drops in. Tap to see it all at once. A
 /// fight given up shows "Gave up" on the fighters' side.
 class FightOutcome extends StatefulWidget {
-  const FightOutcome({super.key, required this.fight, this.rewardPulls});
+  const FightOutcome({super.key, required this.fight, this.rewardPulls, this.controller, this.onOneMore});
 
   final FightSetup fight;
 
   /// The pulls a win earned you, shown with the challenger's stars; null
   /// shows no reward.
   final int? rewardPulls;
+
+  /// The session right after you fought, for today's held rewards and the
+  /// One more offer; null for replays.
+  final GameSession? controller;
+
+  /// Fights One more: offered while [controller] has a challenger for it
+  /// and the [fight] is a win whose rewards are held.
+  final VoidCallback? onOneMore;
 
   @override
   State<FightOutcome> createState() => _FightOutcomeState();
@@ -111,8 +166,11 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     final fight = widget.fight;
-    final fightersWin = fight.fightersWin;
+    // A win a lost One more forfeited still shows the stars' verdict.
+    final fightersWin = fight.wonOnStars;
     final text = Theme.of(context).textTheme;
+    final controller = widget.controller;
+    final offer = controller?.oneMoreChallenger != null && fight.held && widget.onOneMore != null;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _reveal.value = 1,
@@ -148,7 +206,9 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                               children: [
                                 Expanded(
                                   child: _StarTally(
-                                    label: fight.surrendered ? (fight.owner.isYou ? 'You gave up' : '${fight.owner.name} gave up') : 'Fighters',
+                                    label: fight.surrendered
+                                        ? (fight.owner.isYou ? 'You gave up' : '${fight.owner.name} gave up')
+                                        : 'Fighters',
                                     stars: (fight.fighterTotal * fighterCount).round(),
                                     detail: fight.surrendered
                                         ? 'No fighters'
@@ -217,6 +277,14 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                                       )
                                     else if (fight.fighterTotal == fight.challengerTotal)
                                       const Text('Ties go to the challenger.'),
+                                    if (fight.forfeited)
+                                      const Text('Lost on One more, like all its wins.', textAlign: TextAlign.center)
+                                    else if (controller != null && fight.oneMore > 0 && !fightersWin)
+                                      Text(
+                                        'Lost on One more: today\'s ${fight.oneMore == 1 ? 'win is' : '${fight.oneMore} wins are'} '
+                                        'lost too, with ${fight.oneMore == 1 ? 'its' : 'their'} rewards.',
+                                        textAlign: TextAlign.center,
+                                      ),
                                     if (widget.rewardPulls case final pulls? when fight.unwinnable) ...[
                                       const SizedBox(height: 8),
                                       Text(
@@ -224,10 +292,11 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                                         style: text.titleMedium?.copyWith(color: AppPalette.ticket),
                                       ),
                                     ],
-                                    if (widget.rewardPulls case final pulls? when fightersWin) ...[
+                                    if (widget.rewardPulls case final pulls? when fight.fightersWin) ...[
                                       const SizedBox(height: 8),
                                       Text(
-                                        '+$pulls pull${pulls == 1 ? '' : 's'} · +${fight.challengerStars} victory ★',
+                                        _rewards(pulls, fight, controller),
+                                        textAlign: TextAlign.center,
                                         style: text.titleMedium?.copyWith(color: AppPalette.ticket),
                                       ),
                                     ],
@@ -236,7 +305,35 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                               ),
                             ),
                             const SizedBox(height: 16),
-                            FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Back')),
+                            if (offer) ...[
+                              Text(
+                                'One more: fight another of today\'s challengers. Win and keep it all, lose and '
+                                'lose today\'s wins too.',
+                                textAlign: TextAlign.center,
+                                style: text.bodySmall,
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: () => Navigator.of(context).pop(),
+                                      child: const Text('Keep them'),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: FilledButton.icon(
+                                      key: const ValueKey('one-more'),
+                                      onPressed: widget.onOneMore,
+                                      icon: const Icon(Icons.casino_rounded),
+                                      label: const Text('One more'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ] else
+                              FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Back')),
                           ],
                         ),
                       ),
@@ -250,6 +347,20 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
       ),
     );
   }
+}
+
+/// What a win just earned: its pulls and stars, or with One more, all of
+/// today's wins' (held while One more is offered).
+String _rewards(int pulls, FightSetup fight, GameSession? controller) {
+  String earned(int pulls, int stars) => '+$pulls pull${pulls == 1 ? '' : 's'} · +$stars victory ★';
+  if (controller == null || fight.oneMore == 0 && !fight.held) return earned(pulls, fight.challengerStars);
+  final wins = [?controller.yourFight, ...controller.oneMoreFights].where((f) => f.fightersWin).toList();
+  final total = earned(
+    wins.fold(0, (sum, f) => sum + controller.pullsForWin(f)),
+    wins.fold(0, (sum, f) => sum + f.challengerStars),
+  );
+  final count = wins.length == 1 ? "today's win" : "today's ${wins.length} wins";
+  return fight.held ? '$total held for $count' : '$total for $count';
 }
 
 /// One side's stars, counting up; the winning side grows and turns green

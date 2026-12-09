@@ -23,10 +23,16 @@ class Fight(Base):
     """Step 4 of the daily loop: up to four fighters a seat sent against a
     challenger drawn two days before, which the others boosted the day
     before. Decided right away: the stars decide. Or, with no fighters, a
-    fight the owner gave up (`surrendered`): the challenger wins it."""
+    fight the owner gave up (`surrendered`): the challenger wins it.
+
+    After winning it, the owner may risk the win on One more fight against
+    another of the day's challengers, and again after each win
+    (`app.fights.one_more_challenger`): `one_more` counts them, 0 being the
+    day's own fight. The rewards of a chain's wins are `held` until it ends;
+    a lost One more turns them into losses (`forfeited`)."""
 
     __tablename__ = "fight"
-    __table_args__ = (UniqueConstraint("owner_seat_id", "day"),)
+    __table_args__ = (UniqueConstraint("owner_seat_id", "day", "one_more"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     owner_seat_id: Mapped[uuid.UUID] = mapped_column(
@@ -44,6 +50,20 @@ class Fight(Base):
     # The owner gave up instead of picking fighters (`app.fights.surrender`):
     # no fighters, and the challenger wins.
     surrendered: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    # 0 for the day's own fight, n for the owner's n-th One more of the day.
+    one_more: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    # A win whose rewards wait for its One more chain to end: paid when the
+    # owner stops (`app.fights.pay_held`), none if a One more is lost.
+    held: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    # A win the stars decided, lost because a later One more of its chain
+    # was: `fighters_win` is false, it counts as a loss everywhere.
+    forfeited: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
     # The result, stored when the fight is decided under the rules of that

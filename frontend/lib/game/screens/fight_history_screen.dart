@@ -301,8 +301,11 @@ class _FightTile extends StatelessWidget {
               Text(
                 fight.surrendered
                     ? '${fight.challengerTotal} ★${fight.unwinnable ? ' · unwinnable' : ''}'
-                    : '${fight.fighterTotal} ★ vs ${fight.challengerTotal} ★',
+                    : '${fight.fighterTotal} ★ vs ${fight.challengerTotal} ★'
+                          '${fight.oneMore > 0 ? ' · One more' : ''}'
+                          '${fight.forfeited ? ' · lost on One more' : ''}',
                 style: text.labelSmall,
+                textAlign: TextAlign.center,
               ),
               const Icon(Icons.play_circle_fill_rounded, size: 28),
             ],

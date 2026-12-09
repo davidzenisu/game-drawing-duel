@@ -36,6 +36,8 @@ void main() {
     }
     expect(game.achievements.firstWhere((a) => a.key == 'wins:1').progress, 0);
     await game.submitFighters(oneEach(game.availableFighters));
+    // A win counts once its One more chain ends.
+    await game.declineOneMore();
     expect(game.achievements.firstWhere((a) => a.key == 'wins:1').done, game.yourFight!.fightersWin);
   });
 

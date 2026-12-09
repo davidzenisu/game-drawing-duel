@@ -9,7 +9,8 @@ reason is `achievement:<key>`.
   included.
 - `rarity:<rarity>`: own every starter hero of a rarity.
 - `wins:<n>`: win n fights you picked the fighters for (chance's wins earn
-  nothing, as everywhere).
+  nothing, as everywhere). One more fights count too, once their chain
+  ends; a lost One more turns the chain's earlier wins into losses.
 - `streak:<n>`: win n of those fights in a row; a lost one starts over,
   days without one of your own fights don't. A fight given up counts as a
   lost one, except against an unwinnable challenger (`fights.unwinnable`),
@@ -96,8 +97,10 @@ def _fight_tally(session: Session, seat: ServerSeat) -> _FightTally:
             Fight.owner_seat_id == seat.id,
             Fight.by_chance.is_(False),
             Fight.fighters_win.is_not(None),
+            # Held wins count once their One more chain ends.
+            Fight.held.is_(False),
         )
-        .order_by(Fight.day)
+        .order_by(Fight.day, Fight.one_more)
         .options(selectinload(Fight.fighters))
     ).all()
     wins = best = streak = close = strongest = 0

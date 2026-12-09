@@ -73,7 +73,8 @@ class OutcomeResponse(BaseModel):
     # (`GET /servers/{code}/win-rates`): the fighters' all together.
     fighter_extra_stars: int
     challenger_extra_stars: int
-    # Ties go to the challenger.
+    # Ties go to the challenger. False for a win a lost One more forfeited
+    # (`FightResponse.forfeited`), though the stars gave it the fighters.
     fighters_win: bool
 
 
@@ -92,6 +93,12 @@ class FightResponse(BaseModel):
     # earned the win's pull, and Giant Slayer counts it as a win.
     surrendered: bool = False
     unwinnable: bool = False
+    # 0 for the day's own fight, n for the owner's n-th One more that day.
+    one_more: int = 0
+    # A win whose rewards wait for its One more chain to end, or one a lost
+    # One more turned into a loss: it counts as lost everywhere.
+    held: bool = False
+    forfeited: bool = False
     # The stars of both sides: decided as soon as the fighters are picked.
     outcome: OutcomeResponse
 
@@ -148,6 +155,15 @@ class FightStep(BaseModel):
     challenger: CharacterResponse
     # Your fighters and how they fared, once picked.
     yours: FightResponse | None
+    # Your One more fights after it today, in order.
+    one_more_fights: list[FightResponse] = []
+    # The challenger One more offers, while your fights of today are all
+    # wins whose rewards are held: fight it with
+    # `PUT /servers/{code}/today/one-more`, or stop with
+    # `POST /servers/{code}/today/one-more/decline`. Its stars stay secret.
+    one_more: CharacterResponse | None = None
+    # Whether rewards of today's wins are held.
+    held: bool = False
 
 
 class IncomingHurry(BaseModel):

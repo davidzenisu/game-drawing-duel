@@ -246,10 +246,14 @@ class WinRateTests(FightTestCase):
             (outcome["fighter_extra_stars"], outcome["challenger_extra_stars"]), (1, 0)
         )
         self.assertTrue(outcome["fighters_win"])
-        # The stars earned are the challenger's own and boost stars.
+        # The stars earned are the challenger's own and boost stars, paid
+        # once One more is declined.
+        self.post("today/one-more/decline")
         gacha = self.get(f"/servers/{self.code}/gacha").json()
         self.assertEqual(gacha["stars"], before + challenger_stars)
-        self.assertEqual(self.today()["fight"]["yours"], fight, "as stored")
+        self.assertEqual(
+            self.today()["fight"]["yours"], {**fight, "held": False}, "as stored"
+        )
 
     def test_winning_most_matchups_gives_challengers_extra_stars(self) -> None:
         self.to_day(15)

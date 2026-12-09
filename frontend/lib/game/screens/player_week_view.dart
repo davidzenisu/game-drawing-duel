@@ -239,6 +239,10 @@ class FightResultMark extends StatelessWidget {
         ? 'Unwinnable'
         : fight.surrendered
         ? 'Gave up'
+        : fight.forfeited
+        ? 'Lost on One more'
+        : fight.oneMore > 0
+        ? 'One more'
         : null;
     return Row(
       mainAxisSize: MainAxisSize.min,
