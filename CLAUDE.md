@@ -46,6 +46,11 @@ Every change, bugfix or feature, is tracked by a GitHub issue.
   `performance`, `security`, `privacy`, `observability`, `tech-debt`).
 - A request that belongs to an existing issue goes into that issue instead
   of a new one.
+- Give every issue a milestone: the week it's planned for. Milestones are
+  weekly, named after the ISO week (`2026-CW50`, from `date -u +%G-CW%V`)
+  and due on its Sunday. A new issue gets the current week's milestone,
+  unless the user plans it for a later week. If the week's milestone
+  doesn't exist yet, create it. Pull requests get none.
 
 ### Issue flow
 
@@ -57,7 +62,8 @@ The repository's board groups issues by these statuses.
    user its open questions, and write the answers into the issue. Once none
    is left, set its status to **Todo**. If the user says to start on it
    right away, go straight to step 2.
-2. **Start once the user says so.** Set its status to **In progress**, then
+2. **Start once the user says so.** Set its status to **In progress** and
+   move it to the current week's milestone if it's in another one, then
    work on it on its own branch.
 3. **Open a pull request when done, always**, without being asked, and set
    the issue's status to **In review**. The pull request
