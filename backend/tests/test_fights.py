@@ -1190,7 +1190,7 @@ class OneMoreTests(FightTestCase):
         self.assertEqual(self.gacha()[0], before[0] + 1)
         with self.session_factory() as session:
             self.assertFalse(
-                session.scalar(select(func.count()).where(Fight.held.is_(True)))
+                session.scalar(select(func.count()).where(Fight.chain_status.in_(("held", "accepted"))))
             )
 
     def test_held_wins_count_for_achievements_once_paid(self) -> None:
@@ -1247,7 +1247,7 @@ class OneMoreTests(FightTestCase):
         self.assertEqual(self.gacha(), before, "no rewards")
         with self.session_factory() as session:
             chain = session.scalars(select(Fight).where(Fight.day == 4)).all()
-            self.assertFalse(any(f.held or f.one_more_accepted for f in chain))
+            self.assertFalse(any(f.held for f in chain))
 
     def test_at_most_max_one_more_a_day(self) -> None:
         self.assertEqual(rules.MAX_ONE_MORE, 2)

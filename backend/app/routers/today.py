@@ -523,7 +523,7 @@ def fight_one_more(
         raise HTTPException(
             status.HTTP_409_CONFLICT, detail="Accept One more first"
         )
-    chain[-1].one_more_accepted = False
+    chain[-1].chain_status = fights.HELD
     fight = fights.new_fight(
         session, seat, day, challenger, fighters, one_more=len(chain)
     )

@@ -1,8 +1,8 @@
 """one more fights
 
 A seat can have One more fights after a win (#474): `one_more` counts them,
-`held` marks wins whose rewards wait, `one_more_accepted` a One more that
-must be fought, `forfeited` wins lost on a later one.
+`chain_status` says where a win stands in its chain (held, accepted or
+forfeited).
 
 Revision ID: b7e3f9a1c406
 Revises: c5d8e2f1a347
@@ -32,24 +32,7 @@ def upgrade() -> None:
     )
     op.add_column(
         "fight",
-        sa.Column("held", sa.Boolean(), server_default=sa.text("false"), nullable=False),
-        schema="game",
-    )
-    op.add_column(
-        "fight",
-        sa.Column(
-            "one_more_accepted",
-            sa.Boolean(),
-            server_default=sa.text("false"),
-            nullable=False,
-        ),
-        schema="game",
-    )
-    op.add_column(
-        "fight",
-        sa.Column(
-            "forfeited", sa.Boolean(), server_default=sa.text("false"), nullable=False
-        ),
+        sa.Column("chain_status", sa.String(length=10), nullable=True),
         schema="game",
     )
     op.drop_constraint("fight_owner_seat_id_day_key", "fight", schema="game", type_="unique")
@@ -70,7 +53,5 @@ def downgrade() -> None:
     op.create_unique_constraint(
         "fight_owner_seat_id_day_key", "fight", ["owner_seat_id", "day"], schema="game"
     )
-    op.drop_column("fight", "forfeited", schema="game")
-    op.drop_column("fight", "one_more_accepted", schema="game")
-    op.drop_column("fight", "held", schema="game")
+    op.drop_column("fight", "chain_status", schema="game")
     op.drop_column("fight", "one_more", schema="game")

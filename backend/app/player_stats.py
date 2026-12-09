@@ -276,7 +276,7 @@ def values(
             Fight.day >= first,
             Fight.day <= last,
             Fight.by_chance.is_(False),
-            Fight.held.is_(False),
+            Fight.settled(),
             Fight.fighters_win.is_(True) | unwinnable,
         )
         .group_by(Fight.owner_seat_id)
@@ -333,7 +333,7 @@ def week_fights(
                 Fight.owner_seat_id == seat.id,
                 Fight.day >= first,
                 Fight.day <= last,
-                Fight.held.is_(False),
+                Fight.settled(),
             )
             .order_by(Fight.day, Fight.one_more)
         )

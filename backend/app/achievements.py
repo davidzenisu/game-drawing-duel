@@ -97,7 +97,7 @@ def _fight_tally(session: Session, seat: ServerSeat) -> _FightTally:
             Fight.by_chance.is_(False),
             Fight.fighters_win.is_not(None),
             # Held wins count once their One more chain ends.
-            Fight.held.is_(False),
+            Fight.settled(),
         )
         .order_by(Fight.day, Fight.one_more)
         .options(selectinload(Fight.fighters))

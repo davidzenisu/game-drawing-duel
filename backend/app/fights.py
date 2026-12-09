@@ -32,6 +32,7 @@ from app.models import (
     Server,
     ServerSeat,
 )
+from app.models.fight import ACCEPTED, FORFEITED, HELD
 from app.request_cache import cached
 from app.rules import (
     BOOST_CHALLENGERS,
@@ -417,7 +418,7 @@ def one_more_challenger(
 
 def one_more_accepted(chain: list[Fight]) -> bool:
     """Whether a One more was accepted after `chain` and not fought yet."""
-    return bool(chain) and chain[-1].one_more_accepted
+    return bool(chain) and chain[-1].chain_status == ACCEPTED
 
 
 def accept_one_more(
@@ -427,7 +428,7 @@ def accept_one_more(
     offered."""
     if one_more_challenger(session, server, day, seat) is None:
         return False
-    chain_of(session, seat, day)[-1].one_more_accepted = True
+    chain_of(session, seat, day)[-1].chain_status = ACCEPTED
     return True
 
 
@@ -438,7 +439,8 @@ def abandon_one_more(session: Session, seat: ServerSeat, day: int) -> bool:
     if not one_more_accepted(chain):
         return False
     for fight in chain:
-        fight.held = fight.one_more_accepted = False
+        if fight.held:
+            fight.chain_status = None
     return True
 
 
@@ -467,7 +469,7 @@ def hold_win(session: Session, server: Server, seat: ServerSeat, fight: Fight) -
     if speed.is_speed(server):
         reward(session, server, seat, fight)
         return
-    fight.held = True
+    fight.chain_status = HELD
     session.flush()
     if one_more_challenger(session, server, fight.day, seat) is None:
         pay_held(session, server, seat, fight.day)
@@ -478,7 +480,7 @@ def pay_held(session: Session, server: Server, seat: ServerSeat, day: int) -> bo
     held = [f for f in chain_of(session, seat, day) if f.held]
     for fight in held:
         reward(session, server, seat, fight)
-        fight.held = False
+        fight.chain_status = None
     return bool(held)
 
 
@@ -486,8 +488,7 @@ def forfeit_chain(session: Session, seat: ServerSeat, day: int) -> None:
     """After a lost One more: the chain's held wins become losses, unpaid."""
     for fight in chain_of(session, seat, day):
         if fight.held:
-            fight.held = False
-            fight.forfeited = True
+            fight.chain_status = FORFEITED
             fight.fighters_win = False
 
 
@@ -498,7 +499,9 @@ def pay_all_held(session: Session, server: Server, day: int) -> None:
         select(ServerSeat)
         .join(Fight, Fight.owner_seat_id == ServerSeat.id)
         .where(
-            ServerSeat.server_id == server.id, Fight.day == day, Fight.held.is_(True)
+            ServerSeat.server_id == server.id,
+            Fight.day == day,
+            Fight.chain_status.in_((HELD, ACCEPTED)),
         )
         .distinct()
     ).all()
