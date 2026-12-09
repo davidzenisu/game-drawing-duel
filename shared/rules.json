@@ -110,6 +110,8 @@
   "fights": {
     "max_fighters": 4,
     "challenger_stars": 3,
+    "unwinnable_stars": 16,
+    "unwinnable_cases": [[12, false], [13, true], [20, true]],
     "rest_days": { "basic": 1, "adventurer": 2, "hero": 3, "legend": 4 },
     "cases": [
       [["basic", "basic", "basic", "basic"], 0, true],

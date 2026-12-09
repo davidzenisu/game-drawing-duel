@@ -15,7 +15,8 @@ import 'fight_replay_screen.dart';
 /// Step 4: pick up to four fighters against a challenger the others boosted
 /// yesterday. Its boosts stay secret until you lock in, then the stars
 /// decide and the fight plays out. After a fight, a character rests a few
-/// days, by its rarity.
+/// days, by its rarity. Or give up instead: against an unwinnable
+/// challenger ([Stars.isUnwinnable]), that still earns the win's pull.
 class FightSetupScreen extends StatefulWidget {
   const FightSetupScreen({super.key, required this.controller});
 
@@ -266,6 +267,42 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
     if (mounted) setState(() => _rosterOpen = false);
   }
 
+  /// Gives up today's fight once confirmed, then shows how it ended. The
+  /// challenger's stars stay secret until then.
+  Future<void> _surrender() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Give up this fight?'),
+        content: Text(
+          "Think today's challenger can't be beaten? Give up instead of picking fighters: it counts as a loss, and "
+          "the challenger's artist gets its stars. If it has ${Stars.unwinnable} ★ or more, more than any team can "
+          'beat, you still get the pull a win earns, without the stars; otherwise you get nothing. Its stars stay '
+          'secret until you give up.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep fighting')),
+          FilledButton(
+            key: const ValueKey('confirm-surrender'),
+            onPressed: () => Navigator.of(context).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            child: const Text('Give up'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final controller = widget.controller;
+    final done = await runGameAction(context, controller.surrender);
+    final fight = controller.yourFight;
+    if (!done || fight == null || !mounted) return;
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute<bool>(
+        builder: (_) => FightReplayScreen(fight: fight, rewardPulls: controller.pullsForWin(fight)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
@@ -273,7 +310,15 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
     final locked = controller.yourFight;
     final List<FighterEntry> fighters = locked?.fighters ?? [for (final o in _picked) FighterEntry.fromOwned(o)];
     return Scaffold(
-      appBar: AppBar(title: Text(locked == null ? 'Pick your fighters' : 'Fighters locked in')),
+      appBar: AppBar(
+        title: Text(
+          locked == null
+              ? 'Pick your fighters'
+              : locked.surrendered
+              ? 'Fight given up'
+              : 'Fighters locked in',
+        ),
+      ),
       body: Column(
         children: [
           Expanded(
@@ -298,9 +343,12 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          '${locked.fightersWin ? 'You won' : 'You lost'}: ${locked.fighterTotal} ★ against '
-                          '${locked.challengerTotal} ★'
-                          '${_extraStars(locked)}.',
+                          locked.surrendered
+                              ? 'You gave up against ${locked.challengerTotal} ★: '
+                                    '${locked.unwinnable ? 'unwinnable, so you got the pull, without the stars' : 'a loss'}.'
+                              : '${locked.fightersWin ? 'You won' : 'You lost'}: ${locked.fighterTotal} ★ against '
+                                    '${locked.challengerTotal} ★'
+                                    '${_extraStars(locked)}.',
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 8),
@@ -309,7 +357,7 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                             context,
                           ).push(MaterialPageRoute<void>(builder: (_) => FightReplayScreen(fight: locked))),
                           icon: const Icon(Icons.play_circle_fill_rounded),
-                          label: const Text('Watch the fight'),
+                          label: Text(locked.surrendered ? 'See the result' : 'Watch the fight'),
                         ),
                       ],
                     )
@@ -366,6 +414,15 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                             ),
                           ],
                         ),
+                        if (controller.canSurrender) ...[
+                          const SizedBox(height: 4),
+                          TextButton.icon(
+                            key: const ValueKey('surrender'),
+                            onPressed: _surrender,
+                            icon: const Icon(Icons.flag_rounded),
+                            label: const Text("Give up: can't be won"),
+                          ),
+                        ],
                       ],
                     ),
             ),

@@ -77,9 +77,10 @@ class PlayerWeekResponse(BaseModel):
     from_day: int
     to_day: int
     player_position: int
-    # Every fight they had, picked or by chance, won or lost, by day: Giant
-    # Slayer counts the ones they won with fighters they picked (`by_chance`
-    # false, `outcome.fighters_win` true).
+    # Every fight they had, picked or by chance, won, lost or given up, by
+    # day: Giant Slayer counts the ones they won with fighters they picked
+    # (`by_chance` false, `outcome.fighters_win` true) and the ones they gave
+    # up against an unwinnable challenger (`unwinnable` true).
     fights: list[FightResponse]
     # The hurries that hit them, by day, then in the order they were sent.
     hurries: list[ReceivedHurry]

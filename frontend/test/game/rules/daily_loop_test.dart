@@ -38,6 +38,32 @@ void main() {
     expect(_fight(3, boostStars: 3).fightersWin, isTrue);
   });
 
+  test('a fight given up goes to the challenger; against 16 stars or more it is unwinnable', () {
+    FightSetup givenUp(int boostStars, {bool byChance = false}) => FightSetup(
+      id: 'f',
+      owner: _player,
+      challenger: _card,
+      fighters: const [],
+      day: 4,
+      boostStars: boostStars,
+      surrendered: true,
+      byChance: byChance,
+    );
+    final weaker = givenUp(Stars.unwinnable - Stars.challengerBase - 1);
+    expect(weaker.fightersWin, isFalse);
+    expect(weaker.unwinnable, isFalse, reason: '15 stars');
+    expect(weaker.countsForGiantSlayer, isFalse);
+    final unwinnable = givenUp(Stars.unwinnable - Stars.challengerBase);
+    expect((unwinnable.fighterTotal, unwinnable.challengerTotal), (0, 16));
+    expect(unwinnable.fightersWin, isFalse, reason: "still the challenger's win");
+    expect(unwinnable.unwinnable, isTrue);
+    expect(unwinnable.countsForGiantSlayer, isTrue, reason: 'Giant Slayer counts it as a win');
+    // Fights that weren't given up are never unwinnable, however strong.
+    expect(_fight(4, boostStars: 20).unwinnable, isFalse);
+    final week = PlayerWeekDetails(player: _player, fromDay: 1, toDay: 7, fights: [weaker, unwinnable, _fight(2)]);
+    expect(week.countedFights, [unwinnable, week.fights.last]);
+  });
+
   test('fight scripts always end with the decided outcome', () {
     for (var fighters = 1; fighters <= FightSetup.maxFighters; fighters++) {
       for (final fightersWin in [true, false]) {

@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from sqlalchemy import func, select
 
-from app import randomness, rules
+from app import fights, randomness, rules, stars
 from app.fights import _chance_fighters, _spread_evenly
 from app.models import Boost, Character, Fight, Fighter, Server, ServerSeat
 from tests.helpers import SeededTestCase, bearer, make_token
@@ -923,3 +923,102 @@ class FightReplayTests(FightTestCase):
         self.assertEqual(alex["id"], picked.json()["fight"]["yours"]["id"])
         [against] = [f for f in fights if f["owner_position"] != 0]
         self.assertEqual(against["challenger"]["artist_position"], 0)
+
+
+class SurrenderTests(FightTestCase):
+    """Giving up today's fight instead of picking fighters (#489)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.next_day()
+        # Nobody boosted: chance gave every challenger 3 boost stars.
+        self.challenger = self.today()["fight"]["challenger"]
+
+    def boost_to(self, boosts: int) -> None:
+        """Alex's challenger gets `boosts` boost stars in all: its artist
+        never boosts it, so the stars they add are on top of chance's."""
+        with self.session_factory() as session:
+            challenger = session.get(Character, uuid.UUID(self.challenger["id"]))
+            session.add(
+                Boost(
+                    booster_seat_id=challenger.artist_seat_id,
+                    challenger_id=challenger.id,
+                    day=3,
+                    stars=boosts - 3,
+                )
+            )
+            session.commit()
+        self.assertEqual(self.boost_stars(self.challenger["id"]), boosts)
+
+    def gacha(self, subject: str = ADMIN) -> dict:
+        return self.get(f"/servers/{self.code}/gacha", subject).json()
+
+    def test_against_an_unwinnable_challenger_it_earns_the_pull_not_the_stars(
+        self,
+    ) -> None:
+        self.boost_to(rules.UNWINNABLE_STARS - rules.CHALLENGER_STARS)
+        before = self.gacha()
+        response = self.post("today/surrender")
+        self.assertEqual(response.status_code, 200, response.text)
+        given_up = response.json()["fight"]["yours"]
+        self.assertTrue(given_up["surrendered"] and given_up["unwinnable"])
+        self.assertEqual(given_up["fighters"], [])
+        self.assertEqual(given_up["challenger"]["id"], self.challenger["id"])
+        outcome = given_up["outcome"]
+        self.assertFalse(outcome["fighters_win"], "the challenger wins")
+        self.assertEqual(
+            (outcome["fighter_stars"], outcome["challenger_stars"]), (0, 16)
+        )
+        after = self.gacha()
+        self.assertEqual(response.json()["gacha"], after, "with the answer")
+        self.assertEqual(after["tickets"], before["tickets"] + 1, "the pull")
+        self.assertEqual(after["stars"], before["stars"], "no stars")
+
+    def test_against_a_weaker_challenger_it_is_a_plain_loss(self) -> None:
+        self.boost_to(rules.UNWINNABLE_STARS - rules.CHALLENGER_STARS - 1)
+        before = self.gacha()
+        given_up = self.post("today/surrender").json()["fight"]["yours"]
+        self.assertTrue(given_up["surrendered"])
+        self.assertFalse(given_up["unwinnable"], "15 stars")
+        self.assertFalse(given_up["outcome"]["fighters_win"])
+        self.assertEqual(self.gacha(), before, "nothing")
+
+        # Like any fight the challenger won, its artist gets its stars.
+        with self.session_factory() as session:
+            challenger = session.get(Character, uuid.UUID(self.challenger["id"]))
+            artist = challenger.artist_seat_id
+            server = session.get(Server, challenger.server_id)
+            seat = session.get(ServerSeat, artist)
+            self.next_day()
+            session.expire_all()
+            [record] = [
+                r
+                for r in fights.encountered_challengers(session, server, seat)
+                if r.challenger.id == challenger.id
+            ]
+            self.assertEqual((record.fights, record.wins), (1, 1))
+            self.assertEqual(
+                [s for _, s in stars.challenger_stars(record, artist)], [15]
+            )
+
+    def test_the_challengers_stars_stay_secret_until_then(self) -> None:
+        fight = self.today()["fight"]
+        self.assertIsNone(fight["yours"])
+        self.assertNotIn("stars", fight["challenger"])
+        self.assertNotIn("boosts", fight["challenger"])
+
+    def test_once_a_day_instead_of_picking_fighters(self) -> None:
+        self.assertEqual(self.post("today/surrender").status_code, 200)
+        self.assertEqual(self.post("today/surrender").status_code, 409)
+        self.assertEqual(self.pick(self.team(1)).status_code, 409)
+        # And no giving up once the fighters are picked.
+        self.assertEqual(self.pick(self.team(1, SAM), SAM).status_code, 200)
+        self.assertEqual(self.post("today/surrender", SAM).status_code, 409)
+
+
+
+class SurrenderBeforeFightsTests(FightTestCase):
+    def test_no_challenger_no_giving_up(self) -> None:
+        self.assertIsNone(self.today()["fight"], "day 3: no fights yet")
+        response = self.post("today/surrender")
+        self.assertEqual(response.status_code, 409, response.text)

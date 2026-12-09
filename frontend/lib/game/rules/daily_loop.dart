@@ -133,6 +133,15 @@ abstract final class Stars {
   /// A challenger's stars with [boostStars].
   static int ofChallenger(int boostStars) => challengerBase + boostStars;
 
+  /// A challenger with this many stars (its own and boost stars) or more is
+  /// unwinnable for a team on its own: four legends at most reach it, and
+  /// ties go to the challenger. Giving up against one still earns the win's
+  /// pull, without its stars.
+  static const unwinnable = 16;
+
+  /// Whether a challenger with [boostStars] is [unwinnable].
+  static bool isUnwinnable(int boostStars) => ofChallenger(boostStars) >= unwinnable;
+
   /// The stars of a team: its rarities'. Upgrades don't count (yet).
   static int ofTeam(Iterable<Rarity> team) => team.fold(0, (sum, rarity) => sum + rarity.stars);
 
@@ -353,7 +362,8 @@ class FightSetup {
     this.campaign = false,
     this.bossAbilityStars = 0,
     this.byChance = false,
-  }) : assert(fighters.isNotEmpty && fighters.length <= maxFighters);
+    this.surrendered = false,
+  }) : assert(surrendered ? fighters.isEmpty : fighters.isNotEmpty && fighters.length <= maxFighters);
 
   static const maxFighters = 4;
 
@@ -373,6 +383,19 @@ class FightSetup {
   /// Whether chance picked the fighters, as [owner] picked none: Giant
   /// Slayer ([PlayerStatKind.mostWins]) doesn't count it.
   final bool byChance;
+
+  /// Whether [owner] gave up instead of picking fighters: there are none,
+  /// and the challenger wins ([GameSession.surrender]).
+  final bool surrendered;
+
+  /// Whether it was given up against an unwinnable challenger
+  /// ([Stars.isUnwinnable]): it still earned the win's pull, without the
+  /// stars, and Giant Slayer counts it as a win.
+  bool get unwinnable => surrendered && Stars.isUnwinnable(boostStars);
+
+  /// Whether Giant Slayer ([PlayerStatKind.mostWins]) counts it: a win with
+  /// fighters [owner] picked, or giving up against an unwinnable challenger.
+  bool get countsForGiantSlayer => !byChance && (fightersWin || unwinnable);
 
   /// The boost stars the challenger got the day before.
   final int boostStars;
@@ -423,8 +446,8 @@ class FightSetup {
   int get fighterTotal => fighterStars + fighterExtraStars + fighterAbilityStars;
   int get challengerTotal => challengerStars + arenaStars + companionStars + challengerExtraStars + bossAbilityStars;
 
-  /// Ties go to the challenger.
-  bool get fightersWin => fighterTotal > challengerTotal;
+  /// Ties go to the challenger, and so does a fight given up.
+  bool get fightersWin => !surrendered && fighterTotal > challengerTotal;
 }
 
 /// Step 3 of the daily loop: one of yesterday's challengers you may boost,
@@ -1015,12 +1038,14 @@ class PlayerWeekDetails {
   final int fromDay;
   final int toDay;
 
-  /// Every fight they had, picked or by chance, won or lost, by day.
+  /// Every fight they had, picked or by chance, won, lost or given up, by
+  /// day.
   final List<FightSetup> fights;
 
   /// The [fights] [PlayerStatKind.mostWins] counted: the ones they won with
-  /// the fighters they picked.
-  Iterable<FightSetup> get countedFights => fights.where((f) => f.fightersWin && !f.byChance);
+  /// the fighters they picked, and the ones they gave up against an
+  /// unwinnable challenger ([FightSetup.countsForGiantSlayer]).
+  Iterable<FightSetup> get countedFights => fights.where((f) => f.countsForGiantSlayer);
 
   /// The hurries that hit them, by day, then in the order they were sent.
   final List<ReceivedHurry> hurries;

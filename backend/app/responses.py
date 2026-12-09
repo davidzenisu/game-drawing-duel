@@ -179,6 +179,8 @@ def fight_response(session: Session, server: Server, fight: Fight) -> FightRespo
             for f in fight.fighters
         ],
         by_chance=fight.by_chance,
+        surrendered=fight.surrendered,
+        unwinnable=fights.unwinnable(fight),
         outcome=OutcomeResponse(
             fighter_stars=result.fighter_stars,
             boost_stars=result.boosts,

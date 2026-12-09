@@ -86,6 +86,12 @@ class FightResponse(BaseModel):
     fighters: list[FighterResponse]
     # The owner picked nobody, so chance did.
     by_chance: bool
+    # The owner gave up instead of picking fighters: no fighters, and the
+    # challenger wins. `unwinnable` when the challenger had 16 stars or more
+    # (`rules.UNWINNABLE_STARS`, its own and boost stars): giving up still
+    # earned the win's pull, and Giant Slayer counts it as a win.
+    surrendered: bool = False
+    unwinnable: bool = False
     # The stars of both sides: decided as soon as the fighters are picked.
     outcome: OutcomeResponse
 

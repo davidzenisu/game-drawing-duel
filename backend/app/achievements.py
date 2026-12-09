@@ -11,7 +11,9 @@ reason is `achievement:<key>`.
 - `wins:<n>`: win n fights you picked the fighters for (chance's wins earn
   nothing, as everywhere).
 - `streak:<n>`: win n of those fights in a row; a lost one starts over,
-  days without one of your own fights don't.
+  days without one of your own fights don't. A fight given up counts as a
+  lost one, except against an unwinnable challenger (`fights.unwinnable`),
+  which counts for nothing here: neither a win nor a loss.
 - `close:<n>`: win n of those fights by exactly one star (a close call),
   win rate extra stars included, like 9 against 8.
 - `slayer:<n>` (King Slayer): win one of those fights against a challenger
@@ -29,6 +31,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
+from app import fights as fight_rules
 from app import pulls, speed, stars
 from app.models import Character, Fight, Server, ServerSeat, StarGrant
 from app.rules import (
@@ -99,6 +102,9 @@ def _fight_tally(session: Session, seat: ServerSeat) -> _FightTally:
     ).all()
     wins = best = streak = close = strongest = 0
     for fight in fights:
+        # Giving up against an unwinnable challenger counts for nothing here.
+        if fight_rules.unwinnable(fight):
+            continue
         won = bool(fight.fighters_win)
         streak = streak + 1 if won else 0
         wins += won

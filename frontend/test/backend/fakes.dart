@@ -147,8 +147,20 @@ class FakeBackend {
   /// Fights by server code: owner seat, day, challenger and fighters.
   final Map<String, List<FakeFight>> fights = {};
 
+  /// The ids of the [fights] their owner gave up: no fighters, and the
+  /// challenger wins.
+  final Set<String> surrendered = {};
+
+  /// A fight given up against 16 stars or more: it earns the win's pull.
+  bool _unwinnable(FakeFight f) => surrendered.contains(f.id) && 3 + f.boostStars >= 16;
+
   /// Boost stars by server code, day and booster seat, by challenger id.
   final Map<(String, int, int), Map<String, int>> boosts = {};
+
+  /// The boost stars [challengerId] got on any server, for tests.
+  int boostsOn(Object? challengerId) => [
+    for (final value in boosts.values) value[challengerId] ?? 0,
+  ].fold(0, (a, b) => a + b);
 
   int _boostStars(String code, Object? challengerId) => [
     for (final MapEntry(:key, :value) in boosts.entries)
@@ -170,7 +182,8 @@ class FakeBackend {
       'challenger_stars': challengerStars,
       'fighter_extra_stars': fighterExtraStars,
       'challenger_extra_stars': challengerExtraStars,
-      'fighters_win': fighterStars + fighterExtraStars > challengerStars + challengerExtraStars,
+      'fighters_win':
+          !surrendered.contains(fight.id) && fighterStars + fighterExtraStars > challengerStars + challengerExtraStars,
     };
   }
 
@@ -1083,6 +1096,7 @@ class FakeBackend {
     return launchBonus +
         challengers +
         _wins(code, yours).length +
+        [for (final f in fights[code] ?? const <FakeFight>[]) if (f.owner == yours && _unwinnable(f)) f].length +
         gifted +
         (starPulls[(code, playerId)] ?? 0) -
         (pulls[(code, playerId)]?.length ?? 0);
@@ -1183,6 +1197,7 @@ class FakeBackend {
         },
     ],
     'by_chance': false,
+    if (surrendered.contains(f.id)) ...{'surrendered': true, 'unwinnable': _unwinnable(f)},
     'outcome': _outcome(f),
   };
 
@@ -1264,6 +1279,22 @@ class FakeBackend {
           fighters: [for (final id in body!['character_ids'] as List) pool.firstWhere((c) => c['id'] == id)],
           boostStars: _boostStars(code, challenger['id']),
         ));
+      case ('POST', ['today', 'surrender']):
+        final challenger = fightChallenger();
+        if (challenger == null) return _json(409, {'detail': "There's no challenger to fight today"});
+        final list = fights.putIfAbsent(code, () => []);
+        if (list.any((f) => f.owner == yours && f.day == day)) {
+          return _json(409, {'detail': "You picked today's fighters already"});
+        }
+        list.add((
+          id: 'fight-$day-$yours',
+          owner: yours,
+          day: day,
+          challenger: challenger,
+          fighters: const [],
+          boostStars: _boostStars(code, challenger['id']),
+        ));
+        surrendered.add('fight-$day-$yours');
       case ('PUT', ['today', 'boosts']):
         final targets = {for (final c in boostTargets(day)) c['id']};
         final given = {
@@ -1374,7 +1405,7 @@ class FakeBackend {
       'weekly_heroes': [...?weeklyHeroes[code]],
       'arena': arenaStatus[code],
       'arena_heroes': [...?arenaWinners[code]],
-      if (!oldBackend && method != 'GET' && const {'prompt', 'challenger', 'fighters'}.contains(path.last))
+      if (!oldBackend && method != 'GET' && const {'prompt', 'challenger', 'fighters', 'surrender'}.contains(path.last))
         'gacha': _gacha(code, playerId),
     });
   }

@@ -234,6 +234,40 @@ class PlayerStatsTests(PlayerStatsTestCase):
             wins = player_stats.values(session, server, 11, 16)["most-wins"]
             self.assertEqual(wins[seat.id], 1)
 
+    def test_giant_slayer_counts_giving_up_against_an_unwinnable_challenger(
+        self,
+    ) -> None:
+        """Only against 16 stars or more: a give-up below that is a loss."""
+        with self.session_factory() as session:
+            server = session.scalar(select(Server).where(Server.code == self.code))
+            seat = session.scalar(
+                select(ServerSeat).where(
+                    ServerSeat.server_id == server.id, ServerSeat.position == 0
+                )
+            )
+            challenger = session.scalar(
+                select(Character).where(
+                    Character.server_id == server.id, Character.assignment_id.is_(None)
+                )
+            )
+            for day, boosts in ((10, 13), (11, 12), (12, 20)):
+                session.add(
+                    Fight(
+                        id=randomness.new_id(),
+                        owner_seat_id=seat.id,
+                        day=day,
+                        challenger_id=challenger.id,
+                        surrendered=True,
+                        boosts=boosts,
+                        fighter_stars=0,
+                        challenger_stars=3 + boosts,
+                        fighters_win=False,
+                    )
+                )
+            session.commit()
+            wins = player_stats.values(session, server, 10, 16)["most-wins"]
+            self.assertEqual(wins[seat.id], 2, "16 and 23 stars, not 15")
+
     def test_who_the_weeks_challengers_portray_without_their_stars(self) -> None:
         stats = self.stats()
         portrayed = {p["player_position"]: p["challengers"] for p in stats["portrayed"]}

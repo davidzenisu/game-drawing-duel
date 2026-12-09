@@ -110,6 +110,11 @@ void main() {
     final fights = rules['fights'] as Map<String, dynamic>;
     expect(FightSetup.maxFighters, fights['max_fighters']);
     expect(Stars.challengerBase, fights['challenger_stars']);
+    expect(Stars.unwinnable, fights['unwinnable_stars']);
+    expect(Stars.unwinnable, FightSetup.maxFighters * Rarity.legend.stars, reason: 'four legends at most tie it');
+    for (final [int boostStars, bool unwinnable] in (fights['unwinnable_cases'] as List).cast<List>()) {
+      expect(Stars.isUnwinnable(boostStars), unwinnable, reason: '$boostStars boost stars');
+    }
     expect({for (final rarity in Rarity.values) rarity.name: rarity.restDays}, fights['rest_days']);
     for (final [List team, int boostStars, bool fightersWin] in (fights['cases'] as List).cast<List>()) {
       final stars = Stars.ofTeam([for (final name in team) Rarity.values.byName(name as String)]);

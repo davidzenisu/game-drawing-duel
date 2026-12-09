@@ -79,7 +79,9 @@ class Achievement {
     AchievementKind.portrait => 'Summon every starter hero portraying ${player!.isYou ? 'you' : player!.name}.',
     AchievementKind.rarity => 'Summon every ${rarity!.stars} star starter hero.',
     AchievementKind.wins => 'Win ${goal == 1 ? 'a fight' : '$goal fights'} you picked the fighters for.',
-    AchievementKind.streak => 'Win $goal of your fights in a row. A lost one starts over.',
+    AchievementKind.streak =>
+      'Win $goal of your fights in a row. A lost one starts over, and so does giving up, unless the challenger was '
+          'unwinnable.',
     AchievementKind.close =>
       'Win ${goal == 1 ? 'a fight' : '$goal fights'} you picked the fighters for by exactly one star, like 9 against 8.',
     AchievementKind.slayer =>

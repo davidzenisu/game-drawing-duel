@@ -22,7 +22,8 @@ from app.randomness import new_id
 class Fight(Base):
     """Step 4 of the daily loop: up to four fighters a seat sent against a
     challenger drawn two days before, which the others boosted the day
-    before. Decided right away: the stars decide."""
+    before. Decided right away: the stars decide. Or, with no fighters, a
+    fight the owner gave up (`surrendered`): the challenger wins it."""
 
     __tablename__ = "fight"
     __table_args__ = (UniqueConstraint("owner_seat_id", "day"),)
@@ -38,6 +39,11 @@ class Fight(Base):
     )
     # The owner picked nobody, so the fighters were picked by chance.
     by_chance: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    # The owner gave up instead of picking fighters (`app.fights.surrender`):
+    # no fighters, and the challenger wins.
+    surrendered: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
     # The result, stored when the fight is decided under the rules of that

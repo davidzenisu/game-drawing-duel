@@ -285,7 +285,11 @@ class _FightTile extends StatelessWidget {
                   const SizedBox(width: 4),
                   Flexible(
                     child: Text(
-                      fight.fightersWin ? 'Beaten by $owner team' : 'Beat $owner team',
+                      fight.surrendered
+                          ? (fought ? 'You gave up' : '${fight.owner.name} gave up')
+                          : fight.fightersWin
+                          ? 'Beaten by $owner team'
+                          : 'Beat $owner team',
                       style: text.labelMedium?.copyWith(fontWeight: FontWeight.w700),
                       textAlign: TextAlign.center,
                       maxLines: 2,
@@ -294,7 +298,12 @@ class _FightTile extends StatelessWidget {
                   ),
                 ],
               ),
-              Text('${fight.fighterTotal} ★ vs ${fight.challengerTotal} ★', style: text.labelSmall),
+              Text(
+                fight.surrendered
+                    ? '${fight.challengerTotal} ★${fight.unwinnable ? ' · unwinnable' : ''}'
+                    : '${fight.fighterTotal} ★ vs ${fight.challengerTotal} ★',
+                style: text.labelSmall,
+              ),
               const Icon(Icons.play_circle_fill_rounded, size: 28),
             ],
           ),

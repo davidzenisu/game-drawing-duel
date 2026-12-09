@@ -1167,6 +1167,25 @@ void main() {
         expect(admin.achievementsToCollect, 0);
       }
 
+      // Robin gives up instead, against a challenger of 16 stars: the
+      // challenger wins, and Robin still gets the pull, without its stars.
+      await robin.refreshDay();
+      final robinsChallenger = robin.fightChallenger!;
+      backend.boosts[('123456', 3, 99)] = {robinsChallenger.id: 13 - backend.boostsOn(robinsChallenger.id)};
+      final (robinTickets, robinStars) = (robin.tickets, robin.stars);
+      expect(robin.canSurrender, isTrue);
+      backend.requests.clear();
+      await robin.surrender();
+      expect(gachaAsked(), isFalse, reason: 'the pull comes with the answer');
+      expect(backend.requests.lastWhere((r) => r.method == 'POST').url.path, '/servers/123456/today/surrender');
+      final givenUp = robin.yourFight!;
+      expect((givenUp.surrendered, givenUp.unwinnable, givenUp.fightersWin), (true, true, false));
+      expect(givenUp.fighters, isEmpty);
+      expect(givenUp.challengerTotal, 16);
+      expect((robin.tickets, robin.stars), (robinTickets + 1, robinStars));
+      expect(robin.canSurrender, isFalse, reason: 'once a day');
+      await expectLater(robin.surrender(), throwsA(isA<ApiException>()));
+
       // Day 5: Alex's two fighters rest, by their rarity.
       await nextDay();
       final rested = {for (final o in admin.collection.take(2)) o.card.id: o.card.rarity.restDays};
@@ -1239,6 +1258,10 @@ void main() {
         ..slow = true
         ..requests.clear();
       final device = await signedUpAgain('robin');
+      expect(backend.sketchesStartedLate, 0);
+      // Day 4's fights bring drawings of their own (the challenger Robin gave
+      // up against): all at once too.
+      backend.sketchesDownloaded = 0;
       await device.fightsOn(4);
       backend.slow = false;
       final sketches = [

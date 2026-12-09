@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/daily_loop.dart';
 import 'package:frontend/game/rules/models.dart';
 import 'package:frontend/game/rules/upgrades.dart';
+import 'package:frontend/game/screens/fight_replay_screen.dart';
 import 'package:frontend/game/screens/fight_setup_screen.dart';
 import 'package:frontend/game/widgets/card_art.dart';
 import 'package:frontend/game/widgets/rest_badge.dart';
@@ -63,6 +64,82 @@ void main() {
       findsOneWidget,
     );
     expect(tester.takeException(), isNull, reason: 'fits a phone');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('giving up asks first, then shows the result: a pull only against an unwinnable challenger', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = await launchedGame(launchDate: firstMonday, numberedTitles: true);
+    while (controller.fightChallenger == null) {
+      await controller.advanceDay();
+    }
+    final (tickets, stars) = (controller.tickets, controller.stars);
+    await tester.pumpWidget(MaterialApp(home: FightSetupScreen(controller: controller)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('surrender')));
+    await tester.pumpAndSettle();
+    expect(find.text('Give up this fight?'), findsOneWidget);
+    await tester.tap(find.text('Keep fighting'));
+    await tester.pumpAndSettle();
+    expect(controller.yourFight, isNull, reason: 'nothing happens without confirming');
+
+    await tester.tap(find.byKey(const ValueKey('surrender')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('confirm-surrender')));
+    await tester.pumpAndSettle();
+    final fight = controller.yourFight!;
+    expect(fight.surrendered, isTrue);
+    expect(fight.fighters, isEmpty);
+    expect(controller.canSurrender, isFalse, reason: 'once a day');
+    expect(find.byType(FightReplayScreen), findsOneWidget);
+    expect(find.text('You gave up'), findsOneWidget);
+    expect(find.text('${fight.challenger.subject} wins!'), findsOneWidget);
+    expect(controller.tickets, tickets + (fight.unwinnable ? 1 : 0));
+    expect(controller.stars, stars, reason: 'never the stars');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a fight given up against an unwinnable challenger shows its pull without stars', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const card = CharacterCard(
+      id: 'c',
+      subject: 'Sam',
+      title: 'Night Shift',
+      rarity: Rarity.hero,
+      prompt: 'Challenger',
+      artist: 'Kim',
+      sketch: Sketch.empty,
+    );
+    FightSetup givenUp(int boostStars) => FightSetup(
+      id: 'f',
+      owner: const Player(id: 'p', name: 'Alex', isYou: true),
+      challenger: card,
+      fighters: const [],
+      day: 4,
+      boostStars: boostStars,
+      surrendered: true,
+    );
+    await tester.pumpWidget(MaterialApp(home: FightReplayScreen(fight: givenUp(13), rewardPulls: 1)));
+    await tester.pumpAndSettle();
+    expect(find.text('16 ★'), findsOneWidget);
+    expect(find.text('+1 pull · no victory ★'), findsOneWidget);
+    expect(find.textContaining('Unwinnable'), findsOneWidget);
+    expect(find.text('Skip'), findsNothing, reason: 'nothing to play out');
+
+    await tester.pumpWidget(MaterialApp(home: FightReplayScreen(fight: givenUp(12), rewardPulls: 1)));
+    await tester.pumpAndSettle();
+    expect(find.text('15 ★'), findsOneWidget);
+    expect(find.textContaining('pull ·'), findsNothing, reason: 'no pull below 16 stars');
+    expect(find.textContaining('only earns a pull against 16 ★'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
 
