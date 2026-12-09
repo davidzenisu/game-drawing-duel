@@ -1968,8 +1968,10 @@ class MockGameSession extends GameSession {
     pool: _pool,
     owned: _owned.keys.toSet(),
     fights: [
+      // Giving up against an unwinnable challenger counts for nothing here.
       for (final day in _yourFights.keys.toList()..sort())
-        (fighters: _yourFights[day]!.fighterTotal, challenger: _yourFights[day]!.challengerTotal),
+        if (!_yourFights[day]!.unwinnable)
+          (fighters: _yourFights[day]!.fighterTotal, challenger: _yourFights[day]!.challengerTotal),
     ],
     collected: _collectedAchievements,
     speed: server.isSpeed,
@@ -2230,6 +2232,25 @@ class MockGameSession extends GameSession {
       _tickets += pullsForWin(fight);
       _stars += fight.challengerStars;
     }
+    notifyListeners();
+  }
+
+  /// Step 4, giving up instead of picking fighters: the challenger wins;
+  /// against an unwinnable one, the win's pull, without the stars.
+  @override
+  Future<void> surrender() async {
+    final challenger = fightChallenger;
+    if (!canSurrender || challenger == null) return;
+    final fight = _yourFights[_day] = FightSetup(
+      id: 'fight$_day-${you.id}',
+      owner: you,
+      challenger: challenger,
+      fighters: const [],
+      day: _day,
+      boostStars: _boostStars(challenger),
+      surrendered: true,
+    );
+    if (fight.unwinnable) _tickets += pullsForWin(fight);
     notifyListeners();
   }
 

@@ -6,7 +6,8 @@ place of each category wins a trophy (`Trophy`), worth
 places each win one. Speed mode sessions have none.
 
 - `most-wins` (Giant Slayer): the fights won, of the ones they picked the fighters for
-  (chance's don't count, as everywhere).
+  (chance's don't count, as everywhere). A fight given up against an
+  unwinnable challenger (`fights.unwinnable`) counts as won too.
 - `most-boosted` (Grand Artist): the boost stars the challengers they drew got, counted in
   the week of their fight (as the week ranking), so a ranking never gives
   away a challenger that isn't fought yet. Secret during the ongoing week
@@ -265,6 +266,9 @@ def values(
         stat: dict.fromkeys(ids, 0) for stat in STATS
     }
 
+    unwinnable = Fight.surrendered.is_(True) & (
+        Fight.boosts >= rules.UNWINNABLE_STARS - rules.CHALLENGER_STARS
+    )
     for seat_id, won in session.execute(
         select(Fight.owner_seat_id, func.count())
         .where(
@@ -272,7 +276,7 @@ def values(
             Fight.day >= first,
             Fight.day <= last,
             Fight.by_chance.is_(False),
-            Fight.fighters_win.is_(True),
+            Fight.fighters_win.is_(True) | unwinnable,
         )
         .group_by(Fight.owner_seat_id)
     ):
@@ -318,8 +322,9 @@ def week_fights(
     session: Session, server: Server, seat: ServerSeat, first: int, last: int
 ) -> list[Fight]:
     """Every fight `seat` had from day `first` to day `last`, picked or by
-    chance, won or lost, by day. Giant Slayer counts the ones they won with
-    the fighters they picked."""
+    chance, won, lost or given up, by day. Giant Slayer counts the ones they
+    won with the fighters they picked, and the ones they gave up against an
+    unwinnable challenger."""
     return list(
         session.scalars(
             select(Fight)

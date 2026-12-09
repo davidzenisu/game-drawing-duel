@@ -837,6 +837,17 @@ abstract class GameSession extends ChangeNotifier {
   /// stars decide right away: see [yourFight].
   Future<void> submitFighters(List<OwnedCard> fighters);
 
+  /// Step 4, giving up: instead of picking fighters, gives up today's fight
+  /// ([yourFight] is then [FightSetup.surrendered]). The challenger wins, and
+  /// its artist gets its stars. Against an unwinnable challenger
+  /// ([Stars.isUnwinnable]) it still earns the win's pull, without the
+  /// stars. Not in speed mode.
+  Future<void> surrender();
+
+  /// Whether you can give up today's fight: there is one, you haven't
+  /// fought it yet, and it isn't speed mode.
+  bool get canSurrender => !server.isSpeed && fightChallenger != null && yourFight == null;
+
   /// Remembers that you saw the intro with [key]. Never fails: if it can't
   /// be stored, the intro just shows again another time.
   Future<void> markTutorialSeen(String key);

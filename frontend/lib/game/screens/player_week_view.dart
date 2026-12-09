@@ -101,7 +101,8 @@ class _PlayerWeekViewState extends State<PlayerWeekView> {
 
   static String _intro(PlayerStatKind kind) => switch (kind) {
     PlayerStatKind.mostWins =>
-      'Every fight a player had, by day: the ones they won with fighters they picked count. Tap one to replay it.',
+      'Every fight a player had, by day: the ones they won with fighters they picked count, and the ones they gave '
+          'up against an unwinnable challenger (${Stars.unwinnable} ★ or more). Tap one to replay it.',
     PlayerStatKind.mostBoosted => 'The challengers a player drew. Tap one for its details.',
     PlayerStatKind.mostHurried => 'Who hurried a player, by the day it hit.',
     PlayerStatKind.mostPrompted => 'The challengers drawn from titles a player wrote. Tap one for its details.',
@@ -220,7 +221,9 @@ class _PlayerWeekViewState extends State<PlayerWeekView> {
 
 /// How [fight] went for its owner: a green check and "Won", or a red X and
 /// "Lost", the words in the usual text colour; and "By chance" when chance
-/// picked the fighters, which Giant Slayer doesn't count.
+/// picked the fighters, which Giant Slayer doesn't count. A fight given up
+/// is "Lost · Gave up", or, against an unwinnable challenger, which Giant
+/// Slayer counts, "Won · Unwinnable".
 class FightResultMark extends StatelessWidget {
   const FightResultMark({super.key, required this.fight});
 
@@ -229,7 +232,14 @@ class FightResultMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final won = fight.fightersWin;
+    final won = fight.fightersWin || fight.unwinnable;
+    final note = fight.byChance
+        ? 'By chance'
+        : fight.unwinnable
+        ? 'Unwinnable'
+        : fight.surrendered
+        ? 'Gave up'
+        : null;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -244,9 +254,9 @@ class FightResultMark extends StatelessWidget {
             TextSpan(
               children: [
                 TextSpan(text: won ? 'Won' : 'Lost'),
-                if (fight.byChance)
+                if (note != null)
                   TextSpan(
-                    text: ' · By chance',
+                    text: ' · $note',
                     style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
                   ),
               ],

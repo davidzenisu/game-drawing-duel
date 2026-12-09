@@ -339,6 +339,19 @@ def balanced_boost_stars(previous: int, step: int) -> int:
     return min(BOOST_MAX_STARS, max(BOOST_MIN_STARS, previous + step))
 
 
+# A challenger with this many stars (its own and boost stars) or more is
+# unwinnable for a team on its own: four legends at most reach it, and ties
+# go to the challenger. Giving up against one still earns the win's pull
+# (`app.routers.today.surrender`).
+UNWINNABLE_STARS = MAX_FIGHTERS * Rarity.LEGEND.stars
+
+
+def unwinnable(boost_stars: int) -> bool:
+    """Whether a challenger with `boost_stars` is unwinnable: giving up
+    against it earns the win's pull, without its stars."""
+    return challenger_stars(boost_stars) >= UNWINNABLE_STARS
+
+
 def team_stars(team: list[Rarity]) -> int:
     """The stars of a team: its rarities'. Upgrades don't count (yet)."""
     return sum(r.stars for r in team)

@@ -409,6 +409,40 @@ def new_fight(
     return fight
 
 
+def surrender(
+    session: Session, seat: ServerSeat, day: int, challenger: Character
+) -> Fight:
+    """`seat` gives up today's fight against `challenger` instead of picking
+    fighters: a fight without fighters that the challenger wins with its own
+    and boost stars, so it counts as a loss like any other (the boost
+    balance, the week ranking, the artist's stars). The boosts of the day
+    before must be complete (`complete_boosts`)."""
+    boosted = boost_stars(session, challenger.id)
+    fight = Fight(
+        owner_seat_id=seat.id,
+        day=day,
+        challenger_id=challenger.id,
+        surrendered=True,
+        boosts=boosted,
+        fighter_stars=0,
+        challenger_stars=rules.challenger_stars(boosted),
+        fighters_win=False,
+    )
+    session.add(fight)
+    return fight
+
+
+def unwinnable(fight: Fight) -> bool:
+    """Whether `fight` was given up against an unwinnable challenger
+    (`rules.unwinnable`): it still earned the win's pull, and Giant Slayer
+    counts it as a win."""
+    return (
+        fight.surrendered
+        and fight.boosts is not None
+        and rules.unwinnable(fight.boosts)
+    )
+
+
 def resting(
     session: Session,
     server: Server,

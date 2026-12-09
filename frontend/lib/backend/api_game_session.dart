@@ -967,6 +967,7 @@ class ApiGameSession extends GameSession {
         boostStars: boostStars,
         challengerExtraStars: challengerExtraStars,
         byChance: (json as Map)['by_chance'] == true,
+        surrendered: json['surrendered'] == true,
       );
     }
     throw const FormatException('Unexpected fight.');
@@ -1618,6 +1619,22 @@ class ApiGameSession extends GameSession {
       'character_ids': [for (final owned in fighters) owned.card.id],
     });
     // Together rather than one after another. A win earns a pull and stars.
+    final (_, challengers, achievements, gacha) = await (
+      _setToday(server, json),
+      _get('/servers/${server.code}/challengers'),
+      _get('/servers/${server.code}/achievements'),
+      _gachaOf(json),
+    ).wait;
+    await _setChallengers(server, challengers);
+    _setAchievements(server, achievements);
+    _setGacha(gacha);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> surrender() async {
+    final json = await _post('/servers/${server.code}/today/surrender');
+    // The challenger's artist gets its stars; an unwinnable one earns a pull.
     final (_, challengers, achievements, gacha) = await (
       _setToday(server, json),
       _get('/servers/${server.code}/challengers'),

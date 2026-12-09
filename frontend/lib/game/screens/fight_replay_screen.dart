@@ -6,8 +6,11 @@ import '../../theme/palette.dart';
 import '../rules/daily_loop.dart';
 import '../sound.dart';
 import '../widgets/animated_fight.dart';
+import '../widgets/fight_stage.dart';
 
-/// Plays out a fight that ends with the outcome the stars decided.
+/// Plays out a fight that ends with the outcome the stars decided. A fight
+/// given up has nothing to play out: the challenger stands alone and the
+/// outcome shows right away.
 class FightReplayScreen extends StatefulWidget {
   const FightReplayScreen({super.key, required this.fight, this.rewardPulls});
 
@@ -28,7 +31,7 @@ class _FightReplayScreenState extends State<FightReplayScreen> {
     random: Random(widget.fight.id.hashCode),
   );
   bool _skip = false;
-  bool _finished = false;
+  late bool _finished = widget.fight.surrendered;
 
   @override
   Widget build(BuildContext context) {
@@ -40,12 +43,14 @@ class _FightReplayScreenState extends State<FightReplayScreen> {
       body: Stack(
         children: [
           Positioned.fill(
-            child: AnimatedFight(
-              fight: widget.fight,
-              beats: _beats,
-              skip: _skip,
-              onFinished: () => setState(() => _finished = true),
-            ),
+            child: widget.fight.surrendered
+                ? FightStage(theme: widget.fight.challenger.scenery, challenger: widget.fight.challenger, fighters: const [])
+                : AnimatedFight(
+                    fight: widget.fight,
+                    beats: _beats,
+                    skip: _skip,
+                    onFinished: () => setState(() => _finished = true),
+                  ),
           ),
           if (_finished)
             Positioned.fill(
@@ -58,7 +63,8 @@ class _FightReplayScreenState extends State<FightReplayScreen> {
 }
 
 /// Reveals how a fight ended: each side's stars count up, the side with
-/// more stands out and the winner drops in. Tap to see it all at once.
+/// more stands out and the winner drops in. Tap to see it all at once. A
+/// fight given up shows "Gave up" on the fighters' side.
 class FightOutcome extends StatefulWidget {
   const FightOutcome({super.key, required this.fight, this.rewardPulls});
 
@@ -142,14 +148,17 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                               children: [
                                 Expanded(
                                   child: _StarTally(
-                                    label: 'Fighters',
+                                    label: fight.surrendered ? (fight.owner.isYou ? 'You gave up' : '${fight.owner.name} gave up') : 'Fighters',
                                     stars: (fight.fighterTotal * fighterCount).round(),
-                                    detail: [
-                                      '${fight.fighters.length} fighter${fight.fighters.length == 1 ? '' : 's'}',
-                                      if (fight.fighterExtraStars > 0) '+${fight.fighterExtraStars} from win rates',
-                                      if (fight.fighterAbilityStars != 0)
-                                        '−${fight.fighterAbilityStars.abs()} ignored by the boss',
-                                    ].join(' · '),
+                                    detail: fight.surrendered
+                                        ? 'No fighters'
+                                        : [
+                                            '${fight.fighters.length} fighter${fight.fighters.length == 1 ? '' : 's'}',
+                                            if (fight.fighterExtraStars > 0)
+                                              '+${fight.fighterExtraStars} from win rates',
+                                            if (fight.fighterAbilityStars != 0)
+                                              '−${fight.fighterAbilityStars.abs()} ignored by the boss',
+                                          ].join(' · '),
                                     wins: fightersWin,
                                     standOut: standOut,
                                   ),
@@ -196,8 +205,25 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                                       textAlign: TextAlign.center,
                                       style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w900),
                                     ),
-                                    if (fight.fighterTotal == fight.challengerTotal)
+                                    if (fight.unwinnable)
+                                      Text(
+                                        'Unwinnable: ${Stars.unwinnable} ★ or more, more than any team can beat.',
+                                        textAlign: TextAlign.center,
+                                      )
+                                    else if (fight.surrendered)
+                                      Text(
+                                        'Giving up only earns a pull against ${Stars.unwinnable} ★ or more.',
+                                        textAlign: TextAlign.center,
+                                      )
+                                    else if (fight.fighterTotal == fight.challengerTotal)
                                       const Text('Ties go to the challenger.'),
+                                    if (widget.rewardPulls case final pulls? when fight.unwinnable) ...[
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        '+$pulls pull${pulls == 1 ? '' : 's'} · no victory ★',
+                                        style: text.titleMedium?.copyWith(color: AppPalette.ticket),
+                                      ),
+                                    ],
                                     if (widget.rewardPulls case final pulls? when fightersWin) ...[
                                       const SizedBox(height: 8),
                                       Text(

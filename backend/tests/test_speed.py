@@ -234,6 +234,11 @@ class SpeedDayTests(SpeedTestCase):
         response = self.get(f"/servers/{self.code}/win-rates")
         self.assertEqual(response.status_code, 409)
 
+    def test_speed_mode_has_no_giving_up(self) -> None:
+        response = self.post("today/surrender")
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("speed mode", response.json()["detail"])
+
     def test_only_the_admin_skips_ahead(self) -> None:
         self.assertEqual(self.post("days/next", FRIEND_SUBJECTS[0]).status_code, 403)
         self.assertEqual(self.post("days/next").json()["day"], 2)

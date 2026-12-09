@@ -175,6 +175,54 @@ class AchievementTests(FightTestCase):
         self.assertEqual(self.collect("streak:5").status_code, 409)
         self.assertEqual(self.collect("nope:1").status_code, 409)
 
+    def test_giving_up_breaks_a_streak_unless_the_challenger_was_unwinnable(
+        self,
+    ) -> None:
+        """An unwinnable give-up counts for nothing: neither a win nor a
+        loss, and no King Slayer level; any other give-up is a loss."""
+        self.fought([True, True])
+        challenger = self.starters()[0]
+        with self.session_factory() as session:
+            seat = self.seat(session, 0)
+            for day, boosts in ((6, 13), (7, 30)):
+                session.add(
+                    Fight(
+                        owner_seat_id=seat.id,
+                        day=day,
+                        challenger_id=challenger.id,
+                        surrendered=True,
+                        boosts=boosts,
+                        fighter_stars=0,
+                        challenger_stars=3 + boosts,
+                        fighters_win=False,
+                    )
+                )
+            session.commit()
+        self.fought([True], first_day=8)
+        achievements = self.achievements()
+        self.assertEqual(achievements["wins:3"]["progress"], 3, "no win")
+        self.assertTrue(achievements["streak:3"]["done"], "no loss either")
+        self.assertEqual(achievements["slayer:10"]["progress"], 3, "not beaten")
+
+        with self.session_factory() as session:
+            seat = self.seat(session, 0)
+            session.add(
+                Fight(
+                    owner_seat_id=seat.id,
+                    day=9,
+                    challenger_id=challenger.id,
+                    surrendered=True,
+                    boosts=12,
+                    fighter_stars=0,
+                    challenger_stars=15,
+                    fighters_win=False,
+                )
+            )
+            session.commit()
+        self.fought([True], first_day=10)
+        achievements = self.achievements()
+        self.assertEqual(achievements["streak:4"]["progress"], 3, "15 stars: a loss")
+
     def test_wins_by_chance_dont_count(self) -> None:
         self.fought([True] * 3, by_chance=True)
         self.assertEqual(self.achievements()["wins:1"]["progress"], 0)

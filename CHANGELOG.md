@@ -9,6 +9,19 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.75.0] - 2026-12-09
+
+### Added
+- **Give up a fight**: think today's challenger can't be beaten? Press
+  **Give up** on the fight screen instead of picking fighters. It counts
+  as a loss, and the challenger's artist gets its stars. If the challenger
+  has 16 ★ or more (more than any team can beat), you still get the pull a
+  win earns, without its stars, and it counts as a win for Giant Slayer,
+  marked "Unwinnable". Its stars stay secret until you give up, so the
+  button is always there. Giving up against a weaker challenger is a plain
+  loss and breaks your win streak; an unwinnable one leaves your streak as
+  it was. Not in speed mode.
+
 ## [0.74.10] - 2026-12-08
 
 ### Fixed

@@ -435,6 +435,45 @@ def pick_fighters(
     return _with_gacha(session, _today(session, server, seat), seat)
 
 
+@router.post("/{code}/today/surrender", response_model=TodayResponse)
+def surrender(code: Code, player: CurrentPlayer, session: DbSession) -> TodayResponse:
+    """Step 4, giving up: instead of picking fighters, gives up today's fight
+    against a challenger you think can't be won. It counts as a loss, and
+    the challenger's artist gets its stars as from any fight it won. Against
+    an unwinnable challenger (`rules.unwinnable`: 16 stars or more, its own
+    and boost stars), it still earns the pull a win earns, without the
+    stars. The challenger's stars stay secret until then, so it can be
+    pressed against any challenger. Once a day, instead of picking fighters;
+    not in speed mode."""
+    server, seat = running_game(session, code, player.id)
+    if speed.is_speed(server):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="There's no giving up in speed mode"
+        )
+    day = days.current_day(server)
+    fights.complete_boosts(session, server, day - 1)
+    fights.complete_fights(session, server, day - 1)
+    challenger = fights.fight_challenger(session, server, day, seat)
+    if challenger is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="There's no challenger to fight today"
+        )
+    fight = fights.surrender(session, seat, day, challenger)
+    if fights.unwinnable(fight):
+        session.add_all(
+            PullGrant(seat_id=seat.id, reason=reason)
+            for reason in fights.win_rewards(server, day, fight)
+        )
+    try:
+        session.commit()
+    except IntegrityError as error:
+        session.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="You picked today's fighters already"
+        ) from error
+    return _with_gacha(session, _today(session, server, seat), seat)
+
+
 @router.put("/{code}/today/boosts", response_model=TodayResponse)
 def boost(
     code: Code, body: BoostSubmit, player: CurrentPlayer, session: DbSession
