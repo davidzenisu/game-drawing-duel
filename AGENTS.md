@@ -58,6 +58,16 @@ Issues move through GitHub's built-in issue statuses: Backlog, Todo,
 In progress, In review, then closed as Done (or Not planned, Duplicate).
 The repository's board groups issues by these statuses.
 
+Set the status through the REST API, by its name (GraphQL isn't
+available from every session; the numeric id is refused):
+
+```bash
+gh api repos/davidzenisu/game-drawing-duel/issues/N -X PATCH -f 'status=In review'
+```
+
+The response's `status` field shows the new one; read the current one
+with `gh api repos/davidzenisu/game-drawing-duel/issues/N -q .status`.
+
 1. **Check the issue.** A new issue starts in **Backlog**. Read it, ask the
    user its open questions, and write the answers into the issue. Once none
    is left, set its status to **Todo**. If the user says to start on it

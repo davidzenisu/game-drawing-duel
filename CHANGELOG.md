@@ -20,8 +20,16 @@ the game is in early development (0.x), versions stay below 1.0.
   until you stop: press **Keep them** or leave the result, and they're
   yours. One more asks first, because once you go you have to fight: leave
   without fighting and your rewards are lost (your wins stay wins). The
-  offer is only there, right after the result. Every One more counts like a daily fight, and replays under
-  Fight replay. Not in speed mode.
+  offer is only there, right after the result. Every One more counts like
+  a daily fight, and replays under Fight replay. Not in speed mode.
+
+## [0.75.1] - 2026-12-09
+
+### Fixed
+- **Smoother arena and fights in the browser**: drawings are now drawn once
+  and then reused, instead of being redrawn stroke by stroke on every frame.
+  The arena's swaying cards and the fight screens no longer stutter or keep
+  your computer or phone busy while you look at them.
 
 ## [0.75.0] - 2026-12-09
 
