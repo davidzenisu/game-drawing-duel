@@ -49,16 +49,18 @@ Every change, bugfix or feature, is tracked by a GitHub issue.
 
 ### Issue flow
 
-Issues move through the status of the project board: Ready, In Progress,
-then closed.
+Issues move through GitHub's built-in issue statuses: Backlog, Todo,
+In progress, In review, then closed as Done (or Not planned, Duplicate).
+The repository's board groups issues by these statuses.
 
-1. **Check the issue.** Read it, ask the user its open questions, and write
-   the answers into the issue. Once none is left, set its status to
-   **Ready**. If the user says to start on it right away, go straight to
-   step 2.
-2. **Start once the user says so.** Set its status to **In Progress**, then
+1. **Check the issue.** A new issue starts in **Backlog**. Read it, ask the
+   user its open questions, and write the answers into the issue. Once none
+   is left, set its status to **Todo**. If the user says to start on it
+   right away, go straight to step 2.
+2. **Start once the user says so.** Set its status to **In progress**, then
    work on it on its own branch.
-3. **Open a pull request when done, always**, without being asked. It
+3. **Open a pull request when done, always**, without being asked, and set
+   the issue's status to **In review**. The pull request
    references its issue with "Part of #N", never a keyword that closes the
    issue on merge ("Closes", "Fixes", "Resolves").
    Then post a breakdown of the pull request as a comment on its issue:
@@ -69,4 +71,5 @@ then closed.
 4. **Watch the CI** of the pull request until it's green, fixing what
    fails, then send the user the link to its Azure Static Web Apps preview
    environment (the deployment comment on the pull request).
-5. **Close the issue only when the user says so** in the chat.
+5. **Close the issue only when the user says so** in the chat, as **Done**
+   (or **Not planned** or **Duplicate** if that's what the user says).
