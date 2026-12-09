@@ -370,8 +370,7 @@ class FightSetup {
 
   static const maxFighters = 4;
 
-  /// One more fights a day at most, after winning your own: up to three
-  /// fights a day.
+  /// One more fights a day at most.
   static const maxOneMore = 2;
 
   /// Whether [cards] could fight in one team: each portrays a different
@@ -395,17 +394,13 @@ class FightSetup {
   /// and the challenger wins ([GameSession.surrender]).
   final bool surrendered;
 
-  /// 0 for the day's own fight, n for [owner]'s n-th One more that day: after
-  /// a win, another challenger of the day, double or nothing
-  /// ([GameSession.fightOneMore]).
+  /// 0 for the day's own fight, n for the n-th One more.
   final int oneMore;
 
-  /// Whether it's a win whose rewards wait for its One more chain to end:
-  /// paid when [owner] stops, none if a later One more is lost.
+  /// A win whose rewards wait for its One more chain to end.
   final bool held;
 
-  /// Whether it's a win the stars decided ([wonOnStars]) that a lost One
-  /// more turned into a loss: it counts as lost everywhere.
+  /// A win lost on a later One more: it counts as a loss.
   final bool forfeited;
 
   /// Whether it was given up against an unwinnable challenger
@@ -466,8 +461,7 @@ class FightSetup {
   int get fighterTotal => fighterStars + fighterExtraStars + fighterAbilityStars;
   int get challengerTotal => challengerStars + arenaStars + companionStars + challengerExtraStars + bossAbilityStars;
 
-  /// This fight with its rewards [held] for its One more chain, or once
-  /// the chain ended, [forfeited] if a later One more was lost.
+  /// A copy with other [held] and [forfeited].
   FightSetup withChain({bool held = false, bool forfeited = false}) => FightSetup(
     id: id,
     owner: owner,
@@ -488,12 +482,9 @@ class FightSetup {
     forfeited: forfeited,
   );
 
-  /// Whether the fighters had more stars: ties go to the challenger, and so
-  /// does a fight given up.
+  /// Ties go to the challenger, and so does a fight given up.
   bool get wonOnStars => !surrendered && fighterTotal > challengerTotal;
 
-  /// Whether it counts as a win: [wonOnStars], and not lost on a later One
-  /// more ([forfeited]).
   bool get fightersWin => wonOnStars && !forfeited;
 }
 

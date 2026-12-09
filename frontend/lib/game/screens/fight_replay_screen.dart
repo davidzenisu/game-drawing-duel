@@ -12,9 +12,8 @@ import '../widgets/fight_stage.dart';
 import '../widgets/game_action.dart';
 import 'fight_setup_screen.dart';
 
-/// Stops today's One more chain as you leave its result: the held rewards
-/// are paid. Errors don't matter here: once the day is over, the server
-/// pays them anyway.
+/// Stops today's One more chain: the held rewards are paid (by the day's
+/// end anyway, if this fails).
 void declineOneMoreQuietly(GameSession controller) {
   if (!controller.rewardsHeld) return;
   unawaited(controller.declineOneMore().catchError((Object _) {}));
@@ -24,9 +23,7 @@ void declineOneMoreQuietly(GameSession controller) {
 /// given up has nothing to play out: the challenger stands alone and the
 /// outcome shows right away.
 ///
-/// Right after a win of your own, with [controller], it offers One more
-/// while a challenger is left: double or nothing on today's wins. Leaving
-/// it any other way stops there, and their held rewards are paid.
+/// With [controller], right after a win, it offers One more.
 class FightReplayScreen extends StatefulWidget {
   const FightReplayScreen({super.key, required this.fight, this.rewardPulls, this.controller});
 
@@ -36,8 +33,7 @@ class FightReplayScreen extends StatefulWidget {
   /// fighters; null for replays.
   final int? rewardPulls;
 
-  /// The session, right after you fought: to offer One more after a win,
-  /// and to stop the chain when you leave. Null for replays.
+  /// The session right after you fought; null for replays.
   final GameSession? controller;
 
   @override
@@ -53,10 +49,9 @@ class _FightReplayScreenState extends State<FightReplayScreen> {
   bool _skip = false;
   late bool _finished = widget.fight.surrendered;
 
-  /// Whether you pressed One more: leaving for it doesn't stop the chain.
+  /// Whether you left for One more.
   bool _oneMore = false;
 
-  /// Asks first: once accepted, One more must be fought.
   Future<void> _fightOneMore() async {
     final controller = widget.controller;
     if (controller == null) return;
@@ -69,8 +64,8 @@ class _FightReplayScreenState extends State<FightReplayScreen> {
           "Double or nothing: fight another of today's challengers. Win and keep it all, lose and today's wins "
           'are lost too, with their rewards (+${controller.heldPulls} pull${controller.heldPulls == 1 ? '' : 's'} · '
           '+${controller.heldStars} ★).\n\n'
-          "Once you go, you have to fight: leave without fighting and you lose today's rewards, and the fight is "
-          'decided at random. ${left == 1 ? 'This is your last One more today.' : 'Up to $left more today.'}',
+          "Once you go, you have to fight: leave without fighting and you lose today's rewards. "
+          '${left == 1 ? 'This is your last One more today.' : 'Up to $left more today.'}',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep my rewards')),
@@ -148,12 +143,9 @@ class FightOutcome extends StatefulWidget {
   /// shows no reward.
   final int? rewardPulls;
 
-  /// The session right after you fought, for today's held rewards and the
-  /// One more offer; null for replays.
+  /// The session right after you fought; null for replays.
   final GameSession? controller;
 
-  /// Fights One more: offered while [controller] has a challenger for it
-  /// and the [fight] is a win whose rewards are held.
   final VoidCallback? onOneMore;
 
   @override
@@ -193,7 +185,6 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     final fight = widget.fight;
-    // A win a lost One more forfeited still shows the stars' verdict.
     final fightersWin = fight.wonOnStars;
     final text = Theme.of(context).textTheme;
     final controller = widget.controller;
@@ -376,8 +367,7 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
   }
 }
 
-/// What a win just earned: its pulls and stars, or with One more, all of
-/// today's wins' (held while One more is offered).
+/// What a win earned, or with One more, all of today's wins.
 String _rewards(int pulls, FightSetup fight, GameSession? controller) {
   String earned(int pulls, int stars) => '+$pulls pull${pulls == 1 ? '' : 's'} · +$stars victory ★';
   if (controller == null || fight.oneMore == 0 && !fight.held) return earned(pulls, fight.challengerStars);

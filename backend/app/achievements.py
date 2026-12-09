@@ -9,8 +9,7 @@ reason is `achievement:<key>`.
   included.
 - `rarity:<rarity>`: own every starter hero of a rarity.
 - `wins:<n>`: win n fights you picked the fighters for (chance's wins earn
-  nothing, as everywhere). One more fights count too, once their chain
-  ends; a lost One more turns the chain's earlier wins into losses.
+  nothing, as everywhere). One more fights count once their chain ends.
 - `streak:<n>`: win n of those fights in a row; a lost one starts over,
   days without one of your own fights don't. A fight given up counts as a
   lost one, except against an unwinnable challenger (`fights.unwinnable`),

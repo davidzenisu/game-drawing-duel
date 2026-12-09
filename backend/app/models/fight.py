@@ -24,12 +24,7 @@ class Fight(Base):
     challenger drawn two days before, which the others boosted the day
     before. Decided right away: the stars decide. Or, with no fighters, a
     fight the owner gave up (`surrendered`): the challenger wins it.
-
-    After winning it, the owner may risk the win on One more fight against
-    another of the day's challengers, and again after each win
-    (`app.fights.one_more_challenger`): `one_more` counts them, 0 being the
-    day's own fight. The rewards of a chain's wins are `held` until it ends;
-    a lost One more turns them into losses (`forfeited`)."""
+    After a win, One more fights may follow (`app.fights`)."""
 
     __tablename__ = "fight"
     __table_args__ = (UniqueConstraint("owner_seat_id", "day", "one_more"),)
@@ -52,23 +47,19 @@ class Fight(Base):
     surrendered: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
-    # 0 for the day's own fight, n for the owner's n-th One more of the day.
+    # 0 for the day's own fight, n for the n-th One more.
     one_more: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
-    # A win whose rewards wait for its One more chain to end: paid when the
-    # owner stops (`app.fights.pay_held`), none if a One more is lost.
+    # A win whose rewards wait for its One more chain to end.
     held: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
-    # On the chain's latest win: the owner accepted One more after it, so
-    # they must fight it. If they leave instead, chance sends a random team
-    # and the chain's held rewards are lost (`app.fights.abandon_one_more`).
+    # On the latest win: a One more was accepted after it, not fought yet.
     one_more_accepted: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
-    # A win the stars decided, lost because a later One more of its chain
-    # was: `fighters_win` is false, it counts as a loss everywhere.
+    # A win lost on a later One more: `fighters_win` is false.
     forfeited: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )

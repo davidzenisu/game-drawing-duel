@@ -18,11 +18,7 @@ import 'fight_replay_screen.dart';
 /// days, by its rarity. Or give up instead: against an unwinnable
 /// challenger ([Stars.isUnwinnable]), that still earns the win's pull.
 ///
-/// With [oneMore], double or nothing after a win: the same against the
-/// challenger One more offers ([GameSession.oneMoreChallenger]), with the
-/// fighters sent earlier today resting. It was accepted, so it must be
-/// fought: leaving asks first, then loses today's held rewards, and chance
-/// fights it with a random team ([GameSession.abandonOneMore]).
+/// With [oneMore], the same against the challenger One more offers.
 class FightSetupScreen extends StatefulWidget {
   const FightSetupScreen({super.key, required this.controller, this.oneMore = false});
 
@@ -44,17 +40,12 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
   /// bring against the challenger's player.
   WeekWinRates? _rates;
 
-  /// The challenger to pick fighters against: today's, or the one One more
-  /// offered when the screen opened.
   late final CharacterCard _challenger = widget.oneMore
       ? widget.controller.oneMoreChallenger!
       : widget.controller.fightChallenger!;
 
-  /// Whether the One more fight was fought: leaving before abandons it.
   bool _fought = false;
 
-  /// Leaves the accepted One more once confirmed: the held rewards are
-  /// lost, and chance's fight shows.
   Future<void> _leaveOneMore() async {
     final controller = widget.controller;
     final leave = await showDialog<bool>(
@@ -62,9 +53,8 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Leave without fighting?'),
         content: const Text(
-          "You accepted One more, so it has to be fought. If you leave, today's rewards are lost, and the fight is "
-          'decided at random: chance sends a random team of your ready characters. If it loses, today\'s wins are '
-          'lost too.',
+          "You accepted One more, so it has to be fought. If you leave, today's rewards are lost: your wins stay wins, "
+          'but they earn nothing.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep picking')),
@@ -81,14 +71,7 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
     final done = await runGameAction(context, controller.abandonOneMore);
     if (!done || !mounted) return;
     _fought = true;
-    final fight = controller.oneMoreFights.lastOrNull;
-    if (fight == null || !fight.byChance) {
-      Navigator.of(context).pop();
-      return;
-    }
-    await Navigator.of(
-      context,
-    ).pushReplacement(MaterialPageRoute<bool>(builder: (_) => FightReplayScreen(fight: fight)));
+    Navigator.of(context).pop();
   }
 
   @override

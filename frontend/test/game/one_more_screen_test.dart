@@ -41,7 +41,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('one-more')));
     await tester.pumpAndSettle();
     expect(find.text('Fight One more?'), findsOneWidget);
-    expect(find.textContaining('decided at random'), findsOneWidget);
+    expect(find.textContaining('you lose today\'s rewards'), findsOneWidget);
     await tester.tap(find.text('Keep my rewards'));
     await tester.pumpAndSettle();
     expect(game.oneMoreAccepted, isFalse);
@@ -65,7 +65,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('One more: double or nothing'), findsOneWidget);
 
-    // Leaving loses the rewards, and chance's fight shows.
+    // Leaving loses the rewards, with no fight.
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('confirm-leave-one-more')));
@@ -73,8 +73,9 @@ void main() {
     expect(game.oneMoreAccepted, isFalse);
     expect(game.rewardsHeld, isFalse);
     expect((game.tickets, game.stars), (tickets, stars));
-    expect(game.oneMoreFights.single.byChance, isTrue);
-    expect(find.text('The fight'), findsOneWidget, reason: "chance's fight plays out");
+    expect(game.oneMoreFights, isEmpty);
+    expect(game.yourFight!.fightersWin, isTrue);
+    expect(find.text('Open'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

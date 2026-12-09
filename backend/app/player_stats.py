@@ -323,10 +323,9 @@ def week_fights(
     session: Session, server: Server, seat: ServerSeat, first: int, last: int
 ) -> list[Fight]:
     """Every fight `seat` had from day `first` to day `last`, picked or by
-    chance, won, lost or given up, by day (One more fights after the day's
-    own), but not wins held for a One more chain that hasn't ended. Giant
-    Slayer counts the ones they won with the fighters they picked, and the
-    ones they gave up against an unwinnable challenger."""
+    chance, won, lost or given up, by day, but not held wins. Giant Slayer
+    counts the ones they won with the fighters they picked, and the ones
+    they gave up against an unwinnable challenger."""
     return list(
         session.scalars(
             select(Fight)

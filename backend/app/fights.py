@@ -9,14 +9,8 @@ picked: they win with more stars than the challenger with its boost stars
 (`rules.fighters_win`). Players who pick no fighters get their strongest
 team from their collection once the day is over, by rarity.
 
-After winning their own fight, a player may risk it on One more fight
-against another of the day's challengers (`one_more_challenger`), and again
-after each win. The chain's rewards are held until it ends (`pay_held`); a
-lost One more turns its earlier wins into losses (`forfeit_chain`). At most
-`rules.MAX_ONE_MORE` a day. Once a player accepts a One more
-(`accept_one_more`), they must fight it: if they leave instead, the chain's
-held rewards are lost and chance sends a random team (`abandon_one_more`).
-Not in speed mode.
+After a win, a player may risk it on One more fight (`one_more_challenger`):
+its rewards are held until they stop, and a loss loses the chain's wins.
 """
 
 import random
@@ -381,8 +375,7 @@ def fight_of(session: Session, seat: ServerSeat, day: int) -> Fight | None:
 
 
 def chain_of(session: Session, seat: ServerSeat, day: int) -> list[Fight]:
-    """`seat`'s fights of `day`: its own, then its One more fights in the
-    order they were fought."""
+    """`seat`'s fights of `day`: its own, then its One more fights."""
     return list(
         session.scalars(
             select(Fight)
@@ -396,13 +389,9 @@ def chain_of(session: Session, seat: ServerSeat, day: int) -> list[Fight]:
 def one_more_challenger(
     session: Session, server: Server, day: int, seat: ServerSeat
 ) -> Character | None:
-    """The challenger `seat` may fight One more against on `day`: offered
-    while every fight of their chain is a win whose rewards are held, that
-    is from their own fight's win until they stop or lose. One of `day`'s
-    challengers (drawn two days before) they didn't draw and haven't fought
-    that day, picked by chance, the same for the day and chain; none once
-    there are none left, or after `rules.MAX_ONE_MORE` of them. Not in speed
-    mode."""
+    """The challenger One more offers `seat` on `day`, while their fights are
+    all held wins: one of the day's they didn't draw or fight yet. None after
+    `rules.MAX_ONE_MORE`, or in speed mode."""
     if speed.is_speed(server):
         return None
     chain = chain_of(session, seat, day)
@@ -427,97 +416,42 @@ def one_more_challenger(
 
 
 def one_more_accepted(chain: list[Fight]) -> bool:
-    """Whether the owner of `chain` (`chain_of`) accepted a One more they
-    haven't fought yet."""
+    """Whether a One more was accepted after `chain` and not fought yet."""
     return bool(chain) and chain[-1].one_more_accepted
 
 
 def accept_one_more(
     session: Session, server: Server, seat: ServerSeat, day: int
 ) -> bool:
-    """`seat` accepts the One more offered on `day`: from now on they must
-    fight it, or lose the chain's held rewards (`abandon_one_more`). Whether
-    one was offered."""
+    """Accepts the One more offered: it must be fought now. Whether one was
+    offered."""
     if one_more_challenger(session, server, day, seat) is None:
         return False
     chain_of(session, seat, day)[-1].one_more_accepted = True
     return True
 
 
-def _random_fighters(
-    rng: random.Random, owned: list[Character], challenger: Character
-) -> list[Character]:
-    """A random team out of the `owned` characters that may fight
-    `challenger`: 1 to `MAX_FIGHTERS` of them, each portraying a different
-    player, none of them the challenger's."""
-    ready = sorted(
-        (c for c in owned if c.subject_seat_id != challenger.subject_seat_id),
-        key=lambda c: c.id,
-    )
-    rng.shuffle(ready)
-    team: list[Character] = []
-    for character in ready:
-        if all(c.subject_seat_id != character.subject_seat_id for c in team):
-            team.append(character)
-    if not team:
-        return []
-    return team[: rng.randint(1, min(MAX_FIGHTERS, len(team)))]
-
-
-def abandon_one_more(
-    session: Session, server: Server, seat: ServerSeat, day: int
-) -> Fight | None:
-    """`seat` left the One more they accepted on `day` without fighting it:
-    the chain's held rewards are lost, and chance fights it with a random
-    team of their ready characters (`_random_fighters`). A loss still turns
-    the chain's earlier wins into losses. The fight, if chance had anyone to
-    send; none without an accepted One more."""
+def abandon_one_more(session: Session, seat: ServerSeat, day: int) -> bool:
+    """`seat` left an accepted One more without fighting it: the held rewards
+    are lost. Whether there was one."""
     chain = chain_of(session, seat, day)
     if not one_more_accepted(chain):
-        return None
-    chain[-1].one_more_accepted = False
-    challenger = one_more_challenger(session, server, day, seat)
-    fight = None
-    if challenger is not None:
-        owned = set(pulls.copies(session, seat)) - set(
-            resting(session, server, seat, day, sent_today=True)
-        )
-        fighters = _random_fighters(
-            _rng(server.id, day, seat.id, "one-more-team", len(chain)),
-            characters(session, sorted(owned)),
-            challenger,
-        )
-        if fighters:
-            fight = new_fight(
-                session,
-                seat,
-                day,
-                challenger,
-                fighters,
-                by_chance=True,
-                one_more=len(chain),
-            )
-            session.flush()
-            if not fight.fighters_win:
-                forfeit_chain(session, seat, day)
-    # Lost: none of the held rewards are paid.
-    for earlier in chain:
-        earlier.held = False
-    return fight
+        return False
+    for fight in chain:
+        fight.held = fight.one_more_accepted = False
+    return True
 
 
 def win_reason(day: int, fight: Fight) -> str:
-    """What a won fight's stars (and outside speed mode, its pull) are
-    granted for: `fight:day-N`, or for the n-th One more
-    `fight:day-N:more-n`."""
+    """What a won fight's rewards are granted for: `fight:day-N`, or
+    `fight:day-N:more-n` for the n-th One more."""
     if fight.one_more == 0:
         return f"fight:day-{day}"
     return f"fight:day-{day}:more-{fight.one_more}"
 
 
 def reward(session: Session, server: Server, seat: ServerSeat, fight: Fight) -> None:
-    """Grants `seat` what its won `fight` earns: its pulls (`win_rewards`)
-    and the challenger's stars."""
+    """Grants a won fight's pulls and the challenger's stars."""
     session.add_all(
         PullGrant(seat_id=seat.id, reason=reason)
         for reason in win_rewards(server, fight.day, fight)
@@ -528,9 +462,8 @@ def reward(session: Session, server: Server, seat: ServerSeat, fight: Fight) -> 
 
 
 def hold_win(session: Session, server: Server, seat: ServerSeat, fight: Fight) -> None:
-    """After `seat` won `fight`, its own or a One more: outside speed mode,
-    its rewards are held while a One more is offered, and paid with the
-    chain's at once when none is left; in speed mode, paid right away."""
+    """Holds a win's rewards while One more is offered, else pays the chain's.
+    Speed mode pays right away."""
     if speed.is_speed(server):
         reward(session, server, seat, fight)
         return
@@ -541,8 +474,7 @@ def hold_win(session: Session, server: Server, seat: ServerSeat, fight: Fight) -
 
 
 def pay_held(session: Session, server: Server, seat: ServerSeat, day: int) -> bool:
-    """Ends `seat`'s One more chain of `day` by paying the rewards held for
-    its wins. Whether there were any."""
+    """Pays the chain's held rewards. Whether there were any."""
     held = [f for f in chain_of(session, seat, day) if f.held]
     for fight in held:
         reward(session, server, seat, fight)
@@ -551,8 +483,7 @@ def pay_held(session: Session, server: Server, seat: ServerSeat, day: int) -> bo
 
 
 def forfeit_chain(session: Session, seat: ServerSeat, day: int) -> None:
-    """After `seat` lost a One more on `day`: the chain's earlier wins are
-    lost too, everywhere, and their held rewards never paid."""
+    """After a lost One more: the chain's held wins become losses, unpaid."""
     for fight in chain_of(session, seat, day):
         if fight.held:
             fight.held = False
@@ -561,9 +492,8 @@ def forfeit_chain(session: Session, seat: ServerSeat, day: int) -> None:
 
 
 def pay_all_held(session: Session, server: Server, day: int) -> None:
-    """Once `day` is over, ends every chain left open that day: a One more
-    accepted but not fought is abandoned (`abandon_one_more`), else their
-    players left without stopping, and the held rewards are paid."""
+    """Once `day` is over, ends its open chains: an accepted One more is
+    abandoned, other held rewards are paid."""
     owners = session.scalars(
         select(ServerSeat)
         .join(Fight, Fight.owner_seat_id == ServerSeat.id)
@@ -573,7 +503,7 @@ def pay_all_held(session: Session, server: Server, day: int) -> None:
         .distinct()
     ).all()
     for seat in owners:
-        abandon_one_more(session, server, seat, day)
+        abandon_one_more(session, seat, day)
         pay_held(session, server, seat, day)
 
 
@@ -590,8 +520,7 @@ def new_fight(
     """A fight with the fighters' upgrades as they are now, without the
     effects their owner switched off, decided right away with both sides'
     win rate extra stars (`app.win_rates`). The boosts of the day before
-    must be complete (`complete_boosts`). `one_more`: the n-th One more of
-    the day, 0 for the day's own fight."""
+    must be complete (`complete_boosts`)."""
     unlocked = upgrades.unlocked(session, seat.id)
     fighter_stars = rules.team_stars([Rarity(c.rarity) for c in fighters])
     boosted = boost_stars(session, challenger.id)
@@ -711,7 +640,6 @@ def _complete_fights(session: Session, server: Server, day: int) -> None:
     if day < FIRST_FIGHT_DAY or _completed(server.fights_completed_through, day):
         return
     complete_boosts(session, server, day - 1)
-    # Chains nobody stopped are paid: leaving was stopping.
     pay_all_held(session, server, day)
     for seat in days.active_seats(server):
         if fight_of(session, seat, day) is not None:
@@ -781,8 +709,8 @@ def fights_on(session: Session, server: Server, day: int) -> list[Fight]:
 
 
 def win_rewards(server: Server, day: int, fight: Fight) -> list[str]:
-    """The reasons of the pulls a won fight on `day` earns: one
-    (`win_reason`), or in speed mode one per star of the challenger."""
+    """The reasons of the pulls a won fight on `day` earns: one, or in speed
+    mode one per star of the challenger."""
     if not speed.is_speed(server):
         return [win_reason(day, fight)]
     return [f"fight:day-{day}:{n}" for n in range(1, fight.challenger_stars + 1)]
@@ -881,8 +809,7 @@ def your_fight(fight: Fight, seat: ServerSeat) -> bool:
     """Whether `seat` may replay `fight`: one they picked the fighters for,
     or one against a challenger they drew."""
     return (
-        fight.owner_seat_id == seat.id
-        and (not fight.by_chance or fight.one_more > 0)
+        fight.owner_seat_id == seat.id and not fight.by_chance
     ) or fight.challenger.artist_seat_id == seat.id
 
 

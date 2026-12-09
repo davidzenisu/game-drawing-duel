@@ -58,21 +58,16 @@ void main() {
     }
   });
 
-  test('leaving an accepted One more loses the rewards, and chance fights it with a random team', () async {
+  test('leaving an accepted One more loses the rewards, without a fight', () async {
     final game = await wonFirstFight();
-    final offered = game.oneMoreChallenger!;
-    final sent = {for (final f in game.yourFight!.fighters) f.card.id};
     final (tickets, stars) = (game.tickets, game.stars);
     await game.acceptOneMore();
     expect(game.oneMoreAccepted, isTrue);
     await game.abandonOneMore();
     expect(game.oneMoreAccepted, isFalse);
-    final chance = game.oneMoreFights.single;
-    expect((chance.byChance, chance.challenger.id), (true, offered.id));
-    expect(chance.fighters.map((f) => f.card.id), isNot(containsAll(sent)));
-    expect(FightSetup.differentPlayers(chance.fighters.map((f) => f.card)), isTrue);
-    expect((game.tickets, game.stars), (tickets, stars), reason: 'no rewards either way');
-    expect(game.yourFight!.forfeited, !chance.fightersWin);
+    expect(game.oneMoreFights, isEmpty);
+    expect((game.tickets, game.stars), (tickets, stars), reason: 'no rewards');
+    expect((game.yourFight!.fightersWin, game.yourFight!.held), (true, false));
     expect((game.rewardsHeld, game.oneMoreChallenger), (false, null));
   });
 

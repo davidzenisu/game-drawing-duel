@@ -386,9 +386,8 @@ def _fighters(
     challenger: Character,
     body: FightersSubmit,
 ) -> list[Character]:
-    """The fighters of `body`, if `seat` may send them against `challenger`
-    on `day`: their own, each once, not resting (the ones sent earlier that
-    day included), each portraying a different player, none of them the
+    """The fighters of `body`, if `seat` may send them against `challenger`:
+    their own, each once, not resting, of different players, none the
     challenger's."""
     if len(set(body.character_ids)) != len(body.character_ids):
         raise HTTPException(
@@ -428,12 +427,8 @@ def pick_fighters(
     a pull (`fight:day-N`), or in speed mode one per challenger star
     (`fight:day-N:1`, …), and the challenger's stars as stars (`app.stars`).
     Once a day, with characters that don't rest after a fight
-    (`rules.REST_DAYS`).
-
-    Outside speed mode, a win's rewards are held while One more is offered
-    (`fight.one_more`): see `PUT /servers/{code}/today/one-more`. They're
-    paid with `POST /servers/{code}/today/one-more/decline`, at once if
-    there's no challenger left for One more, or once the day is over."""
+    (`rules.REST_DAYS`). Outside speed mode, a win's rewards are held while
+    One more is offered (`fights.hold_win`)."""
     server, seat = running_game(session, code, player.id)
     day = days.current_day(server)
     fights.complete_boosts(session, server, day - 1)
@@ -506,14 +501,9 @@ def surrender(code: Code, player: CurrentPlayer, session: DbSession) -> TodayRes
 def fight_one_more(
     code: Code, body: FightersSubmit, player: CurrentPlayer, session: DbSession
 ) -> TodayResponse:
-    """Step 4, double or nothing: after winning today's fight (or a One
-    more) and accepting One more (`POST /servers/{code}/today/one-more/accept`),
-    sends up to four fighters against the challenger it offers
-    (`fight.one_more`, `fights.one_more_challenger`), with the rules of
-    `PUT /servers/{code}/today/fighters`; fighters sent earlier today rest.
-    A win's rewards are held with the chain's, and One more is offered again
-    while challengers are left; a loss turns the chain's earlier wins into
-    losses too, and none of its rewards are paid. Not in speed mode."""
+    """Step 4, double or nothing: fights the accepted One more, like
+    `PUT .../today/fighters`. A win's rewards are held with the chain's; a
+    loss loses them all and turns its wins into losses."""
     server, seat = running_game(session, code, player.id)
     if speed.is_speed(server):
         raise HTTPException(
@@ -555,13 +545,8 @@ def fight_one_more(
 def accept_one_more(
     code: Code, player: CurrentPlayer, session: DbSession
 ) -> TodayResponse:
-    """Step 4: accepts the One more offered (`fight.one_more`), before
-    picking its fighters with `PUT /servers/{code}/today/one-more`. From
-    then on, it must be fought: leaving it
-    (`POST /servers/{code}/today/one-more/abandon`, or once the day is over)
-    loses today's held rewards, and chance fights it with a random team.
-    Accepting again changes nothing. At most `rules.MAX_ONE_MORE` a day; not
-    in speed mode."""
+    """Step 4: accepts the One more offered. It must be fought now: leaving
+    it (`.../one-more/abandon`, or the day ending) loses the held rewards."""
     server, seat = running_game(session, code, player.id)
     day = days.current_day(server)
     chain = fights.chain_of(session, seat, day)
@@ -578,29 +563,19 @@ def accept_one_more(
 def abandon_one_more(
     code: Code, player: CurrentPlayer, session: DbSession
 ) -> TodayResponse:
-    """Step 4: leaves the One more you accepted without fighting it. Today's
-    held rewards are lost, and chance fights it with a random team of your
-    ready characters: a loss still turns today's wins into losses
-    (`fights.abandon_one_more`). Changes nothing without an accepted One
-    more."""
+    """Step 4: leaves the accepted One more unfought: the held rewards are
+    lost."""
     server, seat = running_game(session, code, player.id)
-    day = days.current_day(server)
-    try:
-        fights.abandon_one_more(session, server, seat, day)
+    if fights.abandon_one_more(session, seat, days.current_day(server)):
         session.commit()
-    except IntegrityError:
-        session.rollback()  # Abandoned at the same time elsewhere.
-    return _with_gacha(session, _today(session, server, seat), seat)
+    return _today(session, server, seat)
 
 
 @router.post("/{code}/today/one-more/decline", response_model=TodayResponse)
 def decline_one_more(
     code: Code, player: CurrentPlayer, session: DbSession
 ) -> TodayResponse:
-    """Step 4: stops today's chain of wins without One more (or with no more
-    of it), leaving the result screen: pays the rewards held for its wins,
-    and One more isn't offered again today. Changes nothing without held
-    rewards."""
+    """Step 4: stops without (another) One more: pays the held rewards."""
     server, seat = running_game(session, code, player.id)
     day = days.current_day(server)
     if fights.one_more_accepted(fights.chain_of(session, seat, day)):
@@ -899,11 +874,7 @@ def get_fight_days(
         .where(
             Fight.day < today,
             or_(
-                and_(
-                    Fight.owner_seat_id == seat.id,
-                    # Chance's One more fights too: ones the owner left.
-                    or_(Fight.by_chance.is_(False), Fight.one_more > 0),
-                ),
+                and_(Fight.owner_seat_id == seat.id, Fight.by_chance.is_(False)),
                 Character.artist_seat_id == seat.id,
             ),
         )

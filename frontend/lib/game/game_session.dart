@@ -442,30 +442,20 @@ abstract class GameSession extends ChangeNotifier {
 
   FightSetup? get yourFight;
 
-  /// Your One more fights after [yourFight] today, in the order you fought
-  /// them.
+  /// Your One more fights after [yourFight] today.
   List<FightSetup> get oneMoreFights;
 
-  /// The challenger One more offers: another of today's challengers, while
-  /// your fights of today are all wins whose rewards are held
-  /// ([rewardsHeld]). Its stars stay secret. Null once you stopped or lost,
-  /// none is left, or in speed mode.
+  /// The challenger One more offers, while today's fights are all held wins.
   CharacterCard? get oneMoreChallenger;
 
-  /// Whether you accepted the One more offered ([acceptOneMore]) and have
-  /// yet to fight it: leaving it now loses today's held rewards.
+  /// Whether you accepted One more and must fight it now.
   bool get oneMoreAccepted;
 
-  /// Your latest fight of today: the last One more, or [yourFight].
-  FightSetup? get latestFight => oneMoreFights.lastOrNull ?? yourFight;
-
-  /// Today's wins whose rewards are held until you stop
-  /// ([declineOneMore]) or fight One more.
+  /// Today's wins whose rewards wait until you stop.
   List<FightSetup> get heldWins => [?yourFight, ...oneMoreFights].where((f) => f.held).toList();
 
   bool get rewardsHeld => heldWins.isNotEmpty;
 
-  /// The pulls and stars held for [heldWins].
   int get heldPulls => heldWins.fold(0, (sum, f) => sum + pullsForWin(f));
   int get heldStars => heldWins.fold(0, (sum, f) => sum + f.challengerStars);
 
@@ -722,13 +712,12 @@ abstract class GameSession extends ChangeNotifier {
   /// How many days [owned] still rests from today on: 0 when it can fight.
   int restDaysLeft(OwnedCard owned) => restDays[owned.card.id] ?? 0;
 
-  /// Whether [owned] portrays the player [challenger] (today's, by default)
-  /// portrays: it can't fight that challenger.
+  /// Whether [owned] portrays [challenger]'s player (today's by default): it
+  /// can't fight it.
   bool portraysChallenger(OwnedCard owned, [CharacterCard? challenger]) =>
       owned.card.subject == (challenger ?? fightChallenger)?.subject;
 
-  /// Your characters that can fight [challenger] (today's, by default) now:
-  /// not resting, and not portraying the challenger's player.
+  /// Your characters that can fight [challenger] now.
   List<OwnedCard> fightersAgainst(CharacterCard? challenger) =>
       collection.where((o) => !isResting(o) && !portraysChallenger(o, challenger)).toList();
 
@@ -876,28 +865,17 @@ abstract class GameSession extends ChangeNotifier {
   /// stars. Not in speed mode.
   Future<void> surrender();
 
-  /// Step 4, double or nothing: accepts the One more offered
-  /// ([oneMoreChallenger]), up to [FightSetup.maxOneMore] a day. From then
-  /// on you must fight it ([fightOneMore]): leaving it ([abandonOneMore])
-  /// loses today's held rewards, and chance fights it with a random team.
+  /// Accepts the One more offered: it must be fought now.
   Future<void> acceptOneMore();
 
-  /// Leaves the One more you accepted without fighting it: today's held
-  /// rewards are lost, and chance fights it with a random team of your
-  /// ready characters (the last of [oneMoreFights], if it had anyone to
-  /// send). A loss still loses today's wins.
+  /// Leaves the accepted One more unfought: the held rewards are lost.
   Future<void> abandonOneMore();
 
-  /// Step 4, double or nothing: once accepted, locks in up to four fighters
-  /// against [oneMoreChallenger]. A win's rewards are held with the
-  /// earlier ones, and One more is offered again while challengers are
-  /// left; a loss loses today's earlier wins too, and all their rewards.
-  /// The fight is then the last of [oneMoreFights].
+  /// Fights the accepted One more: a win is held with the others, a loss
+  /// loses them all.
   Future<void> fightOneMore(List<OwnedCard> fighters);
 
-  /// Stops today's chain of wins without (another) One more, as you leave
-  /// its result: the rewards held for them ([heldWins]) are paid, and One
-  /// more isn't offered again today. Does nothing without held rewards.
+  /// Stops without (another) One more: the held rewards are paid.
   Future<void> declineOneMore();
 
   /// Whether you can give up today's fight: there is one, you haven't

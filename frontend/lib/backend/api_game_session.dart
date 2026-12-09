@@ -591,8 +591,7 @@ class ApiGameSession extends GameSession {
     await _setToday(server, today);
     _gifts = _parseGifts(gifts);
     _setAchievements(server, achievements);
-    // A chain of wins whose screen was left (the app was closed on it):
-    // leaving an accepted One more abandons it, else it was stopping.
+    // The app was closed mid-chain: that was leaving it.
     if (oneMoreAccepted) {
       await _abandonOneMore(server);
     } else if (rewardsHeld) {
@@ -1671,8 +1670,6 @@ class ApiGameSession extends GameSession {
     final json = await _put('/servers/${server.code}/today/one-more', {
       'character_ids': [for (final owned in fighters) owned.card.id],
     });
-    // A win's rewards are held, or paid once no challenger is left; a loss
-    // turns the earlier wins into losses.
     final (_, challengers, achievements, gacha) = await (
       _setToday(server, json),
       _get('/servers/${server.code}/challengers'),
@@ -1699,20 +1696,8 @@ class ApiGameSession extends GameSession {
     notifyListeners();
   }
 
-  /// Leaves the accepted One more: chance fights it, and the held rewards
-  /// are lost; a loss counts for achievements too.
-  Future<void> _abandonOneMore(ServerSession server) async {
-    final json = await _post('/servers/${server.code}/today/one-more/abandon');
-    final (_, challengers, achievements, gacha) = await (
-      _setToday(server, json),
-      _get('/servers/${server.code}/challengers'),
-      _get('/servers/${server.code}/achievements'),
-      _gachaOf(json),
-    ).wait;
-    await _setChallengers(server, challengers);
-    _setAchievements(server, achievements);
-    _setGacha(gacha);
-  }
+  Future<void> _abandonOneMore(ServerSession server) async =>
+      _setToday(server, await _post('/servers/${server.code}/today/one-more/abandon'));
 
   @override
   Future<void> declineOneMore() async {
@@ -1721,8 +1706,6 @@ class ApiGameSession extends GameSession {
     notifyListeners();
   }
 
-  /// Pays the rewards held for today's wins: their pulls and stars, and the
-  /// achievements they count for now.
   Future<void> _declineOneMore(ServerSession server) async {
     final json = await _post('/servers/${server.code}/today/one-more/decline');
     final (_, achievements, gacha) = await (

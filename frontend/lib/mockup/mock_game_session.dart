@@ -2241,7 +2241,6 @@ class MockGameSession extends GameSession {
     notifyListeners();
   }
 
-  /// The days you accepted a One more you haven't fought yet.
   final Set<int> _accepted = {};
 
   @override
@@ -2254,28 +2253,12 @@ class MockGameSession extends GameSession {
     notifyListeners();
   }
 
-  /// Like online: chance fights it with a random team of your ready
-  /// characters, and the held rewards are lost.
+  /// Like online: the held rewards are lost.
   @override
   Future<void> abandonOneMore() async {
-    final challenger = oneMoreChallenger;
-    if (!_accepted.remove(_day) || challenger == null) return;
-    final random = Random(_day * 31 + oneMoreFights.length);
-    final team = oneEachShuffled(fightersAgainst(challenger), random);
-    if (team.isNotEmpty) {
-      final fighters = team.take(1 + random.nextInt(min(FightSetup.maxFighters, team.length))).toList();
-      final fight = _newFight(challenger, fighters, oneMore: oneMoreFights.length + 1, byChance: true);
-      _oneMore[_day] = [...oneMoreFights, fight];
-      if (!fight.fightersWin) _settle(forfeited: true);
-    }
+    if (!_accepted.remove(_day)) return;
     _settle(forfeited: false);
     notifyListeners();
-  }
-
-  /// [owned] in a random order, one per player.
-  static List<OwnedCard> oneEachShuffled(List<OwnedCard> owned, Random random) {
-    final seen = <String>{};
-    return ([...owned]..shuffle(random)).where((o) => seen.add(o.card.subject)).toList();
   }
 
   @override
@@ -2300,8 +2283,7 @@ class MockGameSession extends GameSession {
     notifyListeners();
   }
 
-  /// Like online: a win's rewards are held while One more is offered, and
-  /// paid with the chain's once none is left; in speed mode, at once.
+  /// Like online: held while One more is offered, else paid.
   void _holdWin(FightSetup fight) {
     if (server.isSpeed) {
       _tickets += pullsForWin(fight);
@@ -2333,9 +2315,8 @@ class MockGameSession extends GameSession {
     }
   }
 
-  /// A fight of yours against [challenger] today, decided right away with
-  /// both sides' win rate extra stars.
-  FightSetup _newFight(CharacterCard challenger, List<OwnedCard> fighters, {int oneMore = 0, bool byChance = false}) {
+  /// A fight of yours against [challenger] today, decided right away.
+  FightSetup _newFight(CharacterCard challenger, List<OwnedCard> fighters, {int oneMore = 0}) {
     if (fighters.isEmpty || fighters.length > FightSetup.maxFighters) {
       throw ArgumentError('Pick between 1 and ${FightSetup.maxFighters} fighters.');
     }
@@ -2360,7 +2341,6 @@ class MockGameSession extends GameSession {
       boostStars: _boostStars(challenger),
       challengerExtraStars: fighters.fold(0, (sum, o) => sum + rates.extraStars(against, o.card.subject)),
       oneMore: oneMore,
-      byChance: byChance,
     );
   }
 

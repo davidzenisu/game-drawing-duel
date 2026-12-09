@@ -73,8 +73,7 @@ class OutcomeResponse(BaseModel):
     # (`GET /servers/{code}/win-rates`): the fighters' all together.
     fighter_extra_stars: int
     challenger_extra_stars: int
-    # Ties go to the challenger. False for a win a lost One more forfeited
-    # (`FightResponse.forfeited`), though the stars gave it the fighters.
+    # Ties go to the challenger. False for a `forfeited` win too.
     fighters_win: bool
 
 
@@ -93,10 +92,9 @@ class FightResponse(BaseModel):
     # earned the win's pull, and Giant Slayer counts it as a win.
     surrendered: bool = False
     unwinnable: bool = False
-    # 0 for the day's own fight, n for the owner's n-th One more that day.
+    # 0 for the day's own fight, n for the n-th One more; a win whose rewards
+    # are held, or one lost on a later One more.
     one_more: int = 0
-    # A win whose rewards wait for its One more chain to end, or one a lost
-    # One more turned into a loss: it counts as lost everywhere.
     held: bool = False
     forfeited: bool = False
     # The stars of both sides: decided as soon as the fighters are picked.
@@ -155,17 +153,11 @@ class FightStep(BaseModel):
     challenger: CharacterResponse
     # Your fighters and how they fared, once picked.
     yours: FightResponse | None
-    # Your One more fights after it today, in order.
+    # Your One more fights today; the challenger One more offers; whether
+    # rewards are held; whether the One more was accepted and must be fought.
     one_more_fights: list[FightResponse] = []
-    # The challenger One more offers, while your fights of today are all
-    # wins whose rewards are held: fight it with
-    # `PUT /servers/{code}/today/one-more`, or stop with
-    # `POST /servers/{code}/today/one-more/decline`. Its stars stay secret.
     one_more: CharacterResponse | None = None
-    # Whether rewards of today's wins are held.
     held: bool = False
-    # Whether you accepted `one_more` (`POST .../today/one-more/accept`): it
-    # must be fought now; leaving it loses the held rewards.
     one_more_accepted: bool = False
 
 
