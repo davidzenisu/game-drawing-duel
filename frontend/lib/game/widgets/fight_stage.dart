@@ -13,8 +13,7 @@ import 'themed_background.dart';
 typedef StandeeWrapper = Widget Function(BuildContext context, Widget standee);
 
 /// The fight layout from `docs/images`: the challenger stands large at the
-/// top next to its nameplate, up to four smaller fighters line up below (on
-/// a short, wide stage, the fighters stand beside the challenger instead). In
+/// top next to its nameplate, up to four smaller fighters line up below. In
 /// a campaign fight ([challengerStars]), the challengers stand side by side
 /// at the top instead, each with its nameplate below it.
 class FightStage extends StatelessWidget {
@@ -60,10 +59,6 @@ class FightStage extends StatelessWidget {
   /// below it, its stars in red on it. Null in the daily fights.
   final List<int>? challengerStars;
 
-  /// A stage less high than this and much wider than high, like on a phone
-  /// held sideways, puts the challenger and the fighters side by side.
-  static const sideBySideBelow = 480.0;
-
   /// Height of a standee relative to its width (card plus base).
   static const _standeeHeight = 1 / cardAspectRatio + 0.62 * 0.32;
 
@@ -75,88 +70,71 @@ class FightStage extends StatelessWidget {
         builder: (context, constraints) {
           final width = constraints.maxWidth;
           final height = constraints.maxHeight;
-          // A short, wide stage, like a phone held sideways: the challenger
-          // on the left, the fighters beside it, so neither gets squeezed.
-          if (height < sideBySideBelow && width > height * 1.5) {
-            final challengerWidth = width * 0.5;
-            return Row(
-              children: [
-                SizedBox(width: challengerWidth, child: _challengerArea(context, challengerWidth, height, tight: true)),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, area) => Center(
-                      // Room above the fighters for their HP bars.
-                      child: _fightersArea(context, area.maxWidth, height - 28),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          }
           final topHeight = height * 0.58;
+          final bottomHeight = height - topHeight;
+          // Room above and below the challenger, for its HP bar and a margin.
+          const challengerRoom = 64.0;
+          final challengerWidth = min(width * 0.42, (topHeight - challengerRoom) / _standeeHeight);
+          final slots = showEmptySlots ? FightSetup.maxFighters : fighters.length;
+          final slotSpace = (width - 16) / FightSetup.maxFighters;
+          const plateHeight = 76.0;
+          final fighterWidth = min(slotSpace * 0.78, (bottomHeight - plateHeight - 24) / _standeeHeight);
+
+          final challengerStandee = Standee(card: challenger, width: challengerWidth);
           return Column(
             children: [
-              SizedBox(height: topHeight, child: _challengerArea(context, width, topHeight)),
-              SizedBox(height: height - topHeight, child: _fightersArea(context, width, height - topHeight)),
+              if (challengerStars case final stars?)
+                SizedBox(height: topHeight, child: _lineup(context, width, stars))
+              else
+                SizedBox(
+                  height: topHeight,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 12,
+                        child: Center(child: wrapChallenger?.call(context, challengerStandee) ?? challengerStandee),
+                      ),
+                      Expanded(
+                        flex: 8,
+                        child: Padding(
+                          padding: const EdgeInsets.only(right: 16),
+                          child: Align(
+                            alignment: const Alignment(0, -0.35),
+                            child: SizedBox(width: double.infinity, child: _nameplate(context, width, topHeight)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              SizedBox(
+                height: bottomHeight,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (var i = 0; i < slots; i++)
+                        SizedBox(
+                          width: slotSpace,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: i < fighters.length
+                                ? _fighter(context, i, fighterWidth)
+                                : _EmptySlot(
+                                    width: fighterWidth,
+                                    onTap: onSlotTap == null ? null : () => onSlotTap!(i),
+                                  ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             ],
           );
         },
-      ),
-    );
-  }
-
-  /// The challenger, standing large next to its nameplate, or in a campaign
-  /// fight the challengers side by side, in an area [width] by [height].
-  /// [tight] keeps the challenger's column to its standee's width, leaving
-  /// the rest to the nameplate, for an area too short for a large standee.
-  Widget _challengerArea(BuildContext context, double width, double height, {bool tight = false}) {
-    if (challengerStars case final stars?) return _lineup(context, width, stars);
-    // Room above and below the challenger, for its HP bar and a margin.
-    const challengerRoom = 64.0;
-    final challengerWidth = min(width * 0.42, (height - challengerRoom) / _standeeHeight);
-    final challengerStandee = Standee(card: challenger, width: challengerWidth);
-    final standee = Center(child: wrapChallenger?.call(context, challengerStandee) ?? challengerStandee);
-    return Row(
-      children: [
-        if (tight) SizedBox(width: challengerWidth + 40, child: standee) else Expanded(flex: 12, child: standee),
-        Expanded(
-          flex: 8,
-          child: Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Align(
-              alignment: const Alignment(0, -0.35),
-              child: SizedBox(width: double.infinity, child: _nameplate(context, width, height)),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// The fighters in a row, with empty slots up to four when
-  /// [showEmptySlots], in an area [width] wide and at most [height] high.
-  Widget _fightersArea(BuildContext context, double width, double height) {
-    final slots = showEmptySlots ? FightSetup.maxFighters : fighters.length;
-    final slotSpace = (width - 16) / FightSetup.maxFighters;
-    const plateHeight = 76.0;
-    final fighterWidth = max(0.0, min(slotSpace * 0.78, (height - plateHeight - 24) / _standeeHeight));
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var i = 0; i < slots; i++)
-            SizedBox(
-              width: slotSpace,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: i < fighters.length
-                    ? _fighter(context, i, fighterWidth)
-                    : _EmptySlot(width: fighterWidth, onTap: onSlotTap == null ? null : () => onSlotTap!(i)),
-              ),
-            ),
-        ],
       ),
     );
   }
@@ -248,7 +226,6 @@ class FightStage extends StatelessWidget {
     return GestureDetector(
       onTap: onSlotTap == null ? null : () => onSlotTap!(index),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         children: [
           wrapped,
           const SizedBox(height: 6),
@@ -271,7 +248,6 @@ class _EmptySlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
-      mainAxisSize: MainAxisSize.min,
       children: [
         GestureDetector(
           onTap: onTap,

@@ -101,7 +101,7 @@ void main() {
     expect(find.text('The challengers win!'), findsOneWidget);
   });
 
-  group('a daily fight page on a phone', () {
+  group('a daily fight page on a phone held upright', () {
     final axel = CharacterCard(
       id: 'a',
       subject: 'Axel',
@@ -149,7 +149,7 @@ void main() {
 
     RenderParagraph title(WidgetTester tester) => tester.renderObject(find.text(axel.title));
 
-    testWidgets('upright, a long title takes the lines it needs beside the challenger', (tester) async {
+    testWidgets('a long title takes the lines it needs beside the challenger', (tester) async {
       await pump(tester, const Size(412, 915));
       expect(title(tester).didExceedMaxLines, isFalse, reason: 'the whole title, no ellipsis');
       expect(tester.widget<Text>(find.text(axel.title)).maxLines, greaterThan(3));
@@ -160,27 +160,6 @@ void main() {
       );
       expect(tester.getBottomLeft(find.text('Lock in')).dy, lessThan(915), reason: 'the buttons in view');
       expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('sideways, the fighters stand beside the challenger', (tester) async {
-      await pump(tester, const Size(915, 412));
-      expect(tester.takeException(), isNull, reason: 'nothing overflows');
-      expect(find.byType(Scrollable), findsNothing);
-      final slots = find.text('Add fighter');
-      expect(slots, findsNWidgets(4));
-      // The slots keep their frames, and their labels don't overlap.
-      for (var i = 0; i < 3; i++) {
-        expect(tester.getTopRight(slots.at(i)).dx, lessThan(tester.getTopLeft(slots.at(i + 1)).dx));
-      }
-      expect(tester.getSize(find.byIcon(Icons.add_rounded).first).height, greaterThan(0));
-      // The challenger and its nameplate on the left, the fighters right of
-      // them, all inside the stage.
-      final plate = tester.getRect(find.byType(Nameplate));
-      expect(tester.getTopLeft(slots.first).dx, greaterThan(plate.right));
-      expect(tester.getRect(find.byType(Standee)).right, lessThan(plate.left));
-      expect(plate.bottom, lessThanOrEqualTo(tester.getBottomLeft(find.byType(FightStage)).dy));
-      expect(title(tester).didExceedMaxLines, isFalse, reason: 'the whole title');
-      expect(tester.getBottomLeft(find.text('Lock in')).dy, lessThan(412), reason: 'the buttons in view');
     });
   });
 }

@@ -14,6 +14,8 @@ category: concept
 - Database: PostgreSQL - Supabase
 - Files: Blobs - CDN? 
 
+Phones play upright: the screens are laid out for portrait, so a phone held sideways (shorter side under 600 px) shows "Turn your phone upright" over the game, which stays as it was underneath. A browser tab can't lock the rotation; the installed web app is locked to portrait by its manifest. Tablets and computers can be used either way. Landscape on phones is a later idea (#503).
+
 
 Mockup (PR preview sites): the app can run without a backend, with everything in memory. The other players are sample data on canned demo days, not a simulation, so the game rules live only in the backend and the shared rules. A "Start on day 8" option on the sign-up screen jumps straight to the Monday after a first week, with its ranking, its weekly hero (a ★★★ hero), the Arena open with the rest of week 1's challengers (its friends' votes made up, the same every time; it crowns its winners and opens the Arena banner on day 15), win rates, a boost balance of +1 ★ from Sunday, day 7 (the demo challengers only win the fights of the ones drawn on days 2, 6, 10…, so the heroes win about three in four) and a trophy to accept on the notification board (you always lead the Addict streak there), and the two characters you sent into Sunday's fight resting: your rarest one for a few days, a basic one until the next day. "Start on day 15" goes two weeks on, to the Monday of the third week: the first Arena decided, its winners on the Arena banner, and week 1's campaign world open. In the shipped app, players with the `manage:servers` permission can try the mockup too: "Try the mockup" in the app bar's Admin menu opens a fresh demo game over the real one, under a bar to exit it; nothing of it is kept.
 
