@@ -1621,13 +1621,33 @@ class MockGameSession extends GameSession {
   Future<PlayerStats?> playerStats(StatPeriod period, {bool refresh = false, bool reveal = false}) async =>
       _playerStats(period, reveal: reveal);
 
+  /// The first day of [day]'s Addict round, like online.
+  int _addictRoundStart(int day) =>
+      addictRoundStart(day, weekStart: _days.weekStart(day), launchWeekStart: _days.weekStart(1));
+
+  /// Like the made-up player stats: you never missed a step, so your
+  /// streak is every day of this round so far, today included, and your
+  /// longest the whole round before, if it was longer.
+  @override
+  AddictStreak? get addictStreak {
+    if (phase != GamePhase.daily || server.isSpeed || _day < 1) return null;
+    final start = _addictRoundStart(_day);
+    final current = _day - start + 1;
+    final before = start > 1 ? start - _addictRoundStart(start - 1) : 0;
+    const roundDays = StarRewards.addictRoundWeeks * 7;
+    // The first round's start may be before day 1: count from its Monday.
+    final next = _days.weekStart(start) + roundDays;
+    return AddictStreak(current: current, longest: max(current, before), startsOverOn: _days.dateOf(next));
+  }
+
   /// Made-up player stats: at random, but the same for a period and day;
   /// last week's Giant Slayer, Grand Artist, Hurry Crew and Prompt Engineer
   /// add up to what's behind them ([playerWeek], [weekRanking]), like
   /// online. Last week's once the first week is over, as the week ranking; this
   /// week's boosts (Grand Artist, Prompt Engineer) are secret, unless
-  /// [reveal]ed. You lead the Addict streak, as if you never missed a day,
-  /// so every week over brings you its trophy to try.
+  /// [reveal]ed. You lead the Addict streak, as if you never missed a day
+  /// (of its round, as it starts over every few weeks), so every week over
+  /// brings you its trophy to try.
   PlayerStats? _playerStats(StatPeriod period, {bool reveal = false}) {
     if (server.isSpeed) return null;
     final weekStart = _days.weekStart(_day);
@@ -1654,7 +1674,9 @@ class MockGameSession extends GameSession {
       ),
       PlayerStatKind.mostWins => roll(to * 1009 + i * 31 + 1, to - from + 2),
       PlayerStatKind.mostBoosted => roll(to * 1009 + i * 31 + 2, 4 * (to - from + 1) + 1),
-      PlayerStatKind.busyStreak => server.players[i].isYou ? to : roll(to * 1009 + i * 31 + 3, to),
+      // Of this round only, like online.
+      PlayerStatKind.busyStreak =>
+        server.players[i].isYou ? to - _addictRoundStart(to) + 1 : roll(to * 1009 + i * 31 + 3, to - _addictRoundStart(to) + 1),
       PlayerStatKind.mostHurried => roll(to * 1009 + i * 31 + 4, to - from + 2),
       PlayerStatKind.mostPrompted => roll(to * 1009 + i * 31 + 5, 4 * (to - from + 1) + 1),
     };

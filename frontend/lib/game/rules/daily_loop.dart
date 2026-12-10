@@ -221,6 +221,10 @@ abstract final class StarRewards {
   /// trophy worth these stars, as a gift; tied first places each win one.
   static const weekStat = 3;
 
+  /// The Addict streak ([PlayerStatKind.busyStreak]) starts over every this
+  /// many weeks, counted from the launch week: weeks 1 to 4, 5 to 8…
+  static const addictRoundWeeks = 4;
+
   /// Writing a title for one of the players picked least this week earns
   /// these stars more, see [leastPickedOf].
   static const leastPicked = 1;
@@ -1103,7 +1107,7 @@ enum PlayerStatKind {
   busyStreak(
     'busy-streak',
     'Addict',
-    'Days in a row, across weeks, they did every step they could: title, drawing, boost and fight',
+    'Days in a row they did every step they could: title, drawing, boost and fight. Starts over every ${StarRewards.addictRoundWeeks} weeks',
     'days',
   ),
   mostHurried('most-hurried', 'Hurry Crew', 'Hurries they received, each once it hit', 'hurries'),
@@ -1170,6 +1174,29 @@ class PlayerStat {
     }
     return PlayerStat(kind: kind, players: placed);
   }
+}
+
+/// Your Addict streak ([PlayerStatKind.busyStreak]): the days in a row of
+/// this round of [StarRewards.addictRoundWeeks] weeks you did every step you
+/// could, today once it's done, and your longest one ever on the server.
+class AddictStreak {
+  const AddictStreak({required this.current, required this.longest, required this.startsOverOn});
+
+  final int current;
+  final int longest;
+
+  /// The calendar day the next round starts, a Monday: the streak starts
+  /// over then.
+  final DateTime startsOverOn;
+}
+
+/// The first day of the Addict round [day] falls in: the streak starts
+/// over every [StarRewards.addictRoundWeeks] weeks, counted from the launch
+/// week, which starts on [launchWeekStart] (day 1, or the Monday before);
+/// [weekStart] is the first day of [day]'s week. Day 1 for the first round.
+int addictRoundStart(int day, {required int weekStart, required int launchWeekStart}) {
+  const roundDays = StarRewards.addictRoundWeeks * 7;
+  return max(1, launchWeekStart + (weekStart - launchWeekStart) ~/ roundDays * roundDays);
 }
 
 /// How the players did from [fromDay] to [toDay], a category at a time.

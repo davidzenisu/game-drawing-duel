@@ -640,6 +640,9 @@ STARS_PER_PULL = 10
 # Once a week is over, the first place of each player stat (`app.player_stats`)
 # wins a trophy worth these stars, as a gift; tied first places each win one.
 STARS_FOR_WEEK_STAT = 3
+# The Addict streak (`app.player_stats`) starts over every this many weeks,
+# counted from the launch week: weeks 1 to 4, 5 to 8 and so on.
+ADDICT_ROUND_WEEKS = 4
 # Writing a challenger title for one of the players picked least this week
 # earns these stars on top of `STARS_FOR_PROMPT` (see `least_picked`).
 STARS_FOR_LEAST_PICKED = 1

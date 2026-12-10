@@ -84,3 +84,15 @@ class PlayerWeekResponse(BaseModel):
     fights: list[FightResponse]
     # The hurries that hit them, by day, then in the order they were sent.
     hurries: list[ReceivedHurry]
+
+
+class StreakResponse(BaseModel):
+    """Your Addict streak (`app.player_stats`): the days in a row of this
+    4-week round you did every daily step you could, today once it's done,
+    and your longest one ever on the server."""
+
+    current: int
+    longest: int
+    # The calendar day (UTC) the streak starts over: the next round's first
+    # day, a Monday.
+    starts_over_on: date

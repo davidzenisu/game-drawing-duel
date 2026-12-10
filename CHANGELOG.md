@@ -9,6 +9,19 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.78.0] - 2026-12-10
+
+### Added
+- Your **Addict streak** in the account menu: the days in a row you did
+  every daily step, your longest streak ever on the server and when it
+  starts over.
+
+### Changed
+- The **Addict** streak now starts over every 4 weeks (on the Monday of
+  weeks 5, 9, 13 and so on), so everyone gets a fresh chance at it, even
+  after missing a day. The Addict trophy is still won every week. Your
+  longest streak is kept and shows in the account menu.
+
 ## [0.77.0] - 2026-12-10
 
 ### Changed

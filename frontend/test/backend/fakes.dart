@@ -239,6 +239,10 @@ class FakeBackend {
   /// The player stats by server code and period, as the API answers them.
   final Map<(String, String), Map<String, Object?>> playerStats = {};
 
+  /// Your Addict streak by server code, as `GET .../player-stats/streak`
+  /// answers it.
+  final Map<String, Map<String, Object?>> addictStreaks = {};
+
   /// The hurries that hit a seat, by (server code, position): (day, sender
   /// position, message). Last week's breakdown sends them without their
   /// messages.
@@ -795,6 +799,10 @@ class FakeBackend {
       if (request.method == 'GET' && path.length == 3 && path[2] == 'player-stats') {
         if (speedServers.contains(code)) return _json(404, {'detail': 'Speed mode has no player stats'});
         return _json(200, playerStats[(code, request.url.queryParameters['period'] ?? 'week')]);
+      }
+      if (request.method == 'GET' && path.length == 4 && path[2] == 'player-stats' && path[3] == 'streak') {
+        if (speedServers.contains(code)) return _json(404, {'detail': 'Speed mode has no player stats'});
+        return _json(200, addictStreaks[code] ?? {'current': 0, 'longest': 0, 'starts_over_on': '2026-11-02'});
       }
       if (request.method == 'GET' && path.length == 5 && path[2] == 'player-stats' && path[3] == 'last-week') {
         if (speedServers.contains(code)) return _json(404, {'detail': 'Speed mode has no player stats'});

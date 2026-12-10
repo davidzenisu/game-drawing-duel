@@ -85,8 +85,9 @@ class Trophy(Base):
 class BusyStreakDay(Base):
     """A stored value: a seat's busy streak (Addict, `app.player_stats`)
     through a day that's over, the run of days up to it on which they did
-    every daily step they could. Stored for each day the streak is worked
-    out through, so the next day only checks itself. Cleared by
+    every daily step they could, within its 4-week round. Stored for every
+    day that's over, so the next day only checks itself, and the longest
+    streak ever is the highest of them. Cleared by
     `POST /manage/servers/{code}/recalculate` (or by deleting the rows by
     hand), and worked out afresh the next time (README, "Stored markers")."""
 

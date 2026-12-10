@@ -1251,6 +1251,16 @@ void main() {
         ],
       );
 
+      // Your Addict streak, for the account menu, once asked.
+      expect(sam.addictStreak, isNull);
+      backend.addictStreaks['123456'] = {'current': 4, 'longest': 6, 'starts_over_on': '2026-11-02'};
+      await sam.refreshAddictStreak();
+      expect(backend.requests.last.url.path, '/servers/123456/player-stats/streak');
+      expect(
+        (sam.addictStreak!.current, sam.addictStreak!.longest, sam.addictStreak!.startsOverOn),
+        (4, 6, DateTime.utc(2026, 11, 2)),
+      );
+
       // On a new device, the game's drawings download all at once, each
       // once, rather than one after another as the answers are read.
       store = FakeSketchStore();
