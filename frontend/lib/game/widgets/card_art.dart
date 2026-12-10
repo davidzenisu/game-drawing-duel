@@ -445,6 +445,7 @@ class Nameplate extends StatelessWidget {
     this.nameFirst = false,
     this.large = false,
     this.enemyStars,
+    this.titleLines = 3,
   });
 
   final String name;
@@ -462,28 +463,61 @@ class Nameplate extends StatelessWidget {
   /// red instead of its [rarity], on as many rows as they take.
   final int? enemyStars;
 
+  /// The most lines a [nameFirst] nameplate's title takes before it's cut
+  /// off with an ellipsis.
+  final int titleLines;
+
+  /// How many lines of title fit a challenger's [nameFirst], non-compact
+  /// nameplate (with its rarity stars) when it may be [maxHeight] high: at
+  /// least 3, the most it takes where the height isn't known.
+  static int titleLinesToFit(BuildContext context, {required double maxHeight, bool large = false}) {
+    const fewest = 3;
+    if (!maxHeight.isFinite) return fewest;
+    final textTheme = Theme.of(context).textTheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    double lineHeight(TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: 'Ag', style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout();
+      final height = painter.height;
+      painter.dispose();
+      return height;
+    }
+
+    // Padding, border and the star row, as laid out in [build].
+    const chrome = 2 * 10 + 2 * 3 + 16;
+    final room = maxHeight - chrome - lineHeight(_nameStyle(textTheme, compact: false, large: large));
+    return max(fewest, (room / lineHeight(_titleStyle(textTheme, compact: false, large: large))).floor());
+  }
+
+  static TextStyle _titleStyle(TextTheme textTheme, {required bool compact, required bool large}) =>
+      (compact
+              ? textTheme.labelSmall
+              : large
+              ? textTheme.titleLarge
+              : textTheme.titleSmall)!
+          .copyWith(color: AppPalette.nameplateText, fontFamily: 'monospace', fontWeight: FontWeight.w700);
+
+  static TextStyle _nameStyle(TextTheme textTheme, {required bool compact, required bool large}) =>
+      (compact
+              ? textTheme.titleMedium
+              : large
+              ? textTheme.displaySmall
+              : textTheme.headlineSmall)!
+          .copyWith(
+            color: AppPalette.nameplateText,
+            fontFamily: 'monospace',
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.5,
+          );
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final titleStyle =
-        (compact
-                ? textTheme.labelSmall
-                : large
-                ? textTheme.titleLarge
-                : textTheme.titleSmall)!
-            .copyWith(color: AppPalette.nameplateText, fontFamily: 'monospace', fontWeight: FontWeight.w700);
-    final nameStyle =
-        (compact
-                ? textTheme.titleMedium
-                : large
-                ? textTheme.displaySmall
-                : textTheme.headlineSmall)!
-            .copyWith(
-              color: AppPalette.nameplateText,
-              fontFamily: 'monospace',
-              fontWeight: FontWeight.w900,
-              letterSpacing: 1.5,
-            );
+    final titleStyle = _titleStyle(textTheme, compact: compact, large: large);
+    final nameStyle = _nameStyle(textTheme, compact: compact, large: large);
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
@@ -519,7 +553,7 @@ class Nameplate extends StatelessWidget {
               )
             else
               Text(name, style: nameStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
-            if (nameFirst) Text(title, style: titleStyle, maxLines: 3, overflow: TextOverflow.ellipsis),
+            if (nameFirst) Text(title, style: titleStyle, maxLines: titleLines, overflow: TextOverflow.ellipsis),
           ],
         ),
       ),

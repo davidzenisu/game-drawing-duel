@@ -9,6 +9,15 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.76.1] - 2026-12-10
+
+### Fixed
+- **Pick your fighters** on phones: a challenger's long title now shows in
+  full beside it, instead of being cut off after three lines. Held
+  sideways, the page scrolls instead of squeezing the stage, so the empty
+  slots, their labels and the challenger's nameplate no longer overlap. The
+  campaign's fights too.
+
 ## [0.76.0] - 2026-12-09
 
 ### Added

@@ -366,139 +366,135 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                 : 'Fighters locked in',
           ),
         ),
-        body: Column(
-          children: [
-            Expanded(
-              child: HoldStill(
-                still: _rosterOpen,
-                child: FightStage(
-                  theme: challenger.scenery,
-                  challenger: challenger,
-                  fighters: fighters,
-                  showEmptySlots: locked == null,
-                  onSlotTap: locked == null ? (_) => _openRoster() : null,
-                  starChanges: [for (final f in fighters) _starChange(f.card)],
-                ),
-              ),
+        body: FightPage(
+          stage: HoldStill(
+            still: _rosterOpen,
+            child: FightStage(
+              theme: challenger.scenery,
+              challenger: challenger,
+              fighters: fighters,
+              showEmptySlots: locked == null,
+              onSlotTap: locked == null ? (_) => _openRoster() : null,
+              starChanges: [for (final f in fighters) _starChange(f.card)],
             ),
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: locked != null
-                    ? Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
+          ),
+          below: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: locked != null
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          locked.surrendered
+                              ? 'You gave up against ${locked.challengerTotal} ★: '
+                                    '${locked.unwinnable ? 'unwinnable, so you got the pull, without the stars' : 'a loss'}.'
+                              : '${locked.wonOnStars ? 'You won' : 'You lost'}: ${locked.fighterTotal} ★ against '
+                                    '${locked.challengerTotal} ★'
+                                    '${_extraStars(locked)}'
+                                    '${locked.forfeited ? ', then lost it on One more' : ''}.',
+                          textAlign: TextAlign.center,
+                        ),
+                        for (final more in controller.oneMoreFights)
                           Text(
-                            locked.surrendered
-                                ? 'You gave up against ${locked.challengerTotal} ★: '
-                                      '${locked.unwinnable ? 'unwinnable, so you got the pull, without the stars' : 'a loss'}.'
-                                : '${locked.wonOnStars ? 'You won' : 'You lost'}: ${locked.fighterTotal} ★ against '
-                                      '${locked.challengerTotal} ★'
-                                      '${_extraStars(locked)}'
-                                      '${locked.forfeited ? ', then lost it on One more' : ''}.',
+                            'One more against ${more.challenger.subject}: '
+                            '${more.wonOnStars ? 'won' : 'lost'}, ${more.fighterTotal} ★ against ${more.challengerTotal} ★'
+                            '${more.forfeited ? ', then lost on One more' : ''}.',
                             textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall,
                           ),
-                          for (final more in controller.oneMoreFights)
-                            Text(
-                              'One more against ${more.challenger.subject}: '
-                              '${more.wonOnStars ? 'won' : 'lost'}, ${more.fighterTotal} ★ against ${more.challengerTotal} ★'
-                              '${more.forfeited ? ', then lost on One more' : ''}.',
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          const SizedBox(height: 8),
-                          FilledButton.icon(
-                            onPressed: () => Navigator.of(
-                              context,
-                            ).push(MaterialPageRoute<void>(builder: (_) => FightReplayScreen(fight: locked))),
-                            icon: const Icon(Icons.play_circle_fill_rounded),
-                            label: Text(locked.surrendered ? 'See the result' : 'Watch the fight'),
+                        const SizedBox(height: 8),
+                        FilledButton.icon(
+                          onPressed: () => Navigator.of(
+                            context,
+                          ).push(MaterialPageRoute<void>(builder: (_) => FightReplayScreen(fight: locked))),
+                          icon: const Icon(Icons.play_circle_fill_rounded),
+                          label: Text(locked.surrendered ? 'See the result' : 'Watch the fight'),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'The challenger has ${Stars.challengerBase} ★ plus the boosts it got yesterday, secret '
+                          'until you lock in. Bring more: ties go to the challenger.',
+                          textAlign: TextAlign.center,
+                        ),
+                        if (widget.oneMore) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'At stake: +${controller.heldPulls} pull${controller.heldPulls == 1 ? '' : 's'} · '
+                            '+${controller.heldStars} ★ from today\'s wins. Lose and they\'re all lost.',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.labelLarge,
                           ),
                         ],
-                      )
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'The challenger has ${Stars.challengerBase} ★ plus the boosts it got yesterday, secret '
-                            'until you lock in. Bring more: ties go to the challenger.',
-                            textAlign: TextAlign.center,
-                          ),
-                          if (widget.oneMore) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              'At stake: +${controller.heldPulls} pull${controller.heldPulls == 1 ? '' : 's'} · '
-                              '+${controller.heldStars} ★ from today\'s wins. Lose and they\'re all lost.',
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.labelLarge,
-                            ),
-                          ],
-                          if (_winRateSummary(fighters) case final summary?) ...[
-                            const SizedBox(height: 4),
-                            Text(summary, textAlign: TextAlign.center, style: Theme.of(context).textTheme.labelLarge),
-                          ],
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: _openRoster,
-                                  icon: const Icon(Icons.groups_rounded),
-                                  label: const Text('Roster'),
-                                ),
+                        if (_winRateSummary(fighters) case final summary?) ...[
+                          const SizedBox(height: 4),
+                          Text(summary, textAlign: TextAlign.center, style: Theme.of(context).textTheme.labelLarge),
+                        ],
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: _openRoster,
+                                icon: const Icon(Icons.groups_rounded),
+                                label: const Text('Roster'),
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: BusyButton(
-                                  onPressed: _picked.isEmpty
-                                      ? null
-                                      : () async {
-                                          final locked = await runGameAction(
-                                            context,
-                                            () => widget.oneMore
-                                                ? controller.fightOneMore(_picked)
-                                                : controller.submitFighters(_picked),
-                                          );
-                                          final fight = widget.oneMore
-                                              ? controller.oneMoreFights.lastOrNull
-                                              : controller.yourFight;
-                                          if (!locked || fight == null || !context.mounted) return;
-                                          _fought = true;
-                                          // The stars decide right away: watch the fight.
-                                          await Navigator.of(context).pushReplacement(
-                                            MaterialPageRoute<bool>(
-                                              builder: (_) => FightReplayScreen(
-                                                fight: fight,
-                                                rewardPulls: controller.pullsForWin(fight),
-                                                controller: controller,
-                                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: BusyButton(
+                                onPressed: _picked.isEmpty
+                                    ? null
+                                    : () async {
+                                        final locked = await runGameAction(
+                                          context,
+                                          () => widget.oneMore
+                                              ? controller.fightOneMore(_picked)
+                                              : controller.submitFighters(_picked),
+                                        );
+                                        final fight = widget.oneMore
+                                            ? controller.oneMoreFights.lastOrNull
+                                            : controller.yourFight;
+                                        if (!locked || fight == null || !context.mounted) return;
+                                        _fought = true;
+                                        // The stars decide right away: watch the fight.
+                                        await Navigator.of(context).pushReplacement(
+                                          MaterialPageRoute<bool>(
+                                            builder: (_) => FightReplayScreen(
+                                              fight: fight,
+                                              rewardPulls: controller.pullsForWin(fight),
+                                              controller: controller,
                                             ),
-                                          );
-                                        },
-                                  icon: const Icon(Icons.lock_rounded),
-                                  child: Text(
-                                    'Lock in ${_picked.length}/${FightSetup.maxFighters} · '
-                                    '${Stars.ofTeam(_picked.map((o) => o.card.rarity)) + _yourExtraStars(fighters)} ★',
-                                  ),
+                                          ),
+                                        );
+                                      },
+                                icon: const Icon(Icons.lock_rounded),
+                                child: Text(
+                                  'Lock in ${_picked.length}/${FightSetup.maxFighters} · '
+                                  '${Stars.ofTeam(_picked.map((o) => o.card.rarity)) + _yourExtraStars(fighters)} ★',
                                 ),
                               ),
-                            ],
-                          ),
-                          if (controller.canSurrender && !widget.oneMore) ...[
-                            const SizedBox(height: 4),
-                            TextButton.icon(
-                              key: const ValueKey('surrender'),
-                              onPressed: _surrender,
-                              icon: const Icon(Icons.flag_rounded),
-                              label: const Text("Give up: can't be won"),
                             ),
                           ],
+                        ),
+                        if (controller.canSurrender && !widget.oneMore) ...[
+                          const SizedBox(height: 4),
+                          TextButton.icon(
+                            key: const ValueKey('surrender'),
+                            onPressed: _surrender,
+                            icon: const Icon(Icons.flag_rounded),
+                            label: const Text("Give up: can't be won"),
+                          ),
                         ],
-                      ),
-              ),
+                      ],
+                    ),
             ),
-          ],
+          ),
         ),
       ),
     );

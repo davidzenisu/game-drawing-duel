@@ -59,6 +59,10 @@ class FightStage extends StatelessWidget {
   /// below it, its stars in red on it. Null in the daily fights.
   final List<int>? challengerStars;
 
+  /// The stage's height on a [FightPage] that scrolls, enough for the
+  /// standees and nameplates to keep their size.
+  static const minHeight = 480.0;
+
   /// Height of a standee relative to its width (card plus base).
   static const _standeeHeight = 1 / cardAspectRatio + 0.62 * 0.32;
 
@@ -100,7 +104,7 @@ class FightStage extends StatelessWidget {
                           padding: const EdgeInsets.only(right: 16),
                           child: Align(
                             alignment: const Alignment(0, -0.35),
-                            child: SizedBox(width: double.infinity, child: _nameplate(context, width)),
+                            child: SizedBox(width: double.infinity, child: _nameplate(context, width, topHeight)),
                           ),
                         ),
                       ),
@@ -192,13 +196,18 @@ class FightStage extends StatelessWidget {
     );
   }
 
-  Widget _nameplate(BuildContext context, double width) {
+  /// The challenger's nameplate beside it: a long title takes as many
+  /// lines as fit the [height] of the challenger's row.
+  Widget _nameplate(BuildContext context, double width, double height) {
+    final large = width > 360;
     final plate = Nameplate(
       name: challenger.subject,
       title: challenger.title,
       rarity: challenger.rarity,
       nameFirst: true,
-      large: width > 360,
+      large: large,
+      // A margin above and below.
+      titleLines: Nameplate.titleLinesToFit(context, maxHeight: height - 24, large: large),
     );
     return wrapNameplate?.call(context, FightBeat.challenger, plate) ?? plate;
   }
@@ -230,6 +239,44 @@ class FightStage extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// A page with a [FightStage] above what goes [below] it (text and
+/// buttons): the stage takes the room [below] leaves. On a page less than
+/// [scrollBelow] high, as on a phone held sideways, that would squeeze the
+/// stage, so the stage is [FightStage.minHeight] high instead and the whole
+/// page scrolls.
+class FightPage extends StatelessWidget {
+  const FightPage({super.key, required this.stage, required this.below});
+
+  final Widget stage;
+  final Widget below;
+
+  /// The page height below which the page scrolls: well under a small phone
+  /// held upright, so its buttons stay in view.
+  static const scrollBelow = 520.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => constraints.maxHeight < scrollBelow
+          ? SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(height: FightStage.minHeight, child: stage),
+                  below,
+                ],
+              ),
+            )
+          : Column(
+              children: [
+                Expanded(child: stage),
+                below,
+              ],
+            ),
     );
   }
 }
