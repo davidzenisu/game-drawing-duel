@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/daily_loop.dart';
 import 'package:frontend/game/rules/models.dart';
@@ -98,5 +99,67 @@ void main() {
     expect(find.textContaining('+2 from its ability'), findsOneWidget);
     expect(find.textContaining('−4 ignored by the boss'), findsOneWidget);
     expect(find.text('The challengers win!'), findsOneWidget);
+  });
+
+  group('a daily fight page on a phone held upright', () {
+    final axel = CharacterCard(
+      id: 'a',
+      subject: 'Axel',
+      title: 'Banner for Axels Super Discount Vacation',
+      rarity: Rarity.hero,
+      prompt: '',
+      artist: 'Alex',
+      sketch: doodle,
+    );
+    Future<void> pump(WidgetTester tester, Size size) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      return tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            appBar: AppBar(title: const Text('Pick your fighters')),
+            body: Column(
+              children: [
+                Expanded(
+                  child: FightStage(
+                    theme: DailyTheme.beach,
+                    challenger: axel,
+                    fighters: const [],
+                    showEmptySlots: true,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('The challenger has 3 ★ plus the boosts it got yesterday.'),
+                      const SizedBox(height: 8),
+                      FilledButton(onPressed: () {}, child: const Text('Lock in')),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    RenderParagraph title(WidgetTester tester) => tester.renderObject(find.text(axel.title));
+
+    testWidgets('a long title takes the lines it needs beside the challenger', (tester) async {
+      await pump(tester, const Size(412, 915));
+      expect(title(tester).didExceedMaxLines, isFalse, reason: 'the whole title, no ellipsis');
+      expect(tester.widget<Text>(find.text(axel.title)).maxLines, greaterThan(3));
+      expect(
+        tester.getBottomLeft(find.byType(Nameplate)).dy,
+        lessThanOrEqualTo(tester.getTopLeft(find.text('Add fighter').first).dy),
+        reason: 'the nameplate stays above the fighters',
+      );
+      expect(tester.getBottomLeft(find.text('Lock in')).dy, lessThan(915), reason: 'the buttons in view');
+      expect(tester.takeException(), isNull);
+    });
   });
 }

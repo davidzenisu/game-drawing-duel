@@ -100,7 +100,7 @@ class FightStage extends StatelessWidget {
                           padding: const EdgeInsets.only(right: 16),
                           child: Align(
                             alignment: const Alignment(0, -0.35),
-                            child: SizedBox(width: double.infinity, child: _nameplate(context, width)),
+                            child: SizedBox(width: double.infinity, child: _nameplate(context, width, topHeight)),
                           ),
                         ),
                       ),
@@ -192,13 +192,18 @@ class FightStage extends StatelessWidget {
     );
   }
 
-  Widget _nameplate(BuildContext context, double width) {
+  /// The challenger's nameplate beside it: a long title takes as many
+  /// lines as fit the [height] of the challenger's row.
+  Widget _nameplate(BuildContext context, double width, double height) {
+    final large = width > 360;
     final plate = Nameplate(
       name: challenger.subject,
       title: challenger.title,
       rarity: challenger.rarity,
       nameFirst: true,
-      large: width > 360,
+      large: large,
+      // A margin above and below.
+      titleLines: Nameplate.titleLinesToFit(context, maxHeight: height - 24, large: large),
     );
     return wrapNameplate?.call(context, FightBeat.challenger, plate) ?? plate;
   }

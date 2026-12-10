@@ -9,6 +9,17 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.77.0] - 2026-12-10
+
+### Changed
+- On a phone held sideways, the game now asks you to turn it upright: its
+  screens are made for playing upright, and looked broken sideways.
+  Tablets and computers can still be used either way.
+
+### Fixed
+- **Pick your fighters** on phones: a challenger's long title now shows in
+  full beside it, instead of being cut off after three lines.
+
 ## [0.76.0] - 2026-12-09
 
 ### Added
