@@ -382,6 +382,36 @@ class ApiGameSession extends GameSession {
     notifyListeners();
   }
 
+  /// The server's code and your Addict streak there.
+  (String, AddictStreak)? _addictStreak;
+
+  @override
+  AddictStreak? get addictStreak => switch (_addictStreak) {
+    (final code, final streak)
+        when switch (phase) {
+          GamePhase.lobby || GamePhase.setup || GamePhase.daily => code == server.code,
+          _ => false,
+        } =>
+      streak,
+    _ => null,
+  };
+
+  @override
+  Future<void> refreshAddictStreak() async {
+    final server = this.server;
+    if (server.isSpeed) return;
+    final json = await _get('/servers/${server.code}/player-stats/streak');
+    if (json case {'current': int current, 'longest': int longest, 'starts_over_on': String startsOverOn}) {
+      _addictStreak = (
+        server.code,
+        AddictStreak(current: current, longest: longest, startsOverOn: DateTime.parse('${startsOverOn}T00:00:00Z')),
+      );
+      notifyListeners();
+    } else {
+      throw const FormatException('Unexpected streak response.');
+    }
+  }
+
   /// [refreshMyServers], quietly: the list only adds to what's shown.
   Future<void> _refreshMyServersQuietly() async {
     try {

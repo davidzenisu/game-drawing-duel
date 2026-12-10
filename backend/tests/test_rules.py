@@ -273,6 +273,7 @@ class SharedRulesTest(SeededTestCase):
         self.assertEqual(rules.STARS_FOR_CHALLENGER, stars["challenger"])
         self.assertEqual(rules.STARS_PER_PULL, stars["pull_price"])
         self.assertEqual(rules.STARS_FOR_WEEK_STAT, stars["week_stat"])
+        self.assertEqual(rules.ADDICT_ROUND_WEEKS, stars["addict_round_weeks"])
         self.assertEqual(rules.STARS_FOR_LEAST_PICKED, stars["least_picked"])
         self.assertEqual(rules.LEAST_PICKED_MAX, stars["least_picked_max"])
         for picks, expected in stars["least_picked_cases"]:

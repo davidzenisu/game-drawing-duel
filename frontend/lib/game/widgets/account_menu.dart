@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../game_session.dart';
 import '../sound.dart';
+import '../rules/daily_loop.dart';
+import '../screens/fight_history_screen.dart';
 import '../screens/release_notes_screen.dart';
 import '../screens/suggestions_screen.dart';
 import 'cancel_server.dart';
@@ -17,7 +19,8 @@ enum _AccountAction { switchServer, rename, music, effects, whatsNew, suggestion
 /// server ([ServerPicker]), with a dot while another server waits on you,
 /// changing your name, turning music and sound effects on or off ([GameSound]), what's new in the game (its release notes) and signing out (not in the mockup, which has no account to sign
 /// out of). On a server, also its feedback board ([suggestions]) and
-/// cancelling it ([canCancelServer]).
+/// cancelling it ([canCancelServer]), and in its daily loop your Addict
+/// streak and your longest one ever ([GameSession.addictStreak]).
 class AccountMenu extends StatelessWidget {
   const AccountMenu({super.key, required this.session, this.canCancelServer = false, this.suggestions = false});
 
@@ -49,6 +52,33 @@ class AccountMenu extends StatelessWidget {
     return ListenableBuilder(listenable: session, builder: (context, _) => _menu(context));
   }
 
+  /// Whether the menu shows your Addict streak: on a server's daily loop,
+  /// not in speed mode, which has no player stats.
+  bool get _showsStreak => session.phase == GamePhase.daily && !session.server.isSpeed;
+
+  static String _days(int days) => days == 1 ? '1 day' : '$days days';
+
+  /// Your Addict streak of this round, your longest one ever and when it
+  /// starts over ([AddictStreak]).
+  Widget _streak(BuildContext context) {
+    final streak = session.addictStreak;
+    final colors = Theme.of(context).colorScheme;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(Icons.local_fire_department_rounded, color: colors.primary),
+      title: Text(
+        streak == null ? 'Addict streak' : 'Addict streak: ${_days(streak.current)}',
+        style: TextStyle(color: colors.onSurface),
+      ),
+      subtitle: Text(
+        streak == null
+            ? 'Loading…'
+            : 'Longest: ${_days(streak.longest)}. Starts over on ${fightDate(streak.startsOverOn)}.',
+        style: TextStyle(color: colors.onSurfaceVariant),
+      ),
+    );
+  }
+
   Widget _menu(BuildContext context) {
     final onServer = _onServer;
     final waiting = onServer && session.otherServerWaiting;
@@ -57,6 +87,7 @@ class AccountMenu extends StatelessWidget {
       icon: Badge(isLabelVisible: waiting, child: const Icon(Icons.account_circle_rounded)),
       onOpened: () {
         if (onServer) unawaited(session.refreshMyServers().catchError((_) {}));
+        if (_showsStreak) unawaited(session.refreshAddictStreak().catchError((_) {}));
       },
       onSelected: (action) => switch (action) {
         _AccountAction.switchServer => ServerPicker.show(context, session),
@@ -92,6 +123,12 @@ class AccountMenu extends StatelessWidget {
               subtitle: Text('On server ${session.server.code}'),
             ),
           ),
+          if (_showsStreak)
+            PopupMenuItem(
+              enabled: false,
+              // Updates once loaded, while the menu is open.
+              child: ListenableBuilder(listenable: session, builder: (context, _) => _streak(context)),
+            ),
           const PopupMenuDivider(),
         ],
         const PopupMenuItem(

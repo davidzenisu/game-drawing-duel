@@ -17,6 +17,7 @@ from app.schemas import (
     PlayerWeekResponse,
     PortrayedPlayer,
     ReceivedHurry,
+    StreakResponse,
 )
 
 router = APIRouter(prefix="/servers", tags=["player stats"])
@@ -118,6 +119,28 @@ def get_player_stats(
         ],
         boost_balance=balance_response(balance),
         boost_next_week=next_week,
+    )
+
+
+@router.get("/{code}/player-stats/streak", response_model=StreakResponse)
+def get_streak(
+    code: Code, player: CurrentPlayer, session: DbSession
+) -> StreakResponse:
+    """Your Addict streak, of this 4-week round, and your longest one ever,
+    for the account menu. Speed mode sessions have none."""
+    server, seat = running_game(session, code, player.id)
+    if speed.is_speed(server):
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, detail="Speed mode has no player stats"
+        )
+    streak = player_stats.streak(session, server, seat)
+    # Keeps the busy streaks it worked out (`BusyStreakDay`).
+    session.commit()
+    next_round = player_stats.next_round_start(server, days.current_day(server))
+    return StreakResponse(
+        current=streak.current,
+        longest=streak.longest,
+        starts_over_on=days.calendar_date(server, next_round),
     )
 
 

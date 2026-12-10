@@ -820,6 +820,14 @@ abstract class GameSession extends ChangeNotifier {
   /// Loads [myServers] again.
   Future<void> refreshMyServers() async {}
 
+  /// Your Addict streak on the server you're on, for the account menu; see
+  /// [refreshAddictStreak]. Null until it's loaded, and in speed mode, which
+  /// has no player stats.
+  AddictStreak? get addictStreak => null;
+
+  /// Loads [addictStreak] again.
+  Future<void> refreshAddictStreak() async {}
+
   /// Goes to another of [myServers]. This device opens it again next time.
   Future<void> switchServer(String code) => Future.error(UnsupportedError('There are no other servers.'));
 

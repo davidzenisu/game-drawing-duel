@@ -998,4 +998,34 @@ void main() {
     expect(game.boostForfeited, isFalse);
     expect(game.boostTargets, hasLength(Boost.challengers));
   });
+
+  test('the Addict streak starts over every 4 weeks, the longest stays', () async {
+    // Day 1 is a Monday: the first round is days 1 to 28.
+    final game = await launchedGame(launchDate: firstMonday, day: 9);
+    expect(
+      (game.addictStreak!.current, game.addictStreak!.longest, game.addictStreak!.startsOverOn),
+      (9, 9, firstMonday.add(const Duration(days: 28))),
+    );
+    while (game.day < 30) {
+      await game.advanceDay();
+    }
+    final streak = game.addictStreak!;
+    expect((streak.current, streak.longest), (2, 28), reason: 'days 29 and 30; all of the first round');
+    expect(streak.startsOverOn.weekday, DateTime.monday);
+    final week = (await game.playerStats(StatPeriod.week))!;
+    final addict = week.stats.firstWhere((s) => s.kind == PlayerStatKind.busyStreak);
+    expect(addict.players.firstWhere((p) => p.player.isYou).value, 2);
+    expect(addict.players.every((p) => p.value! <= 2), isTrue);
+  });
+
+  test('speed mode has no Addict streak', () async {
+    final game = await launchedGame(speed: true);
+    expect(game.addictStreak, isNull);
+  });
+
+  test('the Addict round starts on the Monday every 4 weeks, day 1 for the first', () {
+    // Launched on a Wednesday: the launch week starts on day -1.
+    int start(int day) => addictRoundStart(day, weekStart: day - (day + 1) % 7, launchWeekStart: -1);
+    expect([for (final day in [1, 26, 27, 54, 55]) start(day)], [1, 1, 27, 27, 55]);
+  });
 }

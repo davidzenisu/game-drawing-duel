@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 from sqlalchemy import event, select
 
-from app import player_stats, randomness
+from app import days, player_stats, randomness, rules
 from app.models import BusyStreakDay, Character, Fight, Server, ServerSeat, Trophy
 from tests.helpers import bearer, make_token
 from tests.test_admin import SERVER_ADMIN
@@ -510,6 +510,8 @@ class SpeedPlayerStatsTests(SpeedTestCase):
         self.assertEqual(response.status_code, 404)
         response = self.get(f"/servers/{self.code}/player-stats/last-week/0")
         self.assertEqual(response.status_code, 404)
+        response = self.get(f"/servers/{self.code}/player-stats/streak")
+        self.assertEqual(response.status_code, 404)
 
 
 class StoredBusyStreakTests(PlayerStatsTestCase):
@@ -573,3 +575,53 @@ class StoredBusyStreakTests(PlayerStatsTestCase):
             self.stats()
         # Only today, once for each player: the days before are stored.
         self.assertEqual({call.args[3] for call in did_all.call_args_list}, {9})
+
+
+class AddictRoundTests(PlayerStatsTestCase):
+    """The Addict streak starts over every `rules.ADDICT_ROUND_WEEKS` weeks;
+    your longest one ever shows in the account menu
+    (`GET /servers/{code}/player-stats/streak`)."""
+
+    def streak(self, subject: str = ADMIN) -> dict:
+        response = self.get(f"/servers/{self.code}/player-stats/streak", subject)
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()
+
+    def date_of(self, day: int) -> str:
+        with self.session_factory() as session:
+            server = session.scalars(select(Server).where(Server.code == self.code)).one()
+            return days.calendar_date(server, day).isoformat()
+
+    def test_rounds_follow_the_week_numbers(self) -> None:
+        with self.session_factory() as session:
+            server = session.scalars(select(Server).where(Server.code == self.code)).one()
+            # Day 1 is a Monday: weeks 1 to 4 are days 1 to 28.
+            starts = {day: player_stats.round_start(server, day) for day in (1, 28, 29, 56, 57)}
+        self.assertEqual(starts, {1: 1, 28: 1, 29: 29, 56: 29, 57: 57})
+
+    def test_it_starts_over_with_each_round_and_the_longest_stays(self) -> None:
+        self.assertEqual(
+            self.streak(),
+            {"current": 0, "longest": 0, "starts_over_on": self.date_of(29)},
+        )
+        # Weekly rounds, so a new one starts on day 8, a Monday.
+        with patch.object(rules, "ADDICT_ROUND_WEEKS", 1), self.without_rest():
+            for _ in range(4, 8):
+                self.do_all()
+                self.next_day()
+            self.assertEqual(
+                self.streak(),
+                {"current": 0, "longest": 4, "starts_over_on": self.date_of(15)},
+                "days 4 to 7, then it starts over on Monday",
+            )
+            last = self.stats("last-week")
+            self.assertEqual(self.stat(last, "busy-streak")[0], (0, 4, 1))
+            self.do_all()
+            self.next_day()
+            self.do_all()
+            week = self.stats()
+            self.assertEqual(self.stat(week, "busy-streak")[0], (0, 2, 1), "days 8 and 9")
+            self.assertEqual(self.streak()["current"], 2)
+            self.assertEqual(self.streak()["longest"], 4)
+            # Someone who never did all their steps has neither.
+            self.assertEqual(self.streak(PLAYERS[1])["longest"], 0)

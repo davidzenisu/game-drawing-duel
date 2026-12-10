@@ -95,6 +95,7 @@ from app.schemas.player_stats import (
     PlayerWeekResponse,
     PortrayedPlayer,
     ReceivedHurry,
+    StreakResponse,
 )
 from app.schemas.progress import ProgressResponse, RarityProgressResponse
 from app.schemas.server import (
@@ -199,6 +200,7 @@ __all__ = [
     "SetupHintDraft",
     "SetupHintItem",
     "SketchData",
+    "StreakResponse",
     "SuggestionResponse",
     "SuggestionStatusChange",
     "SuggestionSubmit",
