@@ -1222,74 +1222,78 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
       appBar: AppBar(
         title: Text(number == stage.fights.length ? 'The boss' : 'Fight $number of ${stage.fights.length}'),
       ),
-      body: FightPage(
-        stage: HoldStill(
-          still: _rosterOpen,
-          child: FightStage(
-            theme: stage.theme,
-            challenger: foe.lead.card,
-            companions: [for (final f in foe.foes.skip(1)) f.card],
-            challengerStars: [for (final f in foe.foes) f.stars],
-            fighters: fighters,
-            showEmptySlots: true,
-            onSlotTap: (_) => _openRoster(),
-            starChanges: [for (final o in _picked) _starChange(o)],
-          ),
-        ),
-        below: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_ability case final ability?)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Text(
-                      'Boss ability: ${ability.label}. ${ability.description}',
-                      textAlign: TextAlign.center,
-                      style: text.labelLarge,
-                    ),
-                  ),
-                Text(
-                  preview == null
-                      ? 'Beat ${foe.stars} ★ with heroes of different players: ties go to the challenger.'
-                      : 'Your ${preview.fighterTotal} ★ against ${preview.challengerTotal} ★'
-                            '${preview.challengerExtraStars > 0 ? ' (+${preview.challengerExtraStars} from win rates)' : ''}'
-                            ': ${preview.fightersWin ? 'a win' : 'a loss'}.',
-                  textAlign: TextAlign.center,
-                  style: preview == null
-                      ? null
-                      : text.titleSmall?.copyWith(
-                          color: preview.fightersWin ? AppPalette.victory : AppPalette.defeat,
-                          fontWeight: FontWeight.w800,
-                        ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _openRoster,
-                        icon: const Icon(Icons.groups_rounded),
-                        label: const Text('Heroes'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: BusyButton(
-                        onPressed: _picked.isEmpty ? null : _lockIn,
-                        icon: const Icon(Icons.lock_rounded),
-                        child: Text('Fight ${_picked.length}/$_maxFighters'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+      body: Column(
+        children: [
+          Expanded(
+            child: HoldStill(
+              still: _rosterOpen,
+              child: FightStage(
+                theme: stage.theme,
+                challenger: foe.lead.card,
+                companions: [for (final f in foe.foes.skip(1)) f.card],
+                challengerStars: [for (final f in foe.foes) f.stars],
+                fighters: fighters,
+                showEmptySlots: true,
+                onSlotTap: (_) => _openRoster(),
+                starChanges: [for (final o in _picked) _starChange(o)],
+              ),
             ),
           ),
-        ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_ability case final ability?)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        'Boss ability: ${ability.label}. ${ability.description}',
+                        textAlign: TextAlign.center,
+                        style: text.labelLarge,
+                      ),
+                    ),
+                  Text(
+                    preview == null
+                        ? 'Beat ${foe.stars} ★ with heroes of different players: ties go to the challenger.'
+                        : 'Your ${preview.fighterTotal} ★ against ${preview.challengerTotal} ★'
+                              '${preview.challengerExtraStars > 0 ? ' (+${preview.challengerExtraStars} from win rates)' : ''}'
+                              ': ${preview.fightersWin ? 'a win' : 'a loss'}.',
+                    textAlign: TextAlign.center,
+                    style: preview == null
+                        ? null
+                        : text.titleSmall?.copyWith(
+                            color: preview.fightersWin ? AppPalette.victory : AppPalette.defeat,
+                            fontWeight: FontWeight.w800,
+                          ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _openRoster,
+                          icon: const Icon(Icons.groups_rounded),
+                          label: const Text('Heroes'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: BusyButton(
+                          onPressed: _picked.isEmpty ? null : _lockIn,
+                          icon: const Icon(Icons.lock_rounded),
+                          child: Text('Fight ${_picked.length}/$_maxFighters'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

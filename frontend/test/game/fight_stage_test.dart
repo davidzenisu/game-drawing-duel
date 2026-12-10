@@ -119,19 +119,28 @@ void main() {
         MaterialApp(
           home: Scaffold(
             appBar: AppBar(title: const Text('Pick your fighters')),
-            body: FightPage(
-              stage: FightStage(theme: DailyTheme.beach, challenger: axel, fighters: const [], showEmptySlots: true),
-              below: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('The challenger has 3 ★ plus the boosts it got yesterday.'),
-                    const SizedBox(height: 8),
-                    FilledButton(onPressed: () {}, child: const Text('Lock in')),
-                  ],
+            body: Column(
+              children: [
+                Expanded(
+                  child: FightStage(
+                    theme: DailyTheme.beach,
+                    challenger: axel,
+                    fighters: const [],
+                    showEmptySlots: true,
+                  ),
                 ),
-              ),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('The challenger has 3 ★ plus the boosts it got yesterday.'),
+                      const SizedBox(height: 8),
+                      FilledButton(onPressed: () {}, child: const Text('Lock in')),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -149,33 +158,29 @@ void main() {
         lessThanOrEqualTo(tester.getTopLeft(find.text('Add fighter').first).dy),
         reason: 'the nameplate stays above the fighters',
       );
-      expect(find.byType(Scrollable), findsNothing, reason: 'it fits, the buttons in view');
+      expect(tester.getBottomLeft(find.text('Lock in')).dy, lessThan(915), reason: 'the buttons in view');
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('sideways, the page scrolls instead of squeezing the stage', (tester) async {
+    testWidgets('sideways, the fighters stand beside the challenger', (tester) async {
       await pump(tester, const Size(915, 412));
       expect(tester.takeException(), isNull, reason: 'nothing overflows');
-      expect(tester.getSize(find.byType(FightStage)).height, FightStage.minHeight);
-      final scroll = tester.state<ScrollableState>(find.byType(Scrollable)).position;
-      expect(scroll.maxScrollExtent, greaterThan(0));
-      // The empty slots keep their frames, and their labels don't overlap.
+      expect(find.byType(Scrollable), findsNothing);
       final slots = find.text('Add fighter');
       expect(slots, findsNWidgets(4));
+      // The slots keep their frames, and their labels don't overlap.
       for (var i = 0; i < 3; i++) {
         expect(tester.getTopRight(slots.at(i)).dx, lessThan(tester.getTopLeft(slots.at(i + 1)).dx));
       }
       expect(tester.getSize(find.byIcon(Icons.add_rounded).first).height, greaterThan(0));
-      expect(title(tester).didExceedMaxLines, isFalse);
-      expect(
-        tester.getBottomLeft(find.byType(Nameplate)).dy,
-        lessThanOrEqualTo(tester.getTopLeft(slots.first).dy),
-        reason: 'the title stays on its nameplate, above the fighters',
-      );
-      // Scrolled down, the buttons below the stage show.
-      scroll.jumpTo(scroll.maxScrollExtent);
-      await tester.pump();
-      expect(tester.getBottomLeft(find.text('Lock in')).dy, lessThan(412));
+      // The challenger and its nameplate on the left, the fighters right of
+      // them, all inside the stage.
+      final plate = tester.getRect(find.byType(Nameplate));
+      expect(tester.getTopLeft(slots.first).dx, greaterThan(plate.right));
+      expect(tester.getRect(find.byType(Standee)).right, lessThan(plate.left));
+      expect(plate.bottom, lessThanOrEqualTo(tester.getBottomLeft(find.byType(FightStage)).dy));
+      expect(title(tester).didExceedMaxLines, isFalse, reason: 'the whole title');
+      expect(tester.getBottomLeft(find.text('Lock in')).dy, lessThan(412), reason: 'the buttons in view');
     });
   });
 }

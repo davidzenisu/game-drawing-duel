@@ -14,9 +14,10 @@ the game is in early development (0.x), versions stay below 1.0.
 ### Fixed
 - **Pick your fighters** on phones: a challenger's long title now shows in
   full beside it, instead of being cut off after three lines. Held
-  sideways, the page scrolls instead of squeezing the stage, so the empty
-  slots, their labels and the challenger's nameplate no longer overlap. The
-  campaign's fights too.
+  sideways, the fight screens put the challenger and the fighters side by
+  side instead of squeezing them, so the slots, their labels and the
+  challenger's nameplate no longer overlap. In fights, the campaign and
+  replays too.
 
 ## [0.76.0] - 2026-12-09
 
