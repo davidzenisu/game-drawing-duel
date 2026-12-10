@@ -34,6 +34,12 @@ class SharedRulesTest(SeededTestCase):
             [r.stars for r in rules.Rarity], [r["stars"] for r in SHARED["rarities"]]
         )
 
+    def test_a_campaign_role_shows_as_the_hero_it_was_saved_as(self):
+        self.assertEqual(rules.card_rarity("legend"), "legend")
+        self.assertEqual(rules.card_rarity("hero"), "hero")
+        for role in ("boss", "enemy", "dud"):
+            self.assertEqual(rules.card_rarity(role), rules.CHALLENGER_RARITY.value)
+
     def test_setup_prompts(self):
         self.assertEqual(
             [

@@ -310,8 +310,9 @@ enum Tutorial {
         icon: Icons.whatshot_rounded,
         title: 'The boss',
         text:
-            "A stage's last fight is its boss's, with an ability that changes it: Crowd, for one, gets +1 ★ for "
-            'each hero you send. The stage page shows it, and the win rates, before you start.',
+            "A stage's last fight is its boss's: its top-rated challenger in the Arena, with an ability that "
+            'changes it: Crowd, for one, gets +1 ★ for each hero you send. The stage page shows it, and the '
+            'win rates, before you start.',
       ),
       TutorialPage(
         icon: Icons.military_tech_rounded,

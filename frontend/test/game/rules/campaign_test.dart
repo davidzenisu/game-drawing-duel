@@ -108,12 +108,15 @@ void main() {
       expect(total(world.stages.last), greaterThan(total(world.stages.first)));
     });
 
-    test('the last fight of a stage is the hardest, the boss', () {
+    test("the last fight of a stage is the boss, its top-rated challenger's", () {
       for (final stage in world.stages) {
-        final stars = [for (final f in stage.fights) f.stars];
+        final stars = [for (final f in stage.fights.take(stage.fights.length - 1)) f.stars];
         expect(stars, [...stars]..sort(), reason: '${stage.title}: weakest first');
         expect(stage.boss, same(stage.fights.last));
       }
+      String bossOf(DailyTheme theme) => world.stages.firstWhere((s) => s.theme == theme).boss.lead.card.id;
+      expect(bossOf(DailyTheme.forest), 'forest4', reason: "the forest's top-rated");
+      expect(bossOf(DailyTheme.beach), 'beach2', reason: "the beach's top-rated, though it has no more stars");
       final first = world.stages.first;
       expect(first.title, '${first.boss.lead.card.subject}, ${first.boss.lead.card.title} in ${first.name}');
       expect(first.subtitle, 'Stage 1 · ${first.theme.label}');
@@ -211,13 +214,17 @@ void main() {
           beats('Jo', 'Kim'),
         ],
       );
-      CampaignWorld world(List<RankedChallenger> challengers, WeekWinRates winRates) => Campaign.generate(
+      CampaignWorld world(
+        List<RankedChallenger> challengers,
+        WeekWinRates winRates, {
+        Map<String, double> ratings = const {},
+      }) => Campaign.generate(
         id: 'w',
         week: 7,
         number: 1,
         challengers: challengers,
         crowned: const {},
-        ratings: const {},
+        ratings: ratings,
         winRates: winRates,
         seed: 1,
         themes: [DailyTheme.castle, DailyTheme.forest],
@@ -232,21 +239,31 @@ void main() {
         expect(Campaign.netWinRates(const []), isEmpty);
       });
 
-      test('order the fights: the boss is the hardest with win rates in', () {
+      test('order the fights: weakest first with win rates in, the top-rated boss last', () {
         final challengers = [
           _challenger('sam0', DailyTheme.castle),
-          _challenger('kim0', DailyTheme.castle, subject: 'Kim', boost: 1),
+          _challenger('kim0', DailyTheme.castle, subject: 'Kim'),
           _challenger('jo0', DailyTheme.castle, subject: 'Jo', boost: 1),
           _challenger('robin0', DailyTheme.forest, subject: 'Robin', boost: 1),
         ];
-        final plain = world(challengers, _noRates);
+        const ratings = {'kim0': 2.0};
+        final plain = world(challengers, _noRates, ratings: ratings);
         expect(plain.stages.first.theme, DailyTheme.castle);
-        expect(plain.stages.first.fights.first.lead.card.id, 'sam0', reason: 'the fewest stars first');
-        final castle = world(challengers, rates).stages.firstWhere((s) => s.theme == DailyTheme.castle);
+        expect(
+          [for (final f in plain.stages.first.fights.take(3)) f.lead.card.id],
+          ['sam0', 'jo0', 'kim0'],
+          reason: 'the fewest stars first',
+        );
+        final castle = world(
+          challengers,
+          rates,
+          ratings: ratings,
+        ).stages.firstWhere((s) => s.theme == DailyTheme.castle);
         expect(
           [for (final f in castle.fights.take(3)) f.lead.card.id],
-          ['kim0', 'jo0', 'sam0'],
-          reason: "Sam beats three players: Sam's challenger is the boss, Kim's the easiest",
+          ['jo0', 'sam0', 'kim0'],
+          reason:
+              "Sam beats three players: Sam's challenger is harder than Jo's; Kim's is still the boss, as the top-rated",
         );
       });
 

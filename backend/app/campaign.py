@@ -156,6 +156,35 @@ class Medal(StrEnum):
         return {Medal.PHOTO_FINISH: 1, Medal.TWIST: 2, Medal.THRIFTY: 3}[self]
 
 
+class Role(StrEnum):
+    """What a world made of each of its challengers, kept in their rarity
+    (`Character.rarity`; the API still shows them as heroes,
+    `rules.card_rarity`): a stage's boss, another challenger it fights, or
+    one it doesn't fight."""
+
+    BOSS = "boss"
+    ENEMY = "enemy"
+    DUD = "dud"
+
+
+def roles(data: dict) -> dict[str, Role]:
+    """The role of each of a world's challengers, by character id, from its
+    frozen `data` (`CampaignWorld.data`): its stages' boss fights' first
+    challengers are bosses, even where another stage fights them too; the
+    other challengers fought are enemies, and the ones of `foes` fought in
+    no stage are duds. Its crowned challengers aren't among them."""
+    result = {id: Role.DUD for id in data["foes"]}
+    for stage in data["stages"]:
+        for fight in stage["fights"]:
+            for id in fight:
+                if result.get(id) != Role.BOSS:
+                    result[id] = Role.ENEMY
+    for stage in data["stages"]:
+        if stage["fights"]:
+            result[stage["fights"][-1][0]] = Role.BOSS
+    return result
+
+
 @dataclass(frozen=True)
 class Foe:
     """A challenger as its world saw it: its own and boost stars, and its
@@ -373,8 +402,10 @@ def generate(
     short of its stars (effective ones), they take
     more challengers, the weakest fight first, up to `MAX_CHALLENGERS` and
     `MAX_STARS` a fight and `LAST_STAGE_STARS` a stage (stars before win
-    rates, so a fight stays winnable). Weakest fight first, the boss last,
-    by effective stars. No challengers, no stages."""
+    rates, so a fight stays winnable). The boss fight, last, is the one of
+    its top-rated challenger (its theme's best-rated, or its first borrowed
+    one); the others go weakest first, by effective stars. No challengers,
+    no stages."""
     rng = random.Random(seed)
     names = names or DEFAULT_NAMES
     world_names = list(names.worlds)
@@ -483,7 +514,10 @@ def generate(
                     break
             if not placed:
                 break
-        fights.sort(key=lambda fight: (effective(fight), _fight_stars(fight)))
+        # The boss leads the first fight: the stage's top-rated challenger.
+        boss, rest = fights[0], fights[1:]
+        rest.sort(key=lambda fight: (effective(fight), _fight_stars(fight)))
+        fights = [*rest, boss]
 
         abilities = [a for a in Ability if _fight_stars(fights[-1]) <= a.max_boss_stars]
         ability = abilities[rng.randrange(len(abilities))]
