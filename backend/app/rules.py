@@ -33,6 +33,19 @@ class Rarity(StrEnum):
         return list(Rarity).index(self) + 1
 
 
+# A challenger is saved as a hero until its week's finale or Arena crowns it,
+# giving it its real rarity, or its campaign world gives it its role
+# (`app.campaign.Role`) in its place.
+CHALLENGER_RARITY = Rarity.HERO
+
+
+def card_rarity(stored: str) -> str:
+    """A character's rarity as the API shows it: a challenger's campaign
+    role stored in its place (`app.campaign.Role`) shows as the hero it was
+    saved as (`CHALLENGER_RARITY`)."""
+    return stored if stored in Rarity.__members__.values() else CHALLENGER_RARITY.value
+
+
 class SetupPrompt(StrEnum):
     """The default prompts of the initial drawing setup."""
 

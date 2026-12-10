@@ -41,7 +41,7 @@ def character_response(
     return CharacterResponse(
         id=character.id,
         title=character.title,
-        rarity=character.rarity,
+        rarity=rules.card_rarity(character.rarity),
         prompt=character.prompt,
         artist_position=character.artist.position,
         subject_position=character.subject.position,

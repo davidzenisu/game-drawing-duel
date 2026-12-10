@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from sqlalchemy import select
 
-from app import arena, campaign, campaign_worlds, finale, rules
+from app import arena, campaign, campaign_worlds, finale, responses, rules
 from app.campaign import Ability, Foe, Hero, Medal, Role, Twist, WinRate
 from app.models import CampaignProgress, CampaignWorld, Character, Gift, Server
 from tests.helpers import SeededTestCase, bearer, make_token
@@ -333,14 +333,16 @@ class CampaignWorldTests(ArenaTestCase):
 
         # What the world made of each of its week's challengers.
         with self.session_factory() as session:
-            marked = {
-                str(c.id): c.campaign_role
-                for c in session.scalars(
-                    select(Character).where(Character.id.in_([r.challenger.id for r in ranked]))
-                )
-            }
-        self.assertEqual({id: marked[id] for id in foes}, campaign.roles(world.data))
-        self.assertEqual({marked[str(c)] for c in crowned}, {None}, "crowned ones are heroes")
+            characters = list(
+                session.scalars(select(Character).where(Character.id.in_([r.challenger.id for r in ranked])))
+            )
+            marked = {str(c.id): c.rarity for c in characters}
+            shown = {str(c.id): responses.character_response(c).rarity for c in characters}
+        self.assertEqual({id: marked[id] for id in foes}, campaign.roles(world.data), "in their rarity")
+        self.assertTrue(
+            {marked[str(c)] for c in crowned} <= set(rules.Rarity), "crowned ones keep their real rarity"
+        )
+        self.assertEqual({shown[id] for id in foes}, {"hero"}, "the API shows them as the heroes they were saved as")
         self.assertEqual(
             {id for id, role in marked.items() if role == "boss"},
             {s.fights[-1][0] for s in stages},

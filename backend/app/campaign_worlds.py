@@ -1,7 +1,8 @@
 """Campaign worlds in the database (`app.campaign`): one per week, generated
 once the Arena of its challengers is decided (`app.arena.settle`), frozen
 with its challengers' stars and ratings and its win rates. Generating one
-marks what it made of each of its challengers (`Character.campaign_role`)."""
+marks what it made of each of its challengers in its rarity
+(`campaign.Role`, `Character.rarity`)."""
 
 import uuid
 
@@ -9,7 +10,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import arena, campaign, days, finale, speed, win_rates
+from app import arena, campaign, days, finale, pulls, speed, win_rates
 from app.models import ArenaHero, CampaignWorld, Character, Server
 
 
@@ -122,15 +123,22 @@ def settle(session: Session, server: Server) -> None:
 
 def mark_roles(session: Session, world: CampaignWorld) -> None:
     """Marks each of `world`'s challengers with its role (`campaign.roles`):
-    boss, enemy or dud. Doesn't commit."""
+    boss, enemy or dud, in its rarity, in place of the hero it was saved as
+    (`rules.CHALLENGER_RARITY`). Never a character of the gacha pool, whose
+    rarity is real (`pulls.in_pool`): a world has none. Doesn't commit."""
     by_role: dict[campaign.Role, list[uuid.UUID]] = {}
     for id, role in campaign.roles(world.data).items():
         by_role.setdefault(role, []).append(uuid.UUID(id))
     for role, ids in by_role.items():
         session.execute(
             update(Character)
-            .where(Character.server_id == world.server_id, Character.id.in_(ids))
-            .values(campaign_role=role.value)
+            .where(
+                Character.server_id == world.server_id,
+                Character.id.in_(ids),
+                ~pulls.in_pool(),
+            )
+            .values(rarity=role.value)
+            .execution_options(synchronize_session=False)
         )
 
 

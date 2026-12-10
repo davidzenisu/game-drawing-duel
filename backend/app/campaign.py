@@ -157,8 +157,10 @@ class Medal(StrEnum):
 
 
 class Role(StrEnum):
-    """What a world made of each of its challengers (`Character.campaign_role`):
-    a stage's boss, another challenger it fights, or one it doesn't fight."""
+    """What a world made of each of its challengers, kept in their rarity
+    (`Character.rarity`; the API still shows them as heroes,
+    `rules.card_rarity`): a stage's boss, another challenger it fights, or
+    one it doesn't fight."""
 
     BOSS = "boss"
     ENEMY = "enemy"

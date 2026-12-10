@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import aliased, selectinload
 
-from app import drawing_export, fights, gifts, speed
+from app import drawing_export, fights, gifts, rules, speed
 from app.auth import Auth0Subject, require_server_admin
 from app.database import utc_now
 from app.days import calendar_date
@@ -196,7 +196,7 @@ def list_drawings(code: str, session: DbSession) -> list[AdminDrawing]:
             artist=artist_name,
             subject=subject_name,
             title=character.title,
-            rarity=character.rarity,
+            rarity=rules.card_rarity(character.rarity),
             prompt=character.prompt,
         )
         for character, artist_name, subject_name in rows

@@ -42,6 +42,7 @@ from app.responses import (
 from app.routers import arena as arena_routes
 from app.rules import (
     BOOST_STARS,
+    CHALLENGER_RARITY,
     SPEED_DAYS,
     STARS_FOR_CHALLENGER,
     STARS_FOR_LEAST_PICKED,
@@ -50,7 +51,6 @@ from app.rules import (
     WIN_RATE_EXTRA_STARS,
     WIN_RATE_MATCHUPS_PER_VOTER,
     WIN_RATE_MIN_VOTERS,
-    Rarity,
     hurry_hits,
 )
 from app.schemas import (
@@ -352,7 +352,7 @@ def draw_challenger(
         artist=seat,
         subject=prompt.subject,
         title=prompt.title,
-        rarity=Rarity.HERO.value,
+        rarity=CHALLENGER_RARITY.value,
         prompt="challenger",
         day=day,
         theme=prompt.theme.value,
