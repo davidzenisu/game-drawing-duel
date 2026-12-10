@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.79.0] - 2026-12-10
+
+### Changed
+- In the **campaign**, a stage's boss is now its top-rated challenger in
+  the Arena: the drawing you all voted the best of its day. It's always
+  the last fight. Worlds that are already open keep their bosses.
+
 ## [0.78.0] - 2026-12-10
 
 ### Added

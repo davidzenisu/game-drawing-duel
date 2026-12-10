@@ -244,12 +244,15 @@ abstract final class Campaign {
         fights[fights.indexOf(into)] = CampaignFight([...into.foes, added]);
         use(added);
       }
-      // Weakest first, win rates in: the last and hardest is the boss.
-      fightsOf[t] = fights
-        ..sort((a, b) {
+      // The boss leads the first fight: the stage's top-rated challenger,
+      // last. The others weakest first, win rates in.
+      fightsOf[t] = [
+        ...fights.skip(1).toList()..sort((a, b) {
           final byEffective = fightEffective(a).compareTo(fightEffective(b));
           return byEffective != 0 ? byEffective : a.stars.compareTo(b.stars);
-        });
+        }),
+        fights.first,
+      ];
     }
 
     final worldNames = [...names.worlds]..shuffle(random);

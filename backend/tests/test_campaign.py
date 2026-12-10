@@ -7,8 +7,8 @@ from unittest.mock import patch
 from sqlalchemy import select
 
 from app import arena, campaign, campaign_worlds, finale, rules
-from app.campaign import Ability, Foe, Hero, Medal, Twist, WinRate
-from app.models import CampaignProgress, CampaignWorld, Gift, Server
+from app.campaign import Ability, Foe, Hero, Medal, Role, Twist, WinRate
+from app.models import CampaignProgress, CampaignWorld, Character, Gift, Server
 from tests.helpers import SeededTestCase, bearer, make_token
 from tests.test_arena import ArenaTestCase
 from tests.test_fights import ADMIN, ROBIN, SAM
@@ -169,7 +169,7 @@ class CampaignRuleTests(SeededTestCase):
         stars["forest4"] += 2
         for i, stage in enumerate(world.stages):
             totals = [sum(stars[id] for id in fight) for fight in stage.fights]
-            self.assertEqual(totals, sorted(totals), "weakest first, the boss last")
+            self.assertEqual(totals[:-1], sorted(totals[:-1]), "weakest first, the boss last")
             total = sum(totals)
             self.assertTrue(
                 total >= campaign.stage_stars(i, 7) or total + 3 > campaign.LAST_STAGE_STARS,
@@ -183,6 +183,8 @@ class CampaignRuleTests(SeededTestCase):
             leads = [fight[0] for fight in stage.fights]
             self.assertEqual(len(set(leads)), len(leads), "10 challengers for at most 7 fights")
         self.assertEqual({id for f in world.stages[0].fights for id in f[:1]}, {"beach0", "beach1", "beach2"})
+        self.assertEqual(world.stages[-1].fights[-1][0], "forest4", "the forest's top-rated is its boss")
+        self.assertEqual(world.stages[0].fights[-1][0], "beach0", "unrated: the first ranked is the boss")
         self.assertEqual(
             {id for s in world.stages for f in s.fights for id in f},
             set(stars),
@@ -221,19 +223,19 @@ class CampaignRuleTests(SeededTestCase):
         ]
         foes = [
             foe("sam0", "castle", "sam"),
-            foe("kim0", "castle", "kim", boost=1),
+            foe("kim0", "castle", "kim", rating=2.0),
             foe("jo0", "castle", "jo", boost=1),
             foe("robin0", "forest", "robin", boost=1),
         ]
         plain = campaign.generate(foes, [], seed="w", themes=["castle", "forest"])
         self.assertEqual(plain.stages[0].theme, "castle")
-        self.assertEqual(plain.stages[0].fights[0], ["sam0"], "the fewest stars first")
+        self.assertEqual([f[0] for f in plain.stages[0].fights[:3]], ["sam0", "jo0", "kim0"], "the fewest stars first")
         world = campaign.generate(foes, rates, seed="w", themes=["castle", "forest"])
         castle = next(s for s in world.stages if s.theme == "castle")
         self.assertEqual(
             [f[0] for f in castle.fights[:3]],
-            ["kim0", "jo0", "sam0"],
-            "Sam beats three players: Sam's challenger is the boss, Kim's the easiest",
+            ["jo0", "sam0", "kim0"],
+            "Sam beats three players: Sam's challenger is harder than Jo's; Kim's is still the boss, as the top-rated",
         )
         sam_only = [foe("sam0", "castle", "sam"), foe("robin0", "forest", "robin", boost=1)]
         self.assertEqual(
@@ -260,6 +262,21 @@ class CampaignRuleTests(SeededTestCase):
         self.assertEqual({id for id in drawings if id.startswith("sam")}, {"sam0", "sam1", "sam2"}, "Sam's best three")
         self.assertIn("kim0", drawings, "a lower-ranked drawing instead")
         self.assertEqual(stage.gallery, ["sam3", "sam4"])
+
+    def test_roles_bosses_enemies_and_duds(self) -> None:
+        data = {
+            "foes": {id: {} for id in ["a", "b", "c", "d", "e"]},
+            "stages": [
+                {"fights": [["b"], ["c", "a"], ["a", "d"]]},
+                {"fights": [["d"], ["b"]]},
+                {"fights": []},
+            ],
+        }
+        self.assertEqual(
+            campaign.roles(data),
+            {"a": Role.BOSS, "b": Role.BOSS, "c": Role.ENEMY, "d": Role.ENEMY, "e": Role.DUD},
+            "a boss leads its stage's last fight, even where it's an enemy elsewhere",
+        )
 
     def test_a_world_is_the_same_every_time(self) -> None:
         self.assertEqual(self.generate(), self.generate())
@@ -305,6 +322,33 @@ class CampaignWorldTests(ArenaTestCase):
         stars = {str(r.challenger.id): r.stars for r in ranked}
         self.assertTrue(all(f.stars == stars[id] for id, f in foes.items()), "the week's stars")
         self.assertTrue(any(f.rating is not None for f in foes.values()), "the Arena's ratings")
+        for stage in stages:
+            theirs = [f for f in foes.values() if f.theme == stage.theme]
+            if theirs:
+                self.assertEqual(
+                    foes[stage.fights[-1][0]].strength,
+                    max(f.strength for f in theirs),
+                    f"{stage.theme}: the theme's top-rated is the boss",
+                )
+
+        # What the world made of each of its week's challengers.
+        with self.session_factory() as session:
+            marked = {
+                str(c.id): c.campaign_role
+                for c in session.scalars(
+                    select(Character).where(Character.id.in_([r.challenger.id for r in ranked]))
+                )
+            }
+        self.assertEqual({id: marked[id] for id in foes}, campaign.roles(world.data))
+        self.assertEqual({marked[str(c)] for c in crowned}, {None}, "crowned ones are heroes")
+        self.assertEqual(
+            {id for id, role in marked.items() if role == "boss"},
+            {s.fights[-1][0] for s in stages},
+        )
+        self.assertEqual(
+            {id for id, role in marked.items() if role in ("boss", "enemy")}, fought
+        )
+        self.assertEqual({id for id, role in marked.items() if role == "dud"}, set(foes) - fought)
 
         # Frozen: generated once, never again.
         for _ in range(7):
