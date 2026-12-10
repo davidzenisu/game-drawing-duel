@@ -1004,7 +1004,7 @@ void main() {
     final game = await launchedGame(launchDate: firstMonday, day: 9);
     expect(
       (game.addictStreak!.current, game.addictStreak!.longest, game.addictStreak!.startsOverOn),
-      (9, 9, firstMonday.add(const Duration(days: 28)).copyWith(hour: 0)),
+      (9, 9, firstMonday.add(const Duration(days: 28))),
     );
     while (game.day < 30) {
       await game.advanceDay();

@@ -387,7 +387,12 @@ class ApiGameSession extends GameSession {
 
   @override
   AddictStreak? get addictStreak => switch (_addictStreak) {
-    (final code, final streak) when phase == GamePhase.daily && code == server.code => streak,
+    (final code, final streak)
+        when switch (phase) {
+          GamePhase.lobby || GamePhase.setup || GamePhase.daily => code == server.code,
+          _ => false,
+        } =>
+      streak,
     _ => null,
   };
 
