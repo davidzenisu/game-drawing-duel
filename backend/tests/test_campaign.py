@@ -16,8 +16,12 @@ from tests.test_fights import ADMIN, ROBIN, SAM
 PLAYERS = ["alex", "sam", "robin", "kim", "jo"]
 
 
-def foe(id: str, theme: str, subject: str = "sam", boost: int = 0, rating: float | None = None) -> Foe:
-    return Foe(id=id, subject=subject, theme=theme, stars=rules.challenger_stars(boost), rating=rating)
+def foe(
+    id: str, theme: str, subject: str = "sam", boost: int = 0, rating: float | None = None, arena: int = 0
+) -> Foe:
+    return Foe(
+        id=id, subject=subject, theme=theme, stars=rules.challenger_stars(boost), rating=rating, arena_stars=arena
+    )
 
 
 def hero(id: str, subject: str, rarity: rules.Rarity) -> Hero:
@@ -37,14 +41,30 @@ class CampaignRuleTests(SeededTestCase):
         self.assertEqual([campaign.stage_stars(i, 7) for i in range(7)], [10, 17, 23, 30, 37, 43, 50])
         self.assertEqual(campaign.MAX_STARS, 15, "four legends win it")
 
-    def test_crowd_favourites_get_arena_stars(self) -> None:
-        self.assertEqual(campaign.arena_stars(None), 0)
-        self.assertEqual(campaign.arena_stars(1), 0)
-        self.assertEqual(campaign.arena_stars(7 / 3), 1)
-        self.assertEqual(campaign.arena_stars(17 / 3), 2)
+    def test_crowd_favourites_get_arena_stars_by_rank(self) -> None:
+        twelve = [float(r) for r in range(12, 0, -1)]
+        self.assertEqual(campaign.arena_stars(twelve), [2, 1, 1, 1, *[0] * 8], "top 10% +2, top 30% +1")
+        self.assertEqual(
+            campaign.arena_stars([None, 3.0, 1.0, 5.0, None]), [0, 0, 0, 1, 0], "unrated ones get none"
+        )
+        self.assertEqual(campaign.arena_stars([2.0] * 5), [2, 1, 0, 0, 0], "ties in their order")
+        self.assertEqual(campaign.arena_stars([]), [])
+        self.assertTrue(all(s >= 0 for s in campaign.arena_stars([0.1, 0.2, 0.3])), "never fewer")
+
+    def test_a_world_s_arena_stars_are_the_frozen_ones(self) -> None:
+        world = CampaignWorld(
+            data={
+                "foes": {
+                    "s": {"subject": "sam", "theme": "forest", "stars": 5, "rating": 17 / 3, "arena_stars": 1},
+                    "k": {"subject": "kim", "theme": "forest", "stars": 3, "rating": None, "arena_stars": 0},
+                }
+            }
+        )
+        foes = campaign_worlds.foes_of(world)
+        self.assertEqual({id: f.arena_stars for id, f in foes.items()}, {"s": 1, "k": 0}, "not worked out again")
 
     def test_a_fight_every_hero_meets_every_challenger(self) -> None:
-        sam = foe("s", "forest", "sam", boost=1, rating=7 / 3)
+        sam = foe("s", "forest", "sam", boost=1, rating=7 / 3, arena=1)
         kim = foe("k", "forest", "kim")
         heroes = [hero("r", "robin", rules.Rarity.LEGEND), hero("a", "alex", rules.Rarity.LEGEND)]
         result = campaign.fight([sam, kim, sam], heroes, RATES)
@@ -149,6 +169,8 @@ class CampaignRuleTests(SeededTestCase):
         ]
         ratings = {"forest1": 4.0, "forest2": 2.0, "forest4": 9.0}
         foes = [Foe(f.id, f.subject, f.theme, f.stars, ratings.get(f.id)) for f in foes]
+        stars = campaign.arena_stars([f.rating for f in foes])
+        foes = [Foe(f.id, f.subject, f.theme, f.stars, f.rating, s) for f, s in zip(foes, stars)]
         return campaign.generate(foes, [], seed="world")
 
     def test_a_world_every_theme_easiest_first_more_stars_stage_by_stage(self) -> None:
@@ -165,8 +187,7 @@ class CampaignRuleTests(SeededTestCase):
                 foe("snow0", "snow", boost=1),
             ]
         }
-        stars["forest1"] += 1
-        stars["forest4"] += 2
+        stars["forest4"] += 1  # The top 30% of 3 rated ones: the best.
         for i, stage in enumerate(world.stages):
             totals = [sum(stars[id] for id in fight) for fight in stage.fights]
             self.assertEqual(totals[:-1], sorted(totals[:-1]), "weakest first, the boss last")
@@ -322,6 +343,12 @@ class CampaignWorldTests(ArenaTestCase):
         stars = {str(r.challenger.id): r.stars for r in ranked}
         self.assertTrue(all(f.stars == stars[id] for id, f in foes.items()), "the week's stars")
         self.assertTrue(any(f.rating is not None for f in foes.values()), "the Arena's ratings")
+        self.assertTrue(all("arena_stars" in f for f in world.data["foes"].values()), "frozen with the world")
+        self.assertEqual(
+            [f.arena_stars for f in foes.values()],
+            campaign.arena_stars([f.rating for f in foes.values()]),
+            "by rank among the world's challengers",
+        )
         for stage in stages:
             theirs = [f for f in foes.values() if f.theme == stage.theme]
             if theirs:
@@ -413,6 +440,8 @@ class CampaignSharedRulesTests(SeededTestCase):
             ),
         )
         self.assertEqual([list(f) for f in campaign.FAVOURITES], shared["favourites"])
+        for ratings, stars in shared["favourite_cases"]:
+            self.assertEqual(campaign.arena_stars(ratings), stars, ratings)
         self.assertEqual({a.value: a.max_boss_stars for a in Ability}, shared["max_boss_stars"])
         self.assertEqual([m.stars for m in Medal], shared["medal_stars"])
 
@@ -521,8 +550,10 @@ class CampaignApiTests(ArenaTestCase):
             self.assertEqual(world["presenter"]["title"], first.character.title)
         challengers = {c["ranked"]["character"]["id"]: c for c in world["challengers"]}
         self.assertEqual(len(challengers), 12 - 4, "the week's challengers but the crowned ones")
-        for c in challengers.values():
-            self.assertEqual(c["arena_stars"], campaign.arena_stars(c["rating"]))
+        with self.session_factory() as session:
+            frozen = campaign_worlds.foes_of(session.scalar(select(CampaignWorld)))
+        for id, c in challengers.items():
+            self.assertEqual(c["arena_stars"], frozen[id].arena_stars, "frozen with the world")
             self.assertIn("boosts", c["ranked"])
         for stage in world["stages"]:
             ids = {id for fight in stage["fights"] for id in fight} | set(stage["gallery"])

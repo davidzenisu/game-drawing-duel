@@ -50,18 +50,23 @@ STAGE_PULLS = 1
 # What a player's first clear of a stage with a supporting hero gives the
 # hero's owner.
 SUPPORT_STARS = 1
-# A challenger that beats an average drawing at least this often in the
-# Arena is a crowd favourite, with these extra stars (best first).
-FAVOURITES = ((0.85, 2), (0.70, 1))
+# A world's crowd favourites: its rated challengers in the top this percent
+# of them by their Arena rating get these extra stars (best first).
+FAVOURITES = ((10, 2), (30, 1))
 
 
-def arena_stars(rating: float | None) -> int:
-    """The extra stars a challenger with Arena `rating` gets as a crowd
-    favourite; none without a rating (not enough matchups)."""
-    if rating is None:
-        return 0
-    share = rating / (rating + 1)
-    return next((stars for at_least, stars in FAVOURITES if share >= at_least), 0)
+def arena_stars(ratings: list[float | None]) -> list[int]:
+    """The extra stars each of a world's challengers gets as a crowd
+    favourite, from their Arena `ratings`, in the same order: the top
+    `FAVOURITES` percent of the rated ones (rounded to the nearest
+    challenger, a half up), by rating, ties in their order. None without a
+    rating (not enough matchups), and never fewer than none."""
+    rated = sorted((i for i, r in enumerate(ratings) if r is not None), key=lambda i: -ratings[i])
+    result = [0] * len(ratings)
+    for percent, stars in reversed(FAVOURITES):
+        for i in rated[: math.floor(len(rated) * percent / 100 + 0.5)]:
+            result[i] = stars
+    return result
 
 
 def fight_counts(stages: int) -> list[int]:
@@ -187,18 +192,16 @@ def roles(data: dict) -> dict[str, Role]:
 
 @dataclass(frozen=True)
 class Foe:
-    """A challenger as its world saw it: its own and boost stars, and its
-    Arena rating (None without enough matchups)."""
+    """A challenger as its world saw it: its own and boost stars, its Arena
+    rating (None without enough matchups) and its extra stars as a crowd
+    favourite (`arena_stars`)."""
 
     id: str
     subject: str
     theme: str
     stars: int
     rating: float | None
-
-    @property
-    def arena_stars(self) -> int:
-        return arena_stars(self.rating)
+    arena_stars: int = 0
 
     @property
     def total(self) -> int:

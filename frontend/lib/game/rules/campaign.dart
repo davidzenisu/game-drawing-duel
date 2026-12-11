@@ -45,19 +45,34 @@ abstract final class Campaign {
   /// the hero's owner, as a gift.
   static const supportStars = 1;
 
-  /// A challenger that beats an average drawing at least this often in the
-  /// Arena is a crowd favourite, with these extra stars (best first).
-  static const favourites = [(share: 0.85, stars: 2), (share: 0.70, stars: 1)];
+  /// A world's crowd favourites: its rated challengers in the top this
+  /// percent of them by their Arena rating get these extra stars (best
+  /// first).
+  static const favourites = [(percent: 10, stars: 2), (percent: 30, stars: 1)];
 
-  /// The extra stars a challenger with Arena [rating] gets as a crowd
-  /// favourite; none without a rating (not enough matchups).
-  static int arenaStars(double? rating) {
-    if (rating == null) return 0;
-    final share = rating / (rating + 1);
-    for (final f in favourites) {
-      if (share >= f.share) return f.stars;
+  /// The extra stars each of a world's challengers gets as a crowd
+  /// favourite, from their Arena [ratings], in the same order: the top
+  /// [favourites] percent of the rated ones (rounded to the nearest
+  /// challenger, a half up), by rating, ties in their order. None without a
+  /// rating (not enough matchups), and never fewer than none.
+  static List<int> arenaStars(List<double?> ratings) {
+    final rated = [
+      for (final (i, r) in ratings.indexed)
+        if (r != null) i,
+    ];
+    // A stable sort: ties keep their order.
+    final ranked = [for (final (order, i) in rated.indexed) (order: order, i: i)]
+      ..sort((a, b) {
+        final byRating = ratings[b.i]!.compareTo(ratings[a.i]!);
+        return byRating != 0 ? byRating : a.order.compareTo(b.order);
+      });
+    final result = List.filled(ratings.length, 0);
+    for (final f in favourites.reversed) {
+      for (final r in ranked.take((rated.length * f.percent / 100 + 0.5).floor())) {
+        result[r.i] = f.stars;
+      }
     }
-    return 0;
+    return result;
   }
 
   /// The fights of each of [stages] stages, easiest first: from [minFights]
@@ -128,11 +143,15 @@ abstract final class Campaign {
     CharacterCard? presenter,
   }) {
     final random = Random(seed ?? id.hashCode);
-    CampaignFoe foe(RankedChallenger entry) =>
-        CampaignFoe(entry: entry, rating: ratings[entry.card.id], arenaStars: arenaStars(ratings[entry.card.id]));
-    final all = [
+    final uncrowned = [
       for (final entry in challengers)
-        if (!crowned.contains(entry.card.id)) foe(entry),
+        if (!crowned.contains(entry.card.id)) entry,
+    ];
+    // Its crowd favourites, by rank among its challengers.
+    final favourite = arenaStars([for (final e in uncrowned) ratings[e.card.id]]);
+    final all = [
+      for (final (i, entry) in uncrowned.indexed)
+        CampaignFoe(entry: entry, rating: ratings[entry.card.id], arenaStars: favourite[i]),
     ]..sort((a, b) => b.strength.compareTo(a.strength));
     final byTheme = {for (final theme in DailyTheme.values) theme: <CampaignFoe>[]};
     for (final f in all) {

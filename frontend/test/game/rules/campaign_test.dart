@@ -39,12 +39,17 @@ OwnedCard _hero(String id, String subject, Rarity rarity) => OwnedCard(
 const _noRates = WeekWinRates(fromDay: 8, toDay: 14, rates: []);
 
 void main() {
-  test('crowd favourites get extra stars from their Arena rating', () {
-    expect(Campaign.arenaStars(null), 0, reason: 'unranked');
-    expect(Campaign.arenaStars(1), 0, reason: 'beats an average drawing 50%');
-    expect(Campaign.arenaStars(7 / 3), 1, reason: '70%');
-    expect(Campaign.arenaStars(4), 1, reason: '80%');
-    expect(Campaign.arenaStars(17 / 3), 2, reason: '85%');
+  test("crowd favourites get extra stars by their Arena rank in the world", () {
+    expect(Campaign.arenaStars([for (var r = 12; r > 0; r--) r.toDouble()]), [
+      2,
+      1,
+      1,
+      1,
+      ...List.filled(8, 0),
+    ], reason: 'top 10% +2, top 30% +1');
+    expect(Campaign.arenaStars([null, 3, 1, 5, null]), [0, 0, 0, 1, 0], reason: 'unrated ones get none');
+    expect(Campaign.arenaStars(List.filled(5, 2.0)), [2, 1, 0, 0, 0], reason: 'ties in their order');
+    expect(Campaign.arenaStars(const []), isEmpty);
   });
 
   test('stages fight 3 to 7 fights, more in each', () {
@@ -167,7 +172,7 @@ void main() {
           .expand((s) => s.fights)
           .expand((f) => f.foes)
           .firstWhere((f) => f.card.id == 'forest4');
-      expect(favourite.arenaStars, 2, reason: 'beats an average drawing 90%');
+      expect(favourite.arenaStars, 2, reason: 'the best-rated of 6: the top 10%');
       expect(favourite.stars, Stars.ofChallenger(4) + 2);
     });
 

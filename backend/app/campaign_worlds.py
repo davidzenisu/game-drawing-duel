@@ -4,6 +4,7 @@ with its challengers' stars and ratings and its win rates. Generating one
 marks what it made of each of its challengers in its rarity
 (`campaign.Role`, `Character.rarity`)."""
 
+import dataclasses
 import uuid
 
 from sqlalchemy import select, update
@@ -18,7 +19,8 @@ def snapshot(
     session: Session, server: Server, week: int
 ) -> tuple[list[campaign.Foe], list[campaign.WinRate]]:
     """The challengers of `week` a world fights (its weekly heroes and
-    Arena winners left out), with their stars and Arena ratings, and the win
+    Arena winners left out), with their stars, Arena ratings and Arena stars
+    by rank among them (`campaign.arena_stars`), and the win
     rates its Arena gave (the ones of the week after its votes)."""
     heroes = finale.heroes_of(session, server, week)
     winners = arena.winners_of(session, server, week)
@@ -39,6 +41,8 @@ def snapshot(
         for r in finale.ranking(session, server, week)
         if r.challenger.id not in crowned
     ]
+    stars = campaign.arena_stars([f.rating for f in foes])
+    foes = [dataclasses.replace(f, arena_stars=s) for f, s in zip(foes, stars)]
     rates = [
         campaign.WinRate(
             player=str(r.player),
@@ -79,6 +83,7 @@ def generate(session: Session, server: Server, week: int) -> CampaignWorld:
                     "theme": f.theme,
                     "stars": f.stars,
                     "rating": f.rating,
+                    "arena_stars": f.arena_stars,
                 }
                 for f in foes
             },
@@ -161,6 +166,7 @@ def foes_of(world: CampaignWorld) -> dict[str, campaign.Foe]:
             theme=f["theme"],
             stars=f["stars"],
             rating=f["rating"],
+            arena_stars=f["arena_stars"],
         )
         for id, f in world.data["foes"].items()
     }

@@ -198,8 +198,11 @@ void main() {
     expect(Campaign.stagePulls, campaign['stage_pulls']);
     expect(Campaign.supportStars, campaign['support_stars']);
     expect([
-      for (final f in Campaign.favourites) [f.share, f.stars],
+      for (final f in Campaign.favourites) [f.percent, f.stars],
     ], campaign['favourites']);
+    for (final [List ratings, List stars] in campaign['favourite_cases'] as List) {
+      expect(Campaign.arenaStars([for (final r in ratings) (r as num?)?.toDouble()]), stars, reason: '$ratings');
+    }
     // Snake case there, camel case here.
     String snake(String name) => name.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}');
     expect({for (final a in CampaignAbility.values) snake(a.name): a.maxBossStars}, campaign['max_boss_stars']);
