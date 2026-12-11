@@ -2231,7 +2231,7 @@ class ApiGameSession extends GameSession {
         challengerExtraStars: challengerExtraStars,
         arenaStars: lead.arenaStars,
         companions: [for (final c in challengers.skip(1)) c.card],
-        companionStarList: [for (final c in challengers.skip(1)) c.stars],
+        companionStarList: [for (final c in challengers.skip(1)) c.starParts],
         campaign: true,
         bossAbilityStars: bossAbilityStars,
       );

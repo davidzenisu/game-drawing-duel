@@ -10,7 +10,7 @@ The campaign lets players revisit the drawings of past weeks, outside the daily 
 
 Every player of a server has it, with the **Campaign** button on the daily hub, below Heroes; its routes (`/servers/{code}/campaign`) take any player of the game. The mockup has it too (**Start on day 15** on the sign-up screen starts with week 1's world open). Speed mode has no campaign, as it has no weeks.
 
-The first time a player opens it, an intro shows (replayable under **How to play**, like the others): *A world a week*, *Clear the stages*, *Pick your team* (the team rules, and borrowing a shared hero), *The boss* (the top-rated challenger, and its ability, e.g. Crowd) and *Pulls and medals* (the rewards below).
+The first time a player opens it, an intro shows (replayable under **How to play**, like the others): *A world a week*, *Clear the stages* (with what the colors of a challenger's stars mean), *Pick your team* (the team rules, and borrowing a shared hero), *The boss* (the top-rated challenger, and its ability, e.g. Crowd) and *Pulls and medals* (the rewards below).
 
 # Worlds
 
@@ -59,7 +59,7 @@ In the boss fight, a hero's "−N ★" in the roster and on the stage counts wha
 - **Each hero once per stage**: a hero that fought in the current attempt is greyed out ("Fought this stage").
 - **Why not**: tapping a greyed-out hero says why in a short message at the bottom, like a sent hurry's, that goes away after a few seconds or with the next tap anywhere ("Sam is a challenger of this fight: your heroes can't portray the challengers' players.").
 - **Win rates at hand**: the stage page shows the world's win rates below the boss's ability, to check them against the challengers ahead.
-- **Stars shown**: the challengers of a fight stand side by side at the top, each with its nameplate below it: who it portrays, its title and its stars (its own, boost and Arena stars) in red, as an enemy's, on as many rows as they take. The picked team shows whether it would win against them all: "Your 12 ★ against 11 ★: a win.". Win rates add stars as in the daily fight, with the world's frozen win rates, for every hero against every challenger of the fight: every hero shows its "+N ★" or "−N ★".
+- **Stars shown**: the challengers of a fight stand side by side at the top, each with its nameplate below it: who it portrays, its title and its stars, on as many rows as they take, colored by where they come from: the 3 it was drawn with in purple, then its boost stars in yellow, then its Arena stars in red. Win-rate stars aren't among them: they show apart, as they depend on the heroes picked. The daily fights don't show a challenger's stars before the fight, so they keep no colors. The picked team shows whether it would win against them all: "Your 12 ★ against 11 ★: a win.". Win rates add stars as in the daily fight, with the world's frozen win rates, for every hero against every challenger of the fight: every hero shows its "+N ★" or "−N ★".
 - **Crowd favourites**: a challenger that beats an average drawing at least **70%** of the time in its Arena (see [The Arena](./premise.md#the-arena)) gets **+1★**, from **85%** **+2★**, shown in the fight as "+N from the Arena".
 - **Clearing a stage**: win all its fights in a row. A lost fight (ties go to the challenger) ends the attempt: **Try again** starts the stage over with every hero back; **Start over** does the same during an attempt. A cleared stage can be played again, for the medals still missing.
 

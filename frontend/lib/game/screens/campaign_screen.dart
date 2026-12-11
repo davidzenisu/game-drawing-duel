@@ -1231,7 +1231,7 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
                 theme: stage.theme,
                 challenger: foe.lead.card,
                 companions: [for (final f in foe.foes.skip(1)) f.card],
-                challengerStars: [for (final f in foe.foes) f.stars],
+                challengerStars: [for (final f in foe.foes) f.starParts],
                 fighters: fighters,
                 showEmptySlots: true,
                 onSlotTap: (_) => _openRoster(),

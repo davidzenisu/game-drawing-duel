@@ -373,7 +373,7 @@ abstract final class Campaign {
       challengerExtraStars: challengerExtra,
       arenaStars: lead.arenaStars,
       companions: [for (final f in fight.foes.skip(1)) f.card],
-      companionStarList: [for (final f in fight.foes.skip(1)) f.stars],
+      companionStarList: [for (final f in fight.foes.skip(1)) f.starParts],
       campaign: true,
       // Rival: its win-rate stars once more.
       bossAbilityStars: ability == CampaignAbility.rival
@@ -553,6 +553,9 @@ class CampaignFoe {
   /// Its stars before win rates: its own, its boost stars and its Arena
   /// stars.
   int get stars => entry.stars + arenaStars;
+
+  /// The same, by where they come from, for its nameplate.
+  ChallengerStars get starParts => ChallengerStars(boost: entry.boostStars, arena: arenaStars);
 
   /// What orders a theme's challengers: its rating, the middle (an average
   /// drawing's) without one.
