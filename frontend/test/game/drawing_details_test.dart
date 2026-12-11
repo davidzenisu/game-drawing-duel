@@ -49,7 +49,8 @@ final _export = DrawingExport({
     {
       'id': 'challenger-1',
       'title': 'Queen of Snooze',
-      'rarity': 'hero',
+      // Crowned a weekly hero, which gave it its rarity.
+      'rarity': 'legend',
       'prompt': 'challenger',
       'day': 2,
       'date': '2026-10-03',
@@ -161,7 +162,7 @@ void main() {
       'Software': 'Drawing Duel',
       'Character': 'Queen of Snooze',
       'Subject': 'Sam',
-      'Rarity': 'Hero',
+      'Rarity': 'Legend',
       'Prompt': 'Challenger',
       'Theme': DailyTheme.snow.label,
       'Hint': 'Who sleeps the longest',
@@ -179,6 +180,12 @@ void main() {
     expect(setupDetails['Prompt'], 'Basic');
     expect(setupDetails['Day'], 'Setup');
     expect(setupDetails.keys.where((k) => k.startsWith('Fight')), isEmpty);
+  });
+
+  test("a challenger no finale or Arena crowned is a Challenger in an admin's download", () {
+    final [_, challenger, _] = _export.drawings;
+    final uncrowned = {...challenger, 'rarity': 'challenger', 'weekly_hero': null};
+    expect(DrawingDetails.ofExport(_export, uncrowned)['Rarity'], 'Challenger');
   });
 
   testWidgets('all drawings zip up as PNGs with their details, and a JSON file with their strokes', (tester) async {

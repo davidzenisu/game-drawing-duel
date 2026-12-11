@@ -128,8 +128,8 @@ def settle(session: Session, server: Server) -> None:
 
 def mark_roles(session: Session, world: CampaignWorld) -> None:
     """Marks each of `world`'s challengers with its role (`campaign.roles`):
-    boss, enemy or dud, in its rarity, in place of the hero it was saved as
-    (`rules.CHALLENGER_RARITY`). Never a character of the gacha pool, whose
+    boss, enemy or dud, in its rarity, in place of the challenger it was
+    saved as (`rules.CHALLENGER`). Never a character of the gacha pool, whose
     rarity is real (`pulls.in_pool`): a world has none. Doesn't commit."""
     by_role: dict[campaign.Role, list[uuid.UUID]] = {}
     for id, role in campaign.roles(world.data).items():

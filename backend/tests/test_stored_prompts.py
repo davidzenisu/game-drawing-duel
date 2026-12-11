@@ -128,7 +128,7 @@ class BackfillTests(HandoutTestCase):
                         artist=drawer,
                         subject=drawn.subject,
                         title=drawn.title,
-                        rarity="hero",
+                        rarity="challenger",
                         prompt="challenger",
                         day=day,
                         theme=drawn.theme.value,

@@ -51,10 +51,10 @@ class Character(Base):
         ForeignKey("setup_assignment.id", ondelete="CASCADE"), unique=True
     )
     title: Mapped[str] = mapped_column(Text, nullable=False)
-    # An `app.rules.Rarity`; for a challenger its week didn't crown, the
-    # role its campaign world gave it (`app.campaign.Role`) once it's
-    # generated, in place of the hero it was saved as
-    # (`app.rules.CHALLENGER_RARITY`): `app.rules.card_rarity` for the API.
+    # An `app.rules.Rarity`; for a challenger its week didn't crown,
+    # "challenger" (`app.rules.CHALLENGER`), then the role its campaign world
+    # gave it (`app.campaign.Role`) once it's generated: `app.rules.card_rarity`
+    # for the API.
     rarity: Mapped[str] = mapped_column(String(20), nullable=False)
     # An `app.rules.SetupPrompt` for setup drawings, "challenger" otherwise.
     prompt: Mapped[str] = mapped_column(Text, nullable=False)

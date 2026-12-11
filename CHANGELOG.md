@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.82.0] - 2026-12-11
+
+### Changed
+- A newly drawn **challenger** is now a challenger until its week's finale
+  or the Arena crowns it, instead of a hero. It still looks the same in the
+  game; a server's **drawings export** lists it as a Challenger. Challengers
+  drawn so far that were never crowned are challengers too.
+
 ## [0.81.0] - 2026-12-11
 
 ### Changed

@@ -88,7 +88,7 @@ Players with admin permissions get an **Admin** menu in the app bar instead of s
 A button that isn't available (yet) is greyed out instead of hidden, e.g. everything but step 1 on day 1. Tapping a greyed out button shows why, e.g. "Boosting starts on day 3." or "Speed mode has no win rates.".
 
 # At the very end of the week:
-At the end of the week, its 1st place becomes the **weekly hero**, available to be pulled from the gacha pool as a ★★★ hero, whatever its stars. A week without challengers crowns none. A crowned challenger takes its rarity for good: in pulls, upgrades, rest days and fights. For a while, finales crowned their top 3 instead (the 1st as a ★★★★ legend, the 2nd as a ★★★ hero and the 3rd as a ★★ adventurer); those weeks keep their three heroes, and the finales before them their one 3☆ hero.
+At the end of the week, its 1st place becomes the **weekly hero**, available to be pulled from the gacha pool as a ★★★ hero, whatever its stars. A week without challengers crowns none. A crowned challenger takes its rarity for good: in pulls, upgrades, rest days and fights. Until it's crowned, a challenger is saved as a **challenger**, which isn't a rarity of the gacha pool; the game still shows it as a ★★★ hero, and the drawings export as a Challenger. The challengers drawn before were saved as heroes and became challengers too. For a while, finales crowned their top 3 instead (the 1st as a ★★★★ legend, the 2nd as a ★★★ hero and the 3rd as a ★★ adventurer); those weeks keep their three heroes, and the finales before them their one 3☆ hero.
 
 The ranking is built one place at a time, each place going to the best challenger left by:
 1. its boost stars;

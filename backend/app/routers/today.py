@@ -42,7 +42,7 @@ from app.responses import (
 from app.routers import arena as arena_routes
 from app.rules import (
     BOOST_STARS,
-    CHALLENGER_RARITY,
+    CHALLENGER,
     SPEED_DAYS,
     STARS_FOR_CHALLENGER,
     STARS_FOR_LEAST_PICKED,
@@ -352,7 +352,7 @@ def draw_challenger(
         artist=seat,
         subject=prompt.subject,
         title=prompt.title,
-        rarity=CHALLENGER_RARITY.value,
+        rarity=CHALLENGER,
         prompt="challenger",
         day=day,
         theme=prompt.theme.value,

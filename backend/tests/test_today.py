@@ -1,9 +1,10 @@
+import uuid
 from datetime import UTC, datetime
 
 from sqlalchemy import select
 
 from app import days
-from app.models import Server, ThemeHint
+from app.models import Character, Server, ThemeHint
 from tests.helpers import bearer, make_token
 from tests.test_drawing_uploads import SKETCH
 from tests.test_launch import LaunchTestCase
@@ -152,7 +153,11 @@ class TodayTests(TodayTestCase):
         self.assertEqual(
             (challenger["rarity"], challenger["prompt"], challenger["day"]),
             ("hero", "challenger", 2),
+            "shown as a hero",
         )
+        with self.session_factory() as session:
+            stored = session.get(Character, uuid.UUID(challenger["id"]))
+            self.assertEqual(stored.rarity, "challenger", "until it's crowned")
         self.assertEqual(challenger["theme"], "snow")
         pool = [c["id"] for c in self.get(f"/servers/{self.code}/pool").json()]
         self.assertNotIn(challenger["id"], pool)

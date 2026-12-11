@@ -33,17 +33,25 @@ class Rarity(StrEnum):
         return list(Rarity).index(self) + 1
 
 
-# A challenger is saved as a hero until its week's finale or Arena crowns it,
-# giving it its real rarity, or its campaign world gives it its role
-# (`app.campaign.Role`) in its place.
-CHALLENGER_RARITY = Rarity.HERO
+# A challenger is saved as a challenger, in its rarity, until its week's
+# finale or Arena crowns it, giving it the rarity of its place, or its
+# campaign world gives it its role (`app.campaign.Role`) in its place. Not a
+# `Rarity`: an uncrowned challenger is never in the gacha pool.
+CHALLENGER = "challenger"
+# The rarity an uncrowned challenger (or its campaign role) shows as: a hero,
+# as challengers always have.
+CHALLENGER_CARD_RARITY = Rarity.HERO
 
 
 def card_rarity(stored: str) -> str:
-    """A character's rarity as the API shows it: a challenger's campaign
-    role stored in its place (`app.campaign.Role`) shows as the hero it was
-    saved as (`CHALLENGER_RARITY`)."""
-    return stored if stored in Rarity.__members__.values() else CHALLENGER_RARITY.value
+    """A character's rarity as the API shows it: an uncrowned challenger
+    (`CHALLENGER`), or its campaign role stored in its place
+    (`app.campaign.Role`), shows as a hero (`CHALLENGER_CARD_RARITY`)."""
+    return (
+        stored
+        if stored in Rarity.__members__.values()
+        else CHALLENGER_CARD_RARITY.value
+    )
 
 
 class SetupPrompt(StrEnum):
