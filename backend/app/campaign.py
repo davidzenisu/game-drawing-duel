@@ -53,10 +53,6 @@ SUPPORT_STARS = 1
 # A world's crowd favourites: its rated challengers in the top this percent
 # of them by their Arena rating get these extra stars (best first).
 FAVOURITES = ((10, 2), (30, 1))
-# Before #509, a challenger that beat an average drawing at least this often
-# in the Arena got these extra stars (best first): the worlds generated
-# then keep them.
-LEGACY_FAVOURITES = ((0.85, 2), (0.70, 1))
 
 
 def arena_stars(ratings: list[float | None]) -> list[int]:
@@ -71,16 +67,6 @@ def arena_stars(ratings: list[float | None]) -> list[int]:
         for i in rated[: math.floor(len(rated) * percent / 100 + 0.5)]:
             result[i] = stars
     return result
-
-
-def legacy_arena_stars(rating: float | None) -> int:
-    """The extra stars a challenger with Arena `rating` got as a crowd
-    favourite in a world generated before #509 (`LEGACY_FAVOURITES`), whose
-    data has no Arena stars of its own."""
-    if rating is None:
-        return 0
-    share = rating / (rating + 1)
-    return next((stars for at_least, stars in LEGACY_FAVOURITES if share >= at_least), 0)
 
 
 def fight_counts(stages: int) -> list[int]:

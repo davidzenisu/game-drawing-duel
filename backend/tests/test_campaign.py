@@ -51,26 +51,17 @@ class CampaignRuleTests(SeededTestCase):
         self.assertEqual(campaign.arena_stars([]), [])
         self.assertTrue(all(s >= 0 for s in campaign.arena_stars([0.1, 0.2, 0.3])), "never fewer")
 
-    def test_worlds_from_before_keep_their_arena_stars_by_share(self) -> None:
-        self.assertEqual(campaign.legacy_arena_stars(None), 0)
-        self.assertEqual(campaign.legacy_arena_stars(1), 0)
-        self.assertEqual(campaign.legacy_arena_stars(7 / 3), 1)
-        self.assertEqual(campaign.legacy_arena_stars(17 / 3), 2)
-        old = CampaignWorld(
+    def test_a_world_s_arena_stars_are_the_frozen_ones(self) -> None:
+        world = CampaignWorld(
             data={
                 "foes": {
-                    "s": {"subject": "sam", "theme": "forest", "stars": 5, "rating": 17 / 3},
-                    "k": {"subject": "kim", "theme": "forest", "stars": 3, "rating": 1.0},
-                    "n": {"subject": "kim", "theme": "forest", "stars": 3, "rating": 4.0, "arena_stars": 2},
+                    "s": {"subject": "sam", "theme": "forest", "stars": 5, "rating": 17 / 3, "arena_stars": 1},
+                    "k": {"subject": "kim", "theme": "forest", "stars": 3, "rating": None, "arena_stars": 0},
                 }
             }
         )
-        foes = campaign_worlds.foes_of(old)
-        self.assertEqual(
-            {id: f.arena_stars for id, f in foes.items()},
-            {"s": 2, "k": 0, "n": 2},
-            "the share's stars without stars of their own, else their own",
-        )
+        foes = campaign_worlds.foes_of(world)
+        self.assertEqual({id: f.arena_stars for id, f in foes.items()}, {"s": 1, "k": 0}, "not worked out again")
 
     def test_a_fight_every_hero_meets_every_challenger(self) -> None:
         sam = foe("s", "forest", "sam", boost=1, rating=7 / 3, arena=1)

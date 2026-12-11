@@ -166,11 +166,7 @@ def foes_of(world: CampaignWorld) -> dict[str, campaign.Foe]:
             theme=f["theme"],
             stars=f["stars"],
             rating=f["rating"],
-            # Worlds generated before #509 have none: their stars came from
-            # the share of the Arena's votes.
-            arena_stars=f["arena_stars"]
-            if "arena_stars" in f
-            else campaign.legacy_arena_stars(f["rating"]),
+            arena_stars=f["arena_stars"],
         )
         for id, f in world.data["foes"].items()
     }
