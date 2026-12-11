@@ -101,7 +101,12 @@ abstract final class DrawingDetails {
     _ => '',
   };
 
-  static String _rarity(Object? name) => Rarity.values.asNameMap()[name]?.label ?? '$name';
+  /// A rarity's label; a challenger no finale or Arena crowned yet is
+  /// stored as "challenger".
+  static String _rarity(Object? name) => switch (name) {
+    'challenger' => 'Challenger',
+    _ => Rarity.values.asNameMap()[name]?.label ?? '$name',
+  };
 
   static String _ordinal(int n) => switch (n) {
     1 => '1st',

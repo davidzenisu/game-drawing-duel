@@ -543,7 +543,10 @@ class ArenaUnitTests(ArenaTestCase):
             entries = [c.id for c in arena.challengers(session, server, 7)]
             self.assertEqual(entries, ranked[rules.FINALE_MAX_HEROES :])
             self.assertTrue(
-                all(session.get(Character, c).rarity == "hero" for c in entries),
+                all(
+                    session.get(Character, c).rarity == rules.CHALLENGER
+                    for c in entries
+                ),
                 "not crowned (yet)",
             )
 

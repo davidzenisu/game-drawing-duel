@@ -182,6 +182,8 @@ class PromptAuthorTests(FightTestCase):
             ).first()
             prompt = session.get(ChallengerPrompt, challenger.prompt_id)
             prompt.premade = False
+            # Crowned below, which gives it its rarity.
+            challenger.rarity = "legend"
             author = next(
                 s.position for s in server.seats if s.id == prompt.author_seat_id
             )
