@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.81.0] - 2026-12-11
+
+### Changed
+- In the **campaign**, a world's crowd favourites now go by their Arena rank
+  among its challengers: the top 10% get +2 ★, the next ones up to the top
+  30% +1 ★. So every world has its favourites, however close its Arena
+  was. Worlds that are already open keep their stars.
+
 ## [0.80.0] - 2026-12-11
 
 ### Changed
