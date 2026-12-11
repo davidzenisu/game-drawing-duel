@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.80.0] - 2026-12-11
+
+### Changed
+- In the **campaign**, an enemy's stars now show where they come from: the
+  3 every challenger is drawn with in purple, its boost stars in yellow and
+  its Arena stars in red.
+
 ## [0.79.0] - 2026-12-10
 
 ### Changed

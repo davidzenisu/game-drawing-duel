@@ -56,8 +56,9 @@ class FightStage extends StatelessWidget {
 
   /// In a campaign fight, every challenger's stars, [challenger] first, then
   /// the [companions]: they stand side by side, each with its nameplate
-  /// below it, its stars in red on it. Null in the daily fights.
-  final List<int>? challengerStars;
+  /// below it, its stars on it, colored by where they come from. Null in
+  /// the daily fights.
+  final List<ChallengerStars>? challengerStars;
 
   /// Height of a standee relative to its width (card plus base).
   static const _standeeHeight = 1 / cardAspectRatio + 0.62 * 0.32;
@@ -141,7 +142,7 @@ class FightStage extends StatelessWidget {
 
   /// The challengers side by side, each with its nameplate and stars
   /// below it; the first one is [challenger], wrapped like it.
-  Widget _lineup(BuildContext context, double width, List<int> stars) {
+  Widget _lineup(BuildContext context, double width, List<ChallengerStars> stars) {
     final all = [challenger, ...companions];
     final columnWidth = (width - 16) / all.length;
     final compact = all.length > 1;

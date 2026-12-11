@@ -22,12 +22,12 @@ CharacterCard card(String id, String subject, [Rarity rarity = Rarity.hero]) => 
 );
 
 void main() {
-  testWidgets('a campaign fight shows each challenger with its own nameplate and red stars', (tester) async {
+  testWidgets('a campaign fight shows each challenger with its own nameplate and colored stars', (tester) async {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final sam = card('s', 'Sam');
-    Future<void> pump({List<int>? stars}) => tester.pumpWidget(
+    Future<void> pump({List<ChallengerStars>? stars}) => tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: FightStage(
@@ -41,14 +41,38 @@ void main() {
         ),
       ),
     );
-    Finder redStars() => find.byWidgetPredicate((w) => w is Icon && w.color == AppPalette.enemyStar);
+    Finder starsIn(Color color) => find.byWidgetPredicate((w) => w is Icon && w.color == color);
+    Finder enemyStars() => find.byWidgetPredicate(
+      (w) =>
+          w is Icon &&
+          [AppPalette.enemyOwnStar, AppPalette.enemyBoostStar, AppPalette.enemyArenaStar].contains(w.color),
+    );
 
-    await pump(stars: [5, 3, 5]);
+    await pump(
+      stars: const [
+        ChallengerStars(boost: 1, arena: 1),
+        ChallengerStars(boost: 0),
+        ChallengerStars(boost: 2, arena: 2),
+      ],
+    );
     expect(find.byType(Standee), findsNWidgets(3));
     expect(find.byType(Nameplate), findsNWidgets(3), reason: 'one below each challenger');
     expect(find.text('Kim'), findsOneWidget);
     expect(find.text('Sam'), findsNWidgets(2));
-    expect(redStars(), findsNWidgets(13), reason: 'their stars on their nameplates, in red');
+    expect(enemyStars(), findsNWidgets(5 + 3 + 7), reason: 'their stars on their nameplates');
+    expect(
+      starsIn(AppPalette.enemyOwnStar),
+      findsNWidgets(9),
+      reason: 'the 3 every challenger is drawn with, in purple',
+    );
+    expect(starsIn(AppPalette.enemyBoostStar), findsNWidgets(3), reason: 'boost stars in yellow');
+    expect(starsIn(AppPalette.enemyArenaStar), findsNWidgets(3), reason: 'Arena stars in red');
+    // On a nameplate: own, then boost, then Arena stars.
+    final first = find.descendant(of: find.byType(Nameplate).first, matching: find.byType(Icon));
+    expect(
+      [for (final icon in tester.widgetList<Icon>(first)) icon.color],
+      [...List.filled(3, AppPalette.enemyOwnStar), AppPalette.enemyBoostStar, AppPalette.enemyArenaStar],
+    );
     expect(find.textContaining('×'), findsNothing);
     // Each nameplate sits below its challenger.
     expect(
@@ -57,10 +81,10 @@ void main() {
     );
 
     // A daily fight keeps its layout: one nameplate beside the challenger,
-    // its rarity's stars, no red ones.
+    // its rarity's stars, no enemy ones.
     await pump();
     expect(find.byType(Nameplate), findsOneWidget);
-    expect(redStars(), findsNothing);
+    expect(enemyStars(), findsNothing);
   });
 
   testWidgets('the reveal of a campaign fight shows its challengers, Arena and ability stars', (tester) async {
@@ -79,13 +103,13 @@ void main() {
       boostStars: 1,
       arenaStars: 1,
       companions: [card('k', 'Kim')],
-      companionStarList: const [3],
+      companionStarList: const [ChallengerStars(boost: 0)],
       campaign: true,
       bossAbilityStars: 2,
     );
     expect(fight.challengerTotal, 3 + 1 + 1 + 3 + 2);
     expect(fight.fighterTotal, 4 + 2 - 4);
-    expect(fight.challengerStarList, [5, 3]);
+    expect(fight.challengerStarList, const [ChallengerStars(boost: 1, arena: 1), ChallengerStars(boost: 0)]);
     await tester.pumpWidget(MaterialApp(home: FightReplayScreen(fight: fight)));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Skip'));

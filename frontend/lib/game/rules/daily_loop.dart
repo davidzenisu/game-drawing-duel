@@ -432,10 +432,10 @@ class FightSetup {
 
   /// Each of the [companions]' stars (their own, boost and Arena stars),
   /// before win rates, in the same order.
-  final List<int> companionStarList;
+  final List<ChallengerStars> companionStarList;
 
   /// The [companions]' stars, all together.
-  int get companionStars => companionStarList.fold(0, (a, b) => a + b);
+  int get companionStars => companionStarList.fold(0, (a, b) => a + b.total);
 
   /// Whether it's a campaign fight, where the challengers' stars are known:
   /// they show on their nameplates.
@@ -449,7 +449,10 @@ class FightSetup {
   final int bossAbilityStars;
 
   /// Every challenger's stars before win rates, [challenger] first.
-  List<int> get challengerStarList => [challengerStars + arenaStars, ...companionStarList];
+  List<ChallengerStars> get challengerStarList => [
+    ChallengerStars(boost: boostStars, arena: arenaStars),
+    ...companionStarList,
+  ];
 
   /// The fighters' rarities' stars, without their extra stars.
   int get fighterStars => Stars.ofTeam(fighters.map((f) => f.card.rarity));
@@ -686,6 +689,29 @@ class WeeklyHero {
 }
 
 /// A challenger in a week's ranking.
+/// A campaign challenger's stars before win rates, by where they come from:
+/// the ones every challenger is drawn with ([Stars.challengerBase]), its
+/// [boost] stars and its [arena] stars as a crowd favourite. Its nameplate
+/// shows them in three colors.
+class ChallengerStars {
+  const ChallengerStars({required this.boost, this.arena = 0});
+
+  int get own => Stars.challengerBase;
+  final int boost;
+  final int arena;
+
+  int get total => own + boost + arena;
+
+  @override
+  bool operator ==(Object other) => other is ChallengerStars && other.boost == boost && other.arena == arena;
+
+  @override
+  int get hashCode => Object.hash(boost, arena);
+
+  @override
+  String toString() => 'ChallengerStars($own + $boost + $arena)';
+}
+
 class RankedChallenger {
   const RankedChallenger({
     required this.card,

@@ -40,8 +40,12 @@ abstract final class AppPalette {
   static const victory = Color(0xFF2FBF71);
   static const defeat = Color(0xFFD64545);
 
-  /// A challenger's stars on its nameplate when they're known: an enemy's.
-  static const enemyStar = Color(0xFFFF5A5A);
+  /// A campaign enemy's stars on its nameplate, by where they come from:
+  /// the ones every challenger is drawn with, its boost stars, and its
+  /// Arena stars as a crowd favourite.
+  static const enemyOwnStar = Color(0xFFB57BFF);
+  static const enemyBoostStar = Color(0xFFFFD23F);
+  static const enemyArenaStar = Color(0xFFFF5A5A);
   static const hpHigh = Color(0xFF3FB27F);
   static const hpLow = Color(0xFFE5484D);
 

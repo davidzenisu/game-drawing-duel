@@ -294,7 +294,9 @@ enum Tutorial {
         title: 'Clear the stages',
         text:
             'A stage is a row of fights, harder stage by stage. Win them all in a row to clear it and open the '
-            'next. Ties go to the challengers, and a lost fight means trying the stage again, every hero back.',
+            'next. Ties go to the challengers, and a lost fight means trying the stage again, every hero back. '
+            "A challenger's stars show where they come from: purple ones it was drawn with, yellow boost stars "
+            'and red Arena stars.',
       ),
       TutorialPage(
         icon: Icons.groups_rounded,

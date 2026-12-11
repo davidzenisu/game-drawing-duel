@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../theme/palette.dart';
+import '../rules/daily_loop.dart';
 import '../rules/models.dart';
 import '../rules/upgrades.dart';
 import 'sketch_canvas.dart';
@@ -459,9 +460,10 @@ class Nameplate extends StatelessWidget {
   /// Extra large text for the challenger in a fight.
   final bool large;
 
-  /// A challenger's stars when they're known (a campaign fight), shown in
-  /// red instead of its [rarity], on as many rows as they take.
-  final int? enemyStars;
+  /// A challenger's stars when they're known (a campaign fight), shown
+  /// instead of its [rarity], on as many rows as they take: its own in
+  /// purple, its boost stars in yellow and its Arena stars in red.
+  final ChallengerStars? enemyStars;
 
   /// The most lines a [nameFirst] nameplate's title takes before it's cut
   /// off with an ellipsis.
@@ -538,8 +540,12 @@ class Nameplate extends StatelessWidget {
             if (enemyStars case final stars?)
               Wrap(
                 children: [
-                  for (var i = 0; i < stars; i++)
-                    Icon(Icons.star_rounded, size: compact ? 13 : 17, color: AppPalette.enemyStar),
+                  for (final (count, color) in [
+                    (stars.own, AppPalette.enemyOwnStar),
+                    (stars.boost, AppPalette.enemyBoostStar),
+                    (stars.arena, AppPalette.enemyArenaStar),
+                  ])
+                    for (var i = 0; i < count; i++) Icon(Icons.star_rounded, size: compact ? 13 : 17, color: color),
                 ],
               )
             else if (rarity != null)
