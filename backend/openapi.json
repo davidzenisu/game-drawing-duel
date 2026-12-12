@@ -1,4 +1,5 @@
 {
+  "x-generated-by": "Written by `uv run python -m app.openapi` in backend/ from the API's code: don't edit it, run that again.",
   "components": {
     "schemas": {
       "AchievementResponse": {

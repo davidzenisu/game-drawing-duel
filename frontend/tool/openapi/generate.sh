@@ -46,4 +46,6 @@ java -jar "$jar" generate --generator-name dart \
 
 rm -rf "$out"
 mv "$work/out/lib" "$out"
+# The generator leaves folders it has nothing to write to (auth/).
+find "$out" -type d -empty -delete
 dart format --line-length 120 "$out" > /dev/null
