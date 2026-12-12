@@ -33,6 +33,28 @@ The Azure Static Web Apps workflow reads these values from Key Vault
 writes a temporary JSON defines file, and passes it to the release build. These
 values are included in the client-side app, so they are not secrets.
 
+## API models
+
+The app reads the API's answers through Dart models generated from the
+backend's OpenAPI schema, in `lib/backend/api/` (import it with a prefix, `as
+api`: some names are the game's too). `ApiGameSession` turns them into the
+game's own types, and the fake API its tests run against
+(`test/backend/fakes.dart`) answers with them too. So a field the API renames,
+removes or changes the type of breaks the build instead of failing at runtime.
+
+After changing the API's schemas, generate the models again and commit them:
+
+```sh
+tool/openapi/generate.sh
+```
+
+It needs uv with the backend's dependencies, Java 11 or later and Flutter's
+`dart`. It runs [openapi-generator](https://openapi-generator.tech)'s `dart`
+target at a pinned version, models only, with the template changes in
+`tool/openapi/templates/`, and `tool/openapi/schema.py` prepares the schema.
+The **API models** check in CI fails when the committed models are out of
+date.
+
 ## Mockup gameplay loop
 
 The app can run an offline mockup of the gameplay loop described in

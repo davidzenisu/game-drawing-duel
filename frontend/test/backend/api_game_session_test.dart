@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/backend/api/api.dart' as api;
 import 'package:frontend/backend/api_client.dart';
 import 'package:frontend/backend/api_game_session.dart';
 import 'package:frontend/backend/auth_client.dart';
@@ -1080,16 +1081,16 @@ void main() {
       expect((target.challenger.artist, target.stars), ('Sam', 0));
       expect((robin.canBoost, robin.boostStarsLeft), (true, 3));
       expect(robin.boostBalance, isNull, reason: 'the first week has the base stars');
-      backend.boostBalances[robin.server.code] = {
-        'from_day': -6,
-        'to_day': 0,
-        'fights': 10,
-        'hero_wins': 9,
-        'min_fights': 6,
-        'previous_stars': 3,
-        'step': 2,
-        'stars': 5,
-      };
+      backend.boostBalances[robin.server.code] = api.BoostBalanceResponse(
+        fromDay: -6,
+        toDay: 0,
+        fights: 10,
+        heroWins: 9,
+        minFights: 6,
+        previousStars: 3,
+        step: 2,
+        stars: 5,
+      );
       backend.boostNextWeek.add(robin.server.code);
       await robin.refreshDay();
       expect((robin.boostStars, robin.boostStarsLeft), (5, 5));
@@ -1253,7 +1254,7 @@ void main() {
 
       // Your Addict streak, for the account menu, once asked.
       expect(sam.addictStreak, isNull);
-      backend.addictStreaks['123456'] = {'current': 4, 'longest': 6, 'starts_over_on': '2026-11-02'};
+      backend.addictStreaks['123456'] = api.StreakResponse(current: 4, longest: 6, startsOverOn: '2026-11-02');
       await sam.refreshAddictStreak();
       expect(backend.requests.last.url.path, '/servers/123456/player-stats/streak');
       expect(
@@ -1295,66 +1296,68 @@ void main() {
 
       final [a, b, c, ...] = [for (final d in backend.drawings.values) d.character];
       final ids = [
-        for (final x in [a, b, c]) (x as Map)['id'],
+        for (final x in [a, b, c]) x.id,
       ];
-      Map<String, Object?> ranked(Object? character, int stars) => {
-        'character': character,
-        'stars': stars,
-        'fights': 1,
-        'wins': 0,
-        'place': 1,
-      };
-      final fightJson = {
-        'challenger_ids': [ids[1], ids[2]],
-        'fighters': [
-          {'character': a, 'upgrades': const [], 'element': null, 'extra_stars': 1, 'ability_stars': -1},
+      api.RankedChallenger ranked(api.CharacterResponse character, int stars) => api.RankedChallenger(
+        character: character,
+        stars: stars,
+        fights: 1,
+        wins: 0,
+        place: 1,
+        heroRarity: null,
+        promptAuthorPosition: null,
+      );
+      final fightJson = api.CampaignFightResponse(
+        challengerIds: [ids[1], ids[2]],
+        fighters: [api.CampaignFighter(character: a, element: null, extraStars: 1, abilityStars: -1)],
+        challengerExtraStars: 2,
+        bossAbilityStars: 3,
+        fightersWin: false,
+      );
+      api.CampaignWorldResponse world({
+        List<api.CampaignFightResponse> attempt = const [],
+        bool cleared = false,
+        List<String> medals = const [],
+      }) => api.CampaignWorldResponse(
+        week: 7,
+        name: 'The Duchy of Lost Socks',
+        presenter: c,
+        challengers: [
+          api.CampaignChallenger(ranked: ranked(a, 4), rating: 3.0, arenaStars: 1),
+          api.CampaignChallenger(ranked: ranked(b, 3), rating: null, arenaStars: 0),
+          api.CampaignChallenger(ranked: ranked(c, 5), rating: null, arenaStars: 0),
         ],
-        'challenger_extra_stars': 2,
-        'boss_ability_stars': 3,
-        'fighters_win': false,
-      };
-      Map<String, Object?> world({List attempt = const [], bool cleared = false, List medals = const []}) => {
-        'week': 7,
-        'name': 'The Duchy of Lost Socks',
-        'presenter': c,
-        'challengers': [
-          {'ranked': ranked(a, 4), 'rating': 3.0, 'arena_stars': 1},
-          {'ranked': ranked(b, 3), 'rating': null, 'arena_stars': 0},
-          {'ranked': ranked(c, 5), 'rating': null, 'arena_stars': 0},
+        winRates: [
+          api.WinRate(
+            playerPosition: 1,
+            againstPosition: 2,
+            matchups: 4,
+            wins: 4,
+            voters: 3,
+            winsNeeded: 4,
+            extraStars: 1,
+          ),
         ],
-        'win_rates': [
-          {
-            'player_position': 1,
-            'against_position': 2,
-            'matchups': 4,
-            'wins': 4,
-            'voters': 3,
-            'wins_needed': 4,
-            'extra_stars': 1,
-          },
-        ],
-        'stages': [
-          {
-            'number': 1,
-            'theme': 'volcano',
-            'name': 'Mount Burnt Toast',
-            'fights': [
+        stages: [
+          api.CampaignStageResponse(
+            number: 1,
+            theme: 'volcano',
+            name: 'Mount Burnt Toast',
+            fights: [
               [ids[0]],
               [ids[1], ids[2]],
             ],
-            'gallery': const [],
-            'ability': 'giant_slayer',
-            'twist': 'lone_wolf',
-            'hero_par': 5,
-            'cleared': cleared,
-            'medals': medals,
-            'attempt': attempt,
-          },
+            ability: 'giant_slayer',
+            twist: 'lone_wolf',
+            heroPar: 5,
+            cleared: cleared,
+            medals: medals,
+            attempt: attempt,
+            support: null,
+          ),
         ],
-      };
-      backend.campaign['123456'] = {
-        'worlds': [world()],
-      };
+      );
+      backend.campaign['123456'] = api.CampaignResponse(worlds: [world()], sharedHero: null);
       final [parsed] = await admin.campaignWorlds();
       expect((parsed.week, parsed.number, parsed.name), (7, admin.weekOf(7), 'The Duchy of Lost Socks'));
       final presenter = parsed.presenter!;
@@ -1370,15 +1373,14 @@ void main() {
       expect(parsed.winRates.extraStars('Sam', 'Robin'), 1);
       expect(parsed.progressOf(stage).attempt, isEmpty);
 
-      backend.campaignFights['123456'] = {
-        'world': world(attempt: [fightJson]),
-        'fight': fightJson,
-        'cleared': false,
-        'pulls': 0,
-        'medals': const [],
-        'tickets': 7,
-        'stars': 12,
-      };
+      backend.campaignFights['123456'] = api.CampaignFightResult(
+        world: world(attempt: [fightJson]),
+        fight: fightJson,
+        cleared: false,
+        pulls: 0,
+        tickets: 7,
+        stars: 12,
+      );
       final hero = admin.collection.first;
       final result = await admin.campaignFight(parsed, stage, [hero]);
       final post = backend.requests.last;
@@ -1410,49 +1412,55 @@ void main() {
       await drawAll(admin);
       await admin.launch();
       final [a, b, ...] = [for (final d in backend.drawings.values) d.character];
-      final ids = [(a as Map)['id'], (b as Map)['id']];
-      Map<String, Object?> shared(int owner, Object? character, {bool owned = false}) => {
-        'owner_position': owner,
-        'character': character,
-        'upgrades': ['outline'],
-        'element': 'fire',
-        'owned': owned,
-      };
-      Map<String, Object?> world({Object? support}) => {
-        'week': 7,
-        'name': 'The Duchy of Lost Socks',
-        'challengers': [
-          {
-            'ranked': {'character': b, 'stars': 3, 'fights': 1, 'wins': 0, 'place': 1},
-            'rating': null,
-            'arena_stars': 0,
-          },
+      final ids = [a.id, b.id];
+      api.CampaignSharedHero shared(int owner, api.CharacterResponse character, {bool owned = false}) =>
+          api.CampaignSharedHero(
+            ownerPosition: owner,
+            character: character,
+            upgrades: ['outline'],
+            element: 'fire',
+            owned: owned,
+          );
+      api.CampaignWorldResponse world({api.CampaignSharedHero? support}) => api.CampaignWorldResponse(
+        week: 7,
+        name: 'The Duchy of Lost Socks',
+        presenter: null,
+        challengers: [
+          api.CampaignChallenger(
+            ranked: api.RankedChallenger(
+              character: b,
+              stars: 3,
+              fights: 1,
+              wins: 0,
+              place: 1,
+              heroRarity: null,
+              promptAuthorPosition: null,
+            ),
+            rating: null,
+            arenaStars: 0,
+          ),
         ],
-        'win_rates': const [],
-        'stages': [
-          {
-            'number': 1,
-            'theme': 'volcano',
-            'name': 'Mount Burnt Toast',
-            'fights': [
+        stages: [
+          api.CampaignStageResponse(
+            number: 1,
+            theme: 'volcano',
+            name: 'Mount Burnt Toast',
+            fights: [
               [ids[1]],
             ],
-            'gallery': const [],
-            'ability': 'crowd',
-            'twist': 'rainbow',
-            'hero_par': 2,
-            'cleared': false,
-            'medals': const [],
-            'attempt': const [],
-            'support': support,
-          },
+            ability: 'crowd',
+            twist: 'rainbow',
+            heroPar: 2,
+            cleared: false,
+            support: support,
+          ),
         ],
-      };
-      backend.campaign['123456'] = {
-        'worlds': [world()],
-        'shared_hero': null,
-        'shared_heroes': [shared(2, a), shared(3, b, owned: true)],
-      };
+      );
+      backend.campaign['123456'] = api.CampaignResponse(
+        worlds: [world()],
+        sharedHero: null,
+        sharedHeroes: [shared(2, a), shared(3, b, owned: true)],
+      );
       final [parsed] = await admin.campaignWorlds();
       final sharing = admin.campaignSharing;
       expect(sharing.yours, isNull);
@@ -1465,11 +1473,7 @@ void main() {
       expect(robins.element, ElementKind.fire);
 
       final mine = admin.collection.first;
-      backend.campaignShares['123456'] = {
-        'worlds': [world()],
-        'shared_hero': shared(0, a),
-        'shared_heroes': const [],
-      };
+      backend.campaignShares['123456'] = api.CampaignResponse(worlds: [world()], sharedHero: shared(0, a));
       final after = await admin.shareCampaignHero(mine);
       expect(backend.requests.last.method, 'PUT');
       expect(backend.requests.last.url.path, '/servers/123456/campaign/shared-hero');
@@ -1497,13 +1501,13 @@ void main() {
       await admin.startSetup();
       await drawAll(admin);
       final [written, premade, ...] = [for (final d in backend.drawings.values) d.character];
-      written['prompt_author_position'] = 2;
-      premade['default_prompt'] = true;
+      written.promptAuthorPosition = 2;
+      premade.defaultPrompt = true;
       await admin.launch();
       final cards = {for (final card in admin.pool) card.id: card};
-      expect((cards[written['id']]!.promptAuthor, cards[written['id']]!.premadePrompt), ('Robin', false));
-      expect((cards[premade['id']]!.promptAuthor, cards[premade['id']]!.premadePrompt), (null, true));
-      final owned = admin.collection.firstWhere((o) => o.card.id == written['id']);
+      expect((cards[written.id]!.promptAuthor, cards[written.id]!.premadePrompt), ('Robin', false));
+      expect((cards[premade.id]!.promptAuthor, cards[premade.id]!.premadePrompt), (null, true));
+      final owned = admin.collection.firstWhere((o) => o.card.id == written.id);
       expect(owned.card.promptAuthor, 'Robin');
     });
 
@@ -1518,36 +1522,40 @@ void main() {
 
       final [left, right, ...] = [for (final d in backend.drawings.values) d.character];
       // Crowned as the 1st place.
-      backend.weeklyHeroes['123456'] = [
-        {'character': right, 'day': 7, 'stars': 9, 'place': 1},
-      ];
-      backend.rankings['123456'] = {
-        'day': 7,
-        'challengers': [
-          {
-            'character': right,
-            'stars': 9,
-            'fights': 1,
-            'wins': 1,
-            'place': 1,
-            'hero_rarity': 'legend',
-            'artist_boost_stars': 8,
-            'prompt_author_position': 2,
-            'default_prompt': true,
-            'boosts': [
-              {'booster_position': 1, 'stars': 3, 'by_chance': false},
-              {'booster_position': 3, 'stars': 3, 'by_chance': true},
+      backend.weeklyHeroes['123456'] = [api.WeeklyHeroResponse(character: right, day: 7, stars: 9, place: 1)];
+      backend.rankings['123456'] = api.RankingResponse(
+        day: 7,
+        challengers: [
+          api.RankedChallenger(
+            character: right,
+            stars: 9,
+            fights: 1,
+            wins: 1,
+            place: 1,
+            heroRarity: 'legend',
+            artistBoostStars: 8,
+            promptAuthorPosition: 2,
+            defaultPrompt: true,
+            boosts: [
+              api.RankedBoost(boosterPosition: 1, stars: 3, byChance: false),
+              api.RankedBoost(boosterPosition: 3, stars: 3, byChance: true),
             ],
-            'fought_by': [
-              {'player_position': 4, 'challenger_won': true},
-            ],
-          },
-          {'character': left, 'stars': 6, 'fights': 0, 'wins': 0, 'place': 2, 'hero_rarity': 'hero'},
+            foughtBy: [api.RankedFight(playerPosition: 4, challengerWon: true)],
+          ),
+          api.RankedChallenger(
+            character: left,
+            stars: 6,
+            fights: 0,
+            wins: 0,
+            place: 2,
+            heroRarity: 'hero',
+            promptAuthorPosition: null,
+          ),
         ],
-      };
+      );
       await admin.refreshDay();
       final hero = admin.weeklyHeroes.single;
-      expect((hero.card.id, hero.day, hero.stars, hero.place), (right['id'], 7, 9, 1));
+      expect((hero.card.id, hero.day, hero.stars, hero.place), (right.id, 7, 9, 1));
       final ranking = (await admin.weekRanking())!;
       expect(backend.requests.last.url.path, '/servers/123456/ranking');
       expect(ranking.day, 7);
@@ -1555,10 +1563,10 @@ void main() {
         [for (final r in ranking.challengers) (r.place, r.heroRarity, r.artistBoostStars)],
         [(1, Rarity.legend, 8), (2, Rarity.hero, 0)],
       );
-      expect([for (final r in ranking.heroes) r.card.id], [right['id'], left['id']]);
+      expect([for (final r in ranking.heroes) r.card.id], [right.id, left.id]);
       expect(
         [for (final r in ranking.challengers) (r.card.id, r.stars, r.fights, r.wins)],
-        [(right['id'], 9, 1, 1), (left['id'], 6, 0, 0)],
+        [(right.id, 9, 1, 1), (left.id, 6, 0, 0)],
       );
       // Who wrote, boosted and fought it, for its details.
       final top = ranking.challengers.first;
@@ -1574,7 +1582,7 @@ void main() {
       expect(bottom.boosts, isEmpty);
       expect(bottom.foughtBy, isEmpty);
       // The hero is rate-up now, alone.
-      expect(admin.rateUp, {right['id']});
+      expect(admin.rateUp, {right.id});
     });
 
     test("the Arena: today's matchups, votes and the pack's stars, its winners and ranking", () async {
@@ -1588,16 +1596,16 @@ void main() {
       expect(admin.bannerOpen(GachaBanner.arena), isFalse);
 
       final [left, right, other, ...] = [for (final d in backend.drawings.values) d.character];
-      backend.arenaStatus['123456'] = {
-        'week': 7,
-        'ends_on': 14,
-        'challengers': 9,
-        'votes_today': 0,
-        'cap': 2,
-        'pack': 2,
-        'pack_stars': 3,
-        'rewarded': false,
-      };
+      backend.arenaStatus['123456'] = api.ArenaStatus(
+        week: 7,
+        endsOn: 14,
+        challengers: 9,
+        votesToday: 0,
+        cap: 2,
+        pack: 2,
+        packStars: 3,
+        rewarded: false,
+      );
       backend.arenaMatchups['123456'] = [
         [left, right],
         [right, other],
@@ -1607,14 +1615,14 @@ void main() {
       final round = await admin.arenaRound();
       expect(backend.requests.last.url.path, '/servers/123456/arena');
       final (first, second) = round.matchup!;
-      expect((first.id, second.id), (left['id'], right['id']));
+      expect((first.id, second.id), (left.id, right.id));
 
       final stars = admin.stars;
       var next = await admin.arenaVote(first, second, winner: second);
       expect(backend.requests.last.url.path, '/servers/123456/arena/votes');
       expect(backend.arenaVotes.last, {
-        'challenger_ids': [left['id'], right['id']],
-        'winner_id': right['id'],
+        'challenger_ids': [left.id, right.id],
+        'winner_id': right.id,
       });
       expect((next.status!.votesToday, next.status!.rewarded), (1, false));
       expect(admin.stars, stars);
@@ -1626,45 +1634,43 @@ void main() {
       expect(admin.stars, stars + 3);
       expect(admin.arena!.packLeft, 0, reason: 'the hub knows too');
 
-      backend.arenaWinners['123456'] = [
-        {'character': other, 'week': 7, 'place': 1},
-      ];
-      backend.arenaRankings['123456'] = {
-        'week': 7,
-        'ends_on': 14,
-        'min_matchups': 5,
-        'challengers': [
-          {
-            'character': other,
-            'place': 1,
-            'hero_rarity': 'legend',
-            'rating': 2.5,
-            'score': 3.5,
-            'matchups': 4,
-            'opponents': 0.584,
-            'prompt_author_position': 1,
-            'default_prompt': true,
-          },
-          {
-            'character': left,
-            'place': 2,
-            'hero_rarity': null,
-            'rating': 0.5,
-            'score': 0,
-            'matchups': 2,
-            'qualified': false,
-          },
+      backend.arenaWinners['123456'] = [api.ArenaHeroResponse(character: other, week: 7, place: 1)];
+      backend.arenaRankings['123456'] = api.ArenaRankingResponse(
+        week: 7,
+        endsOn: 14,
+        minMatchups: 5,
+        challengers: [
+          api.ArenaRanked(
+            character: other,
+            place: 1,
+            heroRarity: 'legend',
+            rating: 2.5,
+            score: 3.5,
+            matchups: 4,
+            opponents: 0.584,
+            promptAuthorPosition: 1,
+            defaultPrompt: true,
+          ),
+          api.ArenaRanked(
+            character: left,
+            place: 2,
+            heroRarity: null,
+            rating: 0.5,
+            score: 0,
+            matchups: 2,
+            qualified: false,
+          ),
         ],
-      };
+      );
       await admin.refreshDay();
       final winner = admin.arenaWinners.single;
-      expect((winner.card.id, winner.week, winner.place), (other['id'], 7, 1));
+      expect((winner.card.id, winner.week, winner.place), (other.id, 7, 1));
       final ranking = (await admin.arenaRanking())!;
       expect(backend.requests.last.url.path, '/servers/123456/arena/ranking');
       expect((ranking.week, ranking.endsOn), (7, 14));
       expect(
         [for (final r in ranking.winners) (r.card.id, r.winnerRarity, r.record)],
-        [(other['id'], Rarity.legend, '3½ of 4')],
+        [(other.id, Rarity.legend, '3½ of 4')],
       );
       expect(ranking.challengers.last.record, '0 of 2');
       expect([for (final r in ranking.challengers) r.ratingText], ['2.50', '0.50']);
@@ -1680,32 +1686,32 @@ void main() {
       expect([for (final r in ranking.challengers) r.mine], [null, null], reason: 'none sent');
 
       // Your own ranking, from your votes, with everyone's standings.
-      backend.myArenaRankings['123456'] = {
-        'mine': true,
-        'week': 7,
-        'ends_on': 14,
-        'min_matchups': 1,
-        'challengers': [
-          {
-            'character': left,
-            'place': 1,
-            'rating': 3,
-            'score': 1.5,
-            'matchups': 2,
-            'everyone': {'place': 2, 'rating': 0.5, 'score': 0, 'matchups': 2, 'qualified': false},
-          },
-          {
-            'character': other,
-            'place': 2,
-            'hero_rarity': 'legend',
-            'rating': 1,
-            'score': 0,
-            'matchups': 0,
-            'qualified': false,
-            'everyone': {'place': 1, 'rating': 2.5, 'score': 3.5, 'matchups': 4, 'opponents': 0.584},
-          },
+      backend.myArenaRankings['123456'] = api.ArenaRankingResponse(
+        mine: true,
+        week: 7,
+        endsOn: 14,
+        minMatchups: 1,
+        challengers: [
+          api.ArenaRanked(
+            character: left,
+            place: 1,
+            rating: 3,
+            score: 1.5,
+            matchups: 2,
+            everyone: api.ArenaStanding(place: 2, rating: 0.5, score: 0, matchups: 2, qualified: false),
+          ),
+          api.ArenaRanked(
+            character: other,
+            place: 2,
+            heroRarity: 'legend',
+            rating: 1,
+            score: 0,
+            matchups: 0,
+            qualified: false,
+            everyone: api.ArenaStanding(place: 1, rating: 2.5, score: 3.5, matchups: 4, opponents: 0.584),
+          ),
         ],
-      };
+      );
       final mine = (await admin.arenaRanking(mine: true))!;
       expect(backend.requests.last.url.toString(), endsWith('/servers/123456/arena/ranking?mine=true'));
       expect((mine.mine, mine.minMatchups, mine.voted), (true, 1, true));
@@ -1718,15 +1724,13 @@ void main() {
       expect(mine.challengers.last.winnerRarity, Rarity.legend);
 
       // This week's, so far: always asked anew, as your votes change it.
-      backend.myOpenArenaRankings['123456'] = {
-        'mine': true,
-        'week': 14,
-        'ends_on': 21,
-        'min_matchups': 1,
-        'challengers': [
-          {'character': left, 'place': 1, 'rating': 1, 'score': 0, 'matchups': 0, 'qualified': false},
-        ],
-      };
+      backend.myOpenArenaRankings['123456'] = api.ArenaRankingResponse(
+        mine: true,
+        week: 14,
+        endsOn: 21,
+        minMatchups: 1,
+        challengers: [api.ArenaRanked(character: left, place: 1, rating: 1, score: 0, matchups: 0, qualified: false)],
+      );
       final open = (await admin.arenaRanking(mine: true, thisWeek: true))!;
       expect(backend.requests.last.url.toString(), endsWith('/servers/123456/arena/ranking?mine=true&this_week=true'));
       expect((open.week, open.voted, open.challengers.single.everyone), (14, false, null));
@@ -1758,12 +1762,22 @@ void main() {
       expect(cache.entries.keys, ['last-server'], reason: 'nothing to keep before the first week is over');
 
       final [card, ...] = [for (final d in backend.drawings.values) d.character];
-      backend.rankings['123456'] = {
-        'day': 7,
-        'challengers': [
-          {'character': card, 'stars': 6, 'fights': 1, 'wins': 1, 'artist_boost_stars': 3},
+      api.RankingResponse ranking(int day, int stars, int artistBoostStars) => api.RankingResponse(
+        day: day,
+        challengers: [
+          api.RankedChallenger(
+            character: card,
+            stars: stars,
+            fights: 1,
+            wins: 1,
+            place: 1,
+            heroRarity: null,
+            promptAuthorPosition: null,
+            artistBoostStars: artistBoostStars,
+          ),
         ],
-      };
+      );
+      backend.rankings['123456'] = ranking(7, 6, 3);
       backend.days['123456'] = 8;
       await alex.refreshDay();
       final before = rankingRequests();
@@ -1783,17 +1797,12 @@ void main() {
       expect(cache.read('ranking:123456'), contains('artist_boost_stars'));
 
       // Refreshed by hand.
-      backend.rankings['123456'] = {
-        'day': 7,
-        'challengers': [
-          {'character': card, 'stars': 7, 'fights': 1, 'wins': 1, 'artist_boost_stars': 4},
-        ],
-      };
+      backend.rankings['123456'] = ranking(7, 7, 4);
       expect((await alex.weekRanking(refresh: true))!.challengers.single.stars, 7);
       expect(rankingRequests(), before + 3);
 
       // Day 15: the next week is over, so its ranking is asked for.
-      backend.rankings['123456'] = {'day': 14, 'challengers': backend.rankings['123456']!['challengers']};
+      backend.rankings['123456'] = ranking(14, 7, 4);
       backend.days['123456'] = 15;
       await alex.refreshDay();
       expect((await alex.weekRanking())!.day, 14);
@@ -1821,47 +1830,49 @@ void main() {
       await drawAll(alex);
       await alex.launch();
       int statsRequests() => backend.requests.where((r) => r.url.path.endsWith('/player-stats')).length;
-      Map<String, Object?> answer(String period, int from, int to, int alexWins, {bool secret = false}) => {
-        'period': period,
-        'from_day': from,
-        'to_day': to,
-        'trophy_stars': 3,
-        'stats': [
-          {
-            'key': 'most-wins',
-            'secret': false,
-            'players': [
-              {'player_position': 0, 'value': alexWins, 'place': 1, 'trophies': 2},
-              {'player_position': 1, 'value': alexWins, 'place': 1, 'trophies': 0},
-              {'player_position': 2, 'value': 1, 'place': 3, 'trophies': 1},
+      api.PlayerStatsResponse answer(String period, int from, int to, int alexWins, {bool secret = false}) =>
+          api.PlayerStatsResponse(
+            period: period,
+            fromDay: from,
+            toDay: to,
+            trophyStars: 3,
+            stats: [
+              api.PlayerStat(
+                key: 'most-wins',
+                secret: false,
+                players: [
+                  api.PlacedPlayer(playerPosition: 0, value: alexWins, place: 1, trophies: 2),
+                  api.PlacedPlayer(playerPosition: 1, value: alexWins, place: 1, trophies: 0),
+                  api.PlacedPlayer(playerPosition: 2, value: 1, place: 3, trophies: 1),
+                ],
+              ),
+              api.PlayerStat(
+                key: 'most-boosted',
+                secret: secret,
+                players: [
+                  api.PlacedPlayer(playerPosition: 0, value: secret ? null : 4, place: secret ? null : 1, trophies: 0),
+                ],
+              ),
+              api.PlayerStat(key: 'a-stat-from-the-future', secret: false),
             ],
-          },
-          {
-            'key': 'most-boosted',
-            'secret': secret,
-            'players': [
-              {'player_position': 0, 'value': secret ? null : 4, 'place': secret ? null : 1, 'trophies': 0},
+            portrayed: [
+              api.PortrayedPlayer(playerPosition: 0, challengers: 0),
+              api.PortrayedPlayer(playerPosition: 1, challengers: 2),
             ],
-          },
-          {'key': 'a-stat-from-the-future', 'secret': false, 'players': const []},
-        ],
-        'portrayed': [
-          {'player_position': 0, 'challengers': 0},
-          {'player_position': 1, 'challengers': 2},
-        ],
-        if (period == 'week')
-          'boost_balance': {
-            'from_day': -6,
-            'to_day': -1,
-            'fights': 10,
-            'hero_wins': 9,
-            'min_fights': 6,
-            'previous_stars': 3,
-            'step': 2,
-            'stars': 5,
-          },
-        if (period == 'week') 'boost_next_week': true,
-      };
+            boostBalance: period == 'week'
+                ? api.BoostBalanceResponse(
+                    fromDay: -6,
+                    toDay: -1,
+                    fights: 10,
+                    heroWins: 9,
+                    minFights: 6,
+                    previousStars: 3,
+                    step: 2,
+                    stars: 5,
+                  )
+                : null,
+            boostNextWeek: period == 'week',
+          );
 
       expect(await alex.playerStats(StatPeriod.lastWeek), isNull, reason: 'before the first week is over');
       expect(cache.entries.keys, ['last-server']);
@@ -1932,32 +1943,35 @@ void main() {
       await admin.launch();
       expect((await admin.winRates())!.rates, isEmpty, reason: 'none in the first week');
 
-      backend.winRates['123456'] = {
-        'from_day': 8,
-        'to_day': 14,
-        'matchups_per_voter': 3,
-        'min_voters': 3,
-        'win_rates': [
-          {
-            'player_position': 1,
-            'against_position': 2,
-            'matchups': 12,
-            'wins': 9,
-            'voters': 4,
-            'wins_needed': 9,
-            'extra_stars': 1,
-          },
-          {
-            'player_position': 2,
-            'against_position': 1,
-            'matchups': 12,
-            'wins': 3,
-            'voters': 4,
-            'wins_needed': 9,
-            'extra_stars': 0,
-          },
-        ],
-      };
+      api.WinRatesResponse rates_(int from, List<api.WinRate> rates) => api.WinRatesResponse(
+        fromDay: from,
+        toDay: from + 6,
+        matchupsPerVoter: 3,
+        minVoters: 3,
+        confidence: 95,
+        extraStars: 1,
+        winRates: rates,
+      );
+      backend.winRates['123456'] = rates_(8, [
+        api.WinRate(
+          playerPosition: 1,
+          againstPosition: 2,
+          matchups: 12,
+          wins: 9,
+          voters: 4,
+          winsNeeded: 9,
+          extraStars: 1,
+        ),
+        api.WinRate(
+          playerPosition: 2,
+          againstPosition: 1,
+          matchups: 12,
+          wins: 3,
+          voters: 4,
+          winsNeeded: 9,
+          extraStars: 0,
+        ),
+      ]);
       final rates = (await admin.winRates())!;
       expect(backend.requests.last.url.path, '/servers/123456/win-rates');
       expect((rates.fromDay, rates.toDay), (8, 14));
@@ -1971,20 +1985,17 @@ void main() {
       expect((rates.extraStars('Sam', 'Robin'), rates.extraStars('Robin', 'Sam')), (1, 0));
 
       // 6 of 6 is enough wins, but not from 2 voters.
-      backend.winRates['123456'] = {
-        ...backend.winRates['123456']!,
-        'win_rates': [
-          {
-            'player_position': 1,
-            'against_position': 2,
-            'matchups': 6,
-            'wins': 6,
-            'voters': 2,
-            'wins_needed': 6,
-            'extra_stars': 0,
-          },
-        ],
-      };
+      backend.winRates['123456'] = rates_(8, [
+        api.WinRate(
+          playerPosition: 1,
+          againstPosition: 2,
+          matchups: 6,
+          wins: 6,
+          voters: 2,
+          winsNeeded: 6,
+          extraStars: 0,
+        ),
+      ]);
       final few = (await admin.winRates(refresh: true))!.rates.single;
       expect((few.winsNeeded, few.extraStars), (6, 0));
     });
@@ -2018,21 +2029,25 @@ void main() {
       expect(requests('/win-rates'), 1);
       expect((await alex.winRates(refresh: true))!.rates, isEmpty, reason: 'refreshed by hand');
       expect(requests('/win-rates'), 2);
-      backend.winRates['123456'] = {
-        'from_day': 1,
-        'to_day': 7,
-        'win_rates': [
-          {
-            'player_position': 1,
-            'against_position': 2,
-            'matchups': 12,
-            'wins': 12,
-            'voters': 4,
-            'wins_needed': 9,
-            'extra_stars': 1,
-          },
+      backend.winRates['123456'] = api.WinRatesResponse(
+        fromDay: 1,
+        toDay: 7,
+        matchupsPerVoter: 3,
+        minVoters: 3,
+        confidence: 95,
+        extraStars: 1,
+        winRates: [
+          api.WinRate(
+            playerPosition: 1,
+            againstPosition: 2,
+            matchups: 12,
+            wins: 12,
+            voters: 4,
+            winsNeeded: 9,
+            extraStars: 1,
+          ),
         ],
-      };
+      );
       backend.days['123456'] = 8;
       await alex.refreshDay();
       expect((await alex.winRates())!.rates, hasLength(1));
@@ -2102,12 +2117,9 @@ void main() {
       backend.contentEditors.add('kim');
       final editor = await signedUp('kim', 'Kim');
       // As the API returned them before hints had premade titles.
-      backend.hints.add({
-        'id': 'content-1',
-        'theme': 'volcano',
-        'text': 'a sauna regular',
-        'created_at': '2026-10-12T10:00:00Z',
-      });
+      backend.rawAnswers['/content/hints'] = [
+        {'id': 'content-1', 'theme': 'volcano', 'text': 'a sauna regular', 'created_at': '2026-10-12T10:00:00Z'},
+      ];
       await expectLater(
         editor.contentEntries(DailyTheme.volcano),
         throwsA(
