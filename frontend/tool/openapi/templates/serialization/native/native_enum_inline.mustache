@@ -1,0 +1,47 @@
+{{!
+  Changed from openapi-generator's dart2 template: a class rather than an enum,
+  as a property's default value is written with its private constructor, and
+  no separate type transformer.
+}}
+{{#description}}/// {{{.}}}{{/description}}
+class {{{enumName}}} {
+  const {{{enumName}}}._(this._value);
+
+  {{#allowableValues}}
+    {{#enumVars}}
+  static const {{{name}}} = {{{enumName}}}._({{#isString}}r{{/isString}}{{{value}}});
+    {{/enumVars}}
+  {{/allowableValues}}
+
+  /// All the values, in the order the schema lists them.
+  static const values = <{{{enumName}}}>[
+  {{#allowableValues}}
+    {{#enumVars}}
+    {{{name}}},
+    {{/enumVars}}
+  {{/allowableValues}}
+  ];
+
+  final {{#vendorExtensions.x-unwrapped-datatype}}{{{vendorExtensions.x-unwrapped-datatype}}}{{/vendorExtensions.x-unwrapped-datatype}}{{^vendorExtensions.x-unwrapped-datatype}}{{{dataType}}}{{/vendorExtensions.x-unwrapped-datatype}} _value;
+
+  @override
+  String toString() => {{#isString}}_value{{/isString}}{{^isString}}_value.toString(){{/isString}};
+
+  {{#vendorExtensions.x-unwrapped-datatype}}{{{vendorExtensions.x-unwrapped-datatype}}}{{/vendorExtensions.x-unwrapped-datatype}}{{^vendorExtensions.x-unwrapped-datatype}}{{{dataType}}}{{/vendorExtensions.x-unwrapped-datatype}} toJson() => _value;
+
+  /// The value [value] encodes, null if it's none of them.
+  static {{{enumName}}}? fromJson(dynamic value) => switch (value) {
+    {{#allowableValues}}
+      {{#enumVars}}
+    {{#isString}}r{{/isString}}{{{value}}} => {{{name}}},
+      {{/enumVars}}
+    {{/allowableValues}}
+    _ => null,
+  };
+
+  static List<{{{enumName}}}> listFromJson(dynamic json, {bool growable = false,}) => <{{{enumName}}}>[
+    if (json is List)
+      for (final row in json)
+        ?{{{enumName}}}.fromJson(row),
+  ].toList(growable: growable);
+}

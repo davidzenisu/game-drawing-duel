@@ -23,3 +23,7 @@
 # The concept docs are published from an Obsidian vault: their images stay
 # plain files so the vault and GitHub's preview work without Git LFS.
 docs/** -filter -diff -merge
+
+# Generated from the API's OpenAPI schema (frontend/tool/openapi/generate.sh):
+# collapsed in pull request diffs.
+frontend/lib/backend/api/** linguist-generated=true

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:frontend/backend/api/api.dart' as api;
 import 'package:frontend/backend/auth_client.dart';
 import 'package:frontend/platform/local_cache.dart';
 import 'package:frontend/platform/sketch_store.dart';
@@ -17,8 +18,8 @@ typedef FakeFight = ({
   String id,
   int owner,
   int day,
-  Map<String, Object?> challenger,
-  List<Map<String, Object?>> fighters,
+  api.CharacterResponse challenger,
+  List<api.CharacterResponse> fighters,
   int boostStars,
 });
 
@@ -158,9 +159,8 @@ class FakeBackend {
   final Map<(String, int, int), Map<String, int>> boosts = {};
 
   /// The boost stars [challengerId] got on any server, for tests.
-  int boostsOn(Object? challengerId) => [
-    for (final value in boosts.values) value[challengerId] ?? 0,
-  ].fold(0, (a, b) => a + b);
+  int boostsOn(Object? challengerId) =>
+      [for (final value in boosts.values) value[challengerId] ?? 0].fold(0, (a, b) => a + b);
 
   int _boostStars(String code, Object? challengerId) => [
     for (final MapEntry(:key, :value) in boosts.entries)
@@ -169,22 +169,22 @@ class FakeBackend {
 
   /// Whether the fighters beat the boosted challenger: more stars win, ties go
   /// to the challenger.
-  Map<String, Object?> _outcome(FakeFight fight) {
+  api.OutcomeResponse _outcome(FakeFight fight) {
     const stars = {'basic': 1, 'adventurer': 2, 'hero': 3, 'legend': 4};
-    final fighterStars = fight.fighters.fold(0, (sum, c) => sum + stars[c['rarity']]!);
+    final fighterStars = fight.fighters.fold(0, (sum, c) => sum + stars[c.rarity]!);
     final challengerStars = 3 + fight.boostStars;
     final extra = extraStars[fight.id];
     final fighterExtraStars = extra?.fighters.fold(0, (a, b) => a + b) ?? 0;
     final challengerExtraStars = extra?.challenger ?? 0;
-    return {
-      'fighter_stars': fighterStars,
-      'boost_stars': fight.boostStars,
-      'challenger_stars': challengerStars,
-      'fighter_extra_stars': fighterExtraStars,
-      'challenger_extra_stars': challengerExtraStars,
-      'fighters_win':
+    return api.OutcomeResponse(
+      fighterStars: fighterStars,
+      boostStars: fight.boostStars,
+      challengerStars: challengerStars,
+      fighterExtraStars: fighterExtraStars,
+      challengerExtraStars: challengerExtraStars,
+      fightersWin:
           !surrendered.contains(fight.id) && fighterStars + fighterExtraStars > challengerStars + challengerExtraStars,
-    };
+    );
   }
 
   /// The win rate extra stars of fights, by fight id: the challenger's and
@@ -194,54 +194,54 @@ class FakeBackend {
   /// The campaign by server code, as `GET campaign` returns it, and what a
   /// campaign fight and a retry answer; tests set them up. Only accounts
   /// that manage servers reach them, like the API.
-  final Map<String, Map<String, Object?>> campaign = {};
-  final Map<String, Map<String, Object?>> campaignFights = {};
-  final Map<String, Map<String, Object?>> campaignRetries = {};
+  final Map<String, api.CampaignResponse> campaign = {};
+  final Map<String, api.CampaignFightResult> campaignFights = {};
+  final Map<String, api.CampaignWorldResponse> campaignRetries = {};
 
   /// What sharing a hero and borrowing one for a stage answer, by server
   /// code; tests set them up.
-  final Map<String, Map<String, Object?>> campaignShares = {};
-  final Map<String, Map<String, Object?>> campaignSupports = {};
+  final Map<String, api.CampaignResponse> campaignShares = {};
+  final Map<String, api.CampaignWorldResponse> campaignSupports = {};
 
   /// This week's win rates by server code, as `GET win-rates` returns them;
   /// tests set them up.
-  final Map<String, Map<String, Object?>> winRates = {};
+  final Map<String, api.WinRatesResponse> winRates = {};
 
   /// The latest finale's weekly heroes by server code, as `GET today`
   /// returns them, and the latest week's ranking, as `GET ranking` does;
   /// tests set them up.
-  final Map<String, List<Map<String, Object?>>> weeklyHeroes = {};
-  final Map<String, Map<String, Object?>> rankings = {};
+  final Map<String, List<api.WeeklyHeroResponse>> weeklyHeroes = {};
+  final Map<String, api.RankingResponse> rankings = {};
 
   /// The Arena by server code: today's status, as `GET today` and `GET
   /// arena` send it, the matchups to vote on in order, the latest Arena's
   /// winners and its ranking; tests set them up. Votes are recorded, each
   /// counting for today, and earn the pack's stars like the API.
-  final Map<String, Map<String, Object?>> arenaStatus = {};
-  final Map<String, List<List<Map<String, Object?>>>> arenaMatchups = {};
-  final Map<String, List<Map<String, Object?>>> arenaWinners = {};
-  final Map<String, Map<String, Object?>> arenaRankings = {};
+  final Map<String, api.ArenaStatus> arenaStatus = {};
+  final Map<String, List<List<api.CharacterResponse>>> arenaMatchups = {};
+  final Map<String, List<api.ArenaHeroResponse>> arenaWinners = {};
+  final Map<String, api.ArenaRankingResponse> arenaRankings = {};
 
   /// Your own rankings of the Arena by server code (`mine=true`): last
   /// week's, and this week's (`this_week=true`).
-  final Map<String, Map<String, Object?>> myArenaRankings = {};
-  final Map<String, Map<String, Object?>> myOpenArenaRankings = {};
+  final Map<String, api.ArenaRankingResponse> myArenaRankings = {};
+  final Map<String, api.ArenaRankingResponse> myOpenArenaRankings = {};
   final List<Map<String, Object?>> arenaVotes = [];
   final Map<(String, String), int> arenaStars = {};
 
   /// The week's boost balance by server code, sent with the boost step;
   /// none (the base stars) unless a test sets one up.
-  final Map<String, Map<String, Object?>> boostBalances = {};
+  final Map<String, api.BoostBalanceResponse> boostBalances = {};
 
   /// The servers whose boost stars are next week's today, as on Sunday.
   final Set<String> boostNextWeek = {};
 
   /// The player stats by server code and period, as the API answers them.
-  final Map<(String, String), Map<String, Object?>> playerStats = {};
+  final Map<(String, String), api.PlayerStatsResponse> playerStats = {};
 
   /// Your Addict streak by server code, as `GET .../player-stats/streak`
   /// answers it.
-  final Map<String, Map<String, Object?>> addictStreaks = {};
+  final Map<String, api.StreakResponse> addictStreaks = {};
 
   /// The hurries that hit a seat, by (server code, position): (day, sender
   /// position, message). Last week's breakdown sends them without their
@@ -266,7 +266,7 @@ class FakeBackend {
 
   /// Setup drawings by server code and assignment id: the character as the
   /// API returns it and the uploaded sketch.
-  final Map<(String, String), ({Map<String, Object?> character, Object? sketch})> drawings = {};
+  final Map<(String, String), ({api.CharacterResponse character, Object? sketch})> drawings = {};
   int _nextCharacter = 1;
   final List<http.Request> requests = [];
 
@@ -290,18 +290,18 @@ class FakeBackend {
   final Map<(String, int), Set<String>> acceptedGifts = {};
 
   /// The gifts waiting for the seat at [position] of [code].
-  List<Map<String, Object?>> _giftsFor(String code, int position) => [
+  List<api.GiftResponse> _giftsFor(String code, int position) => [
     for (final g in gifts)
       if ((g.serverCode == null || g.serverCode == code) &&
           (g.positions == null || g.positions!.contains(position)) &&
           !(acceptedGifts[(code, position)]?.contains(g.id) ?? false))
-        {
-          'id': g.id,
-          'message': g.message,
-          'pulls': g.pulls,
-          'stars': giftStars[g.id] ?? 0,
-          'sent_at': '2026-11-09T10:00:00Z',
-        },
+        api.GiftResponse(
+          id: g.id,
+          message: g.message,
+          pulls: g.pulls,
+          stars: giftStars[g.id] ?? 0,
+          sentAt: DateTime.utc(2026, 11, 9, 10),
+        ),
   ];
 
   /// The feedback boards by server code: each suggestion with its author's
@@ -312,24 +312,24 @@ class FakeBackend {
   /// The suggestions' statuses by id: open unless set.
   final Map<String, String> suggestionStatuses = {};
 
-  Map<String, Object?> _suggestionJson(
+  api.SuggestionResponse _suggestionJson(
     String code,
     int yours,
     bool admin,
     ({String id, String kind, String title, String description, int author, Set<int> voters}) s,
-  ) => {
-    'id': s.id,
-    'kind': s.kind,
-    'title': s.title,
-    'description': s.description,
-    'status': suggestionStatuses[s.id] ?? 'open',
-    'author': servers[code]!.seats[s.author]['name'],
-    'created_at': '2026-11-13T10:00:00Z',
-    'votes': s.voters.length,
-    'voted': s.voters.contains(yours),
-    'yours': s.author == yours,
-    'removable': s.author == yours || admin,
-  };
+  ) => api.SuggestionResponse(
+    id: s.id,
+    kind: api.SuggestionResponseKindEnum.fromJson(s.kind)!,
+    title: s.title,
+    description: s.description,
+    status: api.SuggestionResponseStatusEnum.fromJson(suggestionStatuses[s.id] ?? 'open')!,
+    author: servers[code]!.seats[s.author]['name'] as String,
+    createdAt: DateTime.utc(2026, 11, 13, 10),
+    votes: s.voters.length,
+    voted: s.voters.contains(yours),
+    yours: s.author == yours,
+    removable: s.author == yours || admin,
+  );
 
   /// The prompt hints, each with its premade title.
   final List<Map<String, Object?>> hints = [];
@@ -345,6 +345,11 @@ class FakeBackend {
   /// code, or null for a request that never reaches the API (the browser's
   /// "Failed to fetch"). Each is used once.
   final Map<String, List<int?>> failures = {};
+
+  /// Answers by path, sent as they are instead of the fake's own: for what
+  /// the app makes of an answer its API models don't allow, like one from an
+  /// older API.
+  final Map<String, Object?> rawAnswers = {};
   int _nextCode = 123456;
 
   /// Answers as the backend did before actions came with your pulls and
@@ -387,19 +392,21 @@ class FakeBackend {
       if (failure == null) throw http.ClientException('Failed to fetch', request.url);
       return _json(failure, {'detail': 'Service unavailable'});
     }
+    if (rawAnswers.containsKey(request.url.path)) return _json(200, rawAnswers[request.url.path]);
     final token = (request.headers['Authorization'] ?? '').replaceFirst('Bearer ', '');
     final path = request.url.pathSegments;
     final me = players[token];
     final body = request.body.isEmpty ? null : jsonDecode(request.body) as Map<String, Object?>;
 
     final canEditContent = contentEditors.contains(token);
-    Map<String, Object?> meJson() => {
-      ...players[token]!,
-      'created_at': '2026-10-09T10:00:00Z',
-      'can_edit_content': canEditContent,
-      'can_manage_servers': serverManagers.contains(token),
-      'tutorials_seen': [...?tutorialsSeen[token]],
-    };
+    api.MeResponse meJson() => api.MeResponse(
+      id: players[token]!['id'] as String,
+      firstName: players[token]!['first_name'] as String,
+      createdAt: DateTime.utc(2026, 10, 9, 10),
+      canEditContent: canEditContent,
+      canManageServers: serverManagers.contains(token),
+      tutorialsSeen: [...?tutorialsSeen[token]],
+    );
     if (request.url.path == '/me') {
       if (request.method == 'PUT') {
         players[token] = {'id': me?['id'] ?? 'player-uuid-${players.length + 1}', 'first_name': body!['first_name']};
@@ -422,7 +429,7 @@ class FakeBackend {
           final theme = request.url.queryParameters['theme'];
           return _json(200, [
             for (final e in entries)
-              if (e['retired'] != true && (theme == null || e['theme'] == theme)) e,
+              if (e['retired'] != true && (theme == null || e['theme'] == theme)) _contentItem(e),
           ]);
         case ('POST', 2):
           final added = <Map<String, Object?>>[];
@@ -444,7 +451,7 @@ class FakeBackend {
             entries.add(entry);
             added.add(entry);
           }
-          return _json(201, {'added': added, 'skipped': skipped});
+          return _json(201, api.ContentAdded(added: [for (final e in added) _contentItem(e)], skipped: skipped));
         case ('POST', 3) when path[2] == 'batch':
           // Like the real API: all or none, a repeated row rejects the batch.
           final drafts = (body!['hints'] as List).cast<Map<String, Object?>>();
@@ -473,7 +480,7 @@ class FakeBackend {
             entries.add(entry);
             added.add(entry);
           }
-          return _json(201, {'added': added, 'skipped': skipped});
+          return _json(201, api.ContentAdded(added: [for (final e in added) _contentItem(e)], skipped: skipped));
         case ('DELETE', 3):
           final entry = entries.where((e) => e['id'] == path[2] && e['retired'] != true).firstOrNull;
           if (entry == null) return _json(404, {'detail': 'No such hint'});
@@ -487,15 +494,15 @@ class FakeBackend {
         return _json(200, [
           for (final MapEntry(key: code, value: server) in servers.entries)
             if (!cancelled.containsKey(code))
-              {
-                'code': code,
-                'speed': speedServers.contains(code),
-                'launched': launched.contains(code),
-                'players': [
+              api.AdminServer(
+                code: code,
+                speed: speedServers.contains(code),
+                launched: launched.contains(code),
+                players: [
                   for (final (i, s) in server.seats.indexed)
-                    {'position': i, 'name': s['name'], 'joined': s['player'] != null},
+                    api.AdminPlayer(position: i, name: s['name'] as String, joined: s['player'] != null),
                 ],
-              },
+              ),
         ]);
       }
       final managed = request.url.pathSegments;
@@ -503,21 +510,23 @@ class FakeBackend {
         final code = managed[2];
         final server = servers[code];
         if (server == null) return _json(404, {'detail': 'No server with this code'});
-        String name(Object? position) => server.seats[position! as int]['name'] as String;
-        final characters = _characters(code)
-          ..sort((a, b) => ((a['day'] as int?) ?? 0).compareTo((b['day'] as int?) ?? 0));
+        String name(int position) => server.seats[position]['name'] as String;
+        final characters = _characters(code)..sort((a, b) => (a.day ?? 0).compareTo(b.day ?? 0));
         return _json(200, [
           for (final c in characters)
-            {
-              'id': c['id'],
-              'day': c['day'],
-              'date': c['day'] == null ? null : '2026-10-${(4 + (c['day'] as int)).toString().padLeft(2, '0')}',
-              'artist': name(c['artist_position']),
-              'subject': name(c['subject_position']),
-              'title': c['title'],
-              'rarity': c['rarity'],
-              'prompt': c['prompt'],
-            },
+            api.AdminDrawing(
+              id: c.id,
+              day: c.day,
+              date: switch (c.day) {
+                final day? => '2026-10-${(4 + day).toString().padLeft(2, '0')}',
+                null => null,
+              },
+              artist: name(c.artistPosition),
+              subject: name(c.subjectPosition),
+              title: c.title,
+              rarity: c.rarity,
+              prompt: c.prompt,
+            ),
         ]);
       }
       if (request.method == 'GET' &&
@@ -528,45 +537,43 @@ class FakeBackend {
         final code = managed[2];
         final server = servers[code];
         if (server == null) return _json(404, {'detail': 'No server with this code'});
-        Map<String, Object?> player(Object? position) => {
-          'position': position,
-          'name': server.seats[position! as int]['name'],
-        };
-        return _json(200, {
-          'code': code,
-          'mode': 'regular',
-          'is_test': true,
-          'created_at': '2026-10-04T10:00:00Z',
-          'launched_at': '2026-10-04T11:00:00Z',
-          'exported_at': '2026-10-06T12:00:00Z',
-          'players': [for (var i = 0; i < server.seats.length; i++) player(i)],
-          'trophies': const <Object?>[],
-          'drawings': [
-            for (final c in _characters(code))
-              {
-                'id': c['id'],
-                'title': c['title'],
-                'rarity': c['rarity'],
-                'prompt': c['prompt'],
-                'day': c['day'],
-                'date': null,
-                'created_at': '2026-10-04T10:30:00Z',
-                'artist': player(c['artist_position']),
-                'subject': player(c['subject_position']),
-                'theme': c['theme'],
-                'hint': null,
-                'prompt_author': null,
-                'premade_prompt': false,
-                'boosts': const <Object?>[],
-                'weekly_hero': null,
-                'arena_votes': const <Object?>[],
-                'arena_hero': null,
-              },
-          ],
-        });
+        api.ExportPlayer player(int position) =>
+            api.ExportPlayer(position: position, name: server.seats[position]['name'] as String);
+        return _json(
+          200,
+          api.DrawingExport(
+            code: code,
+            mode: 'regular',
+            isTest: true,
+            createdAt: DateTime.utc(2026, 10, 4, 10),
+            launchedAt: DateTime.utc(2026, 10, 4, 11),
+            exportedAt: DateTime.utc(2026, 10, 6, 12),
+            players: [for (var i = 0; i < server.seats.length; i++) player(i)],
+            drawings: [
+              for (final c in _characters(code))
+                api.ExportDrawing(
+                  id: c.id,
+                  title: c.title,
+                  rarity: c.rarity,
+                  prompt: c.prompt,
+                  day: c.day,
+                  date: null,
+                  createdAt: DateTime.utc(2026, 10, 4, 10, 30),
+                  artist: player(c.artistPosition),
+                  subject: player(c.subjectPosition),
+                  theme: c.theme,
+                  hint: null,
+                  promptAuthor: null,
+                  premadePrompt: false,
+                  weeklyHero: null,
+                  arenaHero: null,
+                ),
+            ],
+          ),
+        );
       }
       if (request.method == 'GET' && managed.length == 4 && managed[1] == 'characters' && managed[3] == 'sketch') {
-        final drawing = drawings.values.where((d) => d.character['id'] == managed[2]).firstOrNull;
+        final drawing = drawings.values.where((d) => d.character.id == managed[2]).firstOrNull;
         return drawing == null ? _json(404, {'detail': 'No such character'}) : _json(200, drawing.sketch);
       }
       if (request.method == 'POST' && request.url.path == '/manage/gifts') {
@@ -585,7 +592,7 @@ class FakeBackend {
           positions: positions,
         ));
         giftStars[id] = body['stars'] as int? ?? 0;
-        return _json(201, {'id': id, 'recipients': recipients});
+        return _json(201, api.GiftSent(id: id, recipients: recipients));
       }
     }
     if (me == null) return _json(403, {'detail': 'Finish signing up first'});
@@ -610,7 +617,7 @@ class FakeBackend {
           .toList()
           .reversed;
       return _json(200, [
-        for (final code in mine) {..._server(code, myId), 'waiting_on_you': waitingOn.contains((code, myId))},
+        for (final code in mine) _server(code, myId)..waitingOnYou = waitingOn.contains((code, myId)),
       ]);
     }
     if (path.length >= 2 && path[0] == 'servers' && servers.containsKey(path[1])) {
@@ -673,33 +680,36 @@ class FakeBackend {
           _ => <String, int>{},
         };
         final pool = _pool(code);
-        return _json(200, {
-          'player_position': position,
-          'rarities': [
-            for (final rarity in ['basic', 'adventurer', 'hero', 'legend'])
-              {
-                'rarity': rarity,
-                'in_pool': pool.where((c) => c['rarity'] == rarity).length,
-                'collected': pool.where((c) => c['rarity'] == rarity && copies.containsKey(c['id'])).length,
-                'owned': pool.where((c) => c['rarity'] == rarity && copies.containsKey(c['id'])).length,
-                'maxed': 0,
-                'unlocked_steps': 0,
-                'steps': 0,
-                'duplicates_to_max': 0,
-                'spare_duplicates': 0,
-              },
-          ],
-        });
+        return _json(
+          200,
+          api.ProgressResponse(
+            playerPosition: position,
+            rarities: [
+              for (final rarity in api.Rarity.values)
+                api.RarityProgressResponse(
+                  rarity: rarity,
+                  inPool: pool.where((c) => c.rarity == rarity.toJson()).length,
+                  collected: pool.where((c) => c.rarity == rarity.toJson() && copies.containsKey(c.id)).length,
+                  owned: pool.where((c) => c.rarity == rarity.toJson() && copies.containsKey(c.id)).length,
+                  maxed: 0,
+                  unlockedSteps: 0,
+                  steps: 0,
+                  duplicatesToMax: 0,
+                  spareDuplicates: 0,
+                ),
+            ],
+          ),
+        );
       }
       if (request.method == 'GET' && path.length == 3 && path[2] == 'collection') {
         final copies = _copies(code, myId);
         return _json(200, [
           for (final character in _characters(code))
-            if (copies[character['id']] case final int n) _owned(code, myId, character, n),
+            if (copies[character.id] case final int n) _owned(code, myId, character, n),
         ]);
       }
       if (request.method == 'PUT' && path.length == 5 && path[2] == 'collection' && path[4] == 'element') {
-        final character = _characters(code).firstWhere((c) => c['id'] == path[3]);
+        final character = _characters(code).firstWhere((c) => c.id == path[3]);
         final done = upgrades[(code, myId, path[3])];
         if (done == null || !done.effects.contains('element')) {
           return _json(409, {'detail': 'Unlock element first'});
@@ -708,7 +718,7 @@ class FakeBackend {
         return _json(200, _owned(code, myId, character, _copies(code, myId)[path[3]] ?? 0));
       }
       if (request.method == 'PUT' && path.length == 5 && path[2] == 'collection' && path[4] == 'effects') {
-        final character = _characters(code).firstWhere((c) => c['id'] == path[3]);
+        final character = _characters(code).firstWhere((c) => c.id == path[3]);
         final done = upgrades[(code, myId, path[3])]?.effects ?? const <String>[];
         final wanted = (body!['hidden'] as List).cast<String>();
         final locked = wanted.where((e) => !done.contains(e)).toList();
@@ -717,10 +727,10 @@ class FakeBackend {
         return _json(200, _owned(code, myId, character, _copies(code, myId)[path[3]] ?? 0));
       }
       if (request.method == 'POST' && path.length == 5 && path[2] == 'collection' && path[4] == 'upgrades') {
-        final character = _characters(code).firstWhere((c) => c['id'] == path[3]);
+        final character = _characters(code).firstWhere((c) => c.id == path[3]);
         final copies = _copies(code, myId)[path[3]] ?? 0;
         final done = upgrades.putIfAbsent((code, myId, path[3]), () => (effects: <String>[], element: null));
-        final rarity = Rarity.values.byName(character['rarity'] as String);
+        final rarity = Rarity.values.byName(character.rarity);
         final path_ = UpgradeTree.pathFor(rarity);
         final costs = UpgradeTree.costsFor(rarity);
         final step = path_.indexWhere((e) => !done.effects.contains(e.name));
@@ -748,7 +758,7 @@ class FakeBackend {
       }
       if (path.length >= 3 && path[2] == 'campaign') {
         if (request.method == 'GET' && path.length == 3) {
-          return _json(200, campaign[code] ?? {'worlds': const []});
+          return _json(200, campaign[code] ?? api.CampaignResponse());
         }
         if (request.method == 'POST' && path.last == 'fights') return _json(200, campaignFights[code]!);
         if (request.method == 'POST' && path.last == 'retry') return _json(200, campaignRetries[code]!);
@@ -760,28 +770,32 @@ class FakeBackend {
         return _json(
           200,
           winRates[code] ??
-              {'from_day': -6, 'to_day': 0, 'matchups_per_voter': 3, 'min_voters': 3, 'win_rates': const []},
+              api.WinRatesResponse(
+                fromDay: -6,
+                toDay: 0,
+                matchupsPerVoter: 3,
+                minVoters: 3,
+                confidence: 95,
+                extraStars: 1,
+              ),
         );
       }
       if (path.length >= 3 && path[2] == 'arena') {
         final status = arenaStatus[code];
-        Map<String, Object?> round() => {
-          'status': status,
-          'matchup': status == null || (status['votes_today'] as int) >= (status['cap'] as int)
-              ? null
-              : arenaMatchups[code]?.firstOrNull,
-          'stars': _stars(code, myId),
-        };
+        api.ArenaResponse round() => api.ArenaResponse(
+          status: status,
+          matchup: status == null || status.votesToday >= status.cap ? null : arenaMatchups[code]?.firstOrNull,
+          stars: _stars(code, myId),
+        );
         if (request.method == 'GET' && path.length == 3) return _json(200, round());
         if (request.method == 'POST' && path.length == 4 && path[3] == 'votes') {
           if (status == null) return _json(409, {'detail': "The Arena isn't open"});
           arenaVotes.add(body!);
           arenaMatchups[code]?.removeAt(0);
-          final votes = (status['votes_today'] as int) + 1;
-          status['votes_today'] = votes;
-          if (votes == status['pack'] && status['rewarded'] != true) {
-            status['rewarded'] = true;
-            arenaStars[(code, myId)] = (arenaStars[(code, myId)] ?? 0) + (status['pack_stars'] as int);
+          final votes = ++status.votesToday;
+          if (votes == status.pack && !status.rewarded) {
+            status.rewarded = true;
+            arenaStars[(code, myId)] = (arenaStars[(code, myId)] ?? 0) + status.packStars;
           }
           return _json(200, round());
         }
@@ -802,31 +816,33 @@ class FakeBackend {
       }
       if (request.method == 'GET' && path.length == 4 && path[2] == 'player-stats' && path[3] == 'streak') {
         if (speedServers.contains(code)) return _json(404, {'detail': 'Speed mode has no player stats'});
-        return _json(200, addictStreaks[code] ?? {'current': 0, 'longest': 0, 'starts_over_on': '2026-11-02'});
+        return _json(
+          200,
+          addictStreaks[code] ?? api.StreakResponse(current: 0, longest: 0, startsOverOn: '2026-11-02'),
+        );
       }
       if (request.method == 'GET' && path.length == 5 && path[2] == 'player-stats' && path[3] == 'last-week') {
         if (speedServers.contains(code)) return _json(404, {'detail': 'Speed mode has no player stats'});
         final position = int.parse(path[4]);
         // Week 1 is days 1 to 7, over from day 8 on.
         if ((days[code] ?? 1) < 8) return _json(200, null);
-        return _json(200, {
-          'from_day': 1,
-          'to_day': 7,
-          'player_position': position,
-          // All of their fights, won or lost, by day.
-          'fights': [
-            for (final f in [...?fights[code]]..sort((a, b) => a.day.compareTo(b.day)))
-              if (f.owner == position && f.day <= 7) _fightJson(f),
-          ],
-          'hurries': [
-            for (final (day, sender, _) in receivedHurries[(code, position)] ?? const <(int, int, String?)>[])
-              {
-                'day': day,
-                'date': DateTime.utc(2026, 10, 4 + day).toIso8601String().substring(0, 10),
-                'sender_position': sender,
-              },
-          ],
-        });
+        return _json(
+          200,
+          api.PlayerWeekResponse(
+            fromDay: 1,
+            toDay: 7,
+            playerPosition: position,
+            // All of their fights, won or lost, by day.
+            fights: [
+              for (final f in [...?fights[code]]..sort((a, b) => a.day.compareTo(b.day)))
+                if (f.owner == position && f.day <= 7) _fightJson(f),
+            ],
+            hurries: [
+              for (final (day, sender, _) in receivedHurries[(code, position)] ?? const <(int, int, String?)>[])
+                api.ReceivedHurry(day: day, date: _date(day), senderPosition: sender),
+            ],
+          ),
+        );
       }
       // Day 1 is a Monday in the fake: 2026-10-05.
       if (request.method == 'GET' && path.length == 3 && path[2] == 'fights') {
@@ -835,10 +851,7 @@ class FakeBackend {
           for (final f in _yourFights(code, myId))
             if (f.day < today) f.day,
         }.toList()..sort((a, b) => b.compareTo(a));
-        return _json(200, [
-          for (final day in fought)
-            {'day': day, 'date': DateTime.utc(2026, 10, 4 + day).toIso8601String().substring(0, 10)},
-        ]);
+        return _json(200, [for (final day in fought) api.FightDay(day: day, date: _date(day))]);
       }
       if (request.method == 'GET' && path.length == 4 && path[2] == 'fights') {
         final day = int.parse(path[3]);
@@ -930,12 +943,20 @@ class FakeBackend {
       if (path.length >= 3 && path[2] == 'gifts') {
         final yours = servers[code]!.seats.indexWhere((s) => s['player'] == myId);
         if (request.method == 'POST' && path.length == 5 && path[4] == 'accept') {
-          if (!_giftsFor(code, yours).any((g) => g['id'] == path[3]) &&
+          if (!_giftsFor(code, yours).any((g) => g.id == path[3]) &&
               !(acceptedGifts[(code, yours)]?.contains(path[3]) ?? false)) {
             return _json(404, {'detail': 'No such gift for you'});
           }
           (acceptedGifts[(code, yours)] ??= {}).add(path[3]);
-          return _json(200, _withGacha(_giftsFor(code, yours), code, myId));
+          return _json(
+            200,
+            _withGacha(
+              _giftsFor(code, yours),
+              code,
+              myId,
+              (items, gacha) => api.GiftsAccepted(items: items, gacha: gacha),
+            ),
+          );
         }
         return _json(200, _giftsFor(code, yours));
       }
@@ -946,23 +967,39 @@ class FakeBackend {
         return _json(200, _gacha(code, myId));
       }
       if (request.method == 'POST' && path.length == 5 && path[2] == 'challengers' && path[4] == 'stars') {
-        final record = _challengers(code, myId).where((r) => (r['character'] as Map)['id'] == path[3]).firstOrNull;
+        final record = _challengers(code, myId).where((r) => r.character.id == path[3]).firstOrNull;
         final yours = servers[code]!.seats.indexWhere((s) => s['player'] == myId);
-        if (record == null || (record['character'] as Map)['artist_position'] != yours) {
+        if (record == null || record.character.artistPosition != yours) {
           return _json(404, {'detail': "You didn't draw this challenger"});
         }
         collectedChallengers.add((code, path[3]));
-        return _json(200, _withGacha(_challengers(code, myId), code, myId));
+        return _json(
+          200,
+          _withGacha(
+            _challengers(code, myId),
+            code,
+            myId,
+            (items, gacha) => api.ChallengersCollected(items: items, gacha: gacha),
+          ),
+        );
       }
       if (request.method == 'GET' && path.length == 3 && path[2] == 'achievements') {
         return _json(200, _achievements(code, myId));
       }
       if (request.method == 'POST' && path.length == 5 && path[2] == 'achievements' && path[4] == 'collect') {
-        final achievement = _achievements(code, myId).where((a) => a['key'] == path[3]).firstOrNull;
+        final achievement = _achievements(code, myId).where((a) => a.key == path[3]).firstOrNull;
         if (achievement == null) return _json(409, {'detail': 'No such achievement'});
-        if (achievement['done'] != true) return _json(409, {'detail': 'Not achieved yet'});
+        if (!achievement.done) return _json(409, {'detail': 'Not achieved yet'});
         collectedAchievements.add((code, myId, path[3]));
-        return _json(200, _withGacha(_achievements(code, myId), code, myId));
+        return _json(
+          200,
+          _withGacha(
+            _achievements(code, myId),
+            code,
+            myId,
+            (items, gacha) => api.AchievementsCollected(items: items, gacha: gacha),
+          ),
+        );
       }
       if (request.method == 'GET' && path.length == 3 && path[2] == 'challengers') {
         return _json(200, _challengers(code, myId));
@@ -988,92 +1025,108 @@ class FakeBackend {
         }
         final pool = _pool(code);
         final pulled = pulls.putIfAbsent((code, myId), () => []);
-        final outcomes = <Map<String, Object?>>[];
+        final outcomes = <api.PullOutcomeResponse>[];
         for (var i = 0; i < count; i++) {
           // Round-robin through the pool, so tests know what comes next.
           final character = pool[pulled.length % pool.length];
-          pulled.add(character['id'] as String);
-          final copies = _copies(code, myId)[character['id']]!;
-          outcomes.add({'character': character, 'is_new': copies == 1, 'copies': copies});
+          pulled.add(character.id);
+          final copies = _copies(code, myId)[character.id]!;
+          outcomes.add(api.PullOutcomeResponse(character: character, isNew: copies == 1, copies: copies));
         }
-        return _json(200, {'outcomes': outcomes, 'gacha': _gacha(code, myId)});
+        return _json(200, api.PullsResponse(outcomes: outcomes, gacha: _gacha(code, myId)));
       }
       if (request.method == 'GET' && path.length == 3 && path[2] == 'assignments') {
-        return _json(200, [
-          for (final a in _assignments(code, myId)) {...a, 'character': drawings[(code, a['id'] as String)]?.character},
-        ]);
+        return _json(200, [for (final a in _assignments(code, myId)) a..character = drawings[(code, a.id)]?.character]);
       }
       if (request.method == 'PUT' && path.length == 5 && path[4] == 'drawing') {
-        final assignment = _assignments(code, myId).firstWhere((a) => '${a['id']}' == path[3]);
-        final prompt = SetupPrompt.values.byName(assignment['prompt'] as String);
-        final character = {
-          'id': 'character-${_nextCharacter++}',
-          'title': (body!['title'] as String).trim(),
-          'rarity': prompt.rarity.name,
-          'prompt': prompt.name,
-          'artist_position': servers[code]!.seats.indexWhere((s) => s['player'] == myId),
-          'subject_position': assignment['subject_position'],
-        };
-        drawings[(code, assignment['id'] as String)] = (character: character, sketch: body['sketch']);
+        final assignment = _assignments(code, myId).firstWhere((a) => a.id == path[3]);
+        final prompt = SetupPrompt.values.byName(assignment.prompt);
+        final character = api.CharacterResponse(
+          id: 'character-${_nextCharacter++}',
+          title: (body!['title'] as String).trim(),
+          rarity: prompt.rarity.name,
+          prompt: prompt.name,
+          artistPosition: servers[code]!.seats.indexWhere((s) => s['player'] == myId),
+          subjectPosition: assignment.subjectPosition,
+        );
+        drawings[(code, assignment.id)] = (character: character, sketch: body['sketch']);
         return _json(200, character);
       }
     }
     if (request.method == 'GET' && path.length == 3 && path[0] == 'characters' && path[2] == 'sketch') {
-      final drawing = drawings.values.where((d) => d.character['id'] == path[1]).firstOrNull;
+      final drawing = drawings.values.where((d) => d.character.id == path[1]).firstOrNull;
       return drawing == null ? _json(404, {'detail': 'No such character'}) : _json(200, drawing.sketch);
     }
     return _json(404, {'detail': 'No server with this code'});
   }
 
-  Map<String, Object?> _server(String code, String playerId) {
+  api.ServerResponse _server(String code, String playerId) {
     final server = servers[code]!;
     final yours = server.seats.indexWhere((s) => s['player'] == playerId);
-    return {
-      'code': code,
-      'created_at': '2026-10-09T10:00:00Z',
-      'mode': speedServers.contains(code) ? 'speed' : 'regular',
-      'setup_ends_at': speedServers.contains(code) && started.contains(code) ? speedEndsAt : null,
-      'is_test': server.isTest,
-      'is_admin': server.admin == playerId,
-      'phase': cancelled.containsKey(code)
-          ? 'cancelled'
+    return api.ServerResponse(
+      code: code,
+      createdAt: DateTime.utc(2026, 10, 9, 10),
+      mode: speedServers.contains(code) ? api.ServerResponseModeEnum.speed : api.ServerResponseModeEnum.regular,
+      setupEndsAt: speedServers.contains(code) && started.contains(code) ? DateTime.parse(speedEndsAt) : null,
+      isTest: server.isTest,
+      isAdmin: server.admin == playerId,
+      phase: cancelled.containsKey(code)
+          ? api.ServerResponsePhaseEnum.cancelled
           : launched.contains(code)
-          ? 'running'
+          ? api.ServerResponsePhaseEnum.running
           : started.contains(code)
-          ? 'setup'
-          : 'lobby',
-      'cancelled_by': cancelled[code],
-      'your_position': yours < 0 ? null : yours,
-      'seats': [
+          ? api.ServerResponsePhaseEnum.setup
+          : api.ServerResponsePhaseEnum.lobby,
+      cancelledBy: cancelled[code],
+      yourPosition: yours < 0 ? null : yours,
+      seats: [
         for (final (i, s) in server.seats.indexed)
-          {
-            'position': i,
-            'name': s['name'],
-            'joined': s['player'] != null,
-            'setup_done': finished[code]?.contains(i) ?? false,
-          },
+          api.SeatResponse(
+            position: i,
+            name: s['name'] as String,
+            joined: s['player'] != null,
+            setupDone: finished[code]?.contains(i) ?? false,
+          ),
       ],
-    };
+    );
   }
 
   /// Every character: the setup drawings and the challengers.
-  List<Map<String, Object?>> _characters(String code) => [
+  List<api.CharacterResponse> _characters(String code) => [
     for (final MapEntry(:key, :value) in drawings.entries)
       if (key.$1 == code) value.character,
   ];
 
   /// The gacha pool: the setup drawings only.
-  List<Map<String, Object?>> _pool(String code) => [
+  List<api.CharacterResponse> _pool(String code) => [
     for (final character in _characters(code))
-      if (character['prompt'] != 'challenger') character,
+      if (character.prompt != 'challenger') character,
   ];
+
+  /// Day 1 is a Monday in the fake: 2026-10-05.
+  static String _date(int day) => DateTime.utc(2026, 10, 4 + day).toIso8601String().substring(0, 10);
+
+  static api.ContentItem _contentItem(Map<String, Object?> entry) => api.ContentItem(
+    id: entry['id'] as String,
+    theme: api.Theme.fromJson(entry['theme'])!,
+    text: entry['text'] as String,
+    premadeTitle: entry['premade_title'] as String,
+    createdAt: DateTime.parse(entry['created_at'] as String),
+  );
+
+  static api.SetupHintItem _setupHintItem(Map<String, Object?> entry) => api.SetupHintItem(
+    id: entry['id'] as String,
+    prompt: api.SetupPrompt.fromJson(entry['prompt'])!,
+    text: entry['text'] as String,
+    createdAt: DateTime.parse(entry['created_at'] as String),
+  );
 
   /// Copies by character id: your setup drawings and your pulls.
   Map<String, int> _copies(String code, String playerId) {
     final yours = servers[code]!.seats.indexWhere((s) => s['player'] == playerId);
     final copies = <String, int>{};
     for (final character in _characters(code)) {
-      if (character['artist_position'] == yours) copies[character['id'] as String] = 1;
+      if (character.artistPosition == yours) copies[character.id] = 1;
     }
     for (final id in pulls[(code, playerId)] ?? const <String>[]) {
       copies[id] = (copies[id] ?? 0) + 1;
@@ -1081,22 +1134,20 @@ class FakeBackend {
     return copies;
   }
 
-  Map<String, Object?> _owned(String code, String playerId, Map<String, Object?> character, int copies) {
-    final done = upgrades[(code, playerId, character['id'] as String)];
-    return {
-      'character': character,
-      'copies': copies,
-      'upgrades': done?.effects ?? const <String>[],
-      'element': done?.element,
-      'hidden': hidden[(code, playerId, character['id'] as String)] ?? const <String>[],
-    };
+  api.OwnedCharacterResponse _owned(String code, String playerId, api.CharacterResponse character, int copies) {
+    final done = upgrades[(code, playerId, character.id)];
+    return api.OwnedCharacterResponse(
+      character: character,
+      copies: copies,
+      upgrades: done?.effects ?? const <String>[],
+      element: done?.element,
+      hidden: hidden[(code, playerId, character.id)] ?? const <String>[],
+    );
   }
 
   int _tickets(String code, String playerId) {
     final yours = servers[code]!.seats.indexWhere((s) => s['player'] == playerId);
-    final challengers = _characters(
-      code,
-    ).where((c) => c['prompt'] == 'challenger' && c['artist_position'] == yours).length;
+    final challengers = _characters(code).where((c) => c.prompt == 'challenger' && c.artistPosition == yours).length;
     final gifted = [
       for (final g in gifts)
         if (acceptedGifts[(code, yours)]?.contains(g.id) ?? false) g.pulls,
@@ -1104,7 +1155,10 @@ class FakeBackend {
     return launchBonus +
         challengers +
         _wins(code, yours).length +
-        [for (final f in fights[code] ?? const <FakeFight>[]) if (f.owner == yours && _unwinnable(f)) f].length +
+        [
+          for (final f in fights[code] ?? const <FakeFight>[])
+            if (f.owner == yours && _unwinnable(f)) f,
+        ].length +
         gifted +
         (starPulls[(code, playerId)] ?? 0) -
         (pulls[(code, playerId)]?.length ?? 0);
@@ -1115,18 +1169,16 @@ class FakeBackend {
   int _stars(String code, String playerId) {
     final yours = servers[code]!.seats.indexWhere((s) => s['player'] == playerId);
     final written = prompts.keys.where((k) => k.$1 == code && k.$2 == yours).length;
-    final drawn = _characters(code).where((c) => c['prompt'] == 'challenger' && c['artist_position'] == yours).length;
-    final won = _wins(code, yours).fold<int>(0, (sum, f) => sum + (_outcome(f)['challenger_stars'] as int));
-    final collected = [
-      for (final r in _challengers(code, playerId)) r['stars_collected'] as int,
-    ].fold(0, (a, b) => a + b);
+    final drawn = _characters(code).where((c) => c.prompt == 'challenger' && c.artistPosition == yours).length;
+    final won = _wins(code, yours).fold<int>(0, (sum, f) => sum + _outcome(f).challengerStars);
+    final collected = [for (final r in _challengers(code, playerId)) r.starsCollected].fold(0, (a, b) => a + b);
     final gifted = [
       for (final g in gifts)
         if (acceptedGifts[(code, yours)]?.contains(g.id) ?? false) giftStars[g.id] ?? 0,
     ].fold(0, (a, b) => a + b);
     final achieved = [
       for (final a in _achievements(code, playerId))
-        if (a['collected'] == true) a['stars'] as int,
+        if (a.collected) a.stars,
     ].fold(0, (a, b) => a + b);
     final arena = arenaStars[(code, playerId)] ?? 0;
     final leastPickedBonus = leastPickedPrompts.where((k) => k.$1 == code && k.$2 == yours).length;
@@ -1143,13 +1195,13 @@ class FakeBackend {
 
   /// Like the real API, but only the fight achievements: 1, 3 and 10 fights
   /// won, and 3 and 5 in a row, 5 stars each.
-  List<Map<String, Object?>> _achievements(String code, String playerId) {
+  List<api.AchievementResponse> _achievements(String code, String playerId) {
     final yours = servers[code]!.seats.indexWhere((s) => s['player'] == playerId);
     final outcomes = [
       for (final f
           in (fights[code] ?? const <FakeFight>[]).where((f) => f.owner == yours).toList()
             ..sort((a, b) => a.day.compareTo(b.day)))
-        _outcome(f)['fighters_win'] == true,
+        _outcome(f).fightersWin,
     ];
     var won = 0, streak = 0, best = 0;
     for (final win in outcomes) {
@@ -1157,17 +1209,17 @@ class FakeBackend {
       if (win) won++;
       if (streak > best) best = streak;
     }
-    Map<String, Object?> entry(String kind, int goal, int progress) => {
-      'key': '$kind:$goal',
-      'kind': kind,
-      'player_position': null,
-      'rarity': null,
-      'goal': goal,
-      'progress': progress < goal ? progress : goal,
-      'stars': 5,
-      'done': progress >= goal,
-      'collected': collectedAchievements.contains((code, playerId, '$kind:$goal')),
-    };
+    api.AchievementResponse entry(String kind, int goal, int progress) => api.AchievementResponse(
+      key: '$kind:$goal',
+      kind: kind,
+      playerPosition: null,
+      rarity: null,
+      goal: goal,
+      progress: progress < goal ? progress : goal,
+      stars: 5,
+      done: progress >= goal,
+      collected: collectedAchievements.contains((code, playerId, '$kind:$goal')),
+    );
     return [
       for (final n in const [1, 3, 10]) entry('wins', n, won),
       for (final n in const [3, 5]) entry('streak', n, best),
@@ -1180,34 +1232,30 @@ class FakeBackend {
     final yours = servers[code]!.seats.indexWhere((s) => s['player'] == playerId);
     return [
       for (final f in fights[code] ?? const <FakeFight>[])
-        if (f.owner == yours || f.challenger['artist_position'] == yours) f,
+        if (f.owner == yours || f.challenger.artistPosition == yours) f,
     ];
   }
 
   /// The fights [seat] won: each earns a pull and the challenger's stars.
   Iterable<FakeFight> _wins(String code, int seat) => [
     for (final f in fights[code] ?? const <FakeFight>[])
-      if (f.owner == seat && _outcome(f)['fighters_win'] == true) f,
+      if (f.owner == seat && _outcome(f).fightersWin) f,
   ];
 
-  Map<String, Object?> _fightJson(FakeFight f) => {
-    'id': f.id,
-    'day': f.day,
-    'owner_position': f.owner,
-    'challenger': f.challenger,
-    'fighters': [
+  api.FightResponse _fightJson(FakeFight f) => api.FightResponse(
+    id: f.id,
+    day: f.day,
+    ownerPosition: f.owner,
+    challenger: f.challenger,
+    fighters: [
       for (final (i, c) in f.fighters.indexed)
-        {
-          'character': c,
-          'upgrades': const <String>[],
-          'element': null,
-          'extra_stars': extraStars[f.id]?.fighters[i] ?? 0,
-        },
+        api.FighterResponse(character: c, element: null, extraStars: extraStars[f.id]?.fighters[i] ?? 0),
     ],
-    'by_chance': false,
-    if (surrendered.contains(f.id)) ...{'surrendered': true, 'unwinnable': _unwinnable(f)},
-    'outcome': _outcome(f),
-  };
+    byChance: false,
+    surrendered: surrendered.contains(f.id),
+    unwinnable: _unwinnable(f),
+    outcome: _outcome(f),
+  );
 
   static const themes = ['forest', 'beach', 'volcano', 'snow', 'jungle', 'space', 'castle'];
 
@@ -1224,25 +1272,24 @@ class FakeBackend {
     String theme(int day) => themes[(day - 1) % themes.length];
     final author = joined[(joined.indexOf(yours) - 1) % joined.length];
     int subjectOf(int seat) => (seat + 2) % server.seats.length;
-    Map<String, Object?>? challenger() =>
-        _characters(code).where((c) => c['artist_position'] == yours && c['day'] == day).firstOrNull;
+    api.CharacterResponse? challenger() =>
+        _characters(code).where((c) => c.artistPosition == yours && c.day == day).firstOrNull;
     // The first challenger drawn two days before [day] that isn't yours.
-    Map<String, Object?>? fightChallengerOn(int day) => day < 4
-        ? null
-        : _characters(code).where((c) => c['day'] == day - 2 && c['artist_position'] != yours).firstOrNull;
-    Map<String, Object?>? fightChallenger() => fightChallengerOn(days[code]!);
+    api.CharacterResponse? fightChallengerOn(int day) =>
+        day < 4 ? null : _characters(code).where((c) => c.day == day - 2 && c.artistPosition != yours).firstOrNull;
+    api.CharacterResponse? fightChallenger() => fightChallengerOn(days[code]!);
 
     /// Up to three of the challengers drawn the day before [day] you may
     /// boost: not the one you drew or the one you fight the day after.
     // Skipping yesterday's drawing costs today's boosts.
     bool missedDrawing(int day) =>
-        day >= 3 && !_characters(code).any((c) => c['day'] == day - 1 && c['artist_position'] == yours);
-    List<Map<String, Object?>> boostTargets(int day) {
+        day >= 3 && !_characters(code).any((c) => c.day == day - 1 && c.artistPosition == yours);
+    List<api.CharacterResponse> boostTargets(int day) {
       if (day < 3 || missedDrawing(day)) return const [];
-      final fought = fightChallengerOn(day + 1)?['id'];
+      final fought = fightChallengerOn(day + 1)?.id;
       return _characters(
         code,
-      ).where((c) => c['day'] == day - 1 && c['artist_position'] != yours && c['id'] != fought).take(3).toList();
+      ).where((c) => c.day == day - 1 && c.artistPosition != yours && c.id != fought).take(3).toList();
     }
 
     switch ((method, path)) {
@@ -1258,17 +1305,17 @@ class FakeBackend {
         if (challenger() != null) return _json(409, {'detail': "You drew today's challenger already"});
         final written = prompts[(code, author, day - 1)];
         drawings[(code, 'challenger-$day-$yours')] = (
-          character: {
-            'id': 'challenger-$day-$yours',
-            'title': written?.title ?? 'Premade prompt',
-            'rarity': 'hero',
-            'prompt': 'challenger',
-            'artist_position': yours,
-            'subject_position': written?.subject ?? subjectOf(author),
-            'day': day,
+          character: api.CharacterResponse(
+            id: 'challenger-$day-$yours',
+            title: written?.title ?? 'Premade prompt',
+            rarity: 'hero',
+            prompt: 'challenger',
+            artistPosition: yours,
+            subjectPosition: written?.subject ?? subjectOf(author),
+            day: day,
             // A challenger takes the theme of the day it's fought.
-            'theme': theme(day + 2),
-          },
+            theme: theme(day + 2),
+          ),
           sketch: body!['sketch'],
         );
       case ('PUT', ['today', 'fighters']):
@@ -1284,8 +1331,8 @@ class FakeBackend {
           owner: yours,
           day: day,
           challenger: challenger,
-          fighters: [for (final id in body!['character_ids'] as List) pool.firstWhere((c) => c['id'] == id)],
-          boostStars: _boostStars(code, challenger['id']),
+          fighters: [for (final id in body!['character_ids'] as List) pool.firstWhere((c) => c.id == id)],
+          boostStars: _boostStars(code, challenger.id),
         ));
       case ('POST', ['today', 'surrender']):
         final challenger = fightChallenger();
@@ -1300,11 +1347,11 @@ class FakeBackend {
           day: day,
           challenger: challenger,
           fighters: const [],
-          boostStars: _boostStars(code, challenger['id']),
+          boostStars: _boostStars(code, challenger.id),
         ));
         surrendered.add('fight-$day-$yours');
       case ('PUT', ['today', 'boosts']):
-        final targets = {for (final c in boostTargets(day)) c['id']};
+        final targets = {for (final c in boostTargets(day)) c.id};
         final given = {
           for (final b in (body!['boosts'] as List).cast<Map<String, Object?>>())
             b['challenger_id'] as String: b['stars'] as int,
@@ -1335,93 +1382,101 @@ class FakeBackend {
     }
     final today = days[code]!;
     final written = prompts[(code, author, today - 1)];
-    return _json(200, {
-      'day': today,
-      'theme': theme(today),
-      'ends_at': speedServers.contains(code) ? speedEndsAt : null,
-      'prompt': speedServers.contains(code) && today > 3
-          ? null
-          : {
-              'hint': 'a challenger on a ${theme(today + 3)} day',
-              'theme': theme(today + 3),
-              'subject_position': prompts[(code, yours, today)]?.subject,
-              'title': prompts[(code, yours, today)]?.title,
-              'least_picked': [
-                for (final p in leastPicked[code] ?? const <int>[])
-                  if (p != yours) p,
-              ],
-            },
-      'to_draw': today == 1
-          ? null
-          : {
-              'author_position': author,
-              'subject_position': written?.subject ?? subjectOf(author),
-              'title': written?.title ?? 'Premade prompt',
-              'theme': theme(today + 2),
-              // The hint the author got yesterday.
-              'hint': written == null ? null : 'a challenger on a ${theme(today + 2)} day',
-              'premade': written == null,
-              'challenger': _characters(
-                code,
-              ).where((c) => c['artist_position'] == yours && c['day'] == today).firstOrNull,
-            },
-      'fight': switch (fightChallenger()) {
-        null => null,
-        final challenger => {
-          'challenger': challenger,
-          'yours': [
-            for (final f in fights[code] ?? const [])
-              if (f.owner == yours && f.day == today) _fightJson(f),
-          ].firstOrNull,
+    return _json(
+      200,
+      api.TodayResponse(
+        day: today,
+        theme: theme(today),
+        endsAt: speedServers.contains(code) ? DateTime.parse(speedEndsAt) : null,
+        prompt: speedServers.contains(code) && today > 3
+            ? null
+            : api.YourPrompt(
+                hint: 'a challenger on a ${theme(today + 3)} day',
+                theme: theme(today + 3),
+                subjectPosition: prompts[(code, yours, today)]?.subject,
+                title: prompts[(code, yours, today)]?.title,
+                leastPicked: [
+                  for (final p in leastPicked[code] ?? const <int>[])
+                    if (p != yours) p,
+                ],
+              ),
+        toDraw: today == 1
+            ? null
+            : api.PromptToDrawResponse(
+                authorPosition: author,
+                subjectPosition: written?.subject ?? subjectOf(author),
+                title: written?.title ?? 'Premade prompt',
+                theme: theme(today + 2),
+                // The hint the author got yesterday.
+                hint: written == null ? null : 'a challenger on a ${theme(today + 2)} day',
+                premade: written == null,
+                challenger: _characters(code).where((c) => c.artistPosition == yours && c.day == today).firstOrNull,
+              ),
+        fight: switch (fightChallenger()) {
+          null => null,
+          final challenger => api.FightStep(
+            challenger: challenger,
+            yours: [
+              for (final f in fights[code] ?? const <FakeFight>[])
+                if (f.owner == yours && f.day == today) _fightJson(f),
+            ].firstOrNull,
+          ),
         },
-      },
-      // After a fight, a character rests 1 to 4 days, by its rarity: sent
-      // every day, with a fight or not.
-      'rest_days': {
-        for (final f in fights[code] ?? const [])
-          if (f.owner == yours && f.day <= today)
-            for (final c in f.fighters)
-              if (f.day + Rarity.values.byName(c['rarity'] as String).restDays + 1 - today case final left
-                  when left > 0)
-                c['id'] as String: left,
-      },
-      'boost': switch (boostTargets(today)) {
-        [] => null,
-        final targets => {
-          'targets': [
-            for (final c in targets) {'challenger': c, 'stars': boosts[(code, today, yours)]?[c['id']] ?? 0},
-          ],
-          'stars': boostBalances[code]?['stars'] ?? 3,
-          'max_per_challenger': boostBalances[code]?['stars'] ?? 3,
-          'balance': boostBalances[code],
-          'next_week': boostNextWeek.contains(code),
+        // After a fight, a character rests 1 to 4 days, by its rarity: sent
+        // every day, with a fight or not.
+        restDays: {
+          for (final f in fights[code] ?? const <FakeFight>[])
+            if (f.owner == yours && f.day <= today)
+              for (final c in f.fighters)
+                if (f.day + Rarity.values.byName(c.rarity).restDays + 1 - today case final left when left > 0)
+                  c.id: left,
         },
-      },
-      'boost_forfeited': missedDrawing(today),
-      'results': [
-        for (final f in fights[code] ?? const [])
-          if (f.day == today - 1 && (f.owner == yours || f.challenger['artist_position'] == yours)) _fightJson(f),
-      ],
-      'hurry_sent_to': hurries[(code, today + 1, yours)],
-      'hurry_message': hurryMessages[(code, today + 1, yours)],
-      'incoming_hurries': [
-        for (final MapEntry(:key, :value) in hurries.entries)
-          if (key.$1 == code && key.$2 == today && value == yours)
-            {'by_position': key.$3, 'left_seconds': 39.0, 'message': hurryMessages[key]},
-      ],
-      'day_ended': [...?dayEnded[(code, today)]]..sort(),
-      'weekly_heroes': [...?weeklyHeroes[code]],
-      'arena': arenaStatus[code],
-      'arena_heroes': [...?arenaWinners[code]],
-      if (!oldBackend && method != 'GET' && const {'prompt', 'challenger', 'fighters', 'surrender'}.contains(path.last))
-        'gacha': _gacha(code, playerId),
-    });
+        boost: switch (boostTargets(today)) {
+          [] => null,
+          final targets => api.BoostStep(
+            targets: [
+              for (final c in targets) api.BoostTarget(challenger: c, stars: boosts[(code, today, yours)]?[c.id] ?? 0),
+            ],
+            stars: boostBalances[code]?.stars ?? 3,
+            maxPerChallenger: boostBalances[code]?.stars ?? 3,
+            balance: boostBalances[code],
+            nextWeek: boostNextWeek.contains(code),
+          ),
+        },
+        boostForfeited: missedDrawing(today),
+        results: [
+          for (final f in fights[code] ?? const <FakeFight>[])
+            if (f.day == today - 1 && (f.owner == yours || f.challenger.artistPosition == yours)) _fightJson(f),
+        ],
+        hurrySentTo: hurries[(code, today + 1, yours)],
+        hurryMessage: hurryMessages[(code, today + 1, yours)],
+        incomingHurries: [
+          for (final MapEntry(:key, :value) in hurries.entries)
+            if (key.$1 == code && key.$2 == today && value == yours)
+              api.IncomingHurry(byPosition: key.$3, leftSeconds: 39.0, message: hurryMessages[key]),
+        ],
+        dayEnded: [...?dayEnded[(code, today)]]..sort(),
+        weeklyHeroes: [...?weeklyHeroes[code]],
+        arena: arenaStatus[code],
+        arenaHeroes: [...?arenaWinners[code]],
+        gacha:
+            !oldBackend &&
+                method != 'GET' &&
+                const {'prompt', 'challenger', 'fighters', 'surrender'}.contains(path.last)
+            ? _gacha(code, playerId)
+            : null,
+      ),
+    );
   }
 
   /// A list an action answers with, and your pulls and stars, unless
   /// [oldBackend].
-  Object? _withGacha(List<Object?> items, String code, String playerId) =>
-      oldBackend ? items : {'items': items, 'gacha': _gacha(code, playerId)};
+  Object? _withGacha<T>(
+    List<T> items,
+    String code,
+    String playerId,
+    Object Function(List<T> items, api.GachaResponse gacha) answer,
+  ) => oldBackend ? items : answer(items, _gacha(code, playerId));
 
   /// The challengers you drew, fought or boosted; fights count once their
   /// day is over.
@@ -1435,56 +1490,54 @@ class FakeBackend {
   /// The fake has the fight ones only: wins and wins in a row.
   final Set<(String, String, String)> collectedAchievements = {};
 
-  List<Map<String, Object?>> _challengers(String code, String playerId) {
+  List<api.ChallengerResponse> _challengers(String code, String playerId) {
     final yours = servers[code]!.seats.indexWhere((s) => s['player'] == playerId);
-    final all = fights[code] ?? const [];
+    final all = fights[code] ?? const <FakeFight>[];
     // Like the real API, only the ones you drew (for now).
-    bool encountered(Map<String, Object?> c) => c['artist_position'] == yours;
+    bool encountered(api.CharacterResponse c) => c.artistPosition == yours;
     return [
       for (final c in _characters(code).reversed)
-        if (c['prompt'] == 'challenger' && encountered(c))
+        if (c.prompt == 'challenger' && encountered(c))
           () {
-            final decided = all.where((f) => f.challenger['id'] == c['id'] && f.day < days[code]!);
-            final wins = decided.where((f) => _outcome(f)['fighters_win'] == false);
+            final decided = all.where((f) => f.challenger.id == c.id && f.day < days[code]!);
+            final wins = decided.where((f) => !_outcome(f).fightersWin);
             // Like the real API: its artist collects its stars in each win.
-            final stars = c['artist_position'] == yours
-                ? wins.fold<int>(0, (sum, f) => sum + (_outcome(f)['challenger_stars'] as int))
+            final stars = c.artistPosition == yours
+                ? wins.fold<int>(0, (sum, f) => sum + _outcome(f).challengerStars)
                 : 0;
-            final collected = collectedChallengers.contains((code, c['id']));
-            return {
-              'character': c,
-              'fights': decided.length,
-              'wins': wins.length,
-              'stars_to_collect': collected ? 0 : stars,
-              'stars_collected': collected ? stars : 0,
-            };
+            final collected = collectedChallengers.contains((code, c.id));
+            return api.ChallengerResponse(
+              character: c,
+              fights: decided.length,
+              wins: wins.length,
+              starsToCollect: collected ? 0 : stars,
+              starsCollected: collected ? stars : 0,
+            );
           }(),
     ];
   }
 
-  Map<String, Object?> _gacha(String code, String playerId) {
+  api.GachaResponse _gacha(String code, String playerId) {
     final total = pulls[(code, playerId)]?.length ?? 0;
-    return {
-      'tickets': _tickets(code, playerId),
-      'total_pulls': total,
-      'pulls_until_legend': 50 - total,
-      'beginner_pulls_left': total < 10 ? 10 - total : null,
-      'rate_up': _rateUp(code),
-      'arena_rate_up': [
-        for (final winner in arenaWinners[code] ?? const []) (winner['character'] as Map<String, Object?>)['id'],
-      ],
-      'stars': _stars(code, playerId),
-      'victory_stars': _stars(code, playerId),
-    };
+    return api.GachaResponse(
+      tickets: _tickets(code, playerId),
+      totalPulls: total,
+      pullsUntilLegend: 50 - total,
+      beginnerPullsLeft: total < 10 ? 10 - total : null,
+      rateUp: _rateUp(code),
+      arenaRateUp: [for (final winner in arenaWinners[code] ?? const <api.ArenaHeroResponse>[]) winner.character.id],
+      stars: _stars(code, playerId),
+      victoryStars: _stars(code, playerId),
+    );
   }
 
   /// Like the real API: the latest finale's heroes.
   List<String> _rateUp(String code) => [
-    for (final hero in weeklyHeroes[code] ?? const []) (hero['character'] as Map<String, Object?>)['id'] as String,
+    for (final hero in weeklyHeroes[code] ?? const <api.WeeklyHeroResponse>[]) hero.character.id,
   ];
 
   /// Planned like the real API does, with ids made up from seat and prompt.
-  List<Map<String, Object?>> _assignments(String code, String playerId) {
+  List<api.AssignmentResponse> _assignments(String code, String playerId) {
     final server = servers[code]!;
     final seats = [for (final (i, s) in server.seats.indexed) Player(id: '$i', name: s['name'] as String)];
     final artist = server.seats.indexWhere((s) => s['player'] == playerId);
@@ -1497,13 +1550,14 @@ class FakeBackend {
     String id(DrawingAssignment a) => 'assignment-uuid-${seats[artist].id}-${a.prompt.name}';
     return [
       for (final a in planned)
-        {
-          'id': id(a),
-          'prompt': a.prompt.name,
-          'subject_position': int.parse(a.subject.id),
-          'based_on': a.basedOn == null ? null : id(planned.firstWhere((b) => b.id == a.basedOn)),
-          'hint': 'Starter prompt of the ${a.prompt.name}',
-        },
+        api.AssignmentResponse(
+          id: id(a),
+          prompt: a.prompt.name,
+          subjectPosition: int.parse(a.subject.id),
+          basedOn: a.basedOn == null ? null : id(planned.firstWhere((b) => b.id == a.basedOn)),
+          hint: 'Starter prompt of the ${a.prompt.name}',
+          character: null,
+        ),
     ];
   }
 
@@ -1513,7 +1567,7 @@ class FakeBackend {
         final prompt = request.url.queryParameters['prompt'];
         return _json(200, [
           for (final e in setupHints)
-            if (e['retired'] != true && (prompt == null || e['prompt'] == prompt)) e,
+            if (e['retired'] != true && (prompt == null || e['prompt'] == prompt)) _setupHintItem(e),
         ]);
       case ('POST', 2):
         final added = <Map<String, Object?>>[];
@@ -1535,7 +1589,7 @@ class FakeBackend {
           setupHints.add(entry);
           added.add(entry);
         }
-        return _json(201, {'added': added, 'skipped': skipped});
+        return _json(201, api.SetupHintAdded(added: [for (final e in added) _setupHintItem(e)], skipped: skipped));
       case ('POST', 3) when path[2] == 'batch':
         // Like the real API: all or none, a repeated row rejects the batch.
         final drafts = (body!['hints'] as List).cast<Map<String, Object?>>();
@@ -1565,7 +1619,7 @@ class FakeBackend {
           setupHints.add(entry);
           added.add(entry);
         }
-        return _json(201, {'added': added, 'skipped': skipped});
+        return _json(201, api.SetupHintAdded(added: [for (final e in added) _setupHintItem(e)], skipped: skipped));
       case ('DELETE', 3):
         final entry = setupHints.where((e) => e['id'] == path[2] && e['retired'] != true).firstOrNull;
         if (entry == null) return _json(404, {'detail': 'No such starter prompt'});
