@@ -29,8 +29,9 @@ same file and shows it under **What's new** in the account menu.
 - A pull request players don't notice (internal changes, tests, docs only)
   adds no version.
 - Keep the versions in `frontend/pubspec.yaml`, `backend/pyproject.toml`
-  (and `backend/uv.lock`, via `uv lock`) and `backend/app/main.py` equal to
-  the latest one; tests check it.
+  (and `backend/uv.lock`, via `uv lock`), `backend/app/main.py` (and
+  `backend/openapi.json`, via `uv run python -m app.openapi`) equal to the
+  latest one; tests check it.
 
 ## GitHub issues
 

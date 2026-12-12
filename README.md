@@ -43,7 +43,7 @@ For bootstrapping, the following GitHub secrets are required:
 
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
-| `validation.yml` | Every pull request | Checks that every image, sound and font is stored with Git LFS, then runs only the checks for the parts a pull request touches. **Frontend:** `flutter analyze` and `flutter test`. **Backend:** `ruff check` and the unit tests. **Migrations:** applies all migrations to a fresh PostgreSQL, runs `alembic check` to make sure no migration is missing, then downgrades and upgrades again. Ends with the `Validation passed` check |
+| `validation.yml` | Every pull request | Checks that every image, sound and font is stored with Git LFS, then runs only the checks for the parts a pull request touches. **Frontend:** `flutter analyze` and `flutter test`. **API models** (frontend or backend): generates the frontend's API models from the API's OpenAPI schema, `backend/openapi.json`, and fails if they differ from the committed ones. **Backend:** `ruff check` and the unit tests (one fails if `backend/openapi.json` isn't the API's current schema). **Migrations:** applies all migrations to a fresh PostgreSQL, runs `alembic check` to make sure no migration is missing, then downgrades and upgrades again. Ends with the `Validation passed` check |
 | `azure-swa-deployment.yml` | Pull requests and pushes to `main` touching `frontend/` | Builds the web app and deploys it to Azure Static Web Apps (pull requests get a preview environment with the gameplay mockup enabled) |
 | `azure-functions-deployment.yml` | Pushes to `main` touching `backend/` | Runs the database migrations, stops if `alembic check` finds the models and the migrated schema out of sync, then deploys the Function App |
 | `load-test.yml` | Saturdays at 03:00 UTC, or by hand | Load-tests the production API and checks that it reaches the database only through Supabase's connection pooler; keeps a report of each run and adds it to the results board (see "Load test") |
@@ -571,6 +571,9 @@ to them instead of only validating:
 ```sh
 # frontend
 cd frontend && flutter analyze && flutter test
+
+# API models (needs Java 11 or later and Flutter's dart)
+frontend/tool/openapi/generate.sh && git status --short frontend/lib/backend/api
 
 # backend
 cd backend && uv sync --locked && uv run ruff check && uv run python -m unittest discover -s tests

@@ -1,0 +1,9 @@
+{{>header}}
+
+/// The API's request and response bodies, as its OpenAPI schema describes
+/// them. Use with a prefix: some names are the game's too.
+library;
+
+part 'api_helper.dart';
+{{#models}}{{#model}}part 'model/{{{classFilename}}}.dart';
+{{/model}}{{/models}}

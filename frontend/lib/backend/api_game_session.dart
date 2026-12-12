@@ -17,6 +17,7 @@ import '../game/rules/upgrades.dart';
 import '../game/sketch_json.dart';
 import '../platform/local_cache.dart';
 import '../platform/sketch_store.dart';
+import 'api/api.dart' as api;
 import 'api_client.dart';
 import 'auth_client.dart';
 
@@ -173,13 +174,11 @@ class ApiGameSession extends GameSession {
   }
 
   void _setAccount(Object? json) {
-    if (json is! Map || json['id'] is! String || json['first_name'] is! String) {
-      throw const FormatException('Unexpected player response.');
-    }
-    _account = Player(id: 'player-${json['id']}', name: json['first_name'] as String, isYou: true);
-    _canEditContent = json['can_edit_content'] == true;
-    _canManageServers = json['can_manage_servers'] == true;
-    _tutorialsSeen = {for (final key in json['tutorials_seen'] as List? ?? const []) key as String};
+    final me = _read('player', json, api.MeResponse.fromJson, api.MeResponse.requiredKeys);
+    _account = Player(id: 'player-${me.id}', name: me.firstName, isYou: true);
+    _canEditContent = me.canEditContent;
+    _canManageServers = me.canManageServers;
+    _tutorialsSeen = {...me.tutorialsSeen};
   }
 
   Set<String> _tutorialsSeen = {};
@@ -209,42 +208,57 @@ class ApiGameSession extends GameSession {
   @override
   bool get canManageServers => _canManageServers;
 
-  ContentEntry _contentEntry(Object? json) {
-    if (json case {
-      'id': String id,
-      'theme': String theme,
-      'text': String text,
-      'premade_title': String premadeTitle,
-      'created_at': String createdAt,
-    }) {
-      return ContentEntry(
-        id: id,
-        theme: _theme(theme),
-        text: text,
-        premadeTitle: premadeTitle,
-        createdAt: DateTime.parse(createdAt),
-      );
+  /// [json] read as the API's model [T], with its generated `fromJson` and
+  /// `requiredKeys`. Throws a [FormatException] that names what's wrong, e.g.
+  /// after the API changed.
+  static T _read<T>(String what, Object? json, T? Function(dynamic json) fromJson, Set<String> requiredKeys) {
+    if (json is! Map) throw FormatException('Unexpected $what: not an object.');
+    for (final key in requiredKeys) {
+      if (!json.containsKey(key)) throw FormatException('Unexpected $what: "$key" is missing.');
     }
-    throw _unexpected('content entry', json, const ['id', 'theme', 'text', 'premade_title', 'created_at']);
+    try {
+      return fromJson(json) ?? (throw FormatException('Unexpected $what.'));
+    } on Error catch (error) {
+      // A value of the wrong type fails a null check (or, in debug builds, an
+      // assertion) in the generated code.
+      throw FormatException('Unexpected $what: $error');
+    }
   }
 
-  /// Names what's wrong with a response object: the first of [textFields]
-  /// that's missing or not a string, e.g. after the API changed.
-  static FormatException _unexpected(String what, Object? json, List<String> textFields) {
-    if (json is! Map) return FormatException('Unexpected $what: not an object.');
-    for (final field in textFields) {
-      if (!json.containsKey(field)) return FormatException('Unexpected $what: "$field" is missing.');
-      if (json[field] is! String) return FormatException('Unexpected $what: "$field" is not text.');
-    }
-    return FormatException('Unexpected $what.');
+  /// [json] read as a list of the API's model [T], see [_read].
+  static List<T> _readList<T>(
+    String what,
+    Object? json,
+    T? Function(dynamic json) fromJson,
+    Set<String> requiredKeys,
+  ) => switch (json) {
+    final List items => [for (final item in items) _read(what, item, fromJson, requiredKeys)],
+    _ => throw FormatException('Unexpected $what: not a list.'),
+  };
+
+  ContentEntry _contentEntry(api.ContentItem entry) => ContentEntry(
+    id: entry.id,
+    theme: _theme(entry.theme.toJson()),
+    text: entry.text,
+    premadeTitle: entry.premadeTitle,
+    createdAt: entry.createdAt,
+  );
+
+  ContentAddResult _contentAdded(Object? json) {
+    final added = _read('content response', json, api.ContentAdded.fromJson, api.ContentAdded.requiredKeys);
+    return ContentAddResult(added: [for (final entry in added.added) _contentEntry(entry)], skipped: added.skipped);
   }
 
   @override
-  Future<List<ContentEntry>> contentEntries(DailyTheme theme) async {
-    final json = await _get('/content/hints?theme=${theme.name}');
-    if (json is! List) throw const FormatException('Unexpected content response.');
-    return [for (final entry in json) _contentEntry(entry)];
-  }
+  Future<List<ContentEntry>> contentEntries(DailyTheme theme) async => [
+    for (final entry in _readList(
+      'content entry',
+      await _get('/content/hints?theme=${theme.name}'),
+      api.ContentItem.fromJson,
+      api.ContentItem.requiredKeys,
+    ))
+      _contentEntry(entry),
+  ];
 
   @override
   Future<ContentAddResult> addContent(DailyTheme theme, List<HintDraft> hints) async {
@@ -254,13 +268,7 @@ class ApiGameSession extends GameSession {
         for (final hint in hints) {'text': hint.text, 'premade_title': hint.premadeTitle},
       ],
     });
-    if (json case {'added': List added, 'skipped': List skipped}) {
-      return ContentAddResult(
-        added: [for (final entry in added) _contentEntry(entry)],
-        skipped: [for (final text in skipped) text as String],
-      );
-    }
-    throw const FormatException('Unexpected content response.');
+    return _contentAdded(json);
   }
 
   @override
@@ -270,13 +278,7 @@ class ApiGameSession extends GameSession {
         for (final hint in hints) {'theme': hint.theme.name, 'text': hint.text, 'premade_title': hint.premadeTitle},
       ],
     });
-    if (json case {'added': List added, 'skipped': List skipped}) {
-      return ContentAddResult(
-        added: [for (final entry in added) _contentEntry(entry)],
-        skipped: [for (final text in skipped) text as String],
-      );
-    }
-    throw const FormatException('Unexpected content response.');
+    return _contentAdded(json);
   }
 
   @override
@@ -284,35 +286,36 @@ class ApiGameSession extends GameSession {
     await _delete('/content/hints/${entry.id}');
   }
 
-  SetupHintEntry _setupHintEntry(Object? json) {
-    if (json case {'id': String id, 'prompt': String prompt, 'text': String text, 'created_at': String createdAt}) {
-      return SetupHintEntry(
-        id: id,
-        prompt: SetupPrompt.values.asNameMap()[prompt] ?? (throw FormatException('Unknown prompt $prompt.')),
-        text: text,
-        createdAt: DateTime.parse(createdAt),
-      );
-    }
-    throw _unexpected('starter prompt', json, const ['id', 'prompt', 'text', 'created_at']);
+  static SetupHintEntry _setupHintEntry(api.SetupHintItem entry) => SetupHintEntry(
+    id: entry.id,
+    prompt: _setupPrompt(entry.prompt.toJson()),
+    text: entry.text,
+    createdAt: entry.createdAt,
+  );
+
+  static SetupPrompt _setupPrompt(String name) =>
+      SetupPrompt.values.asNameMap()[name] ?? (throw FormatException('Unknown prompt $name.'));
+
+  SetupHintAddResult _setupHintsAdded(Object? json) {
+    final added = _read('starter prompts response', json, api.SetupHintAdded.fromJson, api.SetupHintAdded.requiredKeys);
+    return SetupHintAddResult(added: [for (final entry in added.added) _setupHintEntry(entry)], skipped: added.skipped);
   }
 
   @override
-  Future<List<SetupHintEntry>> setupHints(SetupPrompt prompt) async {
-    final json = await _get('/content/setup-hints?prompt=${prompt.name}');
-    if (json is! List) throw const FormatException('Unexpected starter prompts response.');
-    return [for (final entry in json) _setupHintEntry(entry)];
-  }
+  Future<List<SetupHintEntry>> setupHints(SetupPrompt prompt) async => [
+    for (final entry in _readList(
+      'starter prompt',
+      await _get('/content/setup-hints?prompt=${prompt.name}'),
+      api.SetupHintItem.fromJson,
+      api.SetupHintItem.requiredKeys,
+    ))
+      _setupHintEntry(entry),
+  ];
 
   @override
   Future<SetupHintAddResult> addSetupHints(SetupPrompt prompt, List<String> texts) async {
     final json = await _post('/content/setup-hints', {'prompt': prompt.name, 'texts': texts});
-    if (json case {'added': List added, 'skipped': List skipped}) {
-      return SetupHintAddResult(
-        added: [for (final entry in added) _setupHintEntry(entry)],
-        skipped: [for (final text in skipped) text as String],
-      );
-    }
-    throw const FormatException('Unexpected starter prompts response.');
+    return _setupHintsAdded(json);
   }
 
   @override
@@ -322,13 +325,7 @@ class ApiGameSession extends GameSession {
         for (final hint in hints) {'prompt': hint.prompt.name, 'text': hint.text},
       ],
     });
-    if (json case {'added': List added, 'skipped': List skipped}) {
-      return SetupHintAddResult(
-        added: [for (final entry in added) _setupHintEntry(entry)],
-        skipped: [for (final text in skipped) text as String],
-      );
-    }
-    throw const FormatException('Unexpected starter prompts response.');
+    return _setupHintsAdded(json);
   }
 
   @override
@@ -339,13 +336,18 @@ class ApiGameSession extends GameSession {
   /// Back to the server this device was on last, else your newest one, or
   /// to creating or joining one.
   Future<void> _loadServer() async {
-    final servers = await _get('/servers/mine');
-    if (servers is! List) throw const FormatException('Unexpected servers response.');
-    _myServers = [for (final json in servers) _parseSummary(json)];
+    final servers = _servers(await _get('/servers/mine'));
+    _myServers = [for (final server in servers) _summary(server)];
     if (servers.isEmpty) return _setPhase(GamePhase.server);
     final last = _localCache.read(_lastServerKey);
-    await _enterServer(servers.firstWhere((json) => json is Map && json['code'] == last, orElse: () => servers.first));
+    await _enter(servers.firstWhere((server) => server.code == last, orElse: () => servers.first));
   }
+
+  static api.ServerResponse _serverResponse(Object? json) =>
+      _read('server response', json, api.ServerResponse.fromJson, api.ServerResponse.requiredKeys);
+
+  static List<api.ServerResponse> _servers(Object? json) =>
+      _readList('server response', json, api.ServerResponse.fromJson, api.ServerResponse.requiredKeys);
 
   /// Where the code of the server this device was on last is kept.
   static const _lastServerKey = 'last-server';
@@ -360,25 +362,20 @@ class ApiGameSession extends GameSession {
   @override
   String? get returnServerCode => _returnServerCode;
 
-  static ServerSummary _parseSummary(Object? json) {
-    if (json case {'code': String code, 'phase': String phase, 'seats': List seats, 'is_test': bool isTest}) {
-      return ServerSummary(
-        code: code,
-        phase: ServerPhase.values.asNameMap()[phase] ?? (throw FormatException('Unknown server phase $phase.')),
-        playerCount: seats.length,
-        isSpeed: json['mode'] == 'speed',
-        isTest: isTest,
-        waitingOnYou: json['waiting_on_you'] == true,
-      );
-    }
-    throw const FormatException('Unexpected server response.');
-  }
+  static ServerSummary _summary(api.ServerResponse server) => ServerSummary(
+    code: server.code,
+    phase:
+        ServerPhase.values.asNameMap()[server.phase.toJson()] ??
+        (throw FormatException('Unknown server phase ${server.phase}.')),
+    playerCount: server.seats.length,
+    isSpeed: server.mode == api.ServerResponseModeEnum.speed,
+    isTest: server.isTest,
+    waitingOnYou: server.waitingOnYou,
+  );
 
   @override
   Future<void> refreshMyServers() async {
-    final servers = await _get('/servers/mine');
-    if (servers is! List) throw const FormatException('Unexpected servers response.');
-    _myServers = [for (final json in servers) _parseSummary(json)];
+    _myServers = [for (final server in _servers(await _get('/servers/mine'))) _summary(server)];
     notifyListeners();
   }
 
@@ -400,17 +397,21 @@ class ApiGameSession extends GameSession {
   Future<void> refreshAddictStreak() async {
     final server = this.server;
     if (server.isSpeed) return;
-    final json = await _get('/servers/${server.code}/player-stats/streak');
-    if (json case {'current': int current, 'longest': int longest, 'starts_over_on': String startsOverOn}) {
-      _addictStreak = (
-        server.code,
-        AddictStreak(current: current, longest: longest, startsOverOn: DateTime.parse('${startsOverOn}T00:00:00Z')),
-      );
-      notifyListeners();
-    } else {
-      throw const FormatException('Unexpected streak response.');
-    }
+    final streak = _read(
+      'streak response',
+      await _get('/servers/${server.code}/player-stats/streak'),
+      api.StreakResponse.fromJson,
+      api.StreakResponse.requiredKeys,
+    );
+    _addictStreak = (
+      server.code,
+      AddictStreak(current: streak.current, longest: streak.longest, startsOverOn: _date(streak.startsOverOn)),
+    );
+    notifyListeners();
   }
+
+  /// A calendar day from the API, `2026-10-09`, at its start in UTC.
+  static DateTime _date(String day) => DateTime.parse('${day}T00:00:00Z');
 
   /// [refreshMyServers], quietly: the list only adds to what's shown.
   Future<void> _refreshMyServersQuietly() async {
@@ -450,33 +451,35 @@ class ApiGameSession extends GameSession {
   }
 
   /// Shows the server's lobby, or your setup once the admin started it.
-  Future<void> _enterServer(Object? json) async {
-    final server = _parseServer(json);
+  Future<void> _enterServer(Object? json) => _enter(_serverResponse(json));
+
+  Future<void> _enter(api.ServerResponse response) async {
+    final server = _parseServer(response);
     _serverNotice = null;
-    switch ((json as Map)['phase']) {
-      case 'lobby':
+    switch (response.phase) {
+      case api.ServerResponsePhaseEnum.lobby:
         _server = server;
         _entered(ServerPhase.lobby);
         _setPhase(GamePhase.lobby);
-      case 'setup':
+      case api.ServerResponsePhaseEnum.setup:
         await _loadSetup(server);
         _server = server;
         _entered(ServerPhase.setup);
         _setPhase(GamePhase.setup);
       // A finished speed mode session stays in the daily hub, see
       // [sessionOver].
-      case 'running' || 'finished':
+      case api.ServerResponsePhaseEnum.running || api.ServerResponsePhaseEnum.finished:
         await _loadPool(server);
         _server = server;
-        _entered(json['phase'] == 'finished' ? ServerPhase.finished : ServerPhase.running);
+        _entered(response.phase == api.ServerResponsePhaseEnum.finished ? ServerPhase.finished : ServerPhase.running);
         _setPhase(GamePhase.daily);
-      case 'cancelled':
+      case api.ServerResponsePhaseEnum.cancelled:
         // Seen: from now on it's no longer one of your servers.
         await _post('/servers/${server.code}/dismiss');
-        final by = json['cancelled_by'];
-        _leaveServer(by is String ? '$by cancelled server ${server.code}.' : 'Server ${server.code} was cancelled.');
+        final by = response.cancelledBy;
+        _leaveServer(by != null ? '$by cancelled server ${server.code}.' : 'Server ${server.code} was cancelled.');
       default:
-        throw const FormatException('Unexpected server phase.');
+        throw FormatException('Unexpected server phase ${response.phase}.');
     }
   }
 
@@ -508,44 +511,24 @@ class ApiGameSession extends GameSession {
   static int _seatPosition(Player seat) => int.parse(seat.id.substring('seat-'.length));
 
   /// Every seat becomes a player; yours is marked with `isYou`.
-  ServerSession _parseServer(Object? json) {
-    if (json is! Map ||
-        json['code'] is! String ||
-        json['seats'] is! List ||
-        json['is_admin'] is! bool ||
-        json['is_test'] is! bool ||
-        json['phase'] is! String) {
-      throw const FormatException('Unexpected server response.');
-    }
-    final yourPosition = json['your_position'];
+  static ServerSession _parseServer(api.ServerResponse server) {
     final players = <Player>[];
     final joined = <String>{};
     final setupDone = <String>{};
-    for (final seat in json['seats'] as List) {
-      if (seat is! Map ||
-          seat['position'] is! int ||
-          seat['name'] is! String ||
-          seat['joined'] is! bool ||
-          seat['setup_done'] is! bool) {
-        throw const FormatException('Unexpected seat in server response.');
-      }
-      final position = seat['position'] as int;
-      final player = Player(id: _seatId(position), name: seat['name'] as String, isYou: position == yourPosition);
+    for (final seat in server.seats) {
+      final player = Player(id: _seatId(seat.position), name: seat.name, isYou: seat.position == server.yourPosition);
       players.add(player);
-      if (seat['joined'] as bool) joined.add(player.id);
-      if (seat['setup_done'] as bool) setupDone.add(player.id);
+      if (seat.joined) joined.add(player.id);
+      if (seat.setupDone) setupDone.add(player.id);
     }
     return ServerSession(
-      code: json['code'] as String,
+      code: server.code,
       players: players,
-      isAdmin: json['is_admin'] as bool,
+      isAdmin: server.isAdmin,
       joined: joined,
-      isTest: json['is_test'] as bool,
-      isSpeed: json['mode'] == 'speed',
-      setupEndsAt: switch (json['setup_ends_at']) {
-        final String at => DateTime.parse(at),
-        _ => null,
-      },
+      isTest: server.isTest,
+      isSpeed: server.mode == api.ServerResponseModeEnum.speed,
+      setupEndsAt: server.setupEndsAt,
       setupDone: setupDone,
     );
   }
@@ -557,32 +540,27 @@ class ApiGameSession extends GameSession {
 
   /// Your setup assignments and the drawings you made for them so far.
   Future<void> _loadSetup(ServerSession server) async {
-    final json = await _get('/servers/${server.code}/assignments');
-    if (json is! List) throw const FormatException('Unexpected assignments response.');
+    final items = _readList(
+      'assignment',
+      await _get('/servers/${server.code}/assignments'),
+      api.AssignmentResponse.fromJson,
+      api.AssignmentResponse.requiredKeys,
+    );
     final assignments = <DrawingAssignment>[];
-    final characters = <String, Object?>{};
-    for (final item in json) {
-      if (item case {
-        'id': String id,
-        'prompt': String prompt,
-        'subject_position': int subject,
-        'based_on': String? basedOn,
-      }) {
-        final assignment = DrawingAssignment(
-          id: _assignmentId(id),
-          prompt: SetupPrompt.values.asNameMap()[prompt] ?? (throw FormatException('Unknown prompt $prompt.')),
-          subject: _seat(server, subject),
-          basedOn: basedOn == null ? null : _assignmentId(basedOn),
-          hint: switch (item['hint']) {
-            final String hint => hint,
-            _ => null,
-          },
-        );
-        assignments.add(assignment);
-        if (item['character'] != null) characters[assignment.id] = item['character'];
-      } else {
-        throw const FormatException('Unexpected assignment in response.');
-      }
+    final characters = <String, api.CharacterResponse>{};
+    for (final item in items) {
+      final assignment = DrawingAssignment(
+        id: _assignmentId(item.id),
+        prompt: _setupPrompt(item.prompt),
+        subject: _seat(server, item.subjectPosition),
+        basedOn: switch (item.basedOn) {
+          final basedOn? => _assignmentId(basedOn),
+          null => null,
+        },
+        hint: item.hint,
+      );
+      assignments.add(assignment);
+      if (item.character case final character?) characters[assignment.id] = character;
     }
     final drawings = await Future.wait([
       for (final MapEntry(key: assignmentId, value: character) in characters.entries)
@@ -606,15 +584,16 @@ class ApiGameSession extends GameSession {
       _get('/servers/${server.code}/gifts'),
       _get('/servers/${server.code}/achievements'),
     ).wait;
-    if (pool is! List || collection is! List) throw const FormatException('Unexpected pool response.');
-    _pool = await Future.wait([for (final character in pool) _loadCharacter(server, character)]);
+    _pool = await Future.wait([for (final character in _characters(pool)) _loadCharacter(server, character)]);
     _collection = [
-      for (final owned in collection)
-        if (owned case {'character': final Object character})
-          // Challengers pulled before they left the pool are still yours.
-          _setOwned(OwnedCard(await _card(server, character)), owned)
-        else
-          throw const FormatException('Unexpected character in collection.'),
+      for (final owned in _readList(
+        'character in collection',
+        collection,
+        api.OwnedCharacterResponse.fromJson,
+        api.OwnedCharacterResponse.requiredKeys,
+      ))
+        // Challengers pulled before they left the pool are still yours.
+        _applyOwned(OwnedCard(await _card(server, owned.character)), owned),
     ];
     await _setChallengers(server, challengers);
     _setGacha(gacha);
@@ -635,35 +614,29 @@ class ApiGameSession extends GameSession {
   List<Achievement> get achievements => _achievements;
 
   void _setAchievements(ServerSession server, Object? json) {
-    if (json is! List) throw const FormatException('Unexpected achievements response.');
     _achievements = [
-      for (final achievement in json)
-        if (achievement case {
-          'key': String key,
-          'kind': String kind,
-          'goal': int goal,
-          'progress': int progress,
-          'stars': int stars,
-          'collected': bool collected,
-        })
-          Achievement(
-            key: key,
-            kind: AchievementKind.values.byName(kind),
-            goal: goal,
-            progress: progress,
-            stars: stars,
-            collected: collected,
-            player: switch (achievement['player_position']) {
-              final int position => _seat(server, position),
-              _ => null,
-            },
-            rarity: switch (achievement['rarity']) {
-              final String rarity => Rarity.values.byName(rarity),
-              _ => null,
-            },
-          )
-        else
-          throw const FormatException('Unexpected achievement.'),
+      for (final achievement in _readList(
+        'achievement',
+        json,
+        api.AchievementResponse.fromJson,
+        api.AchievementResponse.requiredKeys,
+      ))
+        Achievement(
+          key: achievement.key,
+          kind: AchievementKind.values.byName(achievement.kind),
+          goal: achievement.goal,
+          progress: achievement.progress,
+          stars: achievement.stars,
+          collected: achievement.collected,
+          player: switch (achievement.playerPosition) {
+            final position? => _seat(server, position),
+            null => null,
+          },
+          rarity: switch (achievement.rarity) {
+            final rarity? => _rarity(rarity),
+            null => null,
+          },
+        ),
     ];
   }
 
@@ -685,22 +658,10 @@ class ApiGameSession extends GameSession {
   @override
   List<Gift> get gifts => _gifts;
 
-  static List<Gift> _parseGifts(Object? json) => switch (json) {
-    List gifts => [
-      for (final gift in gifts)
-        if (gift case {'id': String id, 'message': String message, 'pulls': int pulls, 'sent_at': String sentAt})
-          Gift(
-            id: id,
-            message: message,
-            pulls: pulls,
-            stars: gift['stars'] as int? ?? 0,
-            sentAt: DateTime.parse(sentAt),
-          )
-        else
-          throw const FormatException('Unexpected gift.'),
-    ],
-    _ => throw const FormatException('Unexpected gifts.'),
-  };
+  static List<Gift> _parseGifts(Object? json) => [
+    for (final gift in _readList('gift', json, api.GiftResponse.fromJson, api.GiftResponse.requiredKeys))
+      Gift(id: gift.id, message: gift.message, pulls: gift.pulls, stars: gift.stars, sentAt: gift.sentAt),
+  ];
 
   @override
   Future<void> acceptGift(Gift gift) async {
@@ -711,41 +672,33 @@ class ApiGameSession extends GameSession {
     notifyListeners();
   }
 
-  static Suggestion _parseSuggestion(Object? json) => switch (json) {
-    {
-      'id': String id,
-      'kind': String kind,
-      'title': String title,
-      'description': String description,
-      'status': String status,
-      'author': String author,
-      'created_at': String createdAt,
-      'votes': int votes,
-      'voted': bool voted,
-      'yours': bool yours,
-      'removable': bool removable,
-    } =>
-      Suggestion(
-        id: id,
-        kind: SuggestionKind.values.byName(kind),
-        title: title,
-        description: description,
-        status: SuggestionStatus.fromApi(status),
-        author: author,
-        createdAt: DateTime.parse(createdAt),
-        votes: votes,
-        voted: voted,
-        yours: yours,
-        removable: removable,
-      ),
-    _ => throw const FormatException('Unexpected suggestion.'),
-  };
+  static Suggestion _suggestion(api.SuggestionResponse suggestion) => Suggestion(
+    id: suggestion.id,
+    kind: SuggestionKind.values.byName(suggestion.kind.toJson()),
+    title: suggestion.title,
+    description: suggestion.description,
+    status: SuggestionStatus.fromApi(suggestion.status.toJson()),
+    author: suggestion.author,
+    createdAt: suggestion.createdAt,
+    votes: suggestion.votes,
+    voted: suggestion.voted,
+    yours: suggestion.yours,
+    removable: suggestion.removable,
+  );
+
+  static Suggestion _parseSuggestion(Object? json) =>
+      _suggestion(_read('suggestion', json, api.SuggestionResponse.fromJson, api.SuggestionResponse.requiredKeys));
 
   @override
-  Future<List<Suggestion>> suggestions() async => switch (await _get('/servers/${server.code}/suggestions')) {
-    List suggestions => [for (final s in suggestions) _parseSuggestion(s)],
-    _ => throw const FormatException('Unexpected suggestions.'),
-  };
+  Future<List<Suggestion>> suggestions() async => [
+    for (final suggestion in _readList(
+      'suggestion',
+      await _get('/servers/${server.code}/suggestions'),
+      api.SuggestionResponse.fromJson,
+      api.SuggestionResponse.requiredKeys,
+    ))
+      _suggestion(suggestion),
+  ];
 
   @override
   Future<Suggestion> suggest({
@@ -791,66 +744,55 @@ class ApiGameSession extends GameSession {
   }
 
   @override
-  Future<List<AdminDrawing>> serverDrawings(String serverCode) async =>
-      switch (await _get('/manage/servers/$serverCode/drawings')) {
-        List drawings => [
-          for (final drawing in drawings)
-            if (drawing case {
-              'id': String id,
-              'day': int? day,
-              'date': String? date,
-              'artist': String artist,
-              'subject': String subject,
-              'title': String title,
-              'rarity': String rarity,
-            })
-              AdminDrawing(
-                id: id,
-                day: day,
-                date: date == null ? null : DateTime.parse('${date}T00:00:00Z'),
-                artist: artist,
-                subject: subject,
-                title: title,
-                rarity: Rarity.values.asNameMap()[rarity] ?? (throw FormatException('Unknown rarity $rarity.')),
-              )
-            else
-              throw const FormatException('Unexpected drawing.'),
-        ],
-        _ => throw const FormatException('Unexpected drawings.'),
-      };
+  Future<List<AdminDrawing>> serverDrawings(String serverCode) async => [
+    for (final drawing in _readList(
+      'drawing',
+      await _get('/manage/servers/$serverCode/drawings'),
+      api.AdminDrawing.fromJson,
+      api.AdminDrawing.requiredKeys,
+    ))
+      AdminDrawing(
+        id: drawing.id,
+        day: drawing.day,
+        date: switch (drawing.date) {
+          final date? => _date(date),
+          null => null,
+        },
+        artist: drawing.artist,
+        subject: drawing.subject,
+        title: drawing.title,
+        rarity: _rarity(drawing.rarity),
+      ),
+  ];
 
   @override
-  Future<DrawingExport> drawingExport(String serverCode) async =>
-      switch (await _get('/manage/servers/$serverCode/drawings/export')) {
-        {'code': String _, 'drawings': List _} && final Map json => DrawingExport(json.cast<String, Object?>()),
-        _ => throw const FormatException('Unexpected drawing export.'),
-      };
+  Future<DrawingExport> drawingExport(String serverCode) async {
+    final json = await _get('/manage/servers/$serverCode/drawings/export');
+    // Checked, but saved as the API sent it.
+    _read('drawing export', json, api.DrawingExport.fromJson, api.DrawingExport.requiredKeys);
+    return DrawingExport((json as Map).cast<String, Object?>());
+  }
 
   @override
   Future<Sketch> drawingSketch(String id) async => _sketches[id] ??= await _sketch(id, '/manage/characters/$id/sketch');
 
   @override
-  Future<List<GiftServer>> giftServers() async => switch (await _get('/manage/servers')) {
-    List servers => [
-      for (final server in servers)
-        if (server case {'code': String code, 'speed': bool speed, 'launched': bool launched, 'players': List players})
-          GiftServer(
-            code: code,
-            speed: speed,
-            launched: launched,
-            players: [
-              for (final player in players)
-                if (player case {'position': int position, 'name': String name, 'joined': bool joined})
-                  (position: position, name: name, joined: joined)
-                else
-                  throw const FormatException('Unexpected player.'),
-            ],
-          )
-        else
-          throw const FormatException('Unexpected server.'),
-    ],
-    _ => throw const FormatException('Unexpected servers.'),
-  };
+  Future<List<GiftServer>> giftServers() async => [
+    for (final server in _readList(
+      'server',
+      await _get('/manage/servers'),
+      api.AdminServer.fromJson,
+      api.AdminServer.requiredKeys,
+    ))
+      GiftServer(
+        code: server.code,
+        speed: server.speed,
+        launched: server.launched,
+        players: [
+          for (final player in server.players) (position: player.position, name: player.name, joined: player.joined),
+        ],
+      ),
+  ];
 
   @override
   Future<int> sendGift({
@@ -867,10 +809,7 @@ class ApiGameSession extends GameSession {
       'server_code': ?serverCode,
       'positions': ?positions,
     });
-    final sent = switch (json) {
-      {'recipients': int recipients} => recipients,
-      _ => throw const FormatException('Unexpected gift response.'),
-    };
+    final sent = _read('gift response', json, api.GiftSent.fromJson, api.GiftSent.requiredKeys).recipients;
     // You may be one of them.
     if (_phase == GamePhase.daily) await refreshDay();
     return sent;
@@ -938,19 +877,20 @@ class ApiGameSession extends GameSession {
   List<ChallengerRecord> get challengers => _challengers;
 
   Future<void> _setChallengers(ServerSession server, Object? json) async {
-    if (json is! List) throw const FormatException('Unexpected challengers response.');
     _challengers = [
-      for (final record in json)
-        if (record case {'character': final Object character, 'fights': int fights, 'wins': int wins})
-          ChallengerRecord(
-            card: await _card(server, character),
-            fights: fights,
-            wins: wins,
-            starsToCollect: record['stars_to_collect'] as int? ?? 0,
-            starsCollected: record['stars_collected'] as int? ?? 0,
-          )
-        else
-          throw const FormatException('Unexpected challenger.'),
+      for (final record in _readList(
+        'challenger',
+        json,
+        api.ChallengerResponse.fromJson,
+        api.ChallengerResponse.requiredKeys,
+      ))
+        ChallengerRecord(
+          card: await _card(server, record.character),
+          fights: record.fights,
+          wins: record.wins,
+          starsToCollect: record.starsToCollect,
+          starsCollected: record.starsCollected,
+        ),
     ];
   }
 
@@ -964,59 +904,38 @@ class ApiGameSession extends GameSession {
   }
 
   /// A character from the pool, or loaded if it isn't there (yet).
-  Future<CharacterCard> _card(ServerSession server, Object? json) async {
-    if (json case {'id': String id}) {
-      return _pool.where((c) => c.id == id).firstOrNull ?? await _loadCharacter(server, json);
-    }
-    throw const FormatException('Unexpected character.');
-  }
+  Future<CharacterCard> _card(ServerSession server, api.CharacterResponse character) async =>
+      _pool.where((c) => c.id == character.id).firstOrNull ?? await _loadCharacter(server, character);
+
+  static List<api.CharacterResponse> _characters(Object? json) =>
+      _readList('character', json, api.CharacterResponse.fromJson, api.CharacterResponse.requiredKeys);
+
+  static List<api.FightResponse> _fights(Object? json) =>
+      _readList('fight', json, api.FightResponse.fromJson, api.FightResponse.requiredKeys);
 
   /// A fight from the API, decided with the challenger's boost stars.
-  Future<FightSetup> _parseFight(ServerSession server, Object? json) async {
-    if (json case {
-      'id': String id,
-      'day': int day,
-      'owner_position': int owner,
-      'challenger': final challenger,
-      'fighters': List fighters,
-      'outcome': {'boost_stars': int boostStars, 'challenger_extra_stars': int challengerExtraStars},
-    }) {
-      return FightSetup(
-        id: id,
-        owner: _seat(server, owner),
-        challenger: await _card(server, challenger),
-        fighters: [
-          for (final fighter in fighters)
-            if (fighter case {
-              'character': final character,
-              'upgrades': List upgrades,
-              'element': String? element,
-              'extra_stars': int extraStars,
-            })
-              FighterEntry(
-                card: await _card(server, character),
-                effects: _effects(upgrades),
-                element: _element(element),
-                extraStars: extraStars,
-              )
-            else
-              throw const FormatException('Unexpected fighter.'),
-        ],
-        day: day,
-        boostStars: boostStars,
-        challengerExtraStars: challengerExtraStars,
-        byChance: (json as Map)['by_chance'] == true,
-        surrendered: json['surrendered'] == true,
-        oneMore: switch (json['one_more']) {
-          int n => n,
-          _ => 0,
-        },
-        held: json['held'] == true,
-        forfeited: json['forfeited'] == true,
-      );
-    }
-    throw const FormatException('Unexpected fight.');
-  }
+  Future<FightSetup> _parseFight(ServerSession server, api.FightResponse fight) async => FightSetup(
+    id: fight.id,
+    owner: _seat(server, fight.ownerPosition),
+    challenger: await _card(server, fight.challenger),
+    fighters: [
+      for (final fighter in fight.fighters)
+        FighterEntry(
+          card: await _card(server, fighter.character),
+          effects: _effects(fighter.upgrades),
+          element: _element(fighter.element),
+          extraStars: fighter.extraStars,
+        ),
+    ],
+    day: fight.day,
+    boostStars: fight.outcome.boostStars,
+    challengerExtraStars: fight.outcome.challengerExtraStars,
+    byChance: fight.byChance,
+    surrendered: fight.surrendered,
+    oneMore: fight.oneMore,
+    held: fight.held,
+    forfeited: fight.forfeited,
+  );
 
   /// Today's step 1 and 2 from the API; [known] is the challenger you just drew.
   /// The pulls and stars an action answers with, or, from a backend older
@@ -1049,191 +968,143 @@ class ApiGameSession extends GameSession {
   });
 
   Future<void> _applyToday(ServerSession server, Object? json, {Sketch? known}) async {
-    if (json case {'day': int day, 'theme': String theme, 'prompt': final prompt, 'day_ended': List ended}) {
-      _day = day;
-      _dayTheme = _theme(theme);
-      _dayEndsAt = switch (json['ends_at']) {
-        final String at => DateTime.parse(at),
+    final today = _read('day response', json, api.TodayResponse.fromJson, api.TodayResponse.requiredKeys);
+    final day = _day = today.day;
+    _dayTheme = _theme(today.theme);
+    _dayEndsAt = today.endsAt;
+    _sessionOver = server.isSpeed && day > SpeedMode.days.length;
+    final you = server.players.firstWhere((p) => p.isYou);
+    final prompt = today.prompt;
+    _promptsToday = prompt != null;
+    _yourPrompt = null;
+    _promptHint = null;
+    _leastPicked = {
+      if (prompt != null)
+        for (final position in prompt.leastPicked) _seat(server, position),
+    };
+    if (prompt != null) {
+      _promptTheme = _theme(prompt.theme);
+      _promptHint = prompt.hint;
+      _yourPrompt = switch ((prompt.title, prompt.subjectPosition)) {
+        (final title?, final subject?) => ChallengerPrompt(
+          id: 'prompt-$day-${you.id}',
+          author: you,
+          subject: _seat(server, subject),
+          theme: _promptTheme,
+          title: title,
+          day: day,
+          hint: prompt.hint,
+        ),
         _ => null,
       };
-      _sessionOver = server.isSpeed && day > SpeedMode.days.length;
-      final you = server.players.firstWhere((p) => p.isYou);
-      _promptsToday = prompt != null;
-      _yourPrompt = null;
-      _promptHint = null;
-      _leastPicked = {
-        if (prompt case {'least_picked': List positions})
-          for (final position in positions.cast<int>()) _seat(server, position),
-      };
-      if (prompt case {
-        'hint': String? hint,
-        'theme': String promptTheme,
-        'subject_position': int? subject,
-        'title': String? title,
-      }) {
-        _promptTheme = _theme(promptTheme);
-        _promptHint = hint;
-        _yourPrompt = title == null || subject == null
-            ? null
-            : ChallengerPrompt(
-                id: 'prompt-$day-${you.id}',
-                author: you,
-                subject: _seat(server, subject),
-                theme: _promptTheme,
-                title: title,
-                day: day,
-                hint: hint,
-              );
-      } else if (prompt != null) {
-        throw const FormatException('Unexpected prompt.');
-      }
-      _promptToDraw = null;
-      _yourChallenger = null;
-      if (json['to_draw'] case {
-        'author_position': int author,
-        'subject_position': int drawnSubject,
-        'title': String drawnTitle,
-        'theme': String drawnTheme,
-        'hint': String? drawnHint,
-        'premade': bool premade,
-        'challenger': final challenger,
-      }) {
-        _promptToDraw = ChallengerPrompt(
-          id: 'prompt-${day - 1}-${_seatId(author)}',
-          author: _seat(server, author),
-          subject: _seat(server, drawnSubject),
-          theme: _theme(drawnTheme),
-          title: drawnTitle,
-          day: day - 1,
-          hint: drawnHint,
-          premade: premade,
-        );
-        if (challenger != null) _yourChallenger = await _loadCharacter(server, challenger, known: known);
-      } else if (json['to_draw'] != null) {
-        throw const FormatException('Unexpected prompt to draw.');
-      }
-      _dayEnded = {for (final position in ended) _seat(server, position as int).id};
-      _fightChallenger = null;
-      _yourFight = null;
-      _oneMoreFights = const [];
-      _oneMoreChallenger = null;
-      _oneMoreAccepted = false;
-      if (json['fight'] case {'challenger': final challenger, 'yours': final yours}) {
-        _fightChallenger = await _card(server, challenger);
-        _yourFight = yours == null ? null : await _parseFight(server, yours);
-        final fight = json['fight'] as Map;
-        _oneMoreFights = switch (fight['one_more_fights']) {
-          List more => [for (final f in more) await _parseFight(server, f)],
-          _ => const [],
-        };
-        if (fight['one_more'] case final Object offered) _oneMoreChallenger = await _card(server, offered);
-        _oneMoreAccepted = fight['one_more_accepted'] == true;
-      }
-      // Sent every day, with a fight or not.
-      _restDays = switch (json['rest_days']) {
-        Map restDays => {for (final MapEntry(:key, :value) in restDays.entries) key as String: value as int},
-        _ => const {},
-      };
-      _boostForfeited = json['boost_forfeited'] == true;
-      _boostBalance = switch (json['boost']) {
-        {'balance': final balance} => _parseBoostBalance(balance),
-        _ => null,
-      };
-      _boostNextWeek = switch (json['boost']) {
-        {'next_week': true} => true,
-        _ => false,
-      };
-      _boostTargets = switch (json['boost']) {
-        null => const [],
-        {'targets': List targets} => [
-          for (final target in targets)
-            if (target case {'challenger': final challenger, 'stars': int stars})
-              BoostTarget(challenger: await _card(server, challenger), stars: stars)
-            else
-              throw const FormatException('Unexpected challenger to boost.'),
-        ],
-        _ => throw const FormatException('Unexpected boost step.'),
-      };
-      _hurrySentTo = switch (json['hurry_sent_to']) {
-        final int position => _seat(server, position),
-        _ => null,
-      };
-      _hurryMessage = json['hurry_message'] as String?;
-      _incomingHurries = [
-        for (final hurry in json['incoming_hurries'] as List? ?? const [])
-          if (hurry case {'by_position': int by, 'left_seconds': num left})
-            HurryPlan(
-              by: _seat(server, by).name,
-              left: Duration(microseconds: (left * Duration.microsecondsPerSecond).round()),
-              message: hurry['message'] as String?,
-            )
-          else
-            throw const FormatException('Unexpected hurry.'),
-      ];
-      _weeklyHeroes = [
-        for (final hero in json['weekly_heroes'] as List? ?? const [])
-          if (hero case {'character': final character, 'day': int heroDay, 'stars': int stars, 'place': int place})
-            WeeklyHero(card: await _card(server, character), day: heroDay, stars: stars, place: place)
-          else
-            throw const FormatException('Unexpected weekly hero.'),
-      ];
-      _arena = _parseArenaStatus(json['arena']);
-      _arenaWinners = [
-        for (final winner in json['arena_heroes'] as List? ?? const [])
-          if (winner case {'character': final character, 'week': int week, 'place': int place})
-            ArenaWinner(card: await _card(server, character), week: week, place: place)
-          else
-            throw const FormatException('Unexpected Arena winner.'),
-      ];
-      return;
     }
-    throw const FormatException('Unexpected day response.');
+    _promptToDraw = null;
+    _yourChallenger = null;
+    if (today.toDraw case final toDraw?) {
+      _promptToDraw = ChallengerPrompt(
+        id: 'prompt-${day - 1}-${_seatId(toDraw.authorPosition)}',
+        author: _seat(server, toDraw.authorPosition),
+        subject: _seat(server, toDraw.subjectPosition),
+        theme: _theme(toDraw.theme),
+        title: toDraw.title,
+        day: day - 1,
+        hint: toDraw.hint,
+        premade: toDraw.premade,
+      );
+      if (toDraw.challenger case final challenger?) {
+        _yourChallenger = await _loadCharacter(server, challenger, known: known);
+      }
+    }
+    _dayEnded = {for (final position in today.dayEnded) _seat(server, position).id};
+    _fightChallenger = null;
+    _yourFight = null;
+    _oneMoreFights = const [];
+    _oneMoreChallenger = null;
+    _oneMoreAccepted = false;
+    if (today.fight case final fight?) {
+      _fightChallenger = await _card(server, fight.challenger);
+      _yourFight = switch (fight.yours) {
+        final yours? => await _parseFight(server, yours),
+        null => null,
+      };
+      _oneMoreFights = [for (final f in fight.oneMoreFights) await _parseFight(server, f)];
+      if (fight.oneMore case final offered?) _oneMoreChallenger = await _card(server, offered);
+      _oneMoreAccepted = fight.oneMoreAccepted;
+    }
+    // Sent every day, with a fight or not.
+    _restDays = {...today.restDays};
+    _boostForfeited = today.boostForfeited;
+    final boost = today.boost;
+    _boostBalance = _boostBalanceOf(boost?.balance);
+    _boostNextWeek = boost?.nextWeek ?? false;
+    _boostTargets = [
+      for (final target in boost?.targets ?? const <api.BoostTarget>[])
+        BoostTarget(challenger: await _card(server, target.challenger), stars: target.stars),
+    ];
+    _hurrySentTo = switch (today.hurrySentTo) {
+      final position? => _seat(server, position),
+      null => null,
+    };
+    _hurryMessage = today.hurryMessage;
+    _incomingHurries = [
+      for (final hurry in today.incomingHurries)
+        HurryPlan(
+          by: _seat(server, hurry.byPosition).name,
+          left: Duration(microseconds: (hurry.leftSeconds * Duration.microsecondsPerSecond).round()),
+          message: hurry.message,
+        ),
+    ];
+    _weeklyHeroes = [
+      for (final hero in today.weeklyHeroes)
+        WeeklyHero(card: await _card(server, hero.character), day: hero.day, stars: hero.stars, place: hero.place),
+    ];
+    _arena = _arenaStatusOf(today.arena);
+    _arenaWinners = [
+      for (final winner in today.arenaHeroes)
+        ArenaWinner(card: await _card(server, winner.character), week: winner.week, place: winner.place),
+    ];
   }
 
   /// Copies, upgrades, element and switched off effects of [owned] from the
   /// API's collection entry.
-  static OwnedCard _setOwned(OwnedCard owned, Object? json) {
-    if (json case {'copies': int copies, 'upgrades': List upgrades, 'element': String? element}) {
-      UpgradeEffect effectOf(Object? name) =>
-          UpgradeEffect.values.asNameMap()[name] ?? (throw FormatException('Unknown upgrade $name.'));
-      owned
-        ..copies = copies
-        ..unlocked.clear()
-        ..unlocked.addAll(upgrades.map(effectOf))
-        ..hidden.clear()
-        ..hidden.addAll(switch (json['hidden']) {
-          final List hidden => hidden.map(effectOf),
-          _ => const <UpgradeEffect>[],
-        })
-        ..element = element == null
-            ? null
-            : ElementKind.values.asNameMap()[element] ?? (throw FormatException('Unknown element $element.'));
-      return owned;
-    }
-    throw const FormatException('Unexpected character in collection.');
+  static OwnedCard _setOwned(OwnedCard owned, Object? json) => _applyOwned(
+    owned,
+    _read(
+      'character in collection',
+      json,
+      api.OwnedCharacterResponse.fromJson,
+      api.OwnedCharacterResponse.requiredKeys,
+    ),
+  );
+
+  static OwnedCard _applyOwned(OwnedCard owned, api.OwnedCharacterResponse entry) => owned
+    ..copies = entry.copies
+    ..unlocked.clear()
+    ..unlocked.addAll(_effects(entry.upgrades))
+    ..hidden.clear()
+    ..hidden.addAll(_effects(entry.hidden))
+    ..element = switch (entry.element) {
+      final element? => ElementKind.values.asNameMap()[element] ?? (throw FormatException('Unknown element $element.')),
+      null => null,
+    };
+
+  void _setGacha(Object? json) =>
+      _applyGacha(_read('gacha response', json, api.GachaResponse.fromJson, api.GachaResponse.requiredKeys));
+
+  void _applyGacha(api.GachaResponse gacha) {
+    _tickets = gacha.tickets;
+    _stars = gacha.stars;
+    _rateUp = {...gacha.rateUp};
+    _arenaRateUp = {...gacha.arenaRateUp};
+    _gachaStatus = GachaStatus(
+      totalPulls: gacha.totalPulls,
+      pullsUntilLegend: gacha.pullsUntilLegend,
+      beginnerPullsLeft: gacha.beginnerPullsLeft,
+    );
   }
 
-  void _setGacha(Object? json) {
-    if (json case {
-      'tickets': int tickets,
-      'total_pulls': int totalPulls,
-      'pulls_until_legend': int untilLegend,
-      'beginner_pulls_left': int? beginnerLeft,
-      'rate_up': List rateUp,
-    }) {
-      _tickets = tickets;
-      _stars = json['stars'] as int? ?? 0;
-      _rateUp = {for (final id in rateUp) id as String};
-      _arenaRateUp = {for (final id in json['arena_rate_up'] as List? ?? const []) id as String};
-      _gachaStatus = GachaStatus(
-        totalPulls: totalPulls,
-        pullsUntilLegend: untilLegend,
-        beginnerPullsLeft: beginnerLeft,
-      );
-    } else {
-      throw const FormatException('Unexpected gacha response.');
-    }
-  }
+  static Rarity _rarity(String name) =>
+      Rarity.values.asNameMap()[name] ?? (throw FormatException('Unknown rarity $name.'));
 
   static Player _seat(ServerSession server, int position) => server.players.firstWhere(
     (p) => p.id == _seatId(position),
@@ -1275,13 +1146,9 @@ class ApiGameSession extends GameSession {
   /// finds them loaded or on their way.
   void _prefetchSketches(Object? json) {
     switch (json) {
-      case {
-        'id': String id,
-        'title': String _,
-        'rarity': String _,
-        'artist_position': int _,
-        'subject_position': int _,
-      }:
+      // A character: its drawing is loaded with it.
+      case {'id': final String id} && final Map character
+          when api.CharacterResponse.requiredKeys.every(character.containsKey):
         if (!_sketches.containsKey(id)) {
           unawaited(
             _characterSketch(id).then(
@@ -1309,43 +1176,31 @@ class ApiGameSession extends GameSession {
   }
 
   /// A character from the API, with its sketch loaded unless it is [known].
-  Future<CharacterCard> _loadCharacter(ServerSession server, Object? json, {Sketch? known}) async {
-    if (json case {
-      'id': String id,
-      'title': String title,
-      'rarity': String rarity,
-      'prompt': String prompt,
-      'artist_position': int artist,
-      'subject_position': int subject,
-    }) {
-      // What you just drew is kept for the next visit, instead of downloaded.
-      if (known != null && !_sketches.containsKey(id)) unawaited(_keep(id, SketchJson.encode(known)));
-      final sketch = _sketches[id] = known ?? _sketches[id] ?? await _characterSketch(id);
-      final theme = switch (json['theme']) {
-        final String name => _theme(name),
-        _ => null,
-      };
-      return CharacterCard(
-        id: id,
-        subject: _seat(server, subject).name,
-        title: title,
-        rarity: Rarity.values.asNameMap()[rarity] ?? (throw FormatException('Unknown rarity $rarity.')),
-        prompt: SetupPrompt.values.asNameMap()[prompt]?.label ?? 'Challenger: ${theme?.label ?? ''}',
-        artist: _seat(server, artist).name,
-        sketch: sketch,
-        day: switch (json['day']) {
-          final int day => day,
-          _ => 0,
-        },
-        theme: theme,
-        promptAuthor: switch (json['prompt_author_position']) {
-          final int position => _seat(server, position).name,
-          _ => null,
-        },
-        premadePrompt: json['default_prompt'] == true,
-      );
-    }
-    throw const FormatException('Unexpected character response.');
+  Future<CharacterCard> _loadCharacter(ServerSession server, api.CharacterResponse character, {Sketch? known}) async {
+    final id = character.id;
+    // What you just drew is kept for the next visit, instead of downloaded.
+    if (known != null && !_sketches.containsKey(id)) unawaited(_keep(id, SketchJson.encode(known)));
+    final sketch = _sketches[id] = known ?? _sketches[id] ?? await _characterSketch(id);
+    final theme = switch (character.theme) {
+      final name? => _theme(name),
+      null => null,
+    };
+    return CharacterCard(
+      id: id,
+      subject: _seat(server, character.subjectPosition).name,
+      title: character.title,
+      rarity: _rarity(character.rarity),
+      prompt: SetupPrompt.values.asNameMap()[character.prompt]?.label ?? 'Challenger: ${theme?.label ?? ''}',
+      artist: _seat(server, character.artistPosition).name,
+      sketch: sketch,
+      day: character.day ?? 0,
+      theme: theme,
+      promptAuthor: switch (character.promptAuthorPosition) {
+        final position? => _seat(server, position).name,
+        null => null,
+      },
+      premadePrompt: character.defaultPrompt,
+    );
   }
 
   void _setPhase(GamePhase phase) {
@@ -1452,9 +1307,11 @@ class ApiGameSession extends GameSession {
 
   @override
   Future<ServerSession> previewServer(String code) async {
-    final json = await _get('/servers/$code');
-    if (json is Map && json['phase'] == 'cancelled') throw const ApiException(410, 'This server was cancelled.');
-    return _parseServer(json);
+    final server = _serverResponse(await _get('/servers/$code'));
+    if (server.phase == api.ServerResponsePhaseEnum.cancelled) {
+      throw const ApiException(410, 'This server was cancelled.');
+    }
+    return _parseServer(server);
   }
 
   @override
@@ -1518,7 +1375,11 @@ class ApiGameSession extends GameSession {
       'title': title.trim(),
       'sketch': SketchJson.encode(sketch),
     });
-    _setupDrawings[assignment.id] = await _loadCharacter(server, json, known: sketch);
+    _setupDrawings[assignment.id] = await _loadCharacter(
+      server,
+      _read('character response', json, api.CharacterResponse.fromJson, api.CharacterResponse.requiredKeys),
+      known: sketch,
+    );
     notifyListeners();
   }
 
@@ -1611,29 +1472,18 @@ class ApiGameSession extends GameSession {
   bool get boostNextWeek => _boostNextWeek;
 
   /// A week's boost stars and why, from the API; null stays null.
-  static BoostBalance? _parseBoostBalance(Object? json) => switch (json) {
+  static BoostBalance? _boostBalanceOf(api.BoostBalanceResponse? balance) => switch (balance) {
     null => null,
-    {
-      'from_day': int fromDay,
-      'to_day': int toDay,
-      'fights': int fights,
-      'hero_wins': int heroWins,
-      'min_fights': int minFights,
-      'previous_stars': int previousStars,
-      'step': int step,
-      'stars': int stars,
-    } =>
-      BoostBalance(
-        fromDay: fromDay,
-        toDay: toDay,
-        fights: fights,
-        heroWins: heroWins,
-        minFights: minFights,
-        previousStars: previousStars,
-        step: step,
-        stars: stars,
-      ),
-    _ => throw const FormatException('Unexpected boost balance.'),
+    final balance => BoostBalance(
+      fromDay: balance.fromDay,
+      toDay: balance.toDay,
+      fights: balance.fights,
+      heroWins: balance.heroWins,
+      minFights: balance.minFights,
+      previousStars: balance.previousStars,
+      step: balance.step,
+      stars: balance.stars,
+    ),
   };
 
   @override
@@ -1824,46 +1674,35 @@ class ApiGameSession extends GameSession {
       ? _get('$path${path.contains('?') ? '&' : '?'}reveal=true')
       : _kept(key, path, refresh: refresh, stillCurrent: stillCurrent);
 
-  static ArenaStatus? _parseArenaStatus(Object? json) => switch (json) {
+  static ArenaStatus? _arenaStatusOf(api.ArenaStatus? arena) => switch (arena) {
     null => null,
-    {
-      'week': int week,
-      'ends_on': int endsOn,
-      'challengers': int challengers,
-      'votes_today': int votesToday,
-      'cap': int cap,
-      'pack': int pack,
-      'pack_stars': int packStars,
-      'rewarded': bool rewarded,
-    } =>
-      ArenaStatus(
-        week: week,
-        endsOn: endsOn,
-        challengers: challengers,
-        votesToday: votesToday,
-        cap: cap,
-        pack: pack,
-        packStars: packStars,
-        rewarded: rewarded,
-      ),
-    _ => throw const FormatException('Unexpected Arena.'),
+    final arena => ArenaStatus(
+      week: arena.week,
+      endsOn: arena.endsOn,
+      challengers: arena.challengers,
+      votesToday: arena.votesToday,
+      cap: arena.cap,
+      pack: arena.pack,
+      packStars: arena.packStars,
+      rewarded: arena.rewarded,
+    ),
   };
 
   /// A round of the Arena from the API, keeping today's Arena and your stars
   /// up to date.
   Future<ArenaRound> _setArenaRound(Object? json) async {
-    if (json is! Map) throw const FormatException('Unexpected Arena round.');
+    final round = _read('Arena round', json, api.ArenaResponse.fromJson, api.ArenaResponse.requiredKeys);
     final server = this.server;
-    final status = _parseArenaStatus(json['status']);
-    Future<(CharacterCard, CharacterCard)?> pair(Object? json) async => switch (json) {
+    final status = _arenaStatusOf(round.status);
+    Future<(CharacterCard, CharacterCard)?> pair(List<api.CharacterResponse>? matchup) async => switch (matchup) {
       null => null,
       [final first, final second] => (await _card(server, first), await _card(server, second)),
       _ => throw const FormatException('Unexpected Arena matchup.'),
     };
-    final matchup = await pair(json['matchup']);
-    final next = await pair(json['next_matchup']);
+    final matchup = await pair(round.matchup);
+    final next = await pair(round.nextMatchup);
     _arena = status;
-    if (json['stars'] case final int stars) _stars = stars;
+    _stars = round.stars;
     notifyListeners();
     return ArenaRound(status: status, matchup: matchup, next: next);
   }
@@ -1902,61 +1741,54 @@ class ApiGameSession extends GameSession {
             // Until the next Arena is decided, the day after its week of votes.
             stillCurrent: (json, _) => _untilNextWeekIsOver(json, 'ends_on'),
           );
-    ArenaStanding? standing(Object? json) => switch (json) {
+    if (json == null) return null;
+    final ranking = _read(
+      'Arena ranking',
+      json,
+      api.ArenaRankingResponse.fromJson,
+      api.ArenaRankingResponse.requiredKeys,
+    );
+    ArenaStanding? standing(api.ArenaStanding? standing) => switch (standing) {
       null => null,
-      {'place': int place, 'rating': num rating, 'score': num score, 'matchups': int matchups} => ArenaStanding(
-        place: place,
-        rating: rating.toDouble(),
-        score: score.toDouble(),
-        matchups: matchups,
-        opponents: ((json as Map)['opponents'] as num?)?.toDouble(),
-        qualified: json['qualified'] as bool? ?? true,
+      final standing => ArenaStanding(
+        place: standing.place,
+        rating: standing.rating.toDouble(),
+        score: standing.score.toDouble(),
+        matchups: standing.matchups,
+        opponents: standing.opponents?.toDouble(),
+        qualified: standing.qualified,
       ),
-      _ => throw const FormatException('Unexpected Arena standing.'),
     };
-    return switch (json) {
-      null => null,
-      {'week': int week, 'ends_on': int endsOn, 'challengers': List challengers} => ArenaRanking(
-        week: week,
-        endsOn: endsOn,
-        mine: (json as Map)['mine'] == true,
-        minMatchups: json['min_matchups'] as int? ?? Arena.minMatchups,
-        challengers: [
-          for (final entry in challengers)
-            if (entry case {
-              'character': final character,
-              'place': int place,
-              'rating': num rating,
-              'score': num score,
-              'matchups': int matchups,
-            })
-              ArenaRanked(
-                card: await _card(server, character),
-                place: place,
-                rating: rating.toDouble(),
-                score: score.toDouble(),
-                matchups: matchups,
-                opponents: (entry['opponents'] as num?)?.toDouble(),
-                winnerRarity: switch (entry['hero_rarity']) {
-                  final String rarity => Rarity.values.byName(rarity),
-                  _ => null,
-                },
-                qualified: entry['qualified'] as bool? ?? true,
-                promptAuthor: switch (entry['prompt_author_position']) {
-                  final int position => _seat(server, position),
-                  _ => null,
-                },
-                defaultPrompt: entry['default_prompt'] == true,
-                everyone: standing(entry['everyone']),
-                mine: standing(entry['mine']),
-                own: entry['own'] == true,
-              )
-            else
-              throw const FormatException('Unexpected Arena challenger.'),
-        ],
-      ),
-      _ => throw const FormatException('Unexpected Arena ranking.'),
-    };
+    return ArenaRanking(
+      week: ranking.week,
+      endsOn: ranking.endsOn,
+      mine: ranking.mine,
+      minMatchups: ranking.minMatchups,
+      challengers: [
+        for (final entry in ranking.challengers)
+          ArenaRanked(
+            card: await _card(server, entry.character),
+            place: entry.place,
+            rating: entry.rating.toDouble(),
+            score: entry.score.toDouble(),
+            matchups: entry.matchups,
+            opponents: entry.opponents?.toDouble(),
+            winnerRarity: switch (entry.heroRarity) {
+              final rarity? => _rarity(rarity),
+              null => null,
+            },
+            qualified: entry.qualified,
+            promptAuthor: switch (entry.promptAuthorPosition) {
+              final position? => _seat(server, position),
+              null => null,
+            },
+            defaultPrompt: entry.defaultPrompt,
+            everyone: standing(entry.everyone),
+            mine: standing(entry.mine),
+            own: entry.own,
+          ),
+      ],
+    );
   }
 
   // The campaign --------------------------------------------------------------
@@ -1968,16 +1800,17 @@ class ApiGameSession extends GameSession {
   @override
   Future<List<CampaignWorld>> campaignWorlds() async {
     final server = this.server;
-    final json = await _get('/servers/${server.code}/campaign');
-    return switch (json) {
-      {'worlds': List worlds} => await () async {
-        final parsed = [for (final world in worlds) await _campaignWorld(server, world)];
-        _campaignSharing = await _sharing(server, json);
-        return parsed;
-      }(),
-      _ => throw const FormatException('Unexpected campaign.'),
-    };
+    final campaign = _campaign(await _get('/servers/${server.code}/campaign'));
+    final worlds = [for (final world in campaign.worlds) await _campaignWorld(server, world)];
+    _campaignSharing = await _sharing(server, campaign);
+    return worlds;
   }
+
+  static api.CampaignResponse _campaign(Object? json) =>
+      _read('campaign', json, api.CampaignResponse.fromJson, api.CampaignResponse.requiredKeys);
+
+  static api.CampaignWorldResponse _world(Object? json) =>
+      _read('campaign world', json, api.CampaignWorldResponse.fromJson, api.CampaignWorldResponse.requiredKeys);
 
   @override
   CampaignSharing get campaignSharing => _campaignSharing;
@@ -1987,7 +1820,7 @@ class ApiGameSession extends GameSession {
   Future<CampaignSharing> shareCampaignHero(OwnedCard? hero) async {
     final server = this.server;
     final json = await _put('/servers/${server.code}/campaign/shared-hero', {'character_id': hero?.card.id});
-    _campaignSharing = await _sharing(server, json);
+    _campaignSharing = await _sharing(server, _campaign(json));
     notifyListeners();
     return _campaignSharing;
   }
@@ -1997,27 +1830,22 @@ class ApiGameSession extends GameSession {
     final server = this.server;
     return _campaignWorld(
       server,
-      await _put('/servers/${server.code}/campaign/${world.week}/stages/${stage.number}/support', {
-        'owner_position': support == null ? null : _seatPosition(support.owner),
-      }),
+      _world(
+        await _put('/servers/${server.code}/campaign/${world.week}/stages/${stage.number}/support', {
+          'owner_position': support == null ? null : _seatPosition(support.owner),
+        }),
+      ),
     );
   }
 
-  /// The shared heroes of a campaign response; none from a backend
-  /// without them.
-  Future<CampaignSharing> _sharing(ServerSession server, Object? json) async => switch (json) {
-    final Map json => CampaignSharing(
-      yours: await _sharedHero(server, json['shared_hero']),
-      others: [
-        for (final other in json['shared_heroes'] as List? ?? const [])
-          (await _sharedHero(server, other)) ?? (throw const FormatException('Unexpected shared hero.')),
-      ],
-    ),
-    _ => throw const FormatException('Unexpected campaign sharing.'),
-  };
+  /// The shared heroes of a campaign response.
+  Future<CampaignSharing> _sharing(ServerSession server, api.CampaignResponse campaign) async => CampaignSharing(
+    yours: await _sharedHero(server, campaign.sharedHero),
+    others: [for (final other in campaign.sharedHeroes) (await _sharedHero(server, other))!],
+  );
 
   /// The upgrades a response lists for a hero, by name.
-  static List<UpgradeEffect> _effects(List upgrades) => [
+  static List<UpgradeEffect> _effects(List<String> upgrades) => [
     for (final effect in upgrades)
       UpgradeEffect.values.asNameMap()[effect] ?? (throw FormatException('Unknown upgrade $effect.')),
   ];
@@ -2029,17 +1857,15 @@ class ApiGameSession extends GameSession {
   };
 
   /// A shared hero, with its owner's upgrades; null for none.
-  Future<SharedHero?> _sharedHero(ServerSession server, Object? json) async => switch (json) {
+  Future<SharedHero?> _sharedHero(ServerSession server, api.CampaignSharedHero? shared) async => switch (shared) {
     null => null,
-    {'owner_position': int owner, 'character': final character, 'upgrades': List upgrades} && final Map json =>
-      SharedHero(
-        owner: _seat(server, owner),
-        hero: OwnedCard(await _card(server, character))
-          ..unlocked.addAll(_effects(upgrades))
-          ..element = _element(json['element']),
-        owned: json['owned'] == true,
-      ),
-    _ => throw const FormatException('Unexpected shared hero.'),
+    final shared => SharedHero(
+      owner: _seat(server, shared.ownerPosition),
+      hero: OwnedCard(await _card(server, shared.character))
+        ..unlocked.addAll(_effects(shared.upgrades))
+        ..element = _element(shared.element),
+      owned: shared.owned,
+    ),
   };
 
   @override
@@ -2048,37 +1874,29 @@ class ApiGameSession extends GameSession {
     final json = await _post('/servers/${server.code}/campaign/${world.week}/stages/${stage.number}/fights', {
       'fighter_ids': [for (final o in fighters) o.card.id],
     });
-    return switch (json) {
-      {
-        'world': final worldJson,
-        'fight': final fightJson,
-        'cleared': bool cleared,
-        'pulls': int pulls,
-        'medals': List medals,
-        'tickets': int tickets,
-        'stars': int stars,
-      } =>
-        await () async {
-          final after = await _campaignWorld(server, worldJson);
-          // The clear's pull and medal stars, given out with it.
-          _tickets = tickets;
-          _stars = stars;
-          notifyListeners();
-          final foes = {
-            for (final s in after.stages)
-              for (final f in s.fights)
-                for (final foe in f.foes) foe.card.id: foe,
-          };
-          return CampaignFightResult(
-            world: after,
-            fight: await _campaignFight(server, fightJson, foes, after.stages[stage.number - 1]),
-            cleared: cleared,
-            pulls: pulls,
-            medals: {for (final m in medals) _byWireName(CampaignMedal.values, m)},
-          );
-        }(),
-      _ => throw const FormatException('Unexpected campaign fight.'),
+    final result = _read(
+      'campaign fight',
+      json,
+      api.CampaignFightResult.fromJson,
+      api.CampaignFightResult.requiredKeys,
+    );
+    final after = await _campaignWorld(server, result.world);
+    // The clear's pull and medal stars, given out with it.
+    _tickets = result.tickets;
+    _stars = result.stars;
+    notifyListeners();
+    final foes = {
+      for (final s in after.stages)
+        for (final f in s.fights)
+          for (final foe in f.foes) foe.card.id: foe,
     };
+    return CampaignFightResult(
+      world: after,
+      fight: await _campaignFight(server, result.fight, foes, after.stages[stage.number - 1]),
+      cleared: result.cleared,
+      pulls: result.pulls,
+      medals: {for (final m in result.medals) _byWireName(CampaignMedal.values, m)},
+    );
   }
 
   @override
@@ -2086,7 +1904,7 @@ class ApiGameSession extends GameSession {
     final server = this.server;
     return _campaignWorld(
       server,
-      await _post('/servers/${server.code}/campaign/${world.week}/stages/${stage.number}/retry'),
+      _world(await _post('/servers/${server.code}/campaign/${world.week}/stages/${stage.number}/retry')),
     );
   }
 
@@ -2097,186 +1915,133 @@ class ApiGameSession extends GameSession {
     return values.firstWhere((v) => snake(v.name) == wire, orElse: () => throw FormatException('Unknown $wire.'));
   }
 
-  Future<CampaignWorld> _campaignWorld(ServerSession server, Object? json) async {
-    if (json case {
-      'week': int week,
-      'name': String name,
-      'challengers': List challengers,
-      'win_rates': List rates,
-      'stages': List stages,
-    }) {
-      final foes = <String, CampaignFoe>{};
-      for (final entry in challengers) {
-        if (entry case {'ranked': final ranked, 'arena_stars': int arenaStars}) {
-          final rankedChallenger = await _rankedChallenger(server, ranked);
-          foes[rankedChallenger.card.id] = CampaignFoe(
-            entry: rankedChallenger,
-            rating: (entry['rating'] as num?)?.toDouble(),
-            arenaStars: arenaStars,
-          );
-        } else {
-          throw const FormatException('Unexpected campaign challenger.');
-        }
-      }
-      CampaignFoe foe(Object? id) => foes[id] ?? (throw FormatException('Unknown challenger $id.'));
-      final parsed = <CampaignStage>[];
-      final progress = <int, StageProgress>{};
-      for (final stage in stages) {
-        if (stage case {
-          'number': int number,
-          'theme': String theme,
-          'name': String stageName,
-          'fights': List fights,
-          'gallery': List gallery,
-          'ability': final ability,
-          'twist': final twist,
-          'hero_par': int heroPar,
-          'cleared': bool cleared,
-          'medals': List medals,
-          'attempt': List attempt,
-        }) {
-          final campaignStage = CampaignStage(
-            number: number,
-            theme: DailyTheme.values.byName(theme),
-            name: stageName,
-            fights: [
-              for (final fight in fights) CampaignFight([for (final id in fight as List) foe(id)]),
-            ],
-            gallery: [for (final id in gallery) foe(id).entry],
-            twist: _byWireName(CampaignTwist.values, twist),
-            heroPar: heroPar,
-            ability: _byWireName(CampaignAbility.values, ability),
-          );
-          parsed.add(campaignStage);
-          progress[number] = StageProgress(
-            cleared: cleared,
-            medals: {for (final m in medals) _byWireName(CampaignMedal.values, m)},
-            attempt: [for (final fight in attempt) await _campaignFight(server, fight, foes, campaignStage)],
-            support: await _sharedHero(server, stage['support']),
-          );
-        } else {
-          throw const FormatException('Unexpected campaign stage.');
-        }
-      }
-      return CampaignWorld(
-        id: 'world-$week',
-        week: week,
-        number: weekOf(week),
-        name: name,
-        presenter: switch (json['presenter']) {
-          null => null,
-          final presenter => await _card(server, presenter),
-        },
-        stages: parsed,
-        winRates: WeekWinRates(
-          fromDay: week + 1,
-          toDay: week + 7,
-          rates: [
-            for (final rate in rates)
-              if (rate case {
-                'player_position': int player,
-                'against_position': int against,
-                'matchups': int matchups,
-                'wins': int wins,
-                'voters': int voters,
-              })
-                WinRate(
-                  player: _seat(server, player),
-                  against: _seat(server, against),
-                  matchups: matchups,
-                  wins: wins,
-                  voters: voters,
-                ),
-          ],
-        ),
-        progress: progress,
+  Future<CampaignWorld> _campaignWorld(ServerSession server, api.CampaignWorldResponse world) async {
+    final foes = <String, CampaignFoe>{};
+    for (final entry in world.challengers) {
+      final rankedChallenger = await _rankedChallenger(server, entry.ranked);
+      foes[rankedChallenger.card.id] = CampaignFoe(
+        entry: rankedChallenger,
+        rating: entry.rating?.toDouble(),
+        arenaStars: entry.arenaStars,
       );
     }
-    throw const FormatException('Unexpected campaign world.');
+    CampaignFoe foe(String id) => foes[id] ?? (throw FormatException('Unknown challenger $id.'));
+    final parsed = <CampaignStage>[];
+    final progress = <int, StageProgress>{};
+    for (final stage in world.stages) {
+      final campaignStage = CampaignStage(
+        number: stage.number,
+        theme: DailyTheme.values.byName(stage.theme),
+        name: stage.name,
+        fights: [
+          for (final fight in stage.fights) CampaignFight([for (final id in fight) foe(id)]),
+        ],
+        gallery: [for (final id in stage.gallery) foe(id).entry],
+        twist: _byWireName(CampaignTwist.values, stage.twist),
+        heroPar: stage.heroPar,
+        ability: _byWireName(CampaignAbility.values, stage.ability),
+      );
+      parsed.add(campaignStage);
+      progress[stage.number] = StageProgress(
+        cleared: stage.cleared,
+        medals: {for (final m in stage.medals) _byWireName(CampaignMedal.values, m)},
+        attempt: [for (final fight in stage.attempt) await _campaignFight(server, fight, foes, campaignStage)],
+        support: await _sharedHero(server, stage.support),
+      );
+    }
+    return CampaignWorld(
+      id: 'world-${world.week}',
+      week: world.week,
+      number: weekOf(world.week),
+      name: world.name,
+      presenter: switch (world.presenter) {
+        final presenter? => await _card(server, presenter),
+        null => null,
+      },
+      stages: parsed,
+      winRates: WeekWinRates(
+        fromDay: world.week + 1,
+        toDay: world.week + 7,
+        rates: [for (final rate in world.winRates) _winRate(server, rate)],
+      ),
+      progress: progress,
+    );
   }
+
+  static WinRate _winRate(ServerSession server, api.WinRate rate) => WinRate(
+    player: _seat(server, rate.playerPosition),
+    against: _seat(server, rate.againstPosition),
+    matchups: rate.matchups,
+    wins: rate.wins,
+    voters: rate.voters,
+  );
 
   /// A fight of [stage], its challengers among [foes].
   Future<FightSetup> _campaignFight(
     ServerSession server,
-    Object? json,
+    api.CampaignFightResponse fight,
     Map<String, CampaignFoe> foes,
     CampaignStage stage,
   ) async {
-    if (json case {
-      'challenger_ids': List ids,
-      'fighters': List fighters,
-      'challenger_extra_stars': int challengerExtraStars,
-      'boss_ability_stars': int bossAbilityStars,
-    }) {
-      final challengers = [for (final id in ids) foes[id] ?? (throw FormatException('Unknown challenger $id.'))];
-      final lead = challengers.first;
-      return FightSetup(
-        id: 'campaign-${stage.number}-${ids.join('-')}-${fighters.length}',
-        owner: you,
-        challenger: lead.card,
-        fighters: [
-          for (final fighter in fighters)
-            if (fighter case {
-              'character': final character,
-              'upgrades': List upgrades,
-              'extra_stars': int extraStars,
-              'ability_stars': int abilityStars,
-            })
-              FighterEntry(
-                card: await _card(server, character),
-                effects: _effects(upgrades),
-                element: _element(fighter['element']),
-                extraStars: extraStars,
-                abilityStars: abilityStars,
-              )
-            else
-              throw const FormatException('Unexpected campaign fighter.'),
-        ],
-        day: day,
-        boostStars: lead.entry.boostStars,
-        challengerExtraStars: challengerExtraStars,
-        arenaStars: lead.arenaStars,
-        companions: [for (final c in challengers.skip(1)) c.card],
-        companionStarList: [for (final c in challengers.skip(1)) c.starParts],
-        campaign: true,
-        bossAbilityStars: bossAbilityStars,
-      );
-    }
-    throw const FormatException('Unexpected campaign fight.');
+    final ids = fight.challengerIds;
+    final challengers = [for (final id in ids) foes[id] ?? (throw FormatException('Unknown challenger $id.'))];
+    final lead = challengers.first;
+    return FightSetup(
+      id: 'campaign-${stage.number}-${ids.join('-')}-${fight.fighters.length}',
+      owner: you,
+      challenger: lead.card,
+      fighters: [
+        for (final fighter in fight.fighters)
+          FighterEntry(
+            card: await _card(server, fighter.character),
+            effects: _effects(fighter.upgrades),
+            element: _element(fighter.element),
+            extraStars: fighter.extraStars,
+            abilityStars: fighter.abilityStars,
+          ),
+      ],
+      day: day,
+      boostStars: lead.entry.boostStars,
+      challengerExtraStars: fight.challengerExtraStars,
+      arenaStars: lead.arenaStars,
+      companions: [for (final c in challengers.skip(1)) c.card],
+      companionStarList: [for (final c in challengers.skip(1)) c.starParts],
+      campaign: true,
+      bossAbilityStars: fight.bossAbilityStars,
+    );
   }
 
   /// A challenger of a week's ranking, with its details.
-  Future<RankedChallenger> _rankedChallenger(ServerSession server, Object? entry) async => switch (entry) {
-    {'character': final character, 'stars': int stars, 'fights': int fights, 'wins': int wins} && final Map entry =>
+  Future<RankedChallenger> _rankedChallenger(ServerSession server, api.RankedChallenger entry) async =>
       RankedChallenger(
-        card: await _card(server, character),
-        stars: stars,
-        fights: fights,
-        wins: wins,
-        place: entry['place'] as int? ?? 1,
-        artistBoostStars: entry['artist_boost_stars'] as int? ?? 0,
-        heroRarity: switch (entry['hero_rarity']) {
-          final String rarity => Rarity.values.byName(rarity),
-          _ => null,
+        card: await _card(server, entry.character),
+        stars: entry.stars,
+        fights: entry.fights,
+        wins: entry.wins,
+        place: entry.place,
+        artistBoostStars: entry.artistBoostStars,
+        heroRarity: switch (entry.heroRarity) {
+          final rarity? => _rarity(rarity),
+          null => null,
         },
-        promptAuthor: switch (entry['prompt_author_position']) {
-          final int position => _seat(server, position),
-          _ => null,
+        promptAuthor: switch (entry.promptAuthorPosition) {
+          final position? => _seat(server, position),
+          null => null,
         },
-        defaultPrompt: entry['default_prompt'] == true,
+        defaultPrompt: entry.defaultPrompt,
         boosts: [
-          for (final boost in entry['boosts'] as List? ?? const [])
-            if (boost case {'booster_position': int booster, 'stars': int stars, 'by_chance': bool byChance})
-              ChallengerBoost(booster: _seat(server, booster), stars: stars, byChance: byChance),
+          for (final boost in entry.boosts)
+            ChallengerBoost(
+              booster: _seat(server, boost.boosterPosition),
+              stars: boost.stars,
+              byChance: boost.byChance,
+            ),
         ],
         foughtBy: [
-          for (final fight in entry['fought_by'] as List? ?? const [])
-            if (fight case {'player_position': int player, 'challenger_won': bool won})
-              ChallengerFight(player: _seat(server, player), challengerWon: won),
+          for (final fight in entry.foughtBy)
+            ChallengerFight(player: _seat(server, fight.playerPosition), challengerWon: fight.challengerWon),
         ],
-      ),
-    _ => throw const FormatException('Unexpected ranked challenger.'),
-  };
+      );
 
   @override
   Future<WeekRanking?> weekRanking({bool refresh = false, bool reveal = false}) async {
@@ -2288,14 +2053,12 @@ class ApiGameSession extends GameSession {
       reveal: reveal,
       stillCurrent: (json, _) => _stillCurrent(server, json),
     );
-    return switch (json) {
-      null => null,
-      {'day': int day, 'challengers': List challengers} => WeekRanking(
-        day: day,
-        challengers: [for (final entry in challengers) await _rankedChallenger(server, entry)],
-      ),
-      _ => throw const FormatException('Unexpected ranking.'),
-    };
+    if (json == null) return null;
+    final ranking = _read('ranking', json, api.RankingResponse.fromJson, api.RankingResponse.requiredKeys);
+    return WeekRanking(
+      day: ranking.day,
+      challengers: [for (final entry in ranking.challengers) await _rankedChallenger(server, entry)],
+    );
   }
 
   /// Whether a kept week ranking is still the latest: until the next week
@@ -2327,52 +2090,35 @@ class ApiGameSession extends GameSession {
         StatPeriod.lastWeek => (json, _) => _untilNextWeekIsOver(json),
       },
     );
-    return switch (json) {
-      null => null,
-      {'from_day': int fromDay, 'to_day': int toDay, 'trophy_stars': int trophyStars, 'stats': List stats} =>
-        PlayerStats(
-          period: period,
-          fromDay: fromDay,
-          toDay: toDay,
-          trophyStars: trophyStars,
-          stats: [
-            for (final stat in stats)
-              if (stat case {'key': String key, 'players': List players})
-                if (PlayerStatKind.byKey(key) case final kind?)
-                  PlayerStat(
-                    kind: kind,
-                    secret: stat['secret'] == true,
-                    players: [
-                      for (final placed in players)
-                        if (placed case {'player_position': int position, 'trophies': int trophies})
-                          PlacedPlayer(
-                            player: _seat(server, position),
-                            value: placed['value'] as int?,
-                            place: placed['place'] as int?,
-                            trophies: trophies,
-                          )
-                        else
-                          throw const FormatException('Unexpected placed player.'),
-                    ],
-                  )
-                else
-                  // A stat this version doesn't know yet.
-                  ...[]
-              else
-                throw const FormatException('Unexpected player stat.'),
-          ],
-          portrayed: [
-            for (final entry in json['portrayed'] as List? ?? const [])
-              if (entry case {'player_position': int position, 'challengers': int challengers})
-                (_seat(server, position), challengers)
-              else
-                throw const FormatException('Unexpected portrayed player.'),
-          ],
-          boostBalance: _parseBoostBalance(json['boost_balance']),
-          boostNextWeek: json['boost_next_week'] == true,
-        ),
-      _ => throw const FormatException('Unexpected player stats.'),
-    };
+    if (json == null) return null;
+    final stats = _read('player stats', json, api.PlayerStatsResponse.fromJson, api.PlayerStatsResponse.requiredKeys);
+    return PlayerStats(
+      period: period,
+      fromDay: stats.fromDay,
+      toDay: stats.toDay,
+      trophyStars: stats.trophyStars,
+      stats: [
+        for (final stat in stats.stats)
+          // A stat this version doesn't know yet is left out.
+          if (PlayerStatKind.byKey(stat.key) case final kind?)
+            PlayerStat(
+              kind: kind,
+              secret: stat.secret,
+              players: [
+                for (final placed in stat.players)
+                  PlacedPlayer(
+                    player: _seat(server, placed.playerPosition),
+                    value: placed.value,
+                    place: placed.place,
+                    trophies: placed.trophies,
+                  ),
+              ],
+            ),
+      ],
+      portrayed: [for (final entry in stats.portrayed) (_seat(server, entry.playerPosition), entry.challengers)],
+      boostBalance: _boostBalanceOf(stats.boostBalance),
+      boostNextWeek: stats.boostNextWeek,
+    );
   }
 
   @override
@@ -2389,55 +2135,40 @@ class ApiGameSession extends GameSession {
       // Until the next week is over, like last week's stats.
       stillCurrent: (json, _) => _untilNextWeekIsOver(json),
     );
-    return switch (json) {
-      null => null,
-      {'from_day': int fromDay, 'to_day': int toDay, 'fights': List fights, 'hurries': List hurries} =>
-        PlayerWeekDetails(
-          player: player,
-          fromDay: fromDay,
-          toDay: toDay,
-          fights: [for (final fight in fights) await _parseFight(server, fight)],
-          hurries: [
-            for (final hurry in hurries)
-              if (hurry case {'day': int day, 'date': String date, 'sender_position': int sender})
-                ReceivedHurry(day: day, date: DateTime.parse('${date}T00:00:00Z'), sender: _seat(server, sender))
-              else
-                throw const FormatException('Unexpected received hurry.'),
-          ],
-        ),
-      _ => throw const FormatException('Unexpected player week.'),
-    };
+    if (json == null) return null;
+    final week = _read('player week', json, api.PlayerWeekResponse.fromJson, api.PlayerWeekResponse.requiredKeys);
+    return PlayerWeekDetails(
+      player: player,
+      fromDay: week.fromDay,
+      toDay: week.toDay,
+      fights: [for (final fight in week.fights) await _parseFight(server, fight)],
+      hurries: [
+        for (final hurry in week.hurries)
+          ReceivedHurry(day: hurry.day, date: _date(hurry.date), sender: _seat(server, hurry.senderPosition)),
+      ],
+    );
   }
 
   @override
   Future<Map<Rarity, Progress>> playerProgress(Player player) async {
-    final json = await _get('/servers/${server.code}/seats/${_seatPosition(player)}/progress');
+    final progress = _read(
+      'progress',
+      await _get('/servers/${server.code}/seats/${_seatPosition(player)}/progress'),
+      api.ProgressResponse.fromJson,
+      api.ProgressResponse.requiredKeys,
+    );
     final result = {for (final rarity in Rarity.values) rarity: Progress.empty};
-    if (json case {'rarities': List rarities}) {
-      for (final entry in rarities) {
-        if (entry case {
-          'rarity': String rarity,
-          'in_pool': int inPool,
-          'collected': int collected,
-          'owned': int owned,
-          'maxed': int maxed,
-          'unlocked_steps': int unlockedSteps,
-          'steps': int steps,
-          'duplicates_to_max': int duplicatesToMax,
-          'spare_duplicates': int spareDuplicates,
-        } when Rarity.values.asNameMap().containsKey(rarity)) {
-          result[Rarity.values.byName(rarity)] = Progress(
-            inPool: inPool,
-            collected: collected,
-            owned: owned,
-            maxed: maxed,
-            unlockedSteps: unlockedSteps,
-            steps: steps,
-            duplicatesToMax: duplicatesToMax,
-            spareDuplicates: spareDuplicates,
-          );
-        }
-      }
+    for (final entry in progress.rarities) {
+      result[_rarity(entry.rarity.toJson())] = Progress(
+        inPool: entry.inPool,
+        collected: entry.collected,
+        owned: entry.owned,
+        maxed: entry.maxed,
+        unlockedSteps: entry.unlockedSteps,
+        steps: entry.steps,
+        duplicatesToMax: entry.duplicatesToMax,
+        spareDuplicates: entry.spareDuplicates,
+      );
     }
     return result;
   }
@@ -2455,32 +2186,12 @@ class ApiGameSession extends GameSession {
       // They hold for the week after the one they count.
       stillCurrent: (json, _) => _untilNextWeekIsOver(json),
     );
-    return switch (json) {
-      {'from_day': int fromDay, 'to_day': int toDay, 'win_rates': List rates} => WeekWinRates(
-        fromDay: fromDay,
-        toDay: toDay,
-        rates: [
-          for (final rate in rates)
-            if (rate case {
-              'player_position': int player,
-              'against_position': int against,
-              'matchups': int matchups,
-              'wins': int wins,
-              'voters': int voters,
-            })
-              WinRate(
-                player: _seat(server, player),
-                against: _seat(server, against),
-                matchups: matchups,
-                wins: wins,
-                voters: voters,
-              )
-            else
-              throw const FormatException('Unexpected win rate.'),
-        ],
-      ),
-      _ => throw const FormatException('Unexpected win rates.'),
-    };
+    final rates = _read('win rates', json, api.WinRatesResponse.fromJson, api.WinRatesResponse.requiredKeys);
+    return WeekWinRates(
+      fromDay: rates.fromDay,
+      toDay: rates.toDay,
+      rates: [for (final rate in rates.winRates) _winRate(server, rate)],
+    );
   }
 
   @override
@@ -2493,16 +2204,10 @@ class ApiGameSession extends GameSession {
       // Kept for the day: tomorrow, today's fights join them.
       stillCurrent: (_, askedOn) => askedOn == day,
     );
-    return switch (json) {
-      List days => [
-        for (final day in days)
-          if (day case {'day': int number, 'date': String date})
-            FightDay(day: number, date: DateTime.parse('${date}T00:00:00Z'))
-          else
-            throw const FormatException('Unexpected fight day.'),
-      ],
-      _ => throw const FormatException('Unexpected fight days.'),
-    };
+    return [
+      for (final day in _readList('fight day', json, api.FightDay.fromJson, api.FightDay.requiredKeys))
+        FightDay(day: day.day, date: _date(day.date)),
+    ];
   }
 
   @override
@@ -2515,10 +2220,7 @@ class ApiGameSession extends GameSession {
       refresh: false,
       stillCurrent: (_, _) => true,
     );
-    return switch (json) {
-      List fights => [for (final fight in fights) await _parseFight(server, fight)],
-      _ => throw const FormatException('Unexpected fights.'),
-    };
+    return [for (final fight in _fights(json)) await _parseFight(server, fight)];
   }
 
   @override
@@ -2546,41 +2248,36 @@ class ApiGameSession extends GameSession {
       'banner': banner.name,
       if (topUp) 'top_up': true,
     });
-    if (json case {'outcomes': List outcomes, 'gacha': final gacha}) {
-      final byId = {for (final card in _pool) card.id: card};
-      final results = [
-        for (final outcome in outcomes)
-          if (outcome case {
-            'character': {'id': String id},
-            'is_new': bool isNew,
-            'copies': int copies,
-          } when byId.containsKey(id))
-            PullOutcome(card: byId[id]!, isNew: isNew, copies: copies)
-          else
-            throw const FormatException('Unexpected pull outcome.'),
-      ];
-      for (final result in results) {
-        final owned = _collection.where((o) => o.card.id == result.card.id).firstOrNull;
-        if (owned == null) {
-          _collection = [..._collection, OwnedCard(result.card)..copies = result.copies];
-        } else {
-          owned.copies = result.copies;
-        }
-      }
-      _setGacha(gacha);
-      notifyListeners();
-      // The reveal starts now; achievements catch up behind it.
-      unawaited(
-        _reloadAchievements(server).then(
-          (_) => notifyListeners(),
-          onError: (Object _) {
-            // They load again with the next action or day.
-          },
+    final pulled = _read('pulls response', json, api.PullsResponse.fromJson, api.PullsResponse.requiredKeys);
+    final byId = {for (final card in _pool) card.id: card};
+    final results = [
+      for (final outcome in pulled.outcomes)
+        PullOutcome(
+          card: byId[outcome.character.id] ?? (throw const FormatException('Unexpected pull outcome.')),
+          isNew: outcome.isNew,
+          copies: outcome.copies,
         ),
-      );
-      return results;
+    ];
+    for (final result in results) {
+      final owned = _collection.where((o) => o.card.id == result.card.id).firstOrNull;
+      if (owned == null) {
+        _collection = [..._collection, OwnedCard(result.card)..copies = result.copies];
+      } else {
+        owned.copies = result.copies;
+      }
     }
-    throw const FormatException('Unexpected pulls response.');
+    _applyGacha(pulled.gacha);
+    notifyListeners();
+    // The reveal starts now; achievements catch up behind it.
+    unawaited(
+      _reloadAchievements(server).then(
+        (_) => notifyListeners(),
+        onError: (Object _) {
+          // They load again with the next action or day.
+        },
+      ),
+    );
+    return results;
   }
 
   @override

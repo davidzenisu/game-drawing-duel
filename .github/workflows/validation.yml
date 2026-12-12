@@ -83,6 +83,43 @@ jobs:
       - name: Test
         run: flutter test
 
+  # The frontend reads the API through models generated from its OpenAPI
+  # schema (frontend/lib/backend/api). A change to the API's schemas has to
+  # come with the regenerated models, so the frontend sees it at build time.
+  api_models:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    name: API models
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.2'
+          channel: stable
+          cache: true
+
+      - name: Generate the API models
+        run: frontend/tool/openapi/generate.sh
+
+      - name: Check that the API models are up to date
+        run: |
+          changed=$(git status --porcelain -- frontend/lib/backend/api)
+          if [ -n "$changed" ]; then
+            echo "$changed"
+            git diff -- frontend/lib/backend/api | head -200
+            echo "::error::The API models are out of date. Run frontend/tool/openapi/generate.sh and commit the result."
+            exit 1
+          fi
+
   backend:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
@@ -166,7 +203,7 @@ jobs:
 
   # The single check to require in the branch ruleset for `main`.
   validation_passed:
-    needs: [changes, frontend, backend, migrations]
+    needs: [changes, frontend, api_models, backend, migrations]
     if: always()
     runs-on: ubuntu-latest
     name: Validation passed

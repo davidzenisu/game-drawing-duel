@@ -1,0 +1,138 @@
+{{!
+  Cut down from openapi-generator's dart2 template to what the app uses: the
+  fields, toJson, fromJson, listFromJson and requiredKeys (no ==, hashCode,
+  toString, mapFromJson or debug-only asserts: the session checks the
+  required keys itself). Also changed:
+  - a nullable list reads null as null, not as an empty list;
+  - calendar dates are text (generate.sh maps `date` to String), so only
+    date-times are converted.
+}}
+class {{{classname}}} {
+{{>dart_constructor}}
+
+{{#vars}}
+  {{#description}}
+  /// {{{.}}}
+  {{/description}}
+  {{#useFinalProperties}}final {{/useFinalProperties}}{{{datatypeWithEnum}}}{{#isNullable}}?{{/isNullable}}{{^isNullable}}{{^required}}{{^defaultValue}}?{{/defaultValue}}{{/required}}{{/isNullable}} {{{name}}};
+
+{{/vars}}
+  Map<String, dynamic> toJson() => <String, dynamic>{
+  {{#vars}}
+    r'{{{baseName}}}': {{{name}}}{{#isDateTime}}{{#isNullable}}?{{/isNullable}}{{^isNullable}}{{^required}}{{^defaultValue}}?{{/defaultValue}}{{/required}}{{/isNullable}}.toUtc().toIso8601String(){{/isDateTime}},
+  {{/vars}}
+  };
+
+  /// Returns a new [{{{classname}}}] read from [value] if it's a [Map], null
+  /// otherwise.
+  // ignore: prefer_constructors_over_static_methods
+  static {{{classname}}}? fromJson(dynamic value) {
+    if (value is! Map) {
+      return null;
+    }
+    final json = value.cast<String, dynamic>();
+    return {{{classname}}}(
+  {{#vars}}
+    {{#isDateTime}}
+      {{{name}}}: mapDateTime(json, r'{{{baseName}}}'){{#required}}{{^isNullable}}!{{/isNullable}}{{/required}}{{^required}}{{#defaultValue}} ?? {{{.}}}{{/defaultValue}}{{/required}},
+    {{/isDateTime}}
+    {{^isDateTime}}
+      {{#complexType}}
+        {{#isArray}}
+          {{#items.isArray}}
+      {{{name}}}: json[r'{{{baseName}}}'] is List
+        ? (json[r'{{{baseName}}}'] as List).map((e) =>
+            {{#items.complexType}}
+            e == null ? {{#items.isNullable}}null{{/items.isNullable}}{{^items.isNullable}}const <{{items.complexType}}>[]{{/items.isNullable}} : {{items.complexType}}.listFromJson(e)
+            {{/items.complexType}}
+            {{^items.complexType}}
+            e == null ? {{#items.isNullable}}null{{/items.isNullable}}{{^items.isNullable}}const <{{items.items.dataType}}{{#items.items.isNullable}}?{{/items.items.isNullable}}>[]{{/items.isNullable}} : (e as List).map((value) => value as {{items.items.dataType}}{{#items.items.isNullable}}?{{/items.items.isNullable}}).toList(growable: false)
+            {{/items.complexType}}
+          ).toList()
+        : {{#isNullable}}null{{/isNullable}}{{^isNullable}}const []{{/isNullable}},
+          {{/items.isArray}}
+          {{^items.isArray}}
+      {{{name}}}: {{#isNullable}}json[r'{{{baseName}}}'] == null ? null : {{/isNullable}}{{{complexType}}}.listFromJson(json[r'{{{baseName}}}']),
+          {{/items.isArray}}
+        {{/isArray}}
+        {{^isArray}}
+          {{#isMap}}
+      {{{name}}}: mapCastOfType<String, dynamic>(json, r'{{{baseName}}}'){{#required}}{{^isNullable}}!{{/isNullable}}{{/required}}{{^required}}{{#defaultValue}} ?? {{{.}}}{{/defaultValue}}{{/required}},
+          {{/isMap}}
+          {{^isMap}}
+      {{{name}}}: {{{complexType}}}.fromJson(json[r'{{{baseName}}}']){{#required}}{{^isNullable}}!{{/isNullable}}{{/required}}{{^required}}{{#defaultValue}} ?? {{{.}}}{{/defaultValue}}{{/required}},
+          {{/isMap}}
+        {{/isArray}}
+      {{/complexType}}
+      {{^complexType}}
+        {{#isArray}}
+          {{#isEnum}}
+      {{{name}}}: {{#isNullable}}json[r'{{{baseName}}}'] == null ? null : {{/isNullable}}{{{items.datatypeWithEnum}}}.listFromJson(json[r'{{{baseName}}}']),
+          {{/isEnum}}
+          {{^isEnum}}
+      {{{name}}}: json[r'{{{baseName}}}'] is Iterable
+          ? (json[r'{{{baseName}}}'] as Iterable).cast<{{{items.datatype}}}>().toList(growable: false)
+          : {{#defaultValue}}{{{.}}}{{/defaultValue}}{{^defaultValue}}null{{/defaultValue}},
+          {{/isEnum}}
+        {{/isArray}}
+        {{^isArray}}
+          {{#isMap}}
+      {{{name}}}: mapCastOfType<String, {{{items.datatype}}}>(json, r'{{{baseName}}}'){{#required}}{{^isNullable}}!{{/isNullable}}{{/required}}{{^required}}{{#defaultValue}} ?? {{{.}}}{{/defaultValue}}{{/required}},
+          {{/isMap}}
+          {{^isMap}}
+            {{#isNumber}}
+      {{{name}}}: {{#isNullable}}json[r'{{{baseName}}}'] == null
+          ? {{#defaultValue}}{{{.}}}{{/defaultValue}}{{^defaultValue}}null{{/defaultValue}}
+          : {{/isNullable}}{{^isNullable}}{{^required}}json[r'{{{baseName}}}'] == null
+          ? {{#defaultValue}}{{{.}}}{{/defaultValue}}{{^defaultValue}}null{{/defaultValue}}
+          : {{/required}}{{/isNullable}}{{{datatypeWithEnum}}}.parse('${json[r'{{{baseName}}}']}'),
+            {{/isNumber}}
+            {{^isNumber}}
+              {{^isEnum}}
+      {{{name}}}: mapValueOfType<{{{datatypeWithEnum}}}>(json, r'{{{baseName}}}'){{#required}}{{^isNullable}}!{{/isNullable}}{{/required}}{{^required}}{{#defaultValue}} ?? {{{.}}}{{/defaultValue}}{{/required}},
+              {{/isEnum}}
+              {{#isEnum}}
+      {{{name}}}: {{{enumName}}}.fromJson(json[r'{{{baseName}}}']){{#required}}{{^isNullable}}!{{/isNullable}}{{/required}}{{^required}}{{#defaultValue}} ?? const {{{enumName}}}._({{{.}}}){{/defaultValue}}{{/required}},
+              {{/isEnum}}
+            {{/isNumber}}
+          {{/isMap}}
+        {{/isArray}}
+      {{/complexType}}
+    {{/isDateTime}}
+  {{/vars}}
+    );
+  }
+
+  static List<{{{classname}}}> listFromJson(dynamic json, {bool growable = false,}) => <{{{classname}}}>[
+    if (json is List)
+      for (final row in json)
+        ?{{{classname}}}.fromJson(row),
+  ].toList(growable: growable);
+
+  /// The keys a JSON object must have.
+  static const requiredKeys = <String>{
+{{#vars}}
+  {{#required}}
+    '{{{baseName}}}',
+  {{/required}}
+{{/vars}}
+  };
+}
+{{#vars}}
+    {{^isModel}}
+    {{#isEnum}}
+        {{^isContainer}}
+
+{{>serialization/native/native_enum_inline}}
+
+        {{/isContainer}}
+        {{#isContainer}}
+            {{#mostInnerItems}}
+
+{{>serialization/native/native_enum_inline}}
+
+            {{/mostInnerItems}}
+        {{/isContainer}}
+    {{/isEnum}}
+    {{/isModel}}
+{{/vars}}
