@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class StreakResponse {
-  /// Returns a new [StreakResponse] instance.
   StreakResponse({required this.current, required this.longest, required this.startsOverOn});
 
   int current;
@@ -17,105 +16,32 @@ class StreakResponse {
 
   String startsOverOn;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is StreakResponse &&
-          other.current == current &&
-          other.longest == longest &&
-          other.startsOverOn == startsOverOn;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'current': current,
+    r'longest': longest,
+    r'starts_over_on': startsOverOn,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (current.hashCode) + (longest.hashCode) + (startsOverOn.hashCode);
-
-  @override
-  String toString() => 'StreakResponse[current=$current, longest=$longest, startsOverOn=$startsOverOn]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'current'] = this.current;
-    json[r'longest'] = this.longest;
-    json[r'starts_over_on'] = this.startsOverOn;
-    return json;
-  }
-
-  /// Returns a new [StreakResponse] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [StreakResponse] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static StreakResponse? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'current'), 'Required key "StreakResponse[current]" is missing from JSON.');
-        assert(json[r'current'] != null, 'Required key "StreakResponse[current]" has a null value in JSON.');
-        assert(json.containsKey(r'longest'), 'Required key "StreakResponse[longest]" is missing from JSON.');
-        assert(json[r'longest'] != null, 'Required key "StreakResponse[longest]" has a null value in JSON.');
-        assert(
-          json.containsKey(r'starts_over_on'),
-          'Required key "StreakResponse[starts_over_on]" is missing from JSON.',
-        );
-        assert(
-          json[r'starts_over_on'] != null,
-          'Required key "StreakResponse[starts_over_on]" has a null value in JSON.',
-        );
-        return true;
-      }());
-
-      return StreakResponse(
-        current: mapValueOfType<int>(json, r'current')!,
-        longest: mapValueOfType<int>(json, r'longest')!,
-        startsOverOn: mapValueOfType<String>(json, r'starts_over_on')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return StreakResponse(
+      current: mapValueOfType<int>(json, r'current')!,
+      longest: mapValueOfType<int>(json, r'longest')!,
+      startsOverOn: mapValueOfType<String>(json, r'starts_over_on')!,
+    );
   }
 
-  static List<StreakResponse> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <StreakResponse>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = StreakResponse.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<StreakResponse> listFromJson(dynamic json, {bool growable = false}) => <StreakResponse>[
+    if (json is List)
+      for (final row in json) ?StreakResponse.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, StreakResponse> mapFromJson(dynamic json) {
-    final map = <String, StreakResponse>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = StreakResponse.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of StreakResponse-objects as value to a dart map
-  static Map<String, List<StreakResponse>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<StreakResponse>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = StreakResponse.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'current', 'longest', 'starts_over_on'};
 }

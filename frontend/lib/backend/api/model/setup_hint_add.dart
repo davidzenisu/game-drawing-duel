@@ -8,101 +8,35 @@
 part of '../api.dart';
 
 class SetupHintAdd {
-  /// Returns a new [SetupHintAdd] instance.
   SetupHintAdd({required this.prompt, this.texts = const []});
 
   SetupPrompt prompt;
 
   List<String> texts;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is SetupHintAdd && other.prompt == prompt && _deepEquality.equals(other.texts, texts);
+  Map<String, dynamic> toJson() => <String, dynamic>{r'prompt': prompt, r'texts': texts};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (prompt.hashCode) + (texts.hashCode);
-
-  @override
-  String toString() => 'SetupHintAdd[prompt=$prompt, texts=$texts]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'prompt'] = this.prompt;
-    json[r'texts'] = this.texts;
-    return json;
-  }
-
-  /// Returns a new [SetupHintAdd] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [SetupHintAdd] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static SetupHintAdd? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'prompt'), 'Required key "SetupHintAdd[prompt]" is missing from JSON.');
-        assert(json[r'prompt'] != null, 'Required key "SetupHintAdd[prompt]" has a null value in JSON.');
-        assert(json.containsKey(r'texts'), 'Required key "SetupHintAdd[texts]" is missing from JSON.');
-        assert(json[r'texts'] != null, 'Required key "SetupHintAdd[texts]" has a null value in JSON.');
-        return true;
-      }());
-
-      return SetupHintAdd(
-        prompt: SetupPrompt.fromJson(json[r'prompt'])!,
-        texts: json[r'texts'] is Iterable
-            ? (json[r'texts'] as Iterable).cast<String>().toList(growable: false)
-            : const [],
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return SetupHintAdd(
+      prompt: SetupPrompt.fromJson(json[r'prompt'])!,
+      texts: json[r'texts'] is Iterable
+          ? (json[r'texts'] as Iterable).cast<String>().toList(growable: false)
+          : const [],
+    );
   }
 
-  static List<SetupHintAdd> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <SetupHintAdd>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = SetupHintAdd.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<SetupHintAdd> listFromJson(dynamic json, {bool growable = false}) => <SetupHintAdd>[
+    if (json is List)
+      for (final row in json) ?SetupHintAdd.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, SetupHintAdd> mapFromJson(dynamic json) {
-    final map = <String, SetupHintAdd>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = SetupHintAdd.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of SetupHintAdd-objects as value to a dart map
-  static Map<String, List<SetupHintAdd>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<SetupHintAdd>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = SetupHintAdd.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'prompt', 'texts'};
 }

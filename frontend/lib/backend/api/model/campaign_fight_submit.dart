@@ -8,100 +8,32 @@
 part of '../api.dart';
 
 class CampaignFightSubmit {
-  /// Returns a new [CampaignFightSubmit] instance.
   CampaignFightSubmit({this.fighterIds = const []});
 
   List<String> fighterIds;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) || other is CampaignFightSubmit && _deepEquality.equals(other.fighterIds, fighterIds);
+  Map<String, dynamic> toJson() => <String, dynamic>{r'fighter_ids': fighterIds};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (fighterIds.hashCode);
-
-  @override
-  String toString() => 'CampaignFightSubmit[fighterIds=$fighterIds]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'fighter_ids'] = this.fighterIds;
-    return json;
-  }
-
-  /// Returns a new [CampaignFightSubmit] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [CampaignFightSubmit] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static CampaignFightSubmit? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(
-          json.containsKey(r'fighter_ids'),
-          'Required key "CampaignFightSubmit[fighter_ids]" is missing from JSON.',
-        );
-        assert(
-          json[r'fighter_ids'] != null,
-          'Required key "CampaignFightSubmit[fighter_ids]" has a null value in JSON.',
-        );
-        return true;
-      }());
-
-      return CampaignFightSubmit(
-        fighterIds: json[r'fighter_ids'] is Iterable
-            ? (json[r'fighter_ids'] as Iterable).cast<String>().toList(growable: false)
-            : const [],
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return CampaignFightSubmit(
+      fighterIds: json[r'fighter_ids'] is Iterable
+          ? (json[r'fighter_ids'] as Iterable).cast<String>().toList(growable: false)
+          : const [],
+    );
   }
 
-  static List<CampaignFightSubmit> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <CampaignFightSubmit>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = CampaignFightSubmit.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<CampaignFightSubmit> listFromJson(dynamic json, {bool growable = false}) => <CampaignFightSubmit>[
+    if (json is List)
+      for (final row in json) ?CampaignFightSubmit.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, CampaignFightSubmit> mapFromJson(dynamic json) {
-    final map = <String, CampaignFightSubmit>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = CampaignFightSubmit.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of CampaignFightSubmit-objects as value to a dart map
-  static Map<String, List<CampaignFightSubmit>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<CampaignFightSubmit>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = CampaignFightSubmit.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'fighter_ids'};
 }

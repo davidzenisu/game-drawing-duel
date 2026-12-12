@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class DrawingExport {
-  /// Returns a new [DrawingExport] instance.
   DrawingExport({
     required this.code,
     required this.createdAt,
@@ -39,142 +38,45 @@ class DrawingExport {
 
   List<ExportTrophy> trophies;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is DrawingExport &&
-          other.code == code &&
-          other.createdAt == createdAt &&
-          _deepEquality.equals(other.drawings, drawings) &&
-          other.exportedAt == exportedAt &&
-          other.isTest == isTest &&
-          other.launchedAt == launchedAt &&
-          other.mode == mode &&
-          _deepEquality.equals(other.players, players) &&
-          _deepEquality.equals(other.trophies, trophies);
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'code': code,
+    r'created_at': createdAt.toUtc().toIso8601String(),
+    r'drawings': drawings,
+    r'exported_at': exportedAt.toUtc().toIso8601String(),
+    r'is_test': isTest,
+    r'launched_at': launchedAt?.toUtc().toIso8601String(),
+    r'mode': mode,
+    r'players': players,
+    r'trophies': trophies,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (code.hashCode) +
-      (createdAt.hashCode) +
-      (drawings.hashCode) +
-      (exportedAt.hashCode) +
-      (isTest.hashCode) +
-      (launchedAt == null ? 0 : launchedAt!.hashCode) +
-      (mode.hashCode) +
-      (players.hashCode) +
-      (trophies.hashCode);
-
-  @override
-  String toString() =>
-      'DrawingExport[code=$code, createdAt=$createdAt, drawings=$drawings, exportedAt=$exportedAt, isTest=$isTest, launchedAt=$launchedAt, mode=$mode, players=$players, trophies=$trophies]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'code'] = this.code;
-    json[r'created_at'] = this.createdAt.toUtc().toIso8601String();
-    json[r'drawings'] = this.drawings;
-    json[r'exported_at'] = this.exportedAt.toUtc().toIso8601String();
-    json[r'is_test'] = this.isTest;
-    if (this.launchedAt != null) {
-      json[r'launched_at'] = this.launchedAt!.toUtc().toIso8601String();
-    } else {
-      json[r'launched_at'] = null;
-    }
-    json[r'mode'] = this.mode;
-    json[r'players'] = this.players;
-    json[r'trophies'] = this.trophies;
-    return json;
-  }
-
-  /// Returns a new [DrawingExport] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [DrawingExport] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static DrawingExport? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'code'), 'Required key "DrawingExport[code]" is missing from JSON.');
-        assert(json[r'code'] != null, 'Required key "DrawingExport[code]" has a null value in JSON.');
-        assert(json.containsKey(r'created_at'), 'Required key "DrawingExport[created_at]" is missing from JSON.');
-        assert(json[r'created_at'] != null, 'Required key "DrawingExport[created_at]" has a null value in JSON.');
-        assert(json.containsKey(r'drawings'), 'Required key "DrawingExport[drawings]" is missing from JSON.');
-        assert(json[r'drawings'] != null, 'Required key "DrawingExport[drawings]" has a null value in JSON.');
-        assert(json.containsKey(r'exported_at'), 'Required key "DrawingExport[exported_at]" is missing from JSON.');
-        assert(json[r'exported_at'] != null, 'Required key "DrawingExport[exported_at]" has a null value in JSON.');
-        assert(json.containsKey(r'is_test'), 'Required key "DrawingExport[is_test]" is missing from JSON.');
-        assert(json[r'is_test'] != null, 'Required key "DrawingExport[is_test]" has a null value in JSON.');
-        assert(json.containsKey(r'launched_at'), 'Required key "DrawingExport[launched_at]" is missing from JSON.');
-        assert(json.containsKey(r'mode'), 'Required key "DrawingExport[mode]" is missing from JSON.');
-        assert(json[r'mode'] != null, 'Required key "DrawingExport[mode]" has a null value in JSON.');
-        assert(json.containsKey(r'players'), 'Required key "DrawingExport[players]" is missing from JSON.');
-        assert(json[r'players'] != null, 'Required key "DrawingExport[players]" has a null value in JSON.');
-        assert(json.containsKey(r'trophies'), 'Required key "DrawingExport[trophies]" is missing from JSON.');
-        assert(json[r'trophies'] != null, 'Required key "DrawingExport[trophies]" has a null value in JSON.');
-        return true;
-      }());
-
-      return DrawingExport(
-        code: mapValueOfType<String>(json, r'code')!,
-        createdAt: mapDateTime(json, r'created_at', r'')!,
-        drawings: ExportDrawing.listFromJson(json[r'drawings']),
-        exportedAt: mapDateTime(json, r'exported_at', r'')!,
-        isTest: mapValueOfType<bool>(json, r'is_test')!,
-        launchedAt: mapDateTime(json, r'launched_at', r''),
-        mode: mapValueOfType<String>(json, r'mode')!,
-        players: ExportPlayer.listFromJson(json[r'players']),
-        trophies: ExportTrophy.listFromJson(json[r'trophies']),
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return DrawingExport(
+      code: mapValueOfType<String>(json, r'code')!,
+      createdAt: mapDateTime(json, r'created_at')!,
+      drawings: ExportDrawing.listFromJson(json[r'drawings']),
+      exportedAt: mapDateTime(json, r'exported_at')!,
+      isTest: mapValueOfType<bool>(json, r'is_test')!,
+      launchedAt: mapDateTime(json, r'launched_at'),
+      mode: mapValueOfType<String>(json, r'mode')!,
+      players: ExportPlayer.listFromJson(json[r'players']),
+      trophies: ExportTrophy.listFromJson(json[r'trophies']),
+    );
   }
 
-  static List<DrawingExport> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <DrawingExport>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = DrawingExport.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<DrawingExport> listFromJson(dynamic json, {bool growable = false}) => <DrawingExport>[
+    if (json is List)
+      for (final row in json) ?DrawingExport.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, DrawingExport> mapFromJson(dynamic json) {
-    final map = <String, DrawingExport>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = DrawingExport.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of DrawingExport-objects as value to a dart map
-  static Map<String, List<DrawingExport>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<DrawingExport>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = DrawingExport.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{
     'code',
     'created_at',

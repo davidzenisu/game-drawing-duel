@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class RankedBoost {
-  /// Returns a new [RankedBoost] instance.
   RankedBoost({required this.boosterPosition, required this.byChance, required this.stars});
 
   int boosterPosition;
@@ -17,105 +16,32 @@ class RankedBoost {
 
   int stars;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is RankedBoost &&
-          other.boosterPosition == boosterPosition &&
-          other.byChance == byChance &&
-          other.stars == stars;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'booster_position': boosterPosition,
+    r'by_chance': byChance,
+    r'stars': stars,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (boosterPosition.hashCode) + (byChance.hashCode) + (stars.hashCode);
-
-  @override
-  String toString() => 'RankedBoost[boosterPosition=$boosterPosition, byChance=$byChance, stars=$stars]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'booster_position'] = this.boosterPosition;
-    json[r'by_chance'] = this.byChance;
-    json[r'stars'] = this.stars;
-    return json;
-  }
-
-  /// Returns a new [RankedBoost] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [RankedBoost] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static RankedBoost? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(
-          json.containsKey(r'booster_position'),
-          'Required key "RankedBoost[booster_position]" is missing from JSON.',
-        );
-        assert(
-          json[r'booster_position'] != null,
-          'Required key "RankedBoost[booster_position]" has a null value in JSON.',
-        );
-        assert(json.containsKey(r'by_chance'), 'Required key "RankedBoost[by_chance]" is missing from JSON.');
-        assert(json[r'by_chance'] != null, 'Required key "RankedBoost[by_chance]" has a null value in JSON.');
-        assert(json.containsKey(r'stars'), 'Required key "RankedBoost[stars]" is missing from JSON.');
-        assert(json[r'stars'] != null, 'Required key "RankedBoost[stars]" has a null value in JSON.');
-        return true;
-      }());
-
-      return RankedBoost(
-        boosterPosition: mapValueOfType<int>(json, r'booster_position')!,
-        byChance: mapValueOfType<bool>(json, r'by_chance')!,
-        stars: mapValueOfType<int>(json, r'stars')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return RankedBoost(
+      boosterPosition: mapValueOfType<int>(json, r'booster_position')!,
+      byChance: mapValueOfType<bool>(json, r'by_chance')!,
+      stars: mapValueOfType<int>(json, r'stars')!,
+    );
   }
 
-  static List<RankedBoost> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <RankedBoost>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = RankedBoost.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<RankedBoost> listFromJson(dynamic json, {bool growable = false}) => <RankedBoost>[
+    if (json is List)
+      for (final row in json) ?RankedBoost.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, RankedBoost> mapFromJson(dynamic json) {
-    final map = <String, RankedBoost>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = RankedBoost.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of RankedBoost-objects as value to a dart map
-  static Map<String, List<RankedBoost>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<RankedBoost>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = RankedBoost.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'booster_position', 'by_chance', 'stars'};
 }

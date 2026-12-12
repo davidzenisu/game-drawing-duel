@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class CampaignSharedHero {
-  /// Returns a new [CampaignSharedHero] instance.
   CampaignSharedHero({
     required this.character,
     required this.element,
@@ -27,123 +26,38 @@ class CampaignSharedHero {
 
   List<String> upgrades;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is CampaignSharedHero &&
-          other.character == character &&
-          other.element == element &&
-          other.owned == owned &&
-          other.ownerPosition == ownerPosition &&
-          _deepEquality.equals(other.upgrades, upgrades);
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'character': character,
+    r'element': element,
+    r'owned': owned,
+    r'owner_position': ownerPosition,
+    r'upgrades': upgrades,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (character.hashCode) +
-      (element == null ? 0 : element!.hashCode) +
-      (owned.hashCode) +
-      (ownerPosition.hashCode) +
-      (upgrades.hashCode);
-
-  @override
-  String toString() =>
-      'CampaignSharedHero[character=$character, element=$element, owned=$owned, ownerPosition=$ownerPosition, upgrades=$upgrades]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'character'] = this.character;
-    if (this.element != null) {
-      json[r'element'] = this.element;
-    } else {
-      json[r'element'] = null;
-    }
-    json[r'owned'] = this.owned;
-    json[r'owner_position'] = this.ownerPosition;
-    json[r'upgrades'] = this.upgrades;
-    return json;
-  }
-
-  /// Returns a new [CampaignSharedHero] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [CampaignSharedHero] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static CampaignSharedHero? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'character'), 'Required key "CampaignSharedHero[character]" is missing from JSON.');
-        assert(json[r'character'] != null, 'Required key "CampaignSharedHero[character]" has a null value in JSON.');
-        assert(json.containsKey(r'element'), 'Required key "CampaignSharedHero[element]" is missing from JSON.');
-        assert(
-          json.containsKey(r'owner_position'),
-          'Required key "CampaignSharedHero[owner_position]" is missing from JSON.',
-        );
-        assert(
-          json[r'owner_position'] != null,
-          'Required key "CampaignSharedHero[owner_position]" has a null value in JSON.',
-        );
-        assert(json.containsKey(r'upgrades'), 'Required key "CampaignSharedHero[upgrades]" is missing from JSON.');
-        assert(json[r'upgrades'] != null, 'Required key "CampaignSharedHero[upgrades]" has a null value in JSON.');
-        return true;
-      }());
-
-      return CampaignSharedHero(
-        character: CharacterResponse.fromJson(json[r'character'])!,
-        element: mapValueOfType<String>(json, r'element'),
-        owned: mapValueOfType<bool>(json, r'owned') ?? false,
-        ownerPosition: mapValueOfType<int>(json, r'owner_position')!,
-        upgrades: json[r'upgrades'] is Iterable
-            ? (json[r'upgrades'] as Iterable).cast<String>().toList(growable: false)
-            : const [],
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return CampaignSharedHero(
+      character: CharacterResponse.fromJson(json[r'character'])!,
+      element: mapValueOfType<String>(json, r'element'),
+      owned: mapValueOfType<bool>(json, r'owned') ?? false,
+      ownerPosition: mapValueOfType<int>(json, r'owner_position')!,
+      upgrades: json[r'upgrades'] is Iterable
+          ? (json[r'upgrades'] as Iterable).cast<String>().toList(growable: false)
+          : const [],
+    );
   }
 
-  static List<CampaignSharedHero> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <CampaignSharedHero>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = CampaignSharedHero.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<CampaignSharedHero> listFromJson(dynamic json, {bool growable = false}) => <CampaignSharedHero>[
+    if (json is List)
+      for (final row in json) ?CampaignSharedHero.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, CampaignSharedHero> mapFromJson(dynamic json) {
-    final map = <String, CampaignSharedHero>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = CampaignSharedHero.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of CampaignSharedHero-objects as value to a dart map
-  static Map<String, List<CampaignSharedHero>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<CampaignSharedHero>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = CampaignSharedHero.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'character', 'element', 'owner_position', 'upgrades'};
 }

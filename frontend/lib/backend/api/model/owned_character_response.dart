@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class OwnedCharacterResponse {
-  /// Returns a new [OwnedCharacterResponse] instance.
   OwnedCharacterResponse({
     required this.character,
     required this.copies,
@@ -27,125 +26,40 @@ class OwnedCharacterResponse {
 
   List<String> upgrades;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is OwnedCharacterResponse &&
-          other.character == character &&
-          other.copies == copies &&
-          other.element == element &&
-          _deepEquality.equals(other.hidden, hidden) &&
-          _deepEquality.equals(other.upgrades, upgrades);
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'character': character,
+    r'copies': copies,
+    r'element': element,
+    r'hidden': hidden,
+    r'upgrades': upgrades,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (character.hashCode) +
-      (copies.hashCode) +
-      (element == null ? 0 : element!.hashCode) +
-      (hidden.hashCode) +
-      (upgrades.hashCode);
-
-  @override
-  String toString() =>
-      'OwnedCharacterResponse[character=$character, copies=$copies, element=$element, hidden=$hidden, upgrades=$upgrades]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'character'] = this.character;
-    json[r'copies'] = this.copies;
-    if (this.element != null) {
-      json[r'element'] = this.element;
-    } else {
-      json[r'element'] = null;
-    }
-    json[r'hidden'] = this.hidden;
-    json[r'upgrades'] = this.upgrades;
-    return json;
-  }
-
-  /// Returns a new [OwnedCharacterResponse] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [OwnedCharacterResponse] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static OwnedCharacterResponse? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(
-          json.containsKey(r'character'),
-          'Required key "OwnedCharacterResponse[character]" is missing from JSON.',
-        );
-        assert(
-          json[r'character'] != null,
-          'Required key "OwnedCharacterResponse[character]" has a null value in JSON.',
-        );
-        assert(json.containsKey(r'copies'), 'Required key "OwnedCharacterResponse[copies]" is missing from JSON.');
-        assert(json[r'copies'] != null, 'Required key "OwnedCharacterResponse[copies]" has a null value in JSON.');
-        assert(json.containsKey(r'element'), 'Required key "OwnedCharacterResponse[element]" is missing from JSON.');
-        assert(json.containsKey(r'upgrades'), 'Required key "OwnedCharacterResponse[upgrades]" is missing from JSON.');
-        assert(json[r'upgrades'] != null, 'Required key "OwnedCharacterResponse[upgrades]" has a null value in JSON.');
-        return true;
-      }());
-
-      return OwnedCharacterResponse(
-        character: CharacterResponse.fromJson(json[r'character'])!,
-        copies: mapValueOfType<int>(json, r'copies')!,
-        element: mapValueOfType<String>(json, r'element'),
-        hidden: json[r'hidden'] is Iterable
-            ? (json[r'hidden'] as Iterable).cast<String>().toList(growable: false)
-            : const [],
-        upgrades: json[r'upgrades'] is Iterable
-            ? (json[r'upgrades'] as Iterable).cast<String>().toList(growable: false)
-            : const [],
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return OwnedCharacterResponse(
+      character: CharacterResponse.fromJson(json[r'character'])!,
+      copies: mapValueOfType<int>(json, r'copies')!,
+      element: mapValueOfType<String>(json, r'element'),
+      hidden: json[r'hidden'] is Iterable
+          ? (json[r'hidden'] as Iterable).cast<String>().toList(growable: false)
+          : const [],
+      upgrades: json[r'upgrades'] is Iterable
+          ? (json[r'upgrades'] as Iterable).cast<String>().toList(growable: false)
+          : const [],
+    );
   }
 
-  static List<OwnedCharacterResponse> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <OwnedCharacterResponse>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = OwnedCharacterResponse.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<OwnedCharacterResponse> listFromJson(dynamic json, {bool growable = false}) => <OwnedCharacterResponse>[
+    if (json is List)
+      for (final row in json) ?OwnedCharacterResponse.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, OwnedCharacterResponse> mapFromJson(dynamic json) {
-    final map = <String, OwnedCharacterResponse>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = OwnedCharacterResponse.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of OwnedCharacterResponse-objects as value to a dart map
-  static Map<String, List<OwnedCharacterResponse>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<OwnedCharacterResponse>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = OwnedCharacterResponse.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'character', 'copies', 'element', 'upgrades'};
 }

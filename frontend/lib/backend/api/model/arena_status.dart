@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class ArenaStatus {
-  /// Returns a new [ArenaStatus] instance.
   ArenaStatus({
     required this.cap,
     required this.challengers,
@@ -36,133 +35,43 @@ class ArenaStatus {
 
   int week;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ArenaStatus &&
-          other.cap == cap &&
-          other.challengers == challengers &&
-          other.endsOn == endsOn &&
-          other.pack == pack &&
-          other.packStars == packStars &&
-          other.rewarded == rewarded &&
-          other.votesToday == votesToday &&
-          other.week == week;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'cap': cap,
+    r'challengers': challengers,
+    r'ends_on': endsOn,
+    r'pack': pack,
+    r'pack_stars': packStars,
+    r'rewarded': rewarded,
+    r'votes_today': votesToday,
+    r'week': week,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (cap.hashCode) +
-      (challengers.hashCode) +
-      (endsOn.hashCode) +
-      (pack.hashCode) +
-      (packStars.hashCode) +
-      (rewarded.hashCode) +
-      (votesToday.hashCode) +
-      (week.hashCode);
-
-  @override
-  String toString() =>
-      'ArenaStatus[cap=$cap, challengers=$challengers, endsOn=$endsOn, pack=$pack, packStars=$packStars, rewarded=$rewarded, votesToday=$votesToday, week=$week]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'cap'] = this.cap;
-    json[r'challengers'] = this.challengers;
-    json[r'ends_on'] = this.endsOn;
-    json[r'pack'] = this.pack;
-    json[r'pack_stars'] = this.packStars;
-    json[r'rewarded'] = this.rewarded;
-    json[r'votes_today'] = this.votesToday;
-    json[r'week'] = this.week;
-    return json;
-  }
-
-  /// Returns a new [ArenaStatus] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [ArenaStatus] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static ArenaStatus? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'cap'), 'Required key "ArenaStatus[cap]" is missing from JSON.');
-        assert(json[r'cap'] != null, 'Required key "ArenaStatus[cap]" has a null value in JSON.');
-        assert(json.containsKey(r'challengers'), 'Required key "ArenaStatus[challengers]" is missing from JSON.');
-        assert(json[r'challengers'] != null, 'Required key "ArenaStatus[challengers]" has a null value in JSON.');
-        assert(json.containsKey(r'ends_on'), 'Required key "ArenaStatus[ends_on]" is missing from JSON.');
-        assert(json[r'ends_on'] != null, 'Required key "ArenaStatus[ends_on]" has a null value in JSON.');
-        assert(json.containsKey(r'pack'), 'Required key "ArenaStatus[pack]" is missing from JSON.');
-        assert(json[r'pack'] != null, 'Required key "ArenaStatus[pack]" has a null value in JSON.');
-        assert(json.containsKey(r'pack_stars'), 'Required key "ArenaStatus[pack_stars]" is missing from JSON.');
-        assert(json[r'pack_stars'] != null, 'Required key "ArenaStatus[pack_stars]" has a null value in JSON.');
-        assert(json.containsKey(r'rewarded'), 'Required key "ArenaStatus[rewarded]" is missing from JSON.');
-        assert(json[r'rewarded'] != null, 'Required key "ArenaStatus[rewarded]" has a null value in JSON.');
-        assert(json.containsKey(r'votes_today'), 'Required key "ArenaStatus[votes_today]" is missing from JSON.');
-        assert(json[r'votes_today'] != null, 'Required key "ArenaStatus[votes_today]" has a null value in JSON.');
-        assert(json.containsKey(r'week'), 'Required key "ArenaStatus[week]" is missing from JSON.');
-        assert(json[r'week'] != null, 'Required key "ArenaStatus[week]" has a null value in JSON.');
-        return true;
-      }());
-
-      return ArenaStatus(
-        cap: mapValueOfType<int>(json, r'cap')!,
-        challengers: mapValueOfType<int>(json, r'challengers')!,
-        endsOn: mapValueOfType<int>(json, r'ends_on')!,
-        pack: mapValueOfType<int>(json, r'pack')!,
-        packStars: mapValueOfType<int>(json, r'pack_stars')!,
-        rewarded: mapValueOfType<bool>(json, r'rewarded')!,
-        votesToday: mapValueOfType<int>(json, r'votes_today')!,
-        week: mapValueOfType<int>(json, r'week')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return ArenaStatus(
+      cap: mapValueOfType<int>(json, r'cap')!,
+      challengers: mapValueOfType<int>(json, r'challengers')!,
+      endsOn: mapValueOfType<int>(json, r'ends_on')!,
+      pack: mapValueOfType<int>(json, r'pack')!,
+      packStars: mapValueOfType<int>(json, r'pack_stars')!,
+      rewarded: mapValueOfType<bool>(json, r'rewarded')!,
+      votesToday: mapValueOfType<int>(json, r'votes_today')!,
+      week: mapValueOfType<int>(json, r'week')!,
+    );
   }
 
-  static List<ArenaStatus> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <ArenaStatus>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ArenaStatus.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<ArenaStatus> listFromJson(dynamic json, {bool growable = false}) => <ArenaStatus>[
+    if (json is List)
+      for (final row in json) ?ArenaStatus.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, ArenaStatus> mapFromJson(dynamic json) {
-    final map = <String, ArenaStatus>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = ArenaStatus.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of ArenaStatus-objects as value to a dart map
-  static Map<String, List<ArenaStatus>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<ArenaStatus>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = ArenaStatus.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{
     'cap',
     'challengers',

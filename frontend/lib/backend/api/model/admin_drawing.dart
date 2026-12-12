@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class AdminDrawing {
-  /// Returns a new [AdminDrawing] instance.
   AdminDrawing({
     required this.artist,
     required this.date,
@@ -36,138 +35,42 @@ class AdminDrawing {
 
   String title;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is AdminDrawing &&
-          other.artist == artist &&
-          other.date == date &&
-          other.day == day &&
-          other.id == id &&
-          other.prompt == prompt &&
-          other.rarity == rarity &&
-          other.subject == subject &&
-          other.title == title;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'artist': artist,
+    r'date': date,
+    r'day': day,
+    r'id': id,
+    r'prompt': prompt,
+    r'rarity': rarity,
+    r'subject': subject,
+    r'title': title,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (artist.hashCode) +
-      (date == null ? 0 : date!.hashCode) +
-      (day == null ? 0 : day!.hashCode) +
-      (id.hashCode) +
-      (prompt.hashCode) +
-      (rarity.hashCode) +
-      (subject.hashCode) +
-      (title.hashCode);
-
-  @override
-  String toString() =>
-      'AdminDrawing[artist=$artist, date=$date, day=$day, id=$id, prompt=$prompt, rarity=$rarity, subject=$subject, title=$title]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'artist'] = this.artist;
-    if (this.date != null) {
-      json[r'date'] = this.date;
-    } else {
-      json[r'date'] = null;
-    }
-    if (this.day != null) {
-      json[r'day'] = this.day;
-    } else {
-      json[r'day'] = null;
-    }
-    json[r'id'] = this.id;
-    json[r'prompt'] = this.prompt;
-    json[r'rarity'] = this.rarity;
-    json[r'subject'] = this.subject;
-    json[r'title'] = this.title;
-    return json;
-  }
-
-  /// Returns a new [AdminDrawing] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [AdminDrawing] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static AdminDrawing? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'artist'), 'Required key "AdminDrawing[artist]" is missing from JSON.');
-        assert(json[r'artist'] != null, 'Required key "AdminDrawing[artist]" has a null value in JSON.');
-        assert(json.containsKey(r'date'), 'Required key "AdminDrawing[date]" is missing from JSON.');
-        assert(json.containsKey(r'day'), 'Required key "AdminDrawing[day]" is missing from JSON.');
-        assert(json.containsKey(r'id'), 'Required key "AdminDrawing[id]" is missing from JSON.');
-        assert(json[r'id'] != null, 'Required key "AdminDrawing[id]" has a null value in JSON.');
-        assert(json.containsKey(r'prompt'), 'Required key "AdminDrawing[prompt]" is missing from JSON.');
-        assert(json[r'prompt'] != null, 'Required key "AdminDrawing[prompt]" has a null value in JSON.');
-        assert(json.containsKey(r'rarity'), 'Required key "AdminDrawing[rarity]" is missing from JSON.');
-        assert(json[r'rarity'] != null, 'Required key "AdminDrawing[rarity]" has a null value in JSON.');
-        assert(json.containsKey(r'subject'), 'Required key "AdminDrawing[subject]" is missing from JSON.');
-        assert(json[r'subject'] != null, 'Required key "AdminDrawing[subject]" has a null value in JSON.');
-        assert(json.containsKey(r'title'), 'Required key "AdminDrawing[title]" is missing from JSON.');
-        assert(json[r'title'] != null, 'Required key "AdminDrawing[title]" has a null value in JSON.');
-        return true;
-      }());
-
-      return AdminDrawing(
-        artist: mapValueOfType<String>(json, r'artist')!,
-        date: mapValueOfType<String>(json, r'date'),
-        day: mapValueOfType<int>(json, r'day'),
-        id: mapValueOfType<String>(json, r'id')!,
-        prompt: mapValueOfType<String>(json, r'prompt')!,
-        rarity: mapValueOfType<String>(json, r'rarity')!,
-        subject: mapValueOfType<String>(json, r'subject')!,
-        title: mapValueOfType<String>(json, r'title')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return AdminDrawing(
+      artist: mapValueOfType<String>(json, r'artist')!,
+      date: mapValueOfType<String>(json, r'date'),
+      day: mapValueOfType<int>(json, r'day'),
+      id: mapValueOfType<String>(json, r'id')!,
+      prompt: mapValueOfType<String>(json, r'prompt')!,
+      rarity: mapValueOfType<String>(json, r'rarity')!,
+      subject: mapValueOfType<String>(json, r'subject')!,
+      title: mapValueOfType<String>(json, r'title')!,
+    );
   }
 
-  static List<AdminDrawing> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <AdminDrawing>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = AdminDrawing.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<AdminDrawing> listFromJson(dynamic json, {bool growable = false}) => <AdminDrawing>[
+    if (json is List)
+      for (final row in json) ?AdminDrawing.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, AdminDrawing> mapFromJson(dynamic json) {
-    final map = <String, AdminDrawing>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = AdminDrawing.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of AdminDrawing-objects as value to a dart map
-  static Map<String, List<AdminDrawing>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<AdminDrawing>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = AdminDrawing.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'artist', 'date', 'day', 'id', 'prompt', 'rarity', 'subject', 'title'};
 }

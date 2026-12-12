@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class CampaignFightResponse {
-  /// Returns a new [CampaignFightResponse] instance.
   CampaignFightResponse({
     required this.bossAbilityStars,
     required this.challengerExtraStars,
@@ -27,141 +26,39 @@ class CampaignFightResponse {
 
   bool fightersWin;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is CampaignFightResponse &&
-          other.bossAbilityStars == bossAbilityStars &&
-          other.challengerExtraStars == challengerExtraStars &&
-          _deepEquality.equals(other.challengerIds, challengerIds) &&
-          _deepEquality.equals(other.fighters, fighters) &&
-          other.fightersWin == fightersWin;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'boss_ability_stars': bossAbilityStars,
+    r'challenger_extra_stars': challengerExtraStars,
+    r'challenger_ids': challengerIds,
+    r'fighters': fighters,
+    r'fighters_win': fightersWin,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (bossAbilityStars.hashCode) +
-      (challengerExtraStars.hashCode) +
-      (challengerIds.hashCode) +
-      (fighters.hashCode) +
-      (fightersWin.hashCode);
-
-  @override
-  String toString() =>
-      'CampaignFightResponse[bossAbilityStars=$bossAbilityStars, challengerExtraStars=$challengerExtraStars, challengerIds=$challengerIds, fighters=$fighters, fightersWin=$fightersWin]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'boss_ability_stars'] = this.bossAbilityStars;
-    json[r'challenger_extra_stars'] = this.challengerExtraStars;
-    json[r'challenger_ids'] = this.challengerIds;
-    json[r'fighters'] = this.fighters;
-    json[r'fighters_win'] = this.fightersWin;
-    return json;
-  }
-
-  /// Returns a new [CampaignFightResponse] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [CampaignFightResponse] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static CampaignFightResponse? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(
-          json.containsKey(r'boss_ability_stars'),
-          'Required key "CampaignFightResponse[boss_ability_stars]" is missing from JSON.',
-        );
-        assert(
-          json[r'boss_ability_stars'] != null,
-          'Required key "CampaignFightResponse[boss_ability_stars]" has a null value in JSON.',
-        );
-        assert(
-          json.containsKey(r'challenger_extra_stars'),
-          'Required key "CampaignFightResponse[challenger_extra_stars]" is missing from JSON.',
-        );
-        assert(
-          json[r'challenger_extra_stars'] != null,
-          'Required key "CampaignFightResponse[challenger_extra_stars]" has a null value in JSON.',
-        );
-        assert(
-          json.containsKey(r'challenger_ids'),
-          'Required key "CampaignFightResponse[challenger_ids]" is missing from JSON.',
-        );
-        assert(
-          json[r'challenger_ids'] != null,
-          'Required key "CampaignFightResponse[challenger_ids]" has a null value in JSON.',
-        );
-        assert(json.containsKey(r'fighters'), 'Required key "CampaignFightResponse[fighters]" is missing from JSON.');
-        assert(json[r'fighters'] != null, 'Required key "CampaignFightResponse[fighters]" has a null value in JSON.');
-        assert(
-          json.containsKey(r'fighters_win'),
-          'Required key "CampaignFightResponse[fighters_win]" is missing from JSON.',
-        );
-        assert(
-          json[r'fighters_win'] != null,
-          'Required key "CampaignFightResponse[fighters_win]" has a null value in JSON.',
-        );
-        return true;
-      }());
-
-      return CampaignFightResponse(
-        bossAbilityStars: mapValueOfType<int>(json, r'boss_ability_stars')!,
-        challengerExtraStars: mapValueOfType<int>(json, r'challenger_extra_stars')!,
-        challengerIds: json[r'challenger_ids'] is Iterable
-            ? (json[r'challenger_ids'] as Iterable).cast<String>().toList(growable: false)
-            : const [],
-        fighters: CampaignFighter.listFromJson(json[r'fighters']),
-        fightersWin: mapValueOfType<bool>(json, r'fighters_win')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return CampaignFightResponse(
+      bossAbilityStars: mapValueOfType<int>(json, r'boss_ability_stars')!,
+      challengerExtraStars: mapValueOfType<int>(json, r'challenger_extra_stars')!,
+      challengerIds: json[r'challenger_ids'] is Iterable
+          ? (json[r'challenger_ids'] as Iterable).cast<String>().toList(growable: false)
+          : const [],
+      fighters: CampaignFighter.listFromJson(json[r'fighters']),
+      fightersWin: mapValueOfType<bool>(json, r'fighters_win')!,
+    );
   }
 
-  static List<CampaignFightResponse> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <CampaignFightResponse>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = CampaignFightResponse.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<CampaignFightResponse> listFromJson(dynamic json, {bool growable = false}) => <CampaignFightResponse>[
+    if (json is List)
+      for (final row in json) ?CampaignFightResponse.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, CampaignFightResponse> mapFromJson(dynamic json) {
-    final map = <String, CampaignFightResponse>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = CampaignFightResponse.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of CampaignFightResponse-objects as value to a dart map
-  static Map<String, List<CampaignFightResponse>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<CampaignFightResponse>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = CampaignFightResponse.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{
     'boss_ability_stars',
     'challenger_extra_stars',

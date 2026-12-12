@@ -8,89 +8,28 @@
 part of '../api.dart';
 
 class BuyPullsRequest {
-  /// Returns a new [BuyPullsRequest] instance.
   BuyPullsRequest({this.count = 1});
 
-  /// Minimum value: 1
-  /// Maximum value: 10
   int count;
 
-  @override
-  bool operator ==(Object other) => identical(this, other) || other is BuyPullsRequest && other.count == count;
+  Map<String, dynamic> toJson() => <String, dynamic>{r'count': count};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (count.hashCode);
-
-  @override
-  String toString() => 'BuyPullsRequest[count=$count]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'count'] = this.count;
-    return json;
-  }
-
-  /// Returns a new [BuyPullsRequest] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [BuyPullsRequest] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static BuyPullsRequest? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        return true;
-      }());
-
-      return BuyPullsRequest(count: mapValueOfType<int>(json, r'count') ?? 1);
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return BuyPullsRequest(count: mapValueOfType<int>(json, r'count') ?? 1);
   }
 
-  static List<BuyPullsRequest> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <BuyPullsRequest>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = BuyPullsRequest.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<BuyPullsRequest> listFromJson(dynamic json, {bool growable = false}) => <BuyPullsRequest>[
+    if (json is List)
+      for (final row in json) ?BuyPullsRequest.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, BuyPullsRequest> mapFromJson(dynamic json) {
-    final map = <String, BuyPullsRequest>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = BuyPullsRequest.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of BuyPullsRequest-objects as value to a dart map
-  static Map<String, List<BuyPullsRequest>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<BuyPullsRequest>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = BuyPullsRequest.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{};
 }

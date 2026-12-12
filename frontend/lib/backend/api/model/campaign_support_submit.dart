@@ -8,96 +8,28 @@
 part of '../api.dart';
 
 class CampaignSupportSubmit {
-  /// Returns a new [CampaignSupportSubmit] instance.
   CampaignSupportSubmit({required this.ownerPosition});
 
   int? ownerPosition;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) || other is CampaignSupportSubmit && other.ownerPosition == ownerPosition;
+  Map<String, dynamic> toJson() => <String, dynamic>{r'owner_position': ownerPosition};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (ownerPosition == null ? 0 : ownerPosition!.hashCode);
-
-  @override
-  String toString() => 'CampaignSupportSubmit[ownerPosition=$ownerPosition]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    if (this.ownerPosition != null) {
-      json[r'owner_position'] = this.ownerPosition;
-    } else {
-      json[r'owner_position'] = null;
-    }
-    return json;
-  }
-
-  /// Returns a new [CampaignSupportSubmit] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [CampaignSupportSubmit] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static CampaignSupportSubmit? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(
-          json.containsKey(r'owner_position'),
-          'Required key "CampaignSupportSubmit[owner_position]" is missing from JSON.',
-        );
-        return true;
-      }());
-
-      return CampaignSupportSubmit(ownerPosition: mapValueOfType<int>(json, r'owner_position'));
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return CampaignSupportSubmit(ownerPosition: mapValueOfType<int>(json, r'owner_position'));
   }
 
-  static List<CampaignSupportSubmit> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <CampaignSupportSubmit>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = CampaignSupportSubmit.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<CampaignSupportSubmit> listFromJson(dynamic json, {bool growable = false}) => <CampaignSupportSubmit>[
+    if (json is List)
+      for (final row in json) ?CampaignSupportSubmit.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, CampaignSupportSubmit> mapFromJson(dynamic json) {
-    final map = <String, CampaignSupportSubmit>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = CampaignSupportSubmit.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of CampaignSupportSubmit-objects as value to a dart map
-  static Map<String, List<CampaignSupportSubmit>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<CampaignSupportSubmit>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = CampaignSupportSubmit.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'owner_position'};
 }

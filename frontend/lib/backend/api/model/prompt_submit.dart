@@ -8,105 +8,33 @@
 part of '../api.dart';
 
 class PromptSubmit {
-  /// Returns a new [PromptSubmit] instance.
   PromptSubmit({required this.subjectPosition, required this.title});
 
   int subjectPosition;
 
   String title;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is PromptSubmit && other.subjectPosition == subjectPosition && other.title == title;
+  Map<String, dynamic> toJson() => <String, dynamic>{r'subject_position': subjectPosition, r'title': title};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (subjectPosition.hashCode) + (title.hashCode);
-
-  @override
-  String toString() => 'PromptSubmit[subjectPosition=$subjectPosition, title=$title]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'subject_position'] = this.subjectPosition;
-    json[r'title'] = this.title;
-    return json;
-  }
-
-  /// Returns a new [PromptSubmit] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [PromptSubmit] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static PromptSubmit? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(
-          json.containsKey(r'subject_position'),
-          'Required key "PromptSubmit[subject_position]" is missing from JSON.',
-        );
-        assert(
-          json[r'subject_position'] != null,
-          'Required key "PromptSubmit[subject_position]" has a null value in JSON.',
-        );
-        assert(json.containsKey(r'title'), 'Required key "PromptSubmit[title]" is missing from JSON.');
-        assert(json[r'title'] != null, 'Required key "PromptSubmit[title]" has a null value in JSON.');
-        return true;
-      }());
-
-      return PromptSubmit(
-        subjectPosition: mapValueOfType<int>(json, r'subject_position')!,
-        title: mapValueOfType<String>(json, r'title')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return PromptSubmit(
+      subjectPosition: mapValueOfType<int>(json, r'subject_position')!,
+      title: mapValueOfType<String>(json, r'title')!,
+    );
   }
 
-  static List<PromptSubmit> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <PromptSubmit>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = PromptSubmit.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<PromptSubmit> listFromJson(dynamic json, {bool growable = false}) => <PromptSubmit>[
+    if (json is List)
+      for (final row in json) ?PromptSubmit.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, PromptSubmit> mapFromJson(dynamic json) {
-    final map = <String, PromptSubmit>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = PromptSubmit.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of PromptSubmit-objects as value to a dart map
-  static Map<String, List<PromptSubmit>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<PromptSubmit>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = PromptSubmit.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'subject_position', 'title'};
 }

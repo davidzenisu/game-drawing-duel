@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class PlayerStatsResponse {
-  /// Returns a new [PlayerStatsResponse] instance.
   PlayerStatsResponse({
     this.boostBalance,
     this.boostNextWeek = false,
@@ -36,138 +35,42 @@ class PlayerStatsResponse {
 
   int trophyStars;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is PlayerStatsResponse &&
-          other.boostBalance == boostBalance &&
-          other.boostNextWeek == boostNextWeek &&
-          other.fromDay == fromDay &&
-          other.period == period &&
-          _deepEquality.equals(other.portrayed, portrayed) &&
-          _deepEquality.equals(other.stats, stats) &&
-          other.toDay == toDay &&
-          other.trophyStars == trophyStars;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'boost_balance': boostBalance,
+    r'boost_next_week': boostNextWeek,
+    r'from_day': fromDay,
+    r'period': period,
+    r'portrayed': portrayed,
+    r'stats': stats,
+    r'to_day': toDay,
+    r'trophy_stars': trophyStars,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (boostBalance == null ? 0 : boostBalance!.hashCode) +
-      (boostNextWeek.hashCode) +
-      (fromDay.hashCode) +
-      (period.hashCode) +
-      (portrayed.hashCode) +
-      (stats.hashCode) +
-      (toDay.hashCode) +
-      (trophyStars.hashCode);
-
-  @override
-  String toString() =>
-      'PlayerStatsResponse[boostBalance=$boostBalance, boostNextWeek=$boostNextWeek, fromDay=$fromDay, period=$period, portrayed=$portrayed, stats=$stats, toDay=$toDay, trophyStars=$trophyStars]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    if (this.boostBalance != null) {
-      json[r'boost_balance'] = this.boostBalance;
-    } else {
-      json[r'boost_balance'] = null;
-    }
-    json[r'boost_next_week'] = this.boostNextWeek;
-    json[r'from_day'] = this.fromDay;
-    json[r'period'] = this.period;
-    json[r'portrayed'] = this.portrayed;
-    json[r'stats'] = this.stats;
-    json[r'to_day'] = this.toDay;
-    json[r'trophy_stars'] = this.trophyStars;
-    return json;
-  }
-
-  /// Returns a new [PlayerStatsResponse] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [PlayerStatsResponse] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static PlayerStatsResponse? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'from_day'), 'Required key "PlayerStatsResponse[from_day]" is missing from JSON.');
-        assert(json[r'from_day'] != null, 'Required key "PlayerStatsResponse[from_day]" has a null value in JSON.');
-        assert(json.containsKey(r'period'), 'Required key "PlayerStatsResponse[period]" is missing from JSON.');
-        assert(json[r'period'] != null, 'Required key "PlayerStatsResponse[period]" has a null value in JSON.');
-        assert(json.containsKey(r'portrayed'), 'Required key "PlayerStatsResponse[portrayed]" is missing from JSON.');
-        assert(json[r'portrayed'] != null, 'Required key "PlayerStatsResponse[portrayed]" has a null value in JSON.');
-        assert(json.containsKey(r'stats'), 'Required key "PlayerStatsResponse[stats]" is missing from JSON.');
-        assert(json[r'stats'] != null, 'Required key "PlayerStatsResponse[stats]" has a null value in JSON.');
-        assert(json.containsKey(r'to_day'), 'Required key "PlayerStatsResponse[to_day]" is missing from JSON.');
-        assert(json[r'to_day'] != null, 'Required key "PlayerStatsResponse[to_day]" has a null value in JSON.');
-        assert(
-          json.containsKey(r'trophy_stars'),
-          'Required key "PlayerStatsResponse[trophy_stars]" is missing from JSON.',
-        );
-        assert(
-          json[r'trophy_stars'] != null,
-          'Required key "PlayerStatsResponse[trophy_stars]" has a null value in JSON.',
-        );
-        return true;
-      }());
-
-      return PlayerStatsResponse(
-        boostBalance: BoostBalanceResponse.fromJson(json[r'boost_balance']),
-        boostNextWeek: mapValueOfType<bool>(json, r'boost_next_week') ?? false,
-        fromDay: mapValueOfType<int>(json, r'from_day')!,
-        period: mapValueOfType<String>(json, r'period')!,
-        portrayed: PortrayedPlayer.listFromJson(json[r'portrayed']),
-        stats: PlayerStat.listFromJson(json[r'stats']),
-        toDay: mapValueOfType<int>(json, r'to_day')!,
-        trophyStars: mapValueOfType<int>(json, r'trophy_stars')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return PlayerStatsResponse(
+      boostBalance: BoostBalanceResponse.fromJson(json[r'boost_balance']),
+      boostNextWeek: mapValueOfType<bool>(json, r'boost_next_week') ?? false,
+      fromDay: mapValueOfType<int>(json, r'from_day')!,
+      period: mapValueOfType<String>(json, r'period')!,
+      portrayed: PortrayedPlayer.listFromJson(json[r'portrayed']),
+      stats: PlayerStat.listFromJson(json[r'stats']),
+      toDay: mapValueOfType<int>(json, r'to_day')!,
+      trophyStars: mapValueOfType<int>(json, r'trophy_stars')!,
+    );
   }
 
-  static List<PlayerStatsResponse> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <PlayerStatsResponse>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = PlayerStatsResponse.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<PlayerStatsResponse> listFromJson(dynamic json, {bool growable = false}) => <PlayerStatsResponse>[
+    if (json is List)
+      for (final row in json) ?PlayerStatsResponse.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, PlayerStatsResponse> mapFromJson(dynamic json) {
-    final map = <String, PlayerStatsResponse>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = PlayerStatsResponse.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of PlayerStatsResponse-objects as value to a dart map
-  static Map<String, List<PlayerStatsResponse>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<PlayerStatsResponse>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = PlayerStatsResponse.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'from_day', 'period', 'portrayed', 'stats', 'to_day', 'trophy_stars'};
 }

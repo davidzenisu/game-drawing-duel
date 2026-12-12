@@ -8,99 +8,33 @@
 part of '../api.dart';
 
 class GiftsAccepted {
-  /// Returns a new [GiftsAccepted] instance.
   GiftsAccepted({required this.gacha, this.items = const []});
 
   GachaResponse gacha;
 
   List<GiftResponse> items;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is GiftsAccepted && other.gacha == gacha && _deepEquality.equals(other.items, items);
+  Map<String, dynamic> toJson() => <String, dynamic>{r'gacha': gacha, r'items': items};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (gacha.hashCode) + (items.hashCode);
-
-  @override
-  String toString() => 'GiftsAccepted[gacha=$gacha, items=$items]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'gacha'] = this.gacha;
-    json[r'items'] = this.items;
-    return json;
-  }
-
-  /// Returns a new [GiftsAccepted] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [GiftsAccepted] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static GiftsAccepted? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'gacha'), 'Required key "GiftsAccepted[gacha]" is missing from JSON.');
-        assert(json[r'gacha'] != null, 'Required key "GiftsAccepted[gacha]" has a null value in JSON.');
-        assert(json.containsKey(r'items'), 'Required key "GiftsAccepted[items]" is missing from JSON.');
-        assert(json[r'items'] != null, 'Required key "GiftsAccepted[items]" has a null value in JSON.');
-        return true;
-      }());
-
-      return GiftsAccepted(
-        gacha: GachaResponse.fromJson(json[r'gacha'])!,
-        items: GiftResponse.listFromJson(json[r'items']),
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return GiftsAccepted(
+      gacha: GachaResponse.fromJson(json[r'gacha'])!,
+      items: GiftResponse.listFromJson(json[r'items']),
+    );
   }
 
-  static List<GiftsAccepted> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <GiftsAccepted>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = GiftsAccepted.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<GiftsAccepted> listFromJson(dynamic json, {bool growable = false}) => <GiftsAccepted>[
+    if (json is List)
+      for (final row in json) ?GiftsAccepted.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, GiftsAccepted> mapFromJson(dynamic json) {
-    final map = <String, GiftsAccepted>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = GiftsAccepted.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of GiftsAccepted-objects as value to a dart map
-  static Map<String, List<GiftsAccepted>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<GiftsAccepted>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = GiftsAccepted.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'gacha', 'items'};
 }

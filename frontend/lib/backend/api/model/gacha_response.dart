@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class GachaResponse {
-  /// Returns a new [GachaResponse] instance.
   GachaResponse({
     this.arenaRateUp = const [],
     required this.beginnerPullsLeft,
@@ -36,140 +35,46 @@ class GachaResponse {
 
   int victoryStars;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is GachaResponse &&
-          _deepEquality.equals(other.arenaRateUp, arenaRateUp) &&
-          other.beginnerPullsLeft == beginnerPullsLeft &&
-          other.pullsUntilLegend == pullsUntilLegend &&
-          _deepEquality.equals(other.rateUp, rateUp) &&
-          other.stars == stars &&
-          other.tickets == tickets &&
-          other.totalPulls == totalPulls &&
-          other.victoryStars == victoryStars;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'arena_rate_up': arenaRateUp,
+    r'beginner_pulls_left': beginnerPullsLeft,
+    r'pulls_until_legend': pullsUntilLegend,
+    r'rate_up': rateUp,
+    r'stars': stars,
+    r'tickets': tickets,
+    r'total_pulls': totalPulls,
+    r'victory_stars': victoryStars,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (arenaRateUp.hashCode) +
-      (beginnerPullsLeft == null ? 0 : beginnerPullsLeft!.hashCode) +
-      (pullsUntilLegend.hashCode) +
-      (rateUp.hashCode) +
-      (stars.hashCode) +
-      (tickets.hashCode) +
-      (totalPulls.hashCode) +
-      (victoryStars.hashCode);
-
-  @override
-  String toString() =>
-      'GachaResponse[arenaRateUp=$arenaRateUp, beginnerPullsLeft=$beginnerPullsLeft, pullsUntilLegend=$pullsUntilLegend, rateUp=$rateUp, stars=$stars, tickets=$tickets, totalPulls=$totalPulls, victoryStars=$victoryStars]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'arena_rate_up'] = this.arenaRateUp;
-    if (this.beginnerPullsLeft != null) {
-      json[r'beginner_pulls_left'] = this.beginnerPullsLeft;
-    } else {
-      json[r'beginner_pulls_left'] = null;
-    }
-    json[r'pulls_until_legend'] = this.pullsUntilLegend;
-    json[r'rate_up'] = this.rateUp;
-    json[r'stars'] = this.stars;
-    json[r'tickets'] = this.tickets;
-    json[r'total_pulls'] = this.totalPulls;
-    json[r'victory_stars'] = this.victoryStars;
-    return json;
-  }
-
-  /// Returns a new [GachaResponse] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [GachaResponse] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static GachaResponse? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(
-          json.containsKey(r'beginner_pulls_left'),
-          'Required key "GachaResponse[beginner_pulls_left]" is missing from JSON.',
-        );
-        assert(
-          json.containsKey(r'pulls_until_legend'),
-          'Required key "GachaResponse[pulls_until_legend]" is missing from JSON.',
-        );
-        assert(
-          json[r'pulls_until_legend'] != null,
-          'Required key "GachaResponse[pulls_until_legend]" has a null value in JSON.',
-        );
-        assert(json.containsKey(r'tickets'), 'Required key "GachaResponse[tickets]" is missing from JSON.');
-        assert(json[r'tickets'] != null, 'Required key "GachaResponse[tickets]" has a null value in JSON.');
-        assert(json.containsKey(r'total_pulls'), 'Required key "GachaResponse[total_pulls]" is missing from JSON.');
-        assert(json[r'total_pulls'] != null, 'Required key "GachaResponse[total_pulls]" has a null value in JSON.');
-        return true;
-      }());
-
-      return GachaResponse(
-        arenaRateUp: json[r'arena_rate_up'] is Iterable
-            ? (json[r'arena_rate_up'] as Iterable).cast<String>().toList(growable: false)
-            : const [],
-        beginnerPullsLeft: mapValueOfType<int>(json, r'beginner_pulls_left'),
-        pullsUntilLegend: mapValueOfType<int>(json, r'pulls_until_legend')!,
-        rateUp: json[r'rate_up'] is Iterable
-            ? (json[r'rate_up'] as Iterable).cast<String>().toList(growable: false)
-            : const [],
-        stars: mapValueOfType<int>(json, r'stars') ?? 0,
-        tickets: mapValueOfType<int>(json, r'tickets')!,
-        totalPulls: mapValueOfType<int>(json, r'total_pulls')!,
-        victoryStars: mapValueOfType<int>(json, r'victory_stars') ?? 0,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return GachaResponse(
+      arenaRateUp: json[r'arena_rate_up'] is Iterable
+          ? (json[r'arena_rate_up'] as Iterable).cast<String>().toList(growable: false)
+          : const [],
+      beginnerPullsLeft: mapValueOfType<int>(json, r'beginner_pulls_left'),
+      pullsUntilLegend: mapValueOfType<int>(json, r'pulls_until_legend')!,
+      rateUp: json[r'rate_up'] is Iterable
+          ? (json[r'rate_up'] as Iterable).cast<String>().toList(growable: false)
+          : const [],
+      stars: mapValueOfType<int>(json, r'stars') ?? 0,
+      tickets: mapValueOfType<int>(json, r'tickets')!,
+      totalPulls: mapValueOfType<int>(json, r'total_pulls')!,
+      victoryStars: mapValueOfType<int>(json, r'victory_stars') ?? 0,
+    );
   }
 
-  static List<GachaResponse> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <GachaResponse>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = GachaResponse.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<GachaResponse> listFromJson(dynamic json, {bool growable = false}) => <GachaResponse>[
+    if (json is List)
+      for (final row in json) ?GachaResponse.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, GachaResponse> mapFromJson(dynamic json) {
-    final map = <String, GachaResponse>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = GachaResponse.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of GachaResponse-objects as value to a dart map
-  static Map<String, List<GachaResponse>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<GachaResponse>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = GachaResponse.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'beginner_pulls_left', 'pulls_until_legend', 'tickets', 'total_pulls'};
 }

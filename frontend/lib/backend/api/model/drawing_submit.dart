@@ -8,98 +8,30 @@
 part of '../api.dart';
 
 class DrawingSubmit {
-  /// Returns a new [DrawingSubmit] instance.
   DrawingSubmit({required this.sketch, required this.title});
 
   SketchData sketch;
 
   String title;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) || other is DrawingSubmit && other.sketch == sketch && other.title == title;
+  Map<String, dynamic> toJson() => <String, dynamic>{r'sketch': sketch, r'title': title};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (sketch.hashCode) + (title.hashCode);
-
-  @override
-  String toString() => 'DrawingSubmit[sketch=$sketch, title=$title]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'sketch'] = this.sketch;
-    json[r'title'] = this.title;
-    return json;
-  }
-
-  /// Returns a new [DrawingSubmit] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [DrawingSubmit] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static DrawingSubmit? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'sketch'), 'Required key "DrawingSubmit[sketch]" is missing from JSON.');
-        assert(json[r'sketch'] != null, 'Required key "DrawingSubmit[sketch]" has a null value in JSON.');
-        assert(json.containsKey(r'title'), 'Required key "DrawingSubmit[title]" is missing from JSON.');
-        assert(json[r'title'] != null, 'Required key "DrawingSubmit[title]" has a null value in JSON.');
-        return true;
-      }());
-
-      return DrawingSubmit(
-        sketch: SketchData.fromJson(json[r'sketch'])!,
-        title: mapValueOfType<String>(json, r'title')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return DrawingSubmit(sketch: SketchData.fromJson(json[r'sketch'])!, title: mapValueOfType<String>(json, r'title')!);
   }
 
-  static List<DrawingSubmit> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <DrawingSubmit>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = DrawingSubmit.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<DrawingSubmit> listFromJson(dynamic json, {bool growable = false}) => <DrawingSubmit>[
+    if (json is List)
+      for (final row in json) ?DrawingSubmit.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, DrawingSubmit> mapFromJson(dynamic json) {
-    final map = <String, DrawingSubmit>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = DrawingSubmit.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of DrawingSubmit-objects as value to a dart map
-  static Map<String, List<DrawingSubmit>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<DrawingSubmit>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = DrawingSubmit.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'sketch', 'title'};
 }

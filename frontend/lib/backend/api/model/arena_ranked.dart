@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class ArenaRanked {
-  /// Returns a new [ArenaRanked] instance.
   ArenaRanked({
     required this.character,
     this.defaultPrompt = false,
@@ -51,166 +50,52 @@ class ArenaRanked {
 
   num score;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ArenaRanked &&
-          other.character == character &&
-          other.defaultPrompt == defaultPrompt &&
-          other.everyone == everyone &&
-          other.heroRarity == heroRarity &&
-          other.matchups == matchups &&
-          other.mine == mine &&
-          other.opponents == opponents &&
-          other.own == own &&
-          other.place == place &&
-          other.promptAuthorPosition == promptAuthorPosition &&
-          other.qualified == qualified &&
-          other.rating == rating &&
-          other.score == score;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'character': character,
+    r'default_prompt': defaultPrompt,
+    r'everyone': everyone,
+    r'hero_rarity': heroRarity,
+    r'matchups': matchups,
+    r'mine': mine,
+    r'opponents': opponents,
+    r'own': own,
+    r'place': place,
+    r'prompt_author_position': promptAuthorPosition,
+    r'qualified': qualified,
+    r'rating': rating,
+    r'score': score,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (character.hashCode) +
-      (defaultPrompt.hashCode) +
-      (everyone == null ? 0 : everyone!.hashCode) +
-      (heroRarity == null ? 0 : heroRarity!.hashCode) +
-      (matchups.hashCode) +
-      (mine == null ? 0 : mine!.hashCode) +
-      (opponents == null ? 0 : opponents!.hashCode) +
-      (own.hashCode) +
-      (place.hashCode) +
-      (promptAuthorPosition == null ? 0 : promptAuthorPosition!.hashCode) +
-      (qualified.hashCode) +
-      (rating.hashCode) +
-      (score.hashCode);
-
-  @override
-  String toString() =>
-      'ArenaRanked[character=$character, defaultPrompt=$defaultPrompt, everyone=$everyone, heroRarity=$heroRarity, matchups=$matchups, mine=$mine, opponents=$opponents, own=$own, place=$place, promptAuthorPosition=$promptAuthorPosition, qualified=$qualified, rating=$rating, score=$score]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'character'] = this.character;
-    json[r'default_prompt'] = this.defaultPrompt;
-    if (this.everyone != null) {
-      json[r'everyone'] = this.everyone;
-    } else {
-      json[r'everyone'] = null;
-    }
-    if (this.heroRarity != null) {
-      json[r'hero_rarity'] = this.heroRarity;
-    } else {
-      json[r'hero_rarity'] = null;
-    }
-    json[r'matchups'] = this.matchups;
-    if (this.mine != null) {
-      json[r'mine'] = this.mine;
-    } else {
-      json[r'mine'] = null;
-    }
-    if (this.opponents != null) {
-      json[r'opponents'] = this.opponents;
-    } else {
-      json[r'opponents'] = null;
-    }
-    json[r'own'] = this.own;
-    json[r'place'] = this.place;
-    if (this.promptAuthorPosition != null) {
-      json[r'prompt_author_position'] = this.promptAuthorPosition;
-    } else {
-      json[r'prompt_author_position'] = null;
-    }
-    json[r'qualified'] = this.qualified;
-    json[r'rating'] = this.rating;
-    json[r'score'] = this.score;
-    return json;
-  }
-
-  /// Returns a new [ArenaRanked] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [ArenaRanked] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static ArenaRanked? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'character'), 'Required key "ArenaRanked[character]" is missing from JSON.');
-        assert(json[r'character'] != null, 'Required key "ArenaRanked[character]" has a null value in JSON.');
-        assert(json.containsKey(r'matchups'), 'Required key "ArenaRanked[matchups]" is missing from JSON.');
-        assert(json[r'matchups'] != null, 'Required key "ArenaRanked[matchups]" has a null value in JSON.');
-        assert(json.containsKey(r'place'), 'Required key "ArenaRanked[place]" is missing from JSON.');
-        assert(json[r'place'] != null, 'Required key "ArenaRanked[place]" has a null value in JSON.');
-        assert(json.containsKey(r'rating'), 'Required key "ArenaRanked[rating]" is missing from JSON.');
-        assert(json[r'rating'] != null, 'Required key "ArenaRanked[rating]" has a null value in JSON.');
-        assert(json.containsKey(r'score'), 'Required key "ArenaRanked[score]" is missing from JSON.');
-        assert(json[r'score'] != null, 'Required key "ArenaRanked[score]" has a null value in JSON.');
-        return true;
-      }());
-
-      return ArenaRanked(
-        character: CharacterResponse.fromJson(json[r'character'])!,
-        defaultPrompt: mapValueOfType<bool>(json, r'default_prompt') ?? false,
-        everyone: ArenaStanding.fromJson(json[r'everyone']),
-        heroRarity: mapValueOfType<String>(json, r'hero_rarity'),
-        matchups: mapValueOfType<int>(json, r'matchups')!,
-        mine: ArenaStanding.fromJson(json[r'mine']),
-        opponents: json[r'opponents'] == null ? null : num.parse('${json[r'opponents']}'),
-        own: mapValueOfType<bool>(json, r'own') ?? false,
-        place: mapValueOfType<int>(json, r'place')!,
-        promptAuthorPosition: mapValueOfType<int>(json, r'prompt_author_position'),
-        qualified: mapValueOfType<bool>(json, r'qualified') ?? true,
-        rating: num.parse('${json[r'rating']}'),
-        score: num.parse('${json[r'score']}'),
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return ArenaRanked(
+      character: CharacterResponse.fromJson(json[r'character'])!,
+      defaultPrompt: mapValueOfType<bool>(json, r'default_prompt') ?? false,
+      everyone: ArenaStanding.fromJson(json[r'everyone']),
+      heroRarity: mapValueOfType<String>(json, r'hero_rarity'),
+      matchups: mapValueOfType<int>(json, r'matchups')!,
+      mine: ArenaStanding.fromJson(json[r'mine']),
+      opponents: json[r'opponents'] == null ? null : num.parse('${json[r'opponents']}'),
+      own: mapValueOfType<bool>(json, r'own') ?? false,
+      place: mapValueOfType<int>(json, r'place')!,
+      promptAuthorPosition: mapValueOfType<int>(json, r'prompt_author_position'),
+      qualified: mapValueOfType<bool>(json, r'qualified') ?? true,
+      rating: num.parse('${json[r'rating']}'),
+      score: num.parse('${json[r'score']}'),
+    );
   }
 
-  static List<ArenaRanked> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <ArenaRanked>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ArenaRanked.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<ArenaRanked> listFromJson(dynamic json, {bool growable = false}) => <ArenaRanked>[
+    if (json is List)
+      for (final row in json) ?ArenaRanked.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, ArenaRanked> mapFromJson(dynamic json) {
-    final map = <String, ArenaRanked>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = ArenaRanked.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of ArenaRanked-objects as value to a dart map
-  static Map<String, List<ArenaRanked>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<ArenaRanked>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = ArenaRanked.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'character', 'matchups', 'place', 'rating', 'score'};
 }

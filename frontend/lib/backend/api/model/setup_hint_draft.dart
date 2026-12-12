@@ -8,98 +8,30 @@
 part of '../api.dart';
 
 class SetupHintDraft {
-  /// Returns a new [SetupHintDraft] instance.
   SetupHintDraft({required this.prompt, required this.text});
 
   SetupPrompt prompt;
 
   String text;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) || other is SetupHintDraft && other.prompt == prompt && other.text == text;
+  Map<String, dynamic> toJson() => <String, dynamic>{r'prompt': prompt, r'text': text};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (prompt.hashCode) + (text.hashCode);
-
-  @override
-  String toString() => 'SetupHintDraft[prompt=$prompt, text=$text]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'prompt'] = this.prompt;
-    json[r'text'] = this.text;
-    return json;
-  }
-
-  /// Returns a new [SetupHintDraft] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [SetupHintDraft] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static SetupHintDraft? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'prompt'), 'Required key "SetupHintDraft[prompt]" is missing from JSON.');
-        assert(json[r'prompt'] != null, 'Required key "SetupHintDraft[prompt]" has a null value in JSON.');
-        assert(json.containsKey(r'text'), 'Required key "SetupHintDraft[text]" is missing from JSON.');
-        assert(json[r'text'] != null, 'Required key "SetupHintDraft[text]" has a null value in JSON.');
-        return true;
-      }());
-
-      return SetupHintDraft(
-        prompt: SetupPrompt.fromJson(json[r'prompt'])!,
-        text: mapValueOfType<String>(json, r'text')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return SetupHintDraft(prompt: SetupPrompt.fromJson(json[r'prompt'])!, text: mapValueOfType<String>(json, r'text')!);
   }
 
-  static List<SetupHintDraft> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <SetupHintDraft>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = SetupHintDraft.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<SetupHintDraft> listFromJson(dynamic json, {bool growable = false}) => <SetupHintDraft>[
+    if (json is List)
+      for (final row in json) ?SetupHintDraft.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, SetupHintDraft> mapFromJson(dynamic json) {
-    final map = <String, SetupHintDraft>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = SetupHintDraft.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of SetupHintDraft-objects as value to a dart map
-  static Map<String, List<SetupHintDraft>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<SetupHintDraft>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = SetupHintDraft.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'prompt', 'text'};
 }

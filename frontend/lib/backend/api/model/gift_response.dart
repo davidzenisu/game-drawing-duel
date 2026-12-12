@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class GiftResponse {
-  /// Returns a new [GiftResponse] instance.
   GiftResponse({required this.id, required this.message, required this.pulls, required this.sentAt, this.stars = 0});
 
   String id;
@@ -21,107 +20,36 @@ class GiftResponse {
 
   int stars;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is GiftResponse &&
-          other.id == id &&
-          other.message == message &&
-          other.pulls == pulls &&
-          other.sentAt == sentAt &&
-          other.stars == stars;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'id': id,
+    r'message': message,
+    r'pulls': pulls,
+    r'sent_at': sentAt.toUtc().toIso8601String(),
+    r'stars': stars,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (id.hashCode) + (message.hashCode) + (pulls.hashCode) + (sentAt.hashCode) + (stars.hashCode);
-
-  @override
-  String toString() => 'GiftResponse[id=$id, message=$message, pulls=$pulls, sentAt=$sentAt, stars=$stars]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'id'] = this.id;
-    json[r'message'] = this.message;
-    json[r'pulls'] = this.pulls;
-    json[r'sent_at'] = this.sentAt.toUtc().toIso8601String();
-    json[r'stars'] = this.stars;
-    return json;
-  }
-
-  /// Returns a new [GiftResponse] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [GiftResponse] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static GiftResponse? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'id'), 'Required key "GiftResponse[id]" is missing from JSON.');
-        assert(json[r'id'] != null, 'Required key "GiftResponse[id]" has a null value in JSON.');
-        assert(json.containsKey(r'message'), 'Required key "GiftResponse[message]" is missing from JSON.');
-        assert(json[r'message'] != null, 'Required key "GiftResponse[message]" has a null value in JSON.');
-        assert(json.containsKey(r'pulls'), 'Required key "GiftResponse[pulls]" is missing from JSON.');
-        assert(json[r'pulls'] != null, 'Required key "GiftResponse[pulls]" has a null value in JSON.');
-        assert(json.containsKey(r'sent_at'), 'Required key "GiftResponse[sent_at]" is missing from JSON.');
-        assert(json[r'sent_at'] != null, 'Required key "GiftResponse[sent_at]" has a null value in JSON.');
-        return true;
-      }());
-
-      return GiftResponse(
-        id: mapValueOfType<String>(json, r'id')!,
-        message: mapValueOfType<String>(json, r'message')!,
-        pulls: mapValueOfType<int>(json, r'pulls')!,
-        sentAt: mapDateTime(json, r'sent_at', r'')!,
-        stars: mapValueOfType<int>(json, r'stars') ?? 0,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return GiftResponse(
+      id: mapValueOfType<String>(json, r'id')!,
+      message: mapValueOfType<String>(json, r'message')!,
+      pulls: mapValueOfType<int>(json, r'pulls')!,
+      sentAt: mapDateTime(json, r'sent_at')!,
+      stars: mapValueOfType<int>(json, r'stars') ?? 0,
+    );
   }
 
-  static List<GiftResponse> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <GiftResponse>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = GiftResponse.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<GiftResponse> listFromJson(dynamic json, {bool growable = false}) => <GiftResponse>[
+    if (json is List)
+      for (final row in json) ?GiftResponse.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, GiftResponse> mapFromJson(dynamic json) {
-    final map = <String, GiftResponse>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = GiftResponse.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of GiftResponse-objects as value to a dart map
-  static Map<String, List<GiftResponse>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<GiftResponse>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = GiftResponse.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'id', 'message', 'pulls', 'sent_at'};
 }

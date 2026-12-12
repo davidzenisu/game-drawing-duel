@@ -22,23 +22,8 @@ Map<K, V>? mapCastOfType<K, V>(dynamic map, String key) {
   return value is Map ? value.cast<K, V>() : null;
 }
 
-/// Returns a valid [DateTime] found at the specified Map [key], null otherwise.
-DateTime? mapDateTime(dynamic map, String key, [String? pattern]) {
+/// Returns the [DateTime] written at the specified Map [key], null otherwise.
+DateTime? mapDateTime(dynamic map, String key) {
   final dynamic value = map is Map ? map[key] : null;
-  if (value != null) {
-    int? millis;
-    if (value is int) {
-      millis = value;
-    } else if (value is String) {
-      if (_isEpochMarker(pattern)) {
-        millis = int.tryParse(value);
-      } else {
-        return DateTime.tryParse(value);
-      }
-    }
-    if (millis != null) {
-      return DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true);
-    }
-  }
-  return null;
+  return value is String ? DateTime.tryParse(value) : null;
 }

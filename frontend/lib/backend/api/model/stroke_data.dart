@@ -8,111 +8,38 @@
 part of '../api.dart';
 
 class StrokeData {
-  /// Returns a new [StrokeData] instance.
   StrokeData({required this.color, this.points = const [], required this.width});
 
-  /// Minimum value: 0
-  /// Maximum value: 4294967295
   int color;
 
   List<num> points;
 
-  /// Minimum value: 0.0
-  /// Maximum value: 0.25
   num width;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is StrokeData && other.color == color && _deepEquality.equals(other.points, points) && other.width == width;
+  Map<String, dynamic> toJson() => <String, dynamic>{r'color': color, r'points': points, r'width': width};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (color.hashCode) + (points.hashCode) + (width.hashCode);
-
-  @override
-  String toString() => 'StrokeData[color=$color, points=$points, width=$width]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'color'] = this.color;
-    json[r'points'] = this.points;
-    json[r'width'] = this.width;
-    return json;
-  }
-
-  /// Returns a new [StrokeData] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [StrokeData] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static StrokeData? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'color'), 'Required key "StrokeData[color]" is missing from JSON.');
-        assert(json[r'color'] != null, 'Required key "StrokeData[color]" has a null value in JSON.');
-        assert(json.containsKey(r'points'), 'Required key "StrokeData[points]" is missing from JSON.');
-        assert(json[r'points'] != null, 'Required key "StrokeData[points]" has a null value in JSON.');
-        assert(json.containsKey(r'width'), 'Required key "StrokeData[width]" is missing from JSON.');
-        assert(json[r'width'] != null, 'Required key "StrokeData[width]" has a null value in JSON.');
-        return true;
-      }());
-
-      return StrokeData(
-        color: mapValueOfType<int>(json, r'color')!,
-        points: json[r'points'] is Iterable
-            ? (json[r'points'] as Iterable).cast<num>().toList(growable: false)
-            : const [],
-        width: num.parse('${json[r'width']}'),
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return StrokeData(
+      color: mapValueOfType<int>(json, r'color')!,
+      points: json[r'points'] is Iterable
+          ? (json[r'points'] as Iterable).cast<num>().toList(growable: false)
+          : const [],
+      width: num.parse('${json[r'width']}'),
+    );
   }
 
-  static List<StrokeData> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <StrokeData>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = StrokeData.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<StrokeData> listFromJson(dynamic json, {bool growable = false}) => <StrokeData>[
+    if (json is List)
+      for (final row in json) ?StrokeData.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, StrokeData> mapFromJson(dynamic json) {
-    final map = <String, StrokeData>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = StrokeData.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of StrokeData-objects as value to a dart map
-  static Map<String, List<StrokeData>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<StrokeData>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = StrokeData.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'color', 'points', 'width'};
 }

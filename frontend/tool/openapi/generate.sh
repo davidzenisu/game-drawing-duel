@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Generates the API's models, frontend/lib/backend/api/, from the backend's
-# OpenAPI schema: the request and response bodies as Dart classes. Run it
-# after changing the API's schemas, from anywhere:
+# Generates the API's models, frontend/lib/backend/api/, from the API's
+# OpenAPI schema, backend/openapi.json: the request and response bodies as
+# Dart classes. Run it after writing the schema again, from anywhere:
 #
 #   frontend/tool/openapi/generate.sh
 #
-# Needs uv (with the backend's dependencies), Java 11 or later, and Flutter's
-# dart. CI runs it too and fails if the generated models differ.
+# Needs Java 11 or later and Flutter's dart. CI runs it too and fails if the
+# generated models differ.
 set -euo pipefail
 
 # openapi-generator's `dart` target, models only. A pinned version, checked
@@ -16,7 +16,7 @@ sha256=5790e99b92fb0d3c423aebe524222fbb7b835e7088bafcc4f241f93f73845b00
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 frontend=$(cd "$here/../.." && pwd)
-backend=$(cd "$frontend/../backend" && pwd)
+schema=$(cd "$frontend/../backend" && pwd)/openapi.json
 out="$frontend/lib/backend/api"
 
 jar="${XDG_CACHE_HOME:-$HOME/.cache}/openapi-generator/openapi-generator-cli-$version.jar"
@@ -30,13 +30,18 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-(cd "$backend" && PYTHONPATH=. uv run --quiet python "$here/schema.py") > "$work/openapi.json"
-
+# Two changes to the schema as the API serves it:
+# - calendar dates (`format: date`) stay text: they're days, which the session
+#   reads as UTC, not as local midnights;
+# - FastAPI's validation errors (the 422 answers) get no models: the app shows
+#   their `detail` without one.
 java -jar "$jar" generate --generator-name dart \
-  --input-spec "$work/openapi.json" \
+  --input-spec "$schema" \
   --output "$work/out" \
   --template-dir "$here/templates" \
   --global-property models,supportingFiles=api.dart:api_helper.dart,modelDocs=false,modelTests=false \
+  --type-mappings date=String \
+  --schema-mappings HTTPValidationError=Object,ValidationError=Object,Location_inner=Object \
   > "$work/generator.log" || { cat "$work/generator.log"; exit 1; }
 
 rm -rf "$out"

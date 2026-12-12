@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class ChallengerResponse {
-  /// Returns a new [ChallengerResponse] instance.
   ChallengerResponse({
     required this.character,
     required this.fights,
@@ -27,110 +26,36 @@ class ChallengerResponse {
 
   int wins;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ChallengerResponse &&
-          other.character == character &&
-          other.fights == fights &&
-          other.starsCollected == starsCollected &&
-          other.starsToCollect == starsToCollect &&
-          other.wins == wins;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'character': character,
+    r'fights': fights,
+    r'stars_collected': starsCollected,
+    r'stars_to_collect': starsToCollect,
+    r'wins': wins,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (character.hashCode) +
-      (fights.hashCode) +
-      (starsCollected.hashCode) +
-      (starsToCollect.hashCode) +
-      (wins.hashCode);
-
-  @override
-  String toString() =>
-      'ChallengerResponse[character=$character, fights=$fights, starsCollected=$starsCollected, starsToCollect=$starsToCollect, wins=$wins]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'character'] = this.character;
-    json[r'fights'] = this.fights;
-    json[r'stars_collected'] = this.starsCollected;
-    json[r'stars_to_collect'] = this.starsToCollect;
-    json[r'wins'] = this.wins;
-    return json;
-  }
-
-  /// Returns a new [ChallengerResponse] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [ChallengerResponse] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static ChallengerResponse? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'character'), 'Required key "ChallengerResponse[character]" is missing from JSON.');
-        assert(json[r'character'] != null, 'Required key "ChallengerResponse[character]" has a null value in JSON.');
-        assert(json.containsKey(r'fights'), 'Required key "ChallengerResponse[fights]" is missing from JSON.');
-        assert(json[r'fights'] != null, 'Required key "ChallengerResponse[fights]" has a null value in JSON.');
-        assert(json.containsKey(r'wins'), 'Required key "ChallengerResponse[wins]" is missing from JSON.');
-        assert(json[r'wins'] != null, 'Required key "ChallengerResponse[wins]" has a null value in JSON.');
-        return true;
-      }());
-
-      return ChallengerResponse(
-        character: CharacterResponse.fromJson(json[r'character'])!,
-        fights: mapValueOfType<int>(json, r'fights')!,
-        starsCollected: mapValueOfType<int>(json, r'stars_collected') ?? 0,
-        starsToCollect: mapValueOfType<int>(json, r'stars_to_collect') ?? 0,
-        wins: mapValueOfType<int>(json, r'wins')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return ChallengerResponse(
+      character: CharacterResponse.fromJson(json[r'character'])!,
+      fights: mapValueOfType<int>(json, r'fights')!,
+      starsCollected: mapValueOfType<int>(json, r'stars_collected') ?? 0,
+      starsToCollect: mapValueOfType<int>(json, r'stars_to_collect') ?? 0,
+      wins: mapValueOfType<int>(json, r'wins')!,
+    );
   }
 
-  static List<ChallengerResponse> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <ChallengerResponse>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ChallengerResponse.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<ChallengerResponse> listFromJson(dynamic json, {bool growable = false}) => <ChallengerResponse>[
+    if (json is List)
+      for (final row in json) ?ChallengerResponse.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, ChallengerResponse> mapFromJson(dynamic json) {
-    final map = <String, ChallengerResponse>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = ChallengerResponse.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of ChallengerResponse-objects as value to a dart map
-  static Map<String, List<ChallengerResponse>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<ChallengerResponse>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = ChallengerResponse.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'character', 'fights', 'wins'};
 }

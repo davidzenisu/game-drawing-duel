@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class ServerResponse {
-  /// Returns a new [ServerResponse] instance.
   ServerResponse({
     required this.cancelledBy,
     required this.code,
@@ -45,160 +44,49 @@ class ServerResponse {
 
   int? yourPosition;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ServerResponse &&
-          other.cancelledBy == cancelledBy &&
-          other.code == code &&
-          other.createdAt == createdAt &&
-          other.isAdmin == isAdmin &&
-          other.isTest == isTest &&
-          other.mode == mode &&
-          other.phase == phase &&
-          _deepEquality.equals(other.seats, seats) &&
-          other.setupEndsAt == setupEndsAt &&
-          other.waitingOnYou == waitingOnYou &&
-          other.yourPosition == yourPosition;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'cancelled_by': cancelledBy,
+    r'code': code,
+    r'created_at': createdAt.toUtc().toIso8601String(),
+    r'is_admin': isAdmin,
+    r'is_test': isTest,
+    r'mode': mode,
+    r'phase': phase,
+    r'seats': seats,
+    r'setup_ends_at': setupEndsAt?.toUtc().toIso8601String(),
+    r'waiting_on_you': waitingOnYou,
+    r'your_position': yourPosition,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (cancelledBy == null ? 0 : cancelledBy!.hashCode) +
-      (code.hashCode) +
-      (createdAt.hashCode) +
-      (isAdmin.hashCode) +
-      (isTest.hashCode) +
-      (mode.hashCode) +
-      (phase.hashCode) +
-      (seats.hashCode) +
-      (setupEndsAt == null ? 0 : setupEndsAt!.hashCode) +
-      (waitingOnYou.hashCode) +
-      (yourPosition == null ? 0 : yourPosition!.hashCode);
-
-  @override
-  String toString() =>
-      'ServerResponse[cancelledBy=$cancelledBy, code=$code, createdAt=$createdAt, isAdmin=$isAdmin, isTest=$isTest, mode=$mode, phase=$phase, seats=$seats, setupEndsAt=$setupEndsAt, waitingOnYou=$waitingOnYou, yourPosition=$yourPosition]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    if (this.cancelledBy != null) {
-      json[r'cancelled_by'] = this.cancelledBy;
-    } else {
-      json[r'cancelled_by'] = null;
-    }
-    json[r'code'] = this.code;
-    json[r'created_at'] = this.createdAt.toUtc().toIso8601String();
-    json[r'is_admin'] = this.isAdmin;
-    json[r'is_test'] = this.isTest;
-    json[r'mode'] = this.mode;
-    json[r'phase'] = this.phase;
-    json[r'seats'] = this.seats;
-    if (this.setupEndsAt != null) {
-      json[r'setup_ends_at'] = this.setupEndsAt!.toUtc().toIso8601String();
-    } else {
-      json[r'setup_ends_at'] = null;
-    }
-    json[r'waiting_on_you'] = this.waitingOnYou;
-    if (this.yourPosition != null) {
-      json[r'your_position'] = this.yourPosition;
-    } else {
-      json[r'your_position'] = null;
-    }
-    return json;
-  }
-
-  /// Returns a new [ServerResponse] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [ServerResponse] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static ServerResponse? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'cancelled_by'), 'Required key "ServerResponse[cancelled_by]" is missing from JSON.');
-        assert(json.containsKey(r'code'), 'Required key "ServerResponse[code]" is missing from JSON.');
-        assert(json[r'code'] != null, 'Required key "ServerResponse[code]" has a null value in JSON.');
-        assert(json.containsKey(r'created_at'), 'Required key "ServerResponse[created_at]" is missing from JSON.');
-        assert(json[r'created_at'] != null, 'Required key "ServerResponse[created_at]" has a null value in JSON.');
-        assert(json.containsKey(r'is_admin'), 'Required key "ServerResponse[is_admin]" is missing from JSON.');
-        assert(json[r'is_admin'] != null, 'Required key "ServerResponse[is_admin]" has a null value in JSON.');
-        assert(json.containsKey(r'is_test'), 'Required key "ServerResponse[is_test]" is missing from JSON.');
-        assert(json[r'is_test'] != null, 'Required key "ServerResponse[is_test]" has a null value in JSON.');
-        assert(json.containsKey(r'mode'), 'Required key "ServerResponse[mode]" is missing from JSON.');
-        assert(json[r'mode'] != null, 'Required key "ServerResponse[mode]" has a null value in JSON.');
-        assert(json.containsKey(r'phase'), 'Required key "ServerResponse[phase]" is missing from JSON.');
-        assert(json[r'phase'] != null, 'Required key "ServerResponse[phase]" has a null value in JSON.');
-        assert(json.containsKey(r'seats'), 'Required key "ServerResponse[seats]" is missing from JSON.');
-        assert(json[r'seats'] != null, 'Required key "ServerResponse[seats]" has a null value in JSON.');
-        assert(
-          json.containsKey(r'your_position'),
-          'Required key "ServerResponse[your_position]" is missing from JSON.',
-        );
-        return true;
-      }());
-
-      return ServerResponse(
-        cancelledBy: mapValueOfType<String>(json, r'cancelled_by'),
-        code: mapValueOfType<String>(json, r'code')!,
-        createdAt: mapDateTime(json, r'created_at', r'')!,
-        isAdmin: mapValueOfType<bool>(json, r'is_admin')!,
-        isTest: mapValueOfType<bool>(json, r'is_test')!,
-        mode: ServerResponseModeEnum.fromJson(json[r'mode'])!,
-        phase: ServerResponsePhaseEnum.fromJson(json[r'phase'])!,
-        seats: SeatResponse.listFromJson(json[r'seats']),
-        setupEndsAt: mapDateTime(json, r'setup_ends_at', r''),
-        waitingOnYou: mapValueOfType<bool>(json, r'waiting_on_you') ?? false,
-        yourPosition: mapValueOfType<int>(json, r'your_position'),
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return ServerResponse(
+      cancelledBy: mapValueOfType<String>(json, r'cancelled_by'),
+      code: mapValueOfType<String>(json, r'code')!,
+      createdAt: mapDateTime(json, r'created_at')!,
+      isAdmin: mapValueOfType<bool>(json, r'is_admin')!,
+      isTest: mapValueOfType<bool>(json, r'is_test')!,
+      mode: ServerResponseModeEnum.fromJson(json[r'mode'])!,
+      phase: ServerResponsePhaseEnum.fromJson(json[r'phase'])!,
+      seats: SeatResponse.listFromJson(json[r'seats']),
+      setupEndsAt: mapDateTime(json, r'setup_ends_at'),
+      waitingOnYou: mapValueOfType<bool>(json, r'waiting_on_you') ?? false,
+      yourPosition: mapValueOfType<int>(json, r'your_position'),
+    );
   }
 
-  static List<ServerResponse> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <ServerResponse>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ServerResponse.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<ServerResponse> listFromJson(dynamic json, {bool growable = false}) => <ServerResponse>[
+    if (json is List)
+      for (final row in json) ?ServerResponse.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, ServerResponse> mapFromJson(dynamic json) {
-    final map = <String, ServerResponse>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = ServerResponse.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of ServerResponse-objects as value to a dart map
-  static Map<String, List<ServerResponse>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<ServerResponse>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = ServerResponse.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{
     'cancelled_by',
     'code',
@@ -213,7 +101,6 @@ class ServerResponse {
 }
 
 class ServerResponseModeEnum {
-  /// Instantiate a new enum with the provided value.
   const ServerResponseModeEnum._(this._value);
 
   static const regular = ServerResponseModeEnum._(r'regular');
@@ -222,78 +109,27 @@ class ServerResponseModeEnum {
   /// All the values, in the order the schema lists them.
   static const values = <ServerResponseModeEnum>[regular, speed];
 
-  /// The underlying value of this enum member.
   final String _value;
 
   @override
   String toString() => _value;
 
-  /// Encodes this enum as a value suitable for JSON.
   String toJson() => _value;
 
-  /// Returns the instance of [ServerResponseModeEnum] that was successfully decoded
-  /// from the passed [value] on success, null otherwise.
-  static ServerResponseModeEnum? fromJson(dynamic value) => ServerResponseModeEnumTypeTransformer().decode(value);
+  /// The value [value] encodes, null if it's none of them.
+  static ServerResponseModeEnum? fromJson(dynamic value) => switch (value) {
+    r'regular' => regular,
+    r'speed' => speed,
+    _ => null,
+  };
 
-  /// Returns a [List] containing instances of [ServerResponseModeEnum]
-  /// that were successfully decoded from the passed [JSON][json].
-  static List<ServerResponseModeEnum> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <ServerResponseModeEnum>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ServerResponseModeEnum.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
-}
-
-/// Transformation class that can [encode] an instance of [ServerResponseModeEnum] to String,
-/// and [decode] dynamic data back to [ServerResponseModeEnum].
-class ServerResponseModeEnumTypeTransformer {
-  factory ServerResponseModeEnumTypeTransformer() => _instance ??= const ServerResponseModeEnumTypeTransformer._();
-
-  const ServerResponseModeEnumTypeTransformer._();
-
-  String encode(ServerResponseModeEnum data) => data._value;
-
-  /// Returns the instance of [ServerResponseModeEnum] that was successfully decoded
-  /// from the passed [data] value on success, null otherwise.
-  ///
-  /// If [allowNull] is true and the [dynamic value][data] cannot be decoded successfully,
-  /// then null is returned. However, if [allowNull] is false and the [dynamic value][data]
-  /// cannot be decoded successfully, then an [UnimplementedError] is thrown.
-  ///
-  /// The [allowNull] is very handy when an API changes and a new enum value is added or removed,
-  /// and users are still using an old app with the old code.
-  ServerResponseModeEnum? decode(dynamic data, {bool allowNull = true}) {
-    if (data is ServerResponseModeEnum) {
-      return data;
-    }
-    if (data != null) {
-      switch (data) {
-        case r'regular':
-          return ServerResponseModeEnum.regular;
-        case r'speed':
-          return ServerResponseModeEnum.speed;
-        default:
-          if (!allowNull) {
-            throw ArgumentError('Unknown enum value to decode: $data');
-          }
-      }
-    }
-    return null;
-  }
-
-  /// The singleton instance of this transformer.
-  static ServerResponseModeEnumTypeTransformer? _instance;
+  static List<ServerResponseModeEnum> listFromJson(dynamic json, {bool growable = false}) => <ServerResponseModeEnum>[
+    if (json is List)
+      for (final row in json) ?ServerResponseModeEnum.fromJson(row),
+  ].toList(growable: growable);
 }
 
 class ServerResponsePhaseEnum {
-  /// Instantiate a new enum with the provided value.
   const ServerResponsePhaseEnum._(this._value);
 
   static const lobby = ServerResponsePhaseEnum._(r'lobby');
@@ -305,78 +141,25 @@ class ServerResponsePhaseEnum {
   /// All the values, in the order the schema lists them.
   static const values = <ServerResponsePhaseEnum>[lobby, setup, running, finished, cancelled];
 
-  /// The underlying value of this enum member.
   final String _value;
 
   @override
   String toString() => _value;
 
-  /// Encodes this enum as a value suitable for JSON.
   String toJson() => _value;
 
-  /// Returns the instance of [ServerResponsePhaseEnum] that was successfully decoded
-  /// from the passed [value] on success, null otherwise.
-  static ServerResponsePhaseEnum? fromJson(dynamic value) => ServerResponsePhaseEnumTypeTransformer().decode(value);
+  /// The value [value] encodes, null if it's none of them.
+  static ServerResponsePhaseEnum? fromJson(dynamic value) => switch (value) {
+    r'lobby' => lobby,
+    r'setup' => setup,
+    r'running' => running,
+    r'finished' => finished,
+    r'cancelled' => cancelled,
+    _ => null,
+  };
 
-  /// Returns a [List] containing instances of [ServerResponsePhaseEnum]
-  /// that were successfully decoded from the passed [JSON][json].
-  static List<ServerResponsePhaseEnum> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <ServerResponsePhaseEnum>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ServerResponsePhaseEnum.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
-}
-
-/// Transformation class that can [encode] an instance of [ServerResponsePhaseEnum] to String,
-/// and [decode] dynamic data back to [ServerResponsePhaseEnum].
-class ServerResponsePhaseEnumTypeTransformer {
-  factory ServerResponsePhaseEnumTypeTransformer() => _instance ??= const ServerResponsePhaseEnumTypeTransformer._();
-
-  const ServerResponsePhaseEnumTypeTransformer._();
-
-  String encode(ServerResponsePhaseEnum data) => data._value;
-
-  /// Returns the instance of [ServerResponsePhaseEnum] that was successfully decoded
-  /// from the passed [data] value on success, null otherwise.
-  ///
-  /// If [allowNull] is true and the [dynamic value][data] cannot be decoded successfully,
-  /// then null is returned. However, if [allowNull] is false and the [dynamic value][data]
-  /// cannot be decoded successfully, then an [UnimplementedError] is thrown.
-  ///
-  /// The [allowNull] is very handy when an API changes and a new enum value is added or removed,
-  /// and users are still using an old app with the old code.
-  ServerResponsePhaseEnum? decode(dynamic data, {bool allowNull = true}) {
-    if (data is ServerResponsePhaseEnum) {
-      return data;
-    }
-    if (data != null) {
-      switch (data) {
-        case r'lobby':
-          return ServerResponsePhaseEnum.lobby;
-        case r'setup':
-          return ServerResponsePhaseEnum.setup;
-        case r'running':
-          return ServerResponsePhaseEnum.running;
-        case r'finished':
-          return ServerResponsePhaseEnum.finished;
-        case r'cancelled':
-          return ServerResponsePhaseEnum.cancelled;
-        default:
-          if (!allowNull) {
-            throw ArgumentError('Unknown enum value to decode: $data');
-          }
-      }
-    }
-    return null;
-  }
-
-  /// The singleton instance of this transformer.
-  static ServerResponsePhaseEnumTypeTransformer? _instance;
+  static List<ServerResponsePhaseEnum> listFromJson(dynamic json, {bool growable = false}) => <ServerResponsePhaseEnum>[
+    if (json is List)
+      for (final row in json) ?ServerResponsePhaseEnum.fromJson(row),
+  ].toList(growable: growable);
 }

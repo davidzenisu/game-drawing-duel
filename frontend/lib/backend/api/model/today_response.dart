@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class TodayResponse {
-  /// Returns a new [TodayResponse] instance.
   TodayResponse({
     this.arena,
     this.arenaHeroes = const [],
@@ -66,218 +65,65 @@ class TodayResponse {
 
   List<WeeklyHeroResponse> weeklyHeroes;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is TodayResponse &&
-          other.arena == arena &&
-          _deepEquality.equals(other.arenaHeroes, arenaHeroes) &&
-          other.boost == boost &&
-          other.boostForfeited == boostForfeited &&
-          other.day == day &&
-          _deepEquality.equals(other.dayEnded, dayEnded) &&
-          other.endsAt == endsAt &&
-          other.fight == fight &&
-          other.gacha == gacha &&
-          other.hurryMessage == hurryMessage &&
-          other.hurrySentTo == hurrySentTo &&
-          _deepEquality.equals(other.incomingHurries, incomingHurries) &&
-          other.prompt == prompt &&
-          _deepEquality.equals(other.restDays, restDays) &&
-          _deepEquality.equals(other.results, results) &&
-          other.theme == theme &&
-          other.toDraw == toDraw &&
-          _deepEquality.equals(other.weeklyHeroes, weeklyHeroes);
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'arena': arena,
+    r'arena_heroes': arenaHeroes,
+    r'boost': boost,
+    r'boost_forfeited': boostForfeited,
+    r'day': day,
+    r'day_ended': dayEnded,
+    r'ends_at': endsAt?.toUtc().toIso8601String(),
+    r'fight': fight,
+    r'gacha': gacha,
+    r'hurry_message': hurryMessage,
+    r'hurry_sent_to': hurrySentTo,
+    r'incoming_hurries': incomingHurries,
+    r'prompt': prompt,
+    r'rest_days': restDays,
+    r'results': results,
+    r'theme': theme,
+    r'to_draw': toDraw,
+    r'weekly_heroes': weeklyHeroes,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (arena == null ? 0 : arena!.hashCode) +
-      (arenaHeroes.hashCode) +
-      (boost == null ? 0 : boost!.hashCode) +
-      (boostForfeited.hashCode) +
-      (day.hashCode) +
-      (dayEnded.hashCode) +
-      (endsAt == null ? 0 : endsAt!.hashCode) +
-      (fight == null ? 0 : fight!.hashCode) +
-      (gacha == null ? 0 : gacha!.hashCode) +
-      (hurryMessage == null ? 0 : hurryMessage!.hashCode) +
-      (hurrySentTo == null ? 0 : hurrySentTo!.hashCode) +
-      (incomingHurries.hashCode) +
-      (prompt == null ? 0 : prompt!.hashCode) +
-      (restDays.hashCode) +
-      (results.hashCode) +
-      (theme.hashCode) +
-      (toDraw == null ? 0 : toDraw!.hashCode) +
-      (weeklyHeroes.hashCode);
-
-  @override
-  String toString() =>
-      'TodayResponse[arena=$arena, arenaHeroes=$arenaHeroes, boost=$boost, boostForfeited=$boostForfeited, day=$day, dayEnded=$dayEnded, endsAt=$endsAt, fight=$fight, gacha=$gacha, hurryMessage=$hurryMessage, hurrySentTo=$hurrySentTo, incomingHurries=$incomingHurries, prompt=$prompt, restDays=$restDays, results=$results, theme=$theme, toDraw=$toDraw, weeklyHeroes=$weeklyHeroes]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    if (this.arena != null) {
-      json[r'arena'] = this.arena;
-    } else {
-      json[r'arena'] = null;
-    }
-    json[r'arena_heroes'] = this.arenaHeroes;
-    if (this.boost != null) {
-      json[r'boost'] = this.boost;
-    } else {
-      json[r'boost'] = null;
-    }
-    json[r'boost_forfeited'] = this.boostForfeited;
-    json[r'day'] = this.day;
-    json[r'day_ended'] = this.dayEnded;
-    if (this.endsAt != null) {
-      json[r'ends_at'] = this.endsAt!.toUtc().toIso8601String();
-    } else {
-      json[r'ends_at'] = null;
-    }
-    if (this.fight != null) {
-      json[r'fight'] = this.fight;
-    } else {
-      json[r'fight'] = null;
-    }
-    if (this.gacha != null) {
-      json[r'gacha'] = this.gacha;
-    } else {
-      json[r'gacha'] = null;
-    }
-    if (this.hurryMessage != null) {
-      json[r'hurry_message'] = this.hurryMessage;
-    } else {
-      json[r'hurry_message'] = null;
-    }
-    if (this.hurrySentTo != null) {
-      json[r'hurry_sent_to'] = this.hurrySentTo;
-    } else {
-      json[r'hurry_sent_to'] = null;
-    }
-    json[r'incoming_hurries'] = this.incomingHurries;
-    if (this.prompt != null) {
-      json[r'prompt'] = this.prompt;
-    } else {
-      json[r'prompt'] = null;
-    }
-    json[r'rest_days'] = this.restDays;
-    json[r'results'] = this.results;
-    json[r'theme'] = this.theme;
-    if (this.toDraw != null) {
-      json[r'to_draw'] = this.toDraw;
-    } else {
-      json[r'to_draw'] = null;
-    }
-    json[r'weekly_heroes'] = this.weeklyHeroes;
-    return json;
-  }
-
-  /// Returns a new [TodayResponse] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [TodayResponse] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static TodayResponse? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'boost'), 'Required key "TodayResponse[boost]" is missing from JSON.');
-        assert(json.containsKey(r'day'), 'Required key "TodayResponse[day]" is missing from JSON.');
-        assert(json[r'day'] != null, 'Required key "TodayResponse[day]" has a null value in JSON.');
-        assert(json.containsKey(r'day_ended'), 'Required key "TodayResponse[day_ended]" is missing from JSON.');
-        assert(json[r'day_ended'] != null, 'Required key "TodayResponse[day_ended]" has a null value in JSON.');
-        assert(json.containsKey(r'fight'), 'Required key "TodayResponse[fight]" is missing from JSON.');
-        assert(json.containsKey(r'hurry_sent_to'), 'Required key "TodayResponse[hurry_sent_to]" is missing from JSON.');
-        assert(
-          json.containsKey(r'incoming_hurries'),
-          'Required key "TodayResponse[incoming_hurries]" is missing from JSON.',
-        );
-        assert(
-          json[r'incoming_hurries'] != null,
-          'Required key "TodayResponse[incoming_hurries]" has a null value in JSON.',
-        );
-        assert(json.containsKey(r'prompt'), 'Required key "TodayResponse[prompt]" is missing from JSON.');
-        assert(json.containsKey(r'rest_days'), 'Required key "TodayResponse[rest_days]" is missing from JSON.');
-        assert(json[r'rest_days'] != null, 'Required key "TodayResponse[rest_days]" has a null value in JSON.');
-        assert(json.containsKey(r'results'), 'Required key "TodayResponse[results]" is missing from JSON.');
-        assert(json[r'results'] != null, 'Required key "TodayResponse[results]" has a null value in JSON.');
-        assert(json.containsKey(r'theme'), 'Required key "TodayResponse[theme]" is missing from JSON.');
-        assert(json[r'theme'] != null, 'Required key "TodayResponse[theme]" has a null value in JSON.');
-        assert(json.containsKey(r'to_draw'), 'Required key "TodayResponse[to_draw]" is missing from JSON.');
-        return true;
-      }());
-
-      return TodayResponse(
-        arena: ArenaStatus.fromJson(json[r'arena']),
-        arenaHeroes: ArenaHeroResponse.listFromJson(json[r'arena_heroes']),
-        boost: BoostStep.fromJson(json[r'boost']),
-        boostForfeited: mapValueOfType<bool>(json, r'boost_forfeited') ?? false,
-        day: mapValueOfType<int>(json, r'day')!,
-        dayEnded: json[r'day_ended'] is Iterable
-            ? (json[r'day_ended'] as Iterable).cast<int>().toList(growable: false)
-            : const [],
-        endsAt: mapDateTime(json, r'ends_at', r''),
-        fight: FightStep.fromJson(json[r'fight']),
-        gacha: GachaResponse.fromJson(json[r'gacha']),
-        hurryMessage: mapValueOfType<String>(json, r'hurry_message'),
-        hurrySentTo: mapValueOfType<int>(json, r'hurry_sent_to'),
-        incomingHurries: IncomingHurry.listFromJson(json[r'incoming_hurries']),
-        prompt: YourPrompt.fromJson(json[r'prompt']),
-        restDays: mapCastOfType<String, int>(json, r'rest_days')!,
-        results: FightResponse.listFromJson(json[r'results']),
-        theme: mapValueOfType<String>(json, r'theme')!,
-        toDraw: PromptToDrawResponse.fromJson(json[r'to_draw']),
-        weeklyHeroes: WeeklyHeroResponse.listFromJson(json[r'weekly_heroes']),
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return TodayResponse(
+      arena: ArenaStatus.fromJson(json[r'arena']),
+      arenaHeroes: ArenaHeroResponse.listFromJson(json[r'arena_heroes']),
+      boost: BoostStep.fromJson(json[r'boost']),
+      boostForfeited: mapValueOfType<bool>(json, r'boost_forfeited') ?? false,
+      day: mapValueOfType<int>(json, r'day')!,
+      dayEnded: json[r'day_ended'] is Iterable
+          ? (json[r'day_ended'] as Iterable).cast<int>().toList(growable: false)
+          : const [],
+      endsAt: mapDateTime(json, r'ends_at'),
+      fight: FightStep.fromJson(json[r'fight']),
+      gacha: GachaResponse.fromJson(json[r'gacha']),
+      hurryMessage: mapValueOfType<String>(json, r'hurry_message'),
+      hurrySentTo: mapValueOfType<int>(json, r'hurry_sent_to'),
+      incomingHurries: IncomingHurry.listFromJson(json[r'incoming_hurries']),
+      prompt: YourPrompt.fromJson(json[r'prompt']),
+      restDays: mapCastOfType<String, int>(json, r'rest_days')!,
+      results: FightResponse.listFromJson(json[r'results']),
+      theme: mapValueOfType<String>(json, r'theme')!,
+      toDraw: PromptToDrawResponse.fromJson(json[r'to_draw']),
+      weeklyHeroes: WeeklyHeroResponse.listFromJson(json[r'weekly_heroes']),
+    );
   }
 
-  static List<TodayResponse> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <TodayResponse>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = TodayResponse.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<TodayResponse> listFromJson(dynamic json, {bool growable = false}) => <TodayResponse>[
+    if (json is List)
+      for (final row in json) ?TodayResponse.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, TodayResponse> mapFromJson(dynamic json) {
-    final map = <String, TodayResponse>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = TodayResponse.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of TodayResponse-objects as value to a dart map
-  static Map<String, List<TodayResponse>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<TodayResponse>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = TodayResponse.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{
     'boost',
     'day',

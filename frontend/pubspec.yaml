@@ -10,7 +10,6 @@ dependencies:
   archive: ^4.7.1
   auth0_flutter: ^2.6.2
   clock: ^1.1.2
-  collection: ^1.19.1
   flutter:
     sdk: flutter
   flutter_web_plugins:

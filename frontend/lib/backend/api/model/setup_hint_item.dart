@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class SetupHintItem {
-  /// Returns a new [SetupHintItem] instance.
   SetupHintItem({required this.createdAt, required this.id, required this.prompt, required this.text});
 
   DateTime createdAt;
@@ -19,104 +18,34 @@ class SetupHintItem {
 
   String text;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is SetupHintItem &&
-          other.createdAt == createdAt &&
-          other.id == id &&
-          other.prompt == prompt &&
-          other.text == text;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'created_at': createdAt.toUtc().toIso8601String(),
+    r'id': id,
+    r'prompt': prompt,
+    r'text': text,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (createdAt.hashCode) + (id.hashCode) + (prompt.hashCode) + (text.hashCode);
-
-  @override
-  String toString() => 'SetupHintItem[createdAt=$createdAt, id=$id, prompt=$prompt, text=$text]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'created_at'] = this.createdAt.toUtc().toIso8601String();
-    json[r'id'] = this.id;
-    json[r'prompt'] = this.prompt;
-    json[r'text'] = this.text;
-    return json;
-  }
-
-  /// Returns a new [SetupHintItem] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [SetupHintItem] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static SetupHintItem? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'created_at'), 'Required key "SetupHintItem[created_at]" is missing from JSON.');
-        assert(json[r'created_at'] != null, 'Required key "SetupHintItem[created_at]" has a null value in JSON.');
-        assert(json.containsKey(r'id'), 'Required key "SetupHintItem[id]" is missing from JSON.');
-        assert(json[r'id'] != null, 'Required key "SetupHintItem[id]" has a null value in JSON.');
-        assert(json.containsKey(r'prompt'), 'Required key "SetupHintItem[prompt]" is missing from JSON.');
-        assert(json[r'prompt'] != null, 'Required key "SetupHintItem[prompt]" has a null value in JSON.');
-        assert(json.containsKey(r'text'), 'Required key "SetupHintItem[text]" is missing from JSON.');
-        assert(json[r'text'] != null, 'Required key "SetupHintItem[text]" has a null value in JSON.');
-        return true;
-      }());
-
-      return SetupHintItem(
-        createdAt: mapDateTime(json, r'created_at', r'')!,
-        id: mapValueOfType<String>(json, r'id')!,
-        prompt: SetupPrompt.fromJson(json[r'prompt'])!,
-        text: mapValueOfType<String>(json, r'text')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return SetupHintItem(
+      createdAt: mapDateTime(json, r'created_at')!,
+      id: mapValueOfType<String>(json, r'id')!,
+      prompt: SetupPrompt.fromJson(json[r'prompt'])!,
+      text: mapValueOfType<String>(json, r'text')!,
+    );
   }
 
-  static List<SetupHintItem> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <SetupHintItem>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = SetupHintItem.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<SetupHintItem> listFromJson(dynamic json, {bool growable = false}) => <SetupHintItem>[
+    if (json is List)
+      for (final row in json) ?SetupHintItem.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, SetupHintItem> mapFromJson(dynamic json) {
-    final map = <String, SetupHintItem>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = SetupHintItem.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of SetupHintItem-objects as value to a dart map
-  static Map<String, List<SetupHintItem>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<SetupHintItem>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = SetupHintItem.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'created_at', 'id', 'prompt', 'text'};
 }

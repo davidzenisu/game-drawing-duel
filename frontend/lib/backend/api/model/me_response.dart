@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class MeResponse {
-  /// Returns a new [MeResponse] instance.
   MeResponse({
     required this.canEditContent,
     this.canManageServers = false,
@@ -30,126 +29,40 @@ class MeResponse {
 
   List<String> tutorialsSeen;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is MeResponse &&
-          other.canEditContent == canEditContent &&
-          other.canManageServers == canManageServers &&
-          other.createdAt == createdAt &&
-          other.firstName == firstName &&
-          other.id == id &&
-          _deepEquality.equals(other.tutorialsSeen, tutorialsSeen);
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'can_edit_content': canEditContent,
+    r'can_manage_servers': canManageServers,
+    r'created_at': createdAt.toUtc().toIso8601String(),
+    r'first_name': firstName,
+    r'id': id,
+    r'tutorials_seen': tutorialsSeen,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (canEditContent.hashCode) +
-      (canManageServers.hashCode) +
-      (createdAt.hashCode) +
-      (firstName.hashCode) +
-      (id.hashCode) +
-      (tutorialsSeen.hashCode);
-
-  @override
-  String toString() =>
-      'MeResponse[canEditContent=$canEditContent, canManageServers=$canManageServers, createdAt=$createdAt, firstName=$firstName, id=$id, tutorialsSeen=$tutorialsSeen]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'can_edit_content'] = this.canEditContent;
-    json[r'can_manage_servers'] = this.canManageServers;
-    json[r'created_at'] = this.createdAt.toUtc().toIso8601String();
-    json[r'first_name'] = this.firstName;
-    json[r'id'] = this.id;
-    json[r'tutorials_seen'] = this.tutorialsSeen;
-    return json;
-  }
-
-  /// Returns a new [MeResponse] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [MeResponse] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static MeResponse? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(
-          json.containsKey(r'can_edit_content'),
-          'Required key "MeResponse[can_edit_content]" is missing from JSON.',
-        );
-        assert(
-          json[r'can_edit_content'] != null,
-          'Required key "MeResponse[can_edit_content]" has a null value in JSON.',
-        );
-        assert(json.containsKey(r'created_at'), 'Required key "MeResponse[created_at]" is missing from JSON.');
-        assert(json[r'created_at'] != null, 'Required key "MeResponse[created_at]" has a null value in JSON.');
-        assert(json.containsKey(r'first_name'), 'Required key "MeResponse[first_name]" is missing from JSON.');
-        assert(json[r'first_name'] != null, 'Required key "MeResponse[first_name]" has a null value in JSON.');
-        assert(json.containsKey(r'id'), 'Required key "MeResponse[id]" is missing from JSON.');
-        assert(json[r'id'] != null, 'Required key "MeResponse[id]" has a null value in JSON.');
-        assert(json.containsKey(r'tutorials_seen'), 'Required key "MeResponse[tutorials_seen]" is missing from JSON.');
-        assert(json[r'tutorials_seen'] != null, 'Required key "MeResponse[tutorials_seen]" has a null value in JSON.');
-        return true;
-      }());
-
-      return MeResponse(
-        canEditContent: mapValueOfType<bool>(json, r'can_edit_content')!,
-        canManageServers: mapValueOfType<bool>(json, r'can_manage_servers') ?? false,
-        createdAt: mapDateTime(json, r'created_at', r'')!,
-        firstName: mapValueOfType<String>(json, r'first_name')!,
-        id: mapValueOfType<String>(json, r'id')!,
-        tutorialsSeen: json[r'tutorials_seen'] is Iterable
-            ? (json[r'tutorials_seen'] as Iterable).cast<String>().toList(growable: false)
-            : const [],
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return MeResponse(
+      canEditContent: mapValueOfType<bool>(json, r'can_edit_content')!,
+      canManageServers: mapValueOfType<bool>(json, r'can_manage_servers') ?? false,
+      createdAt: mapDateTime(json, r'created_at')!,
+      firstName: mapValueOfType<String>(json, r'first_name')!,
+      id: mapValueOfType<String>(json, r'id')!,
+      tutorialsSeen: json[r'tutorials_seen'] is Iterable
+          ? (json[r'tutorials_seen'] as Iterable).cast<String>().toList(growable: false)
+          : const [],
+    );
   }
 
-  static List<MeResponse> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <MeResponse>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = MeResponse.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<MeResponse> listFromJson(dynamic json, {bool growable = false}) => <MeResponse>[
+    if (json is List)
+      for (final row in json) ?MeResponse.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, MeResponse> mapFromJson(dynamic json) {
-    final map = <String, MeResponse>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = MeResponse.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of MeResponse-objects as value to a dart map
-  static Map<String, List<MeResponse>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<MeResponse>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = MeResponse.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'can_edit_content', 'created_at', 'first_name', 'id', 'tutorials_seen'};
 }

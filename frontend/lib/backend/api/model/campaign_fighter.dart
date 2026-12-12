@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class CampaignFighter {
-  /// Returns a new [CampaignFighter] instance.
   CampaignFighter({
     required this.abilityStars,
     required this.character,
@@ -27,125 +26,38 @@ class CampaignFighter {
 
   List<String> upgrades;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is CampaignFighter &&
-          other.abilityStars == abilityStars &&
-          other.character == character &&
-          other.element == element &&
-          other.extraStars == extraStars &&
-          _deepEquality.equals(other.upgrades, upgrades);
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'ability_stars': abilityStars,
+    r'character': character,
+    r'element': element,
+    r'extra_stars': extraStars,
+    r'upgrades': upgrades,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (abilityStars.hashCode) +
-      (character.hashCode) +
-      (element == null ? 0 : element!.hashCode) +
-      (extraStars.hashCode) +
-      (upgrades.hashCode);
-
-  @override
-  String toString() =>
-      'CampaignFighter[abilityStars=$abilityStars, character=$character, element=$element, extraStars=$extraStars, upgrades=$upgrades]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'ability_stars'] = this.abilityStars;
-    json[r'character'] = this.character;
-    if (this.element != null) {
-      json[r'element'] = this.element;
-    } else {
-      json[r'element'] = null;
-    }
-    json[r'extra_stars'] = this.extraStars;
-    json[r'upgrades'] = this.upgrades;
-    return json;
-  }
-
-  /// Returns a new [CampaignFighter] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [CampaignFighter] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static CampaignFighter? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(
-          json.containsKey(r'ability_stars'),
-          'Required key "CampaignFighter[ability_stars]" is missing from JSON.',
-        );
-        assert(
-          json[r'ability_stars'] != null,
-          'Required key "CampaignFighter[ability_stars]" has a null value in JSON.',
-        );
-        assert(json.containsKey(r'character'), 'Required key "CampaignFighter[character]" is missing from JSON.');
-        assert(json[r'character'] != null, 'Required key "CampaignFighter[character]" has a null value in JSON.');
-        assert(json.containsKey(r'element'), 'Required key "CampaignFighter[element]" is missing from JSON.');
-        assert(json.containsKey(r'extra_stars'), 'Required key "CampaignFighter[extra_stars]" is missing from JSON.');
-        assert(json[r'extra_stars'] != null, 'Required key "CampaignFighter[extra_stars]" has a null value in JSON.');
-        assert(json.containsKey(r'upgrades'), 'Required key "CampaignFighter[upgrades]" is missing from JSON.');
-        assert(json[r'upgrades'] != null, 'Required key "CampaignFighter[upgrades]" has a null value in JSON.');
-        return true;
-      }());
-
-      return CampaignFighter(
-        abilityStars: mapValueOfType<int>(json, r'ability_stars')!,
-        character: CharacterResponse.fromJson(json[r'character'])!,
-        element: mapValueOfType<String>(json, r'element'),
-        extraStars: mapValueOfType<int>(json, r'extra_stars')!,
-        upgrades: json[r'upgrades'] is Iterable
-            ? (json[r'upgrades'] as Iterable).cast<String>().toList(growable: false)
-            : const [],
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return CampaignFighter(
+      abilityStars: mapValueOfType<int>(json, r'ability_stars')!,
+      character: CharacterResponse.fromJson(json[r'character'])!,
+      element: mapValueOfType<String>(json, r'element'),
+      extraStars: mapValueOfType<int>(json, r'extra_stars')!,
+      upgrades: json[r'upgrades'] is Iterable
+          ? (json[r'upgrades'] as Iterable).cast<String>().toList(growable: false)
+          : const [],
+    );
   }
 
-  static List<CampaignFighter> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <CampaignFighter>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = CampaignFighter.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<CampaignFighter> listFromJson(dynamic json, {bool growable = false}) => <CampaignFighter>[
+    if (json is List)
+      for (final row in json) ?CampaignFighter.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, CampaignFighter> mapFromJson(dynamic json) {
-    final map = <String, CampaignFighter>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = CampaignFighter.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of CampaignFighter-objects as value to a dart map
-  static Map<String, List<CampaignFighter>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<CampaignFighter>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = CampaignFighter.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'ability_stars', 'character', 'element', 'extra_stars', 'upgrades'};
 }

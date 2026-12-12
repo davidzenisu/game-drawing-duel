@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class YourPrompt {
-  /// Returns a new [YourPrompt] instance.
   YourPrompt({
     required this.hint,
     this.leastPicked = const [],
@@ -27,128 +26,38 @@ class YourPrompt {
 
   String? title;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is YourPrompt &&
-          other.hint == hint &&
-          _deepEquality.equals(other.leastPicked, leastPicked) &&
-          other.subjectPosition == subjectPosition &&
-          other.theme == theme &&
-          other.title == title;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'hint': hint,
+    r'least_picked': leastPicked,
+    r'subject_position': subjectPosition,
+    r'theme': theme,
+    r'title': title,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (hint == null ? 0 : hint!.hashCode) +
-      (leastPicked.hashCode) +
-      (subjectPosition == null ? 0 : subjectPosition!.hashCode) +
-      (theme.hashCode) +
-      (title == null ? 0 : title!.hashCode);
-
-  @override
-  String toString() =>
-      'YourPrompt[hint=$hint, leastPicked=$leastPicked, subjectPosition=$subjectPosition, theme=$theme, title=$title]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    if (this.hint != null) {
-      json[r'hint'] = this.hint;
-    } else {
-      json[r'hint'] = null;
-    }
-    json[r'least_picked'] = this.leastPicked;
-    if (this.subjectPosition != null) {
-      json[r'subject_position'] = this.subjectPosition;
-    } else {
-      json[r'subject_position'] = null;
-    }
-    json[r'theme'] = this.theme;
-    if (this.title != null) {
-      json[r'title'] = this.title;
-    } else {
-      json[r'title'] = null;
-    }
-    return json;
-  }
-
-  /// Returns a new [YourPrompt] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [YourPrompt] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static YourPrompt? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'hint'), 'Required key "YourPrompt[hint]" is missing from JSON.');
-        assert(json.containsKey(r'least_picked'), 'Required key "YourPrompt[least_picked]" is missing from JSON.');
-        assert(json[r'least_picked'] != null, 'Required key "YourPrompt[least_picked]" has a null value in JSON.');
-        assert(
-          json.containsKey(r'subject_position'),
-          'Required key "YourPrompt[subject_position]" is missing from JSON.',
-        );
-        assert(json.containsKey(r'theme'), 'Required key "YourPrompt[theme]" is missing from JSON.');
-        assert(json[r'theme'] != null, 'Required key "YourPrompt[theme]" has a null value in JSON.');
-        assert(json.containsKey(r'title'), 'Required key "YourPrompt[title]" is missing from JSON.');
-        return true;
-      }());
-
-      return YourPrompt(
-        hint: mapValueOfType<String>(json, r'hint'),
-        leastPicked: json[r'least_picked'] is Iterable
-            ? (json[r'least_picked'] as Iterable).cast<int>().toList(growable: false)
-            : const [],
-        subjectPosition: mapValueOfType<int>(json, r'subject_position'),
-        theme: mapValueOfType<String>(json, r'theme')!,
-        title: mapValueOfType<String>(json, r'title'),
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return YourPrompt(
+      hint: mapValueOfType<String>(json, r'hint'),
+      leastPicked: json[r'least_picked'] is Iterable
+          ? (json[r'least_picked'] as Iterable).cast<int>().toList(growable: false)
+          : const [],
+      subjectPosition: mapValueOfType<int>(json, r'subject_position'),
+      theme: mapValueOfType<String>(json, r'theme')!,
+      title: mapValueOfType<String>(json, r'title'),
+    );
   }
 
-  static List<YourPrompt> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <YourPrompt>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = YourPrompt.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<YourPrompt> listFromJson(dynamic json, {bool growable = false}) => <YourPrompt>[
+    if (json is List)
+      for (final row in json) ?YourPrompt.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, YourPrompt> mapFromJson(dynamic json) {
-    final map = <String, YourPrompt>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = YourPrompt.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of YourPrompt-objects as value to a dart map
-  static Map<String, List<YourPrompt>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<YourPrompt>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = YourPrompt.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'hint', 'least_picked', 'subject_position', 'theme', 'title'};
 }

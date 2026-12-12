@@ -8,95 +8,30 @@
 part of '../api.dart';
 
 class ContentAdd {
-  /// Returns a new [ContentAdd] instance.
   ContentAdd({this.hints = const [], required this.theme});
 
   List<HintDraft> hints;
 
   Theme theme;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) || other is ContentAdd && _deepEquality.equals(other.hints, hints) && other.theme == theme;
+  Map<String, dynamic> toJson() => <String, dynamic>{r'hints': hints, r'theme': theme};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (hints.hashCode) + (theme.hashCode);
-
-  @override
-  String toString() => 'ContentAdd[hints=$hints, theme=$theme]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'hints'] = this.hints;
-    json[r'theme'] = this.theme;
-    return json;
-  }
-
-  /// Returns a new [ContentAdd] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [ContentAdd] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static ContentAdd? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'hints'), 'Required key "ContentAdd[hints]" is missing from JSON.');
-        assert(json[r'hints'] != null, 'Required key "ContentAdd[hints]" has a null value in JSON.');
-        assert(json.containsKey(r'theme'), 'Required key "ContentAdd[theme]" is missing from JSON.');
-        assert(json[r'theme'] != null, 'Required key "ContentAdd[theme]" has a null value in JSON.');
-        return true;
-      }());
-
-      return ContentAdd(hints: HintDraft.listFromJson(json[r'hints']), theme: Theme.fromJson(json[r'theme'])!);
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return ContentAdd(hints: HintDraft.listFromJson(json[r'hints']), theme: Theme.fromJson(json[r'theme'])!);
   }
 
-  static List<ContentAdd> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <ContentAdd>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ContentAdd.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<ContentAdd> listFromJson(dynamic json, {bool growable = false}) => <ContentAdd>[
+    if (json is List)
+      for (final row in json) ?ContentAdd.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, ContentAdd> mapFromJson(dynamic json) {
-    final map = <String, ContentAdd>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = ContentAdd.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of ContentAdd-objects as value to a dart map
-  static Map<String, List<ContentAdd>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<ContentAdd>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = ContentAdd.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'hints', 'theme'};
 }

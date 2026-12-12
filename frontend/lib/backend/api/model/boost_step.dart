@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class BoostStep {
-  /// Returns a new [BoostStep] instance.
   BoostStep({
     this.balance,
     required this.maxPerChallenger,
@@ -27,120 +26,36 @@ class BoostStep {
 
   List<BoostTarget> targets;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is BoostStep &&
-          other.balance == balance &&
-          other.maxPerChallenger == maxPerChallenger &&
-          other.nextWeek == nextWeek &&
-          other.stars == stars &&
-          _deepEquality.equals(other.targets, targets);
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'balance': balance,
+    r'max_per_challenger': maxPerChallenger,
+    r'next_week': nextWeek,
+    r'stars': stars,
+    r'targets': targets,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (balance == null ? 0 : balance!.hashCode) +
-      (maxPerChallenger.hashCode) +
-      (nextWeek.hashCode) +
-      (stars.hashCode) +
-      (targets.hashCode);
-
-  @override
-  String toString() =>
-      'BoostStep[balance=$balance, maxPerChallenger=$maxPerChallenger, nextWeek=$nextWeek, stars=$stars, targets=$targets]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    if (this.balance != null) {
-      json[r'balance'] = this.balance;
-    } else {
-      json[r'balance'] = null;
-    }
-    json[r'max_per_challenger'] = this.maxPerChallenger;
-    json[r'next_week'] = this.nextWeek;
-    json[r'stars'] = this.stars;
-    json[r'targets'] = this.targets;
-    return json;
-  }
-
-  /// Returns a new [BoostStep] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [BoostStep] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static BoostStep? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(
-          json.containsKey(r'max_per_challenger'),
-          'Required key "BoostStep[max_per_challenger]" is missing from JSON.',
-        );
-        assert(
-          json[r'max_per_challenger'] != null,
-          'Required key "BoostStep[max_per_challenger]" has a null value in JSON.',
-        );
-        assert(json.containsKey(r'stars'), 'Required key "BoostStep[stars]" is missing from JSON.');
-        assert(json[r'stars'] != null, 'Required key "BoostStep[stars]" has a null value in JSON.');
-        assert(json.containsKey(r'targets'), 'Required key "BoostStep[targets]" is missing from JSON.');
-        assert(json[r'targets'] != null, 'Required key "BoostStep[targets]" has a null value in JSON.');
-        return true;
-      }());
-
-      return BoostStep(
-        balance: BoostBalanceResponse.fromJson(json[r'balance']),
-        maxPerChallenger: mapValueOfType<int>(json, r'max_per_challenger')!,
-        nextWeek: mapValueOfType<bool>(json, r'next_week') ?? false,
-        stars: mapValueOfType<int>(json, r'stars')!,
-        targets: BoostTarget.listFromJson(json[r'targets']),
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return BoostStep(
+      balance: BoostBalanceResponse.fromJson(json[r'balance']),
+      maxPerChallenger: mapValueOfType<int>(json, r'max_per_challenger')!,
+      nextWeek: mapValueOfType<bool>(json, r'next_week') ?? false,
+      stars: mapValueOfType<int>(json, r'stars')!,
+      targets: BoostTarget.listFromJson(json[r'targets']),
+    );
   }
 
-  static List<BoostStep> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <BoostStep>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = BoostStep.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<BoostStep> listFromJson(dynamic json, {bool growable = false}) => <BoostStep>[
+    if (json is List)
+      for (final row in json) ?BoostStep.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, BoostStep> mapFromJson(dynamic json) {
-    final map = <String, BoostStep>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = BoostStep.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of BoostStep-objects as value to a dart map
-  static Map<String, List<BoostStep>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<BoostStep>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = BoostStep.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'max_per_challenger', 'stars', 'targets'};
 }

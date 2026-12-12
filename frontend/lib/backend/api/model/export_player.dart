@@ -8,98 +8,33 @@
 part of '../api.dart';
 
 class ExportPlayer {
-  /// Returns a new [ExportPlayer] instance.
   ExportPlayer({required this.name, required this.position});
 
   String name;
 
   int position;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) || other is ExportPlayer && other.name == name && other.position == position;
+  Map<String, dynamic> toJson() => <String, dynamic>{r'name': name, r'position': position};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (name.hashCode) + (position.hashCode);
-
-  @override
-  String toString() => 'ExportPlayer[name=$name, position=$position]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'name'] = this.name;
-    json[r'position'] = this.position;
-    return json;
-  }
-
-  /// Returns a new [ExportPlayer] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [ExportPlayer] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static ExportPlayer? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'name'), 'Required key "ExportPlayer[name]" is missing from JSON.');
-        assert(json[r'name'] != null, 'Required key "ExportPlayer[name]" has a null value in JSON.');
-        assert(json.containsKey(r'position'), 'Required key "ExportPlayer[position]" is missing from JSON.');
-        assert(json[r'position'] != null, 'Required key "ExportPlayer[position]" has a null value in JSON.');
-        return true;
-      }());
-
-      return ExportPlayer(
-        name: mapValueOfType<String>(json, r'name')!,
-        position: mapValueOfType<int>(json, r'position')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return ExportPlayer(
+      name: mapValueOfType<String>(json, r'name')!,
+      position: mapValueOfType<int>(json, r'position')!,
+    );
   }
 
-  static List<ExportPlayer> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <ExportPlayer>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ExportPlayer.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<ExportPlayer> listFromJson(dynamic json, {bool growable = false}) => <ExportPlayer>[
+    if (json is List)
+      for (final row in json) ?ExportPlayer.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, ExportPlayer> mapFromJson(dynamic json) {
-    final map = <String, ExportPlayer>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = ExportPlayer.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of ExportPlayer-objects as value to a dart map
-  static Map<String, List<ExportPlayer>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<ExportPlayer>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = ExportPlayer.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'name', 'position'};
 }

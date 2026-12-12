@@ -8,95 +8,30 @@
 part of '../api.dart';
 
 class FightDay {
-  /// Returns a new [FightDay] instance.
   FightDay({required this.date, required this.day});
 
   String date;
 
   int day;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) || other is FightDay && other.date == date && other.day == day;
+  Map<String, dynamic> toJson() => <String, dynamic>{r'date': date, r'day': day};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (date.hashCode) + (day.hashCode);
-
-  @override
-  String toString() => 'FightDay[date=$date, day=$day]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'date'] = this.date;
-    json[r'day'] = this.day;
-    return json;
-  }
-
-  /// Returns a new [FightDay] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [FightDay] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static FightDay? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'date'), 'Required key "FightDay[date]" is missing from JSON.');
-        assert(json[r'date'] != null, 'Required key "FightDay[date]" has a null value in JSON.');
-        assert(json.containsKey(r'day'), 'Required key "FightDay[day]" is missing from JSON.');
-        assert(json[r'day'] != null, 'Required key "FightDay[day]" has a null value in JSON.');
-        return true;
-      }());
-
-      return FightDay(date: mapValueOfType<String>(json, r'date')!, day: mapValueOfType<int>(json, r'day')!);
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return FightDay(date: mapValueOfType<String>(json, r'date')!, day: mapValueOfType<int>(json, r'day')!);
   }
 
-  static List<FightDay> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <FightDay>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = FightDay.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<FightDay> listFromJson(dynamic json, {bool growable = false}) => <FightDay>[
+    if (json is List)
+      for (final row in json) ?FightDay.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, FightDay> mapFromJson(dynamic json) {
-    final map = <String, FightDay>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = FightDay.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of FightDay-objects as value to a dart map
-  static Map<String, List<FightDay>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<FightDay>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = FightDay.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'date', 'day'};
 }

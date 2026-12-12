@@ -8,103 +8,36 @@
 part of '../api.dart';
 
 class PullRequest {
-  /// Returns a new [PullRequest] instance.
   PullRequest({this.banner = Banner.standard, required this.count, this.topUp = false});
 
   Banner banner;
 
-  /// Minimum value: 1
-  /// Maximum value: 10
   int count;
 
   bool topUp;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is PullRequest && other.banner == banner && other.count == count && other.topUp == topUp;
+  Map<String, dynamic> toJson() => <String, dynamic>{r'banner': banner, r'count': count, r'top_up': topUp};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (banner.hashCode) + (count.hashCode) + (topUp.hashCode);
-
-  @override
-  String toString() => 'PullRequest[banner=$banner, count=$count, topUp=$topUp]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'banner'] = this.banner;
-    json[r'count'] = this.count;
-    json[r'top_up'] = this.topUp;
-    return json;
-  }
-
-  /// Returns a new [PullRequest] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [PullRequest] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static PullRequest? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'count'), 'Required key "PullRequest[count]" is missing from JSON.');
-        assert(json[r'count'] != null, 'Required key "PullRequest[count]" has a null value in JSON.');
-        return true;
-      }());
-
-      return PullRequest(
-        banner: Banner.fromJson(json[r'banner']) ?? Banner.standard,
-        count: mapValueOfType<int>(json, r'count')!,
-        topUp: mapValueOfType<bool>(json, r'top_up') ?? false,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return PullRequest(
+      banner: Banner.fromJson(json[r'banner']) ?? Banner.standard,
+      count: mapValueOfType<int>(json, r'count')!,
+      topUp: mapValueOfType<bool>(json, r'top_up') ?? false,
+    );
   }
 
-  static List<PullRequest> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <PullRequest>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = PullRequest.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<PullRequest> listFromJson(dynamic json, {bool growable = false}) => <PullRequest>[
+    if (json is List)
+      for (final row in json) ?PullRequest.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, PullRequest> mapFromJson(dynamic json) {
-    final map = <String, PullRequest>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = PullRequest.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of PullRequest-objects as value to a dart map
-  static Map<String, List<PullRequest>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<PullRequest>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = PullRequest.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'count'};
 }

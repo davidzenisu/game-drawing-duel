@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class SuggestionSubmit {
-  /// Returns a new [SuggestionSubmit] instance.
   SuggestionSubmit({required this.description, required this.kind, required this.title});
 
   String description;
@@ -17,102 +16,33 @@ class SuggestionSubmit {
 
   String title;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is SuggestionSubmit && other.description == description && other.kind == kind && other.title == title;
+  Map<String, dynamic> toJson() => <String, dynamic>{r'description': description, r'kind': kind, r'title': title};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (description.hashCode) + (kind.hashCode) + (title.hashCode);
-
-  @override
-  String toString() => 'SuggestionSubmit[description=$description, kind=$kind, title=$title]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'description'] = this.description;
-    json[r'kind'] = this.kind;
-    json[r'title'] = this.title;
-    return json;
-  }
-
-  /// Returns a new [SuggestionSubmit] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [SuggestionSubmit] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static SuggestionSubmit? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'description'), 'Required key "SuggestionSubmit[description]" is missing from JSON.');
-        assert(json[r'description'] != null, 'Required key "SuggestionSubmit[description]" has a null value in JSON.');
-        assert(json.containsKey(r'kind'), 'Required key "SuggestionSubmit[kind]" is missing from JSON.');
-        assert(json[r'kind'] != null, 'Required key "SuggestionSubmit[kind]" has a null value in JSON.');
-        assert(json.containsKey(r'title'), 'Required key "SuggestionSubmit[title]" is missing from JSON.');
-        assert(json[r'title'] != null, 'Required key "SuggestionSubmit[title]" has a null value in JSON.');
-        return true;
-      }());
-
-      return SuggestionSubmit(
-        description: mapValueOfType<String>(json, r'description')!,
-        kind: SuggestionSubmitKindEnum.fromJson(json[r'kind'])!,
-        title: mapValueOfType<String>(json, r'title')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return SuggestionSubmit(
+      description: mapValueOfType<String>(json, r'description')!,
+      kind: SuggestionSubmitKindEnum.fromJson(json[r'kind'])!,
+      title: mapValueOfType<String>(json, r'title')!,
+    );
   }
 
-  static List<SuggestionSubmit> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <SuggestionSubmit>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = SuggestionSubmit.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<SuggestionSubmit> listFromJson(dynamic json, {bool growable = false}) => <SuggestionSubmit>[
+    if (json is List)
+      for (final row in json) ?SuggestionSubmit.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, SuggestionSubmit> mapFromJson(dynamic json) {
-    final map = <String, SuggestionSubmit>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = SuggestionSubmit.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of SuggestionSubmit-objects as value to a dart map
-  static Map<String, List<SuggestionSubmit>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<SuggestionSubmit>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = SuggestionSubmit.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'description', 'kind', 'title'};
 }
 
 class SuggestionSubmitKindEnum {
-  /// Instantiate a new enum with the provided value.
   const SuggestionSubmitKindEnum._(this._value);
 
   static const idea = SuggestionSubmitKindEnum._(r'idea');
@@ -121,72 +51,23 @@ class SuggestionSubmitKindEnum {
   /// All the values, in the order the schema lists them.
   static const values = <SuggestionSubmitKindEnum>[idea, bug];
 
-  /// The underlying value of this enum member.
   final String _value;
 
   @override
   String toString() => _value;
 
-  /// Encodes this enum as a value suitable for JSON.
   String toJson() => _value;
 
-  /// Returns the instance of [SuggestionSubmitKindEnum] that was successfully decoded
-  /// from the passed [value] on success, null otherwise.
-  static SuggestionSubmitKindEnum? fromJson(dynamic value) => SuggestionSubmitKindEnumTypeTransformer().decode(value);
+  /// The value [value] encodes, null if it's none of them.
+  static SuggestionSubmitKindEnum? fromJson(dynamic value) => switch (value) {
+    r'idea' => idea,
+    r'bug' => bug,
+    _ => null,
+  };
 
-  /// Returns a [List] containing instances of [SuggestionSubmitKindEnum]
-  /// that were successfully decoded from the passed [JSON][json].
-  static List<SuggestionSubmitKindEnum> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <SuggestionSubmitKindEnum>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = SuggestionSubmitKindEnum.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
-}
-
-/// Transformation class that can [encode] an instance of [SuggestionSubmitKindEnum] to String,
-/// and [decode] dynamic data back to [SuggestionSubmitKindEnum].
-class SuggestionSubmitKindEnumTypeTransformer {
-  factory SuggestionSubmitKindEnumTypeTransformer() => _instance ??= const SuggestionSubmitKindEnumTypeTransformer._();
-
-  const SuggestionSubmitKindEnumTypeTransformer._();
-
-  String encode(SuggestionSubmitKindEnum data) => data._value;
-
-  /// Returns the instance of [SuggestionSubmitKindEnum] that was successfully decoded
-  /// from the passed [data] value on success, null otherwise.
-  ///
-  /// If [allowNull] is true and the [dynamic value][data] cannot be decoded successfully,
-  /// then null is returned. However, if [allowNull] is false and the [dynamic value][data]
-  /// cannot be decoded successfully, then an [UnimplementedError] is thrown.
-  ///
-  /// The [allowNull] is very handy when an API changes and a new enum value is added or removed,
-  /// and users are still using an old app with the old code.
-  SuggestionSubmitKindEnum? decode(dynamic data, {bool allowNull = true}) {
-    if (data is SuggestionSubmitKindEnum) {
-      return data;
-    }
-    if (data != null) {
-      switch (data) {
-        case r'idea':
-          return SuggestionSubmitKindEnum.idea;
-        case r'bug':
-          return SuggestionSubmitKindEnum.bug;
-        default:
-          if (!allowNull) {
-            throw ArgumentError('Unknown enum value to decode: $data');
-          }
-      }
-    }
-    return null;
-  }
-
-  /// The singleton instance of this transformer.
-  static SuggestionSubmitKindEnumTypeTransformer? _instance;
+  static List<SuggestionSubmitKindEnum> listFromJson(dynamic json, {bool growable = false}) =>
+      <SuggestionSubmitKindEnum>[
+        if (json is List)
+          for (final row in json) ?SuggestionSubmitKindEnum.fromJson(row),
+      ].toList(growable: growable);
 }

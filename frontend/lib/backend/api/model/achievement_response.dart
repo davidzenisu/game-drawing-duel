@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class AchievementResponse {
-  /// Returns a new [AchievementResponse] instance.
   AchievementResponse({
     required this.collected,
     required this.done,
@@ -39,148 +38,45 @@ class AchievementResponse {
 
   int stars;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is AchievementResponse &&
-          other.collected == collected &&
-          other.done == done &&
-          other.goal == goal &&
-          other.key == key &&
-          other.kind == kind &&
-          other.playerPosition == playerPosition &&
-          other.progress == progress &&
-          other.rarity == rarity &&
-          other.stars == stars;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'collected': collected,
+    r'done': done,
+    r'goal': goal,
+    r'key': key,
+    r'kind': kind,
+    r'player_position': playerPosition,
+    r'progress': progress,
+    r'rarity': rarity,
+    r'stars': stars,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (collected.hashCode) +
-      (done.hashCode) +
-      (goal.hashCode) +
-      (key.hashCode) +
-      (kind.hashCode) +
-      (playerPosition == null ? 0 : playerPosition!.hashCode) +
-      (progress.hashCode) +
-      (rarity == null ? 0 : rarity!.hashCode) +
-      (stars.hashCode);
-
-  @override
-  String toString() =>
-      'AchievementResponse[collected=$collected, done=$done, goal=$goal, key=$key, kind=$kind, playerPosition=$playerPosition, progress=$progress, rarity=$rarity, stars=$stars]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'collected'] = this.collected;
-    json[r'done'] = this.done;
-    json[r'goal'] = this.goal;
-    json[r'key'] = this.key;
-    json[r'kind'] = this.kind;
-    if (this.playerPosition != null) {
-      json[r'player_position'] = this.playerPosition;
-    } else {
-      json[r'player_position'] = null;
-    }
-    json[r'progress'] = this.progress;
-    if (this.rarity != null) {
-      json[r'rarity'] = this.rarity;
-    } else {
-      json[r'rarity'] = null;
-    }
-    json[r'stars'] = this.stars;
-    return json;
-  }
-
-  /// Returns a new [AchievementResponse] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [AchievementResponse] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static AchievementResponse? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'collected'), 'Required key "AchievementResponse[collected]" is missing from JSON.');
-        assert(json[r'collected'] != null, 'Required key "AchievementResponse[collected]" has a null value in JSON.');
-        assert(json.containsKey(r'done'), 'Required key "AchievementResponse[done]" is missing from JSON.');
-        assert(json[r'done'] != null, 'Required key "AchievementResponse[done]" has a null value in JSON.');
-        assert(json.containsKey(r'goal'), 'Required key "AchievementResponse[goal]" is missing from JSON.');
-        assert(json[r'goal'] != null, 'Required key "AchievementResponse[goal]" has a null value in JSON.');
-        assert(json.containsKey(r'key'), 'Required key "AchievementResponse[key]" is missing from JSON.');
-        assert(json[r'key'] != null, 'Required key "AchievementResponse[key]" has a null value in JSON.');
-        assert(json.containsKey(r'kind'), 'Required key "AchievementResponse[kind]" is missing from JSON.');
-        assert(json[r'kind'] != null, 'Required key "AchievementResponse[kind]" has a null value in JSON.');
-        assert(
-          json.containsKey(r'player_position'),
-          'Required key "AchievementResponse[player_position]" is missing from JSON.',
-        );
-        assert(json.containsKey(r'progress'), 'Required key "AchievementResponse[progress]" is missing from JSON.');
-        assert(json[r'progress'] != null, 'Required key "AchievementResponse[progress]" has a null value in JSON.');
-        assert(json.containsKey(r'rarity'), 'Required key "AchievementResponse[rarity]" is missing from JSON.');
-        assert(json.containsKey(r'stars'), 'Required key "AchievementResponse[stars]" is missing from JSON.');
-        assert(json[r'stars'] != null, 'Required key "AchievementResponse[stars]" has a null value in JSON.');
-        return true;
-      }());
-
-      return AchievementResponse(
-        collected: mapValueOfType<bool>(json, r'collected')!,
-        done: mapValueOfType<bool>(json, r'done')!,
-        goal: mapValueOfType<int>(json, r'goal')!,
-        key: mapValueOfType<String>(json, r'key')!,
-        kind: mapValueOfType<String>(json, r'kind')!,
-        playerPosition: mapValueOfType<int>(json, r'player_position'),
-        progress: mapValueOfType<int>(json, r'progress')!,
-        rarity: mapValueOfType<String>(json, r'rarity'),
-        stars: mapValueOfType<int>(json, r'stars')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return AchievementResponse(
+      collected: mapValueOfType<bool>(json, r'collected')!,
+      done: mapValueOfType<bool>(json, r'done')!,
+      goal: mapValueOfType<int>(json, r'goal')!,
+      key: mapValueOfType<String>(json, r'key')!,
+      kind: mapValueOfType<String>(json, r'kind')!,
+      playerPosition: mapValueOfType<int>(json, r'player_position'),
+      progress: mapValueOfType<int>(json, r'progress')!,
+      rarity: mapValueOfType<String>(json, r'rarity'),
+      stars: mapValueOfType<int>(json, r'stars')!,
+    );
   }
 
-  static List<AchievementResponse> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <AchievementResponse>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = AchievementResponse.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<AchievementResponse> listFromJson(dynamic json, {bool growable = false}) => <AchievementResponse>[
+    if (json is List)
+      for (final row in json) ?AchievementResponse.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, AchievementResponse> mapFromJson(dynamic json) {
-    final map = <String, AchievementResponse>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = AchievementResponse.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of AchievementResponse-objects as value to a dart map
-  static Map<String, List<AchievementResponse>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<AchievementResponse>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = AchievementResponse.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{
     'collected',
     'done',

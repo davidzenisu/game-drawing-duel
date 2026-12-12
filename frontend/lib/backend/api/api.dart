@@ -9,8 +9,6 @@
 /// them. Use with a prefix: some names are the game's too.
 library;
 
-import 'package:collection/collection.dart';
-
 part 'api_helper.dart';
 part 'model/achievement_response.dart';
 part 'model/achievements_collected.dart';
@@ -127,8 +125,3 @@ part 'model/weekly_hero_response.dart';
 part 'model/win_rate.dart';
 part 'model/win_rates_response.dart';
 part 'model/your_prompt.dart';
-
-const _deepEquality = DeepCollectionEquality();
-const _dateEpochMarker = 'epoch';
-
-bool _isEpochMarker(String? pattern) => pattern == _dateEpochMarker || pattern == '/$_dateEpochMarker/';

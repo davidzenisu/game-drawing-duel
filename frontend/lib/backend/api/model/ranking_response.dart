@@ -8,99 +8,33 @@
 part of '../api.dart';
 
 class RankingResponse {
-  /// Returns a new [RankingResponse] instance.
   RankingResponse({this.challengers = const [], required this.day});
 
   List<RankedChallenger> challengers;
 
   int day;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is RankingResponse && _deepEquality.equals(other.challengers, challengers) && other.day == day;
+  Map<String, dynamic> toJson() => <String, dynamic>{r'challengers': challengers, r'day': day};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (challengers.hashCode) + (day.hashCode);
-
-  @override
-  String toString() => 'RankingResponse[challengers=$challengers, day=$day]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'challengers'] = this.challengers;
-    json[r'day'] = this.day;
-    return json;
-  }
-
-  /// Returns a new [RankingResponse] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [RankingResponse] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static RankingResponse? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'challengers'), 'Required key "RankingResponse[challengers]" is missing from JSON.');
-        assert(json[r'challengers'] != null, 'Required key "RankingResponse[challengers]" has a null value in JSON.');
-        assert(json.containsKey(r'day'), 'Required key "RankingResponse[day]" is missing from JSON.');
-        assert(json[r'day'] != null, 'Required key "RankingResponse[day]" has a null value in JSON.');
-        return true;
-      }());
-
-      return RankingResponse(
-        challengers: RankedChallenger.listFromJson(json[r'challengers']),
-        day: mapValueOfType<int>(json, r'day')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return RankingResponse(
+      challengers: RankedChallenger.listFromJson(json[r'challengers']),
+      day: mapValueOfType<int>(json, r'day')!,
+    );
   }
 
-  static List<RankingResponse> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <RankingResponse>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = RankingResponse.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<RankingResponse> listFromJson(dynamic json, {bool growable = false}) => <RankingResponse>[
+    if (json is List)
+      for (final row in json) ?RankingResponse.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, RankingResponse> mapFromJson(dynamic json) {
-    final map = <String, RankingResponse>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = RankingResponse.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of RankingResponse-objects as value to a dart map
-  static Map<String, List<RankingResponse>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<RankingResponse>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = RankingResponse.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'challengers', 'day'};
 }

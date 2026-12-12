@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class PullOutcomeResponse {
-  /// Returns a new [PullOutcomeResponse] instance.
   PullOutcomeResponse({required this.character, required this.copies, required this.isNew});
 
   CharacterResponse character;
@@ -17,96 +16,28 @@ class PullOutcomeResponse {
 
   bool isNew;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is PullOutcomeResponse && other.character == character && other.copies == copies && other.isNew == isNew;
+  Map<String, dynamic> toJson() => <String, dynamic>{r'character': character, r'copies': copies, r'is_new': isNew};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (character.hashCode) + (copies.hashCode) + (isNew.hashCode);
-
-  @override
-  String toString() => 'PullOutcomeResponse[character=$character, copies=$copies, isNew=$isNew]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'character'] = this.character;
-    json[r'copies'] = this.copies;
-    json[r'is_new'] = this.isNew;
-    return json;
-  }
-
-  /// Returns a new [PullOutcomeResponse] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [PullOutcomeResponse] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static PullOutcomeResponse? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'character'), 'Required key "PullOutcomeResponse[character]" is missing from JSON.');
-        assert(json[r'character'] != null, 'Required key "PullOutcomeResponse[character]" has a null value in JSON.');
-        assert(json.containsKey(r'copies'), 'Required key "PullOutcomeResponse[copies]" is missing from JSON.');
-        assert(json[r'copies'] != null, 'Required key "PullOutcomeResponse[copies]" has a null value in JSON.');
-        assert(json.containsKey(r'is_new'), 'Required key "PullOutcomeResponse[is_new]" is missing from JSON.');
-        assert(json[r'is_new'] != null, 'Required key "PullOutcomeResponse[is_new]" has a null value in JSON.');
-        return true;
-      }());
-
-      return PullOutcomeResponse(
-        character: CharacterResponse.fromJson(json[r'character'])!,
-        copies: mapValueOfType<int>(json, r'copies')!,
-        isNew: mapValueOfType<bool>(json, r'is_new')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return PullOutcomeResponse(
+      character: CharacterResponse.fromJson(json[r'character'])!,
+      copies: mapValueOfType<int>(json, r'copies')!,
+      isNew: mapValueOfType<bool>(json, r'is_new')!,
+    );
   }
 
-  static List<PullOutcomeResponse> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <PullOutcomeResponse>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = PullOutcomeResponse.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<PullOutcomeResponse> listFromJson(dynamic json, {bool growable = false}) => <PullOutcomeResponse>[
+    if (json is List)
+      for (final row in json) ?PullOutcomeResponse.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, PullOutcomeResponse> mapFromJson(dynamic json) {
-    final map = <String, PullOutcomeResponse>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = PullOutcomeResponse.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of PullOutcomeResponse-objects as value to a dart map
-  static Map<String, List<PullOutcomeResponse>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<PullOutcomeResponse>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = PullOutcomeResponse.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'character', 'copies', 'is_new'};
 }

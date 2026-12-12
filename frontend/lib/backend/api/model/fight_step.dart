@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class FightStep {
-  /// Returns a new [FightStep] instance.
   FightStep({
     required this.challenger,
     this.held = false,
@@ -30,119 +29,38 @@ class FightStep {
 
   FightResponse? yours;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is FightStep &&
-          other.challenger == challenger &&
-          other.held == held &&
-          other.oneMore == oneMore &&
-          other.oneMoreAccepted == oneMoreAccepted &&
-          _deepEquality.equals(other.oneMoreFights, oneMoreFights) &&
-          other.yours == yours;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'challenger': challenger,
+    r'held': held,
+    r'one_more': oneMore,
+    r'one_more_accepted': oneMoreAccepted,
+    r'one_more_fights': oneMoreFights,
+    r'yours': yours,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (challenger.hashCode) +
-      (held.hashCode) +
-      (oneMore == null ? 0 : oneMore!.hashCode) +
-      (oneMoreAccepted.hashCode) +
-      (oneMoreFights.hashCode) +
-      (yours == null ? 0 : yours!.hashCode);
-
-  @override
-  String toString() =>
-      'FightStep[challenger=$challenger, held=$held, oneMore=$oneMore, oneMoreAccepted=$oneMoreAccepted, oneMoreFights=$oneMoreFights, yours=$yours]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'challenger'] = this.challenger;
-    json[r'held'] = this.held;
-    if (this.oneMore != null) {
-      json[r'one_more'] = this.oneMore;
-    } else {
-      json[r'one_more'] = null;
-    }
-    json[r'one_more_accepted'] = this.oneMoreAccepted;
-    json[r'one_more_fights'] = this.oneMoreFights;
-    if (this.yours != null) {
-      json[r'yours'] = this.yours;
-    } else {
-      json[r'yours'] = null;
-    }
-    return json;
-  }
-
-  /// Returns a new [FightStep] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [FightStep] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static FightStep? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'challenger'), 'Required key "FightStep[challenger]" is missing from JSON.');
-        assert(json[r'challenger'] != null, 'Required key "FightStep[challenger]" has a null value in JSON.');
-        assert(json.containsKey(r'yours'), 'Required key "FightStep[yours]" is missing from JSON.');
-        return true;
-      }());
-
-      return FightStep(
-        challenger: CharacterResponse.fromJson(json[r'challenger'])!,
-        held: mapValueOfType<bool>(json, r'held') ?? false,
-        oneMore: CharacterResponse.fromJson(json[r'one_more']),
-        oneMoreAccepted: mapValueOfType<bool>(json, r'one_more_accepted') ?? false,
-        oneMoreFights: FightResponse.listFromJson(json[r'one_more_fights']),
-        yours: FightResponse.fromJson(json[r'yours']),
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return FightStep(
+      challenger: CharacterResponse.fromJson(json[r'challenger'])!,
+      held: mapValueOfType<bool>(json, r'held') ?? false,
+      oneMore: CharacterResponse.fromJson(json[r'one_more']),
+      oneMoreAccepted: mapValueOfType<bool>(json, r'one_more_accepted') ?? false,
+      oneMoreFights: FightResponse.listFromJson(json[r'one_more_fights']),
+      yours: FightResponse.fromJson(json[r'yours']),
+    );
   }
 
-  static List<FightStep> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <FightStep>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = FightStep.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<FightStep> listFromJson(dynamic json, {bool growable = false}) => <FightStep>[
+    if (json is List)
+      for (final row in json) ?FightStep.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, FightStep> mapFromJson(dynamic json) {
-    final map = <String, FightStep>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = FightStep.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of FightStep-objects as value to a dart map
-  static Map<String, List<FightStep>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<FightStep>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = FightStep.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'challenger', 'yours'};
 }

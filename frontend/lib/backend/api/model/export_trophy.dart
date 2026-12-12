@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class ExportTrophy {
-  /// Returns a new [ExportTrophy] instance.
   ExportTrophy({required this.day, required this.player, required this.stat, required this.wonAt});
 
   int day;
@@ -19,100 +18,34 @@ class ExportTrophy {
 
   DateTime wonAt;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ExportTrophy && other.day == day && other.player == player && other.stat == stat && other.wonAt == wonAt;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'day': day,
+    r'player': player,
+    r'stat': stat,
+    r'won_at': wonAt.toUtc().toIso8601String(),
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (day.hashCode) + (player.hashCode) + (stat.hashCode) + (wonAt.hashCode);
-
-  @override
-  String toString() => 'ExportTrophy[day=$day, player=$player, stat=$stat, wonAt=$wonAt]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'day'] = this.day;
-    json[r'player'] = this.player;
-    json[r'stat'] = this.stat;
-    json[r'won_at'] = this.wonAt.toUtc().toIso8601String();
-    return json;
-  }
-
-  /// Returns a new [ExportTrophy] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [ExportTrophy] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static ExportTrophy? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'day'), 'Required key "ExportTrophy[day]" is missing from JSON.');
-        assert(json[r'day'] != null, 'Required key "ExportTrophy[day]" has a null value in JSON.');
-        assert(json.containsKey(r'player'), 'Required key "ExportTrophy[player]" is missing from JSON.');
-        assert(json[r'player'] != null, 'Required key "ExportTrophy[player]" has a null value in JSON.');
-        assert(json.containsKey(r'stat'), 'Required key "ExportTrophy[stat]" is missing from JSON.');
-        assert(json[r'stat'] != null, 'Required key "ExportTrophy[stat]" has a null value in JSON.');
-        assert(json.containsKey(r'won_at'), 'Required key "ExportTrophy[won_at]" is missing from JSON.');
-        assert(json[r'won_at'] != null, 'Required key "ExportTrophy[won_at]" has a null value in JSON.');
-        return true;
-      }());
-
-      return ExportTrophy(
-        day: mapValueOfType<int>(json, r'day')!,
-        player: ExportPlayer.fromJson(json[r'player'])!,
-        stat: mapValueOfType<String>(json, r'stat')!,
-        wonAt: mapDateTime(json, r'won_at', r'')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return ExportTrophy(
+      day: mapValueOfType<int>(json, r'day')!,
+      player: ExportPlayer.fromJson(json[r'player'])!,
+      stat: mapValueOfType<String>(json, r'stat')!,
+      wonAt: mapDateTime(json, r'won_at')!,
+    );
   }
 
-  static List<ExportTrophy> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <ExportTrophy>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ExportTrophy.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<ExportTrophy> listFromJson(dynamic json, {bool growable = false}) => <ExportTrophy>[
+    if (json is List)
+      for (final row in json) ?ExportTrophy.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, ExportTrophy> mapFromJson(dynamic json) {
-    final map = <String, ExportTrophy>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = ExportTrophy.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of ExportTrophy-objects as value to a dart map
-  static Map<String, List<ExportTrophy>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<ExportTrophy>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = ExportTrophy.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'day', 'player', 'stat', 'won_at'};
 }

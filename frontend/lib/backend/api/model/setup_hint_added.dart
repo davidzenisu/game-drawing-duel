@@ -8,103 +8,35 @@
 part of '../api.dart';
 
 class SetupHintAdded {
-  /// Returns a new [SetupHintAdded] instance.
   SetupHintAdded({this.added = const [], this.skipped = const []});
 
   List<SetupHintItem> added;
 
   List<String> skipped;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is SetupHintAdded &&
-          _deepEquality.equals(other.added, added) &&
-          _deepEquality.equals(other.skipped, skipped);
+  Map<String, dynamic> toJson() => <String, dynamic>{r'added': added, r'skipped': skipped};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (added.hashCode) + (skipped.hashCode);
-
-  @override
-  String toString() => 'SetupHintAdded[added=$added, skipped=$skipped]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'added'] = this.added;
-    json[r'skipped'] = this.skipped;
-    return json;
-  }
-
-  /// Returns a new [SetupHintAdded] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [SetupHintAdded] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static SetupHintAdded? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'added'), 'Required key "SetupHintAdded[added]" is missing from JSON.');
-        assert(json[r'added'] != null, 'Required key "SetupHintAdded[added]" has a null value in JSON.');
-        assert(json.containsKey(r'skipped'), 'Required key "SetupHintAdded[skipped]" is missing from JSON.');
-        assert(json[r'skipped'] != null, 'Required key "SetupHintAdded[skipped]" has a null value in JSON.');
-        return true;
-      }());
-
-      return SetupHintAdded(
-        added: SetupHintItem.listFromJson(json[r'added']),
-        skipped: json[r'skipped'] is Iterable
-            ? (json[r'skipped'] as Iterable).cast<String>().toList(growable: false)
-            : const [],
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return SetupHintAdded(
+      added: SetupHintItem.listFromJson(json[r'added']),
+      skipped: json[r'skipped'] is Iterable
+          ? (json[r'skipped'] as Iterable).cast<String>().toList(growable: false)
+          : const [],
+    );
   }
 
-  static List<SetupHintAdded> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <SetupHintAdded>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = SetupHintAdded.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<SetupHintAdded> listFromJson(dynamic json, {bool growable = false}) => <SetupHintAdded>[
+    if (json is List)
+      for (final row in json) ?SetupHintAdded.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, SetupHintAdded> mapFromJson(dynamic json) {
-    final map = <String, SetupHintAdded>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = SetupHintAdded.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of SetupHintAdded-objects as value to a dart map
-  static Map<String, List<SetupHintAdded>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<SetupHintAdded>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = SetupHintAdded.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'added', 'skipped'};
 }

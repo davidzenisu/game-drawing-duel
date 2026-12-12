@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class ExportArenaVote {
-  /// Returns a new [ExportArenaVote] instance.
   ExportArenaVote({
     required this.day,
     required this.opponentId,
@@ -33,138 +32,45 @@ class ExportArenaVote {
 
   int week;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ExportArenaVote &&
-          other.day == day &&
-          other.opponentId == opponentId &&
-          other.opponentTitle == opponentTitle &&
-          other.result == result &&
-          other.votedAt == votedAt &&
-          other.voter == voter &&
-          other.week == week;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'day': day,
+    r'opponent_id': opponentId,
+    r'opponent_title': opponentTitle,
+    r'result': result,
+    r'voted_at': votedAt.toUtc().toIso8601String(),
+    r'voter': voter,
+    r'week': week,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (day.hashCode) +
-      (opponentId.hashCode) +
-      (opponentTitle.hashCode) +
-      (result.hashCode) +
-      (votedAt.hashCode) +
-      (voter.hashCode) +
-      (week.hashCode);
-
-  @override
-  String toString() =>
-      'ExportArenaVote[day=$day, opponentId=$opponentId, opponentTitle=$opponentTitle, result=$result, votedAt=$votedAt, voter=$voter, week=$week]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'day'] = this.day;
-    json[r'opponent_id'] = this.opponentId;
-    json[r'opponent_title'] = this.opponentTitle;
-    json[r'result'] = this.result;
-    json[r'voted_at'] = this.votedAt.toUtc().toIso8601String();
-    json[r'voter'] = this.voter;
-    json[r'week'] = this.week;
-    return json;
-  }
-
-  /// Returns a new [ExportArenaVote] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [ExportArenaVote] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static ExportArenaVote? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'day'), 'Required key "ExportArenaVote[day]" is missing from JSON.');
-        assert(json[r'day'] != null, 'Required key "ExportArenaVote[day]" has a null value in JSON.');
-        assert(json.containsKey(r'opponent_id'), 'Required key "ExportArenaVote[opponent_id]" is missing from JSON.');
-        assert(json[r'opponent_id'] != null, 'Required key "ExportArenaVote[opponent_id]" has a null value in JSON.');
-        assert(
-          json.containsKey(r'opponent_title'),
-          'Required key "ExportArenaVote[opponent_title]" is missing from JSON.',
-        );
-        assert(
-          json[r'opponent_title'] != null,
-          'Required key "ExportArenaVote[opponent_title]" has a null value in JSON.',
-        );
-        assert(json.containsKey(r'result'), 'Required key "ExportArenaVote[result]" is missing from JSON.');
-        assert(json[r'result'] != null, 'Required key "ExportArenaVote[result]" has a null value in JSON.');
-        assert(json.containsKey(r'voted_at'), 'Required key "ExportArenaVote[voted_at]" is missing from JSON.');
-        assert(json[r'voted_at'] != null, 'Required key "ExportArenaVote[voted_at]" has a null value in JSON.');
-        assert(json.containsKey(r'voter'), 'Required key "ExportArenaVote[voter]" is missing from JSON.');
-        assert(json[r'voter'] != null, 'Required key "ExportArenaVote[voter]" has a null value in JSON.');
-        assert(json.containsKey(r'week'), 'Required key "ExportArenaVote[week]" is missing from JSON.');
-        assert(json[r'week'] != null, 'Required key "ExportArenaVote[week]" has a null value in JSON.');
-        return true;
-      }());
-
-      return ExportArenaVote(
-        day: mapValueOfType<int>(json, r'day')!,
-        opponentId: mapValueOfType<String>(json, r'opponent_id')!,
-        opponentTitle: mapValueOfType<String>(json, r'opponent_title')!,
-        result: ExportArenaVoteResultEnum.fromJson(json[r'result'])!,
-        votedAt: mapDateTime(json, r'voted_at', r'')!,
-        voter: ExportPlayer.fromJson(json[r'voter'])!,
-        week: mapValueOfType<int>(json, r'week')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return ExportArenaVote(
+      day: mapValueOfType<int>(json, r'day')!,
+      opponentId: mapValueOfType<String>(json, r'opponent_id')!,
+      opponentTitle: mapValueOfType<String>(json, r'opponent_title')!,
+      result: ExportArenaVoteResultEnum.fromJson(json[r'result'])!,
+      votedAt: mapDateTime(json, r'voted_at')!,
+      voter: ExportPlayer.fromJson(json[r'voter'])!,
+      week: mapValueOfType<int>(json, r'week')!,
+    );
   }
 
-  static List<ExportArenaVote> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <ExportArenaVote>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ExportArenaVote.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<ExportArenaVote> listFromJson(dynamic json, {bool growable = false}) => <ExportArenaVote>[
+    if (json is List)
+      for (final row in json) ?ExportArenaVote.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, ExportArenaVote> mapFromJson(dynamic json) {
-    final map = <String, ExportArenaVote>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = ExportArenaVote.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of ExportArenaVote-objects as value to a dart map
-  static Map<String, List<ExportArenaVote>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<ExportArenaVote>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = ExportArenaVote.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'day', 'opponent_id', 'opponent_title', 'result', 'voted_at', 'voter', 'week'};
 }
 
 class ExportArenaVoteResultEnum {
-  /// Instantiate a new enum with the provided value.
   const ExportArenaVoteResultEnum._(this._value);
 
   static const won = ExportArenaVoteResultEnum._(r'won');
@@ -174,75 +80,24 @@ class ExportArenaVoteResultEnum {
   /// All the values, in the order the schema lists them.
   static const values = <ExportArenaVoteResultEnum>[won, lost, draw];
 
-  /// The underlying value of this enum member.
   final String _value;
 
   @override
   String toString() => _value;
 
-  /// Encodes this enum as a value suitable for JSON.
   String toJson() => _value;
 
-  /// Returns the instance of [ExportArenaVoteResultEnum] that was successfully decoded
-  /// from the passed [value] on success, null otherwise.
-  static ExportArenaVoteResultEnum? fromJson(dynamic value) => ExportArenaVoteResultEnumTypeTransformer().decode(value);
+  /// The value [value] encodes, null if it's none of them.
+  static ExportArenaVoteResultEnum? fromJson(dynamic value) => switch (value) {
+    r'won' => won,
+    r'lost' => lost,
+    r'draw' => draw,
+    _ => null,
+  };
 
-  /// Returns a [List] containing instances of [ExportArenaVoteResultEnum]
-  /// that were successfully decoded from the passed [JSON][json].
-  static List<ExportArenaVoteResultEnum> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <ExportArenaVoteResultEnum>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ExportArenaVoteResultEnum.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
-}
-
-/// Transformation class that can [encode] an instance of [ExportArenaVoteResultEnum] to String,
-/// and [decode] dynamic data back to [ExportArenaVoteResultEnum].
-class ExportArenaVoteResultEnumTypeTransformer {
-  factory ExportArenaVoteResultEnumTypeTransformer() =>
-      _instance ??= const ExportArenaVoteResultEnumTypeTransformer._();
-
-  const ExportArenaVoteResultEnumTypeTransformer._();
-
-  String encode(ExportArenaVoteResultEnum data) => data._value;
-
-  /// Returns the instance of [ExportArenaVoteResultEnum] that was successfully decoded
-  /// from the passed [data] value on success, null otherwise.
-  ///
-  /// If [allowNull] is true and the [dynamic value][data] cannot be decoded successfully,
-  /// then null is returned. However, if [allowNull] is false and the [dynamic value][data]
-  /// cannot be decoded successfully, then an [UnimplementedError] is thrown.
-  ///
-  /// The [allowNull] is very handy when an API changes and a new enum value is added or removed,
-  /// and users are still using an old app with the old code.
-  ExportArenaVoteResultEnum? decode(dynamic data, {bool allowNull = true}) {
-    if (data is ExportArenaVoteResultEnum) {
-      return data;
-    }
-    if (data != null) {
-      switch (data) {
-        case r'won':
-          return ExportArenaVoteResultEnum.won;
-        case r'lost':
-          return ExportArenaVoteResultEnum.lost;
-        case r'draw':
-          return ExportArenaVoteResultEnum.draw;
-        default:
-          if (!allowNull) {
-            throw ArgumentError('Unknown enum value to decode: $data');
-          }
-      }
-    }
-    return null;
-  }
-
-  /// The singleton instance of this transformer.
-  static ExportArenaVoteResultEnumTypeTransformer? _instance;
+  static List<ExportArenaVoteResultEnum> listFromJson(dynamic json, {bool growable = false}) =>
+      <ExportArenaVoteResultEnum>[
+        if (json is List)
+          for (final row in json) ?ExportArenaVoteResultEnum.fromJson(row),
+      ].toList(growable: growable);
 }

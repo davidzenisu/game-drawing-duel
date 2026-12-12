@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class ExportWeeklyHero {
-  /// Returns a new [ExportWeeklyHero] instance.
   ExportWeeklyHero({
     required this.day,
     required this.decidedAt,
@@ -27,122 +26,36 @@ class ExportWeeklyHero {
 
   int? stars;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ExportWeeklyHero &&
-          other.day == day &&
-          other.decidedAt == decidedAt &&
-          other.place == place &&
-          other.rarity == rarity &&
-          other.stars == stars;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'day': day,
+    r'decided_at': decidedAt.toUtc().toIso8601String(),
+    r'place': place,
+    r'rarity': rarity,
+    r'stars': stars,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (day.hashCode) +
-      (decidedAt.hashCode) +
-      (place == null ? 0 : place!.hashCode) +
-      (rarity == null ? 0 : rarity!.hashCode) +
-      (stars == null ? 0 : stars!.hashCode);
-
-  @override
-  String toString() => 'ExportWeeklyHero[day=$day, decidedAt=$decidedAt, place=$place, rarity=$rarity, stars=$stars]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'day'] = this.day;
-    json[r'decided_at'] = this.decidedAt.toUtc().toIso8601String();
-    if (this.place != null) {
-      json[r'place'] = this.place;
-    } else {
-      json[r'place'] = null;
-    }
-    if (this.rarity != null) {
-      json[r'rarity'] = this.rarity;
-    } else {
-      json[r'rarity'] = null;
-    }
-    if (this.stars != null) {
-      json[r'stars'] = this.stars;
-    } else {
-      json[r'stars'] = null;
-    }
-    return json;
-  }
-
-  /// Returns a new [ExportWeeklyHero] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [ExportWeeklyHero] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static ExportWeeklyHero? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'day'), 'Required key "ExportWeeklyHero[day]" is missing from JSON.');
-        assert(json[r'day'] != null, 'Required key "ExportWeeklyHero[day]" has a null value in JSON.');
-        assert(json.containsKey(r'decided_at'), 'Required key "ExportWeeklyHero[decided_at]" is missing from JSON.');
-        assert(json[r'decided_at'] != null, 'Required key "ExportWeeklyHero[decided_at]" has a null value in JSON.');
-        assert(json.containsKey(r'place'), 'Required key "ExportWeeklyHero[place]" is missing from JSON.');
-        assert(json.containsKey(r'rarity'), 'Required key "ExportWeeklyHero[rarity]" is missing from JSON.');
-        assert(json.containsKey(r'stars'), 'Required key "ExportWeeklyHero[stars]" is missing from JSON.');
-        return true;
-      }());
-
-      return ExportWeeklyHero(
-        day: mapValueOfType<int>(json, r'day')!,
-        decidedAt: mapDateTime(json, r'decided_at', r'')!,
-        place: mapValueOfType<int>(json, r'place'),
-        rarity: mapValueOfType<String>(json, r'rarity'),
-        stars: mapValueOfType<int>(json, r'stars'),
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return ExportWeeklyHero(
+      day: mapValueOfType<int>(json, r'day')!,
+      decidedAt: mapDateTime(json, r'decided_at')!,
+      place: mapValueOfType<int>(json, r'place'),
+      rarity: mapValueOfType<String>(json, r'rarity'),
+      stars: mapValueOfType<int>(json, r'stars'),
+    );
   }
 
-  static List<ExportWeeklyHero> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <ExportWeeklyHero>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ExportWeeklyHero.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<ExportWeeklyHero> listFromJson(dynamic json, {bool growable = false}) => <ExportWeeklyHero>[
+    if (json is List)
+      for (final row in json) ?ExportWeeklyHero.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, ExportWeeklyHero> mapFromJson(dynamic json) {
-    final map = <String, ExportWeeklyHero>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = ExportWeeklyHero.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of ExportWeeklyHero-objects as value to a dart map
-  static Map<String, List<ExportWeeklyHero>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<ExportWeeklyHero>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = ExportWeeklyHero.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'day', 'decided_at', 'place', 'rarity', 'stars'};
 }

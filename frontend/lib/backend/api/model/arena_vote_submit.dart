@@ -8,111 +8,35 @@
 part of '../api.dart';
 
 class ArenaVoteSubmit {
-  /// Returns a new [ArenaVoteSubmit] instance.
   ArenaVoteSubmit({this.challengerIds = const [], this.winnerId});
 
   List<String> challengerIds;
 
   String? winnerId;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ArenaVoteSubmit &&
-          _deepEquality.equals(other.challengerIds, challengerIds) &&
-          other.winnerId == winnerId;
+  Map<String, dynamic> toJson() => <String, dynamic>{r'challenger_ids': challengerIds, r'winner_id': winnerId};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (challengerIds.hashCode) + (winnerId == null ? 0 : winnerId!.hashCode);
-
-  @override
-  String toString() => 'ArenaVoteSubmit[challengerIds=$challengerIds, winnerId=$winnerId]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'challenger_ids'] = this.challengerIds;
-    if (this.winnerId != null) {
-      json[r'winner_id'] = this.winnerId;
-    } else {
-      json[r'winner_id'] = null;
-    }
-    return json;
-  }
-
-  /// Returns a new [ArenaVoteSubmit] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [ArenaVoteSubmit] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static ArenaVoteSubmit? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(
-          json.containsKey(r'challenger_ids'),
-          'Required key "ArenaVoteSubmit[challenger_ids]" is missing from JSON.',
-        );
-        assert(
-          json[r'challenger_ids'] != null,
-          'Required key "ArenaVoteSubmit[challenger_ids]" has a null value in JSON.',
-        );
-        return true;
-      }());
-
-      return ArenaVoteSubmit(
-        challengerIds: json[r'challenger_ids'] is Iterable
-            ? (json[r'challenger_ids'] as Iterable).cast<String>().toList(growable: false)
-            : const [],
-        winnerId: mapValueOfType<String>(json, r'winner_id'),
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return ArenaVoteSubmit(
+      challengerIds: json[r'challenger_ids'] is Iterable
+          ? (json[r'challenger_ids'] as Iterable).cast<String>().toList(growable: false)
+          : const [],
+      winnerId: mapValueOfType<String>(json, r'winner_id'),
+    );
   }
 
-  static List<ArenaVoteSubmit> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <ArenaVoteSubmit>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ArenaVoteSubmit.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<ArenaVoteSubmit> listFromJson(dynamic json, {bool growable = false}) => <ArenaVoteSubmit>[
+    if (json is List)
+      for (final row in json) ?ArenaVoteSubmit.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, ArenaVoteSubmit> mapFromJson(dynamic json) {
-    final map = <String, ArenaVoteSubmit>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = ArenaVoteSubmit.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of ArenaVoteSubmit-objects as value to a dart map
-  static Map<String, List<ArenaVoteSubmit>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<ArenaVoteSubmit>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = ArenaVoteSubmit.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'challenger_ids'};
 }

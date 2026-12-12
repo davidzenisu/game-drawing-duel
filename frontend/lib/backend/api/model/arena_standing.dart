@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class ArenaStanding {
-  /// Returns a new [ArenaStanding] instance.
   ArenaStanding({
     required this.matchups,
     this.opponents,
@@ -30,120 +29,38 @@ class ArenaStanding {
 
   num score;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ArenaStanding &&
-          other.matchups == matchups &&
-          other.opponents == opponents &&
-          other.place == place &&
-          other.qualified == qualified &&
-          other.rating == rating &&
-          other.score == score;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'matchups': matchups,
+    r'opponents': opponents,
+    r'place': place,
+    r'qualified': qualified,
+    r'rating': rating,
+    r'score': score,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (matchups.hashCode) +
-      (opponents == null ? 0 : opponents!.hashCode) +
-      (place.hashCode) +
-      (qualified.hashCode) +
-      (rating.hashCode) +
-      (score.hashCode);
-
-  @override
-  String toString() =>
-      'ArenaStanding[matchups=$matchups, opponents=$opponents, place=$place, qualified=$qualified, rating=$rating, score=$score]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'matchups'] = this.matchups;
-    if (this.opponents != null) {
-      json[r'opponents'] = this.opponents;
-    } else {
-      json[r'opponents'] = null;
-    }
-    json[r'place'] = this.place;
-    json[r'qualified'] = this.qualified;
-    json[r'rating'] = this.rating;
-    json[r'score'] = this.score;
-    return json;
-  }
-
-  /// Returns a new [ArenaStanding] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [ArenaStanding] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static ArenaStanding? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'matchups'), 'Required key "ArenaStanding[matchups]" is missing from JSON.');
-        assert(json[r'matchups'] != null, 'Required key "ArenaStanding[matchups]" has a null value in JSON.');
-        assert(json.containsKey(r'place'), 'Required key "ArenaStanding[place]" is missing from JSON.');
-        assert(json[r'place'] != null, 'Required key "ArenaStanding[place]" has a null value in JSON.');
-        assert(json.containsKey(r'rating'), 'Required key "ArenaStanding[rating]" is missing from JSON.');
-        assert(json[r'rating'] != null, 'Required key "ArenaStanding[rating]" has a null value in JSON.');
-        assert(json.containsKey(r'score'), 'Required key "ArenaStanding[score]" is missing from JSON.');
-        assert(json[r'score'] != null, 'Required key "ArenaStanding[score]" has a null value in JSON.');
-        return true;
-      }());
-
-      return ArenaStanding(
-        matchups: mapValueOfType<int>(json, r'matchups')!,
-        opponents: json[r'opponents'] == null ? null : num.parse('${json[r'opponents']}'),
-        place: mapValueOfType<int>(json, r'place')!,
-        qualified: mapValueOfType<bool>(json, r'qualified') ?? true,
-        rating: num.parse('${json[r'rating']}'),
-        score: num.parse('${json[r'score']}'),
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return ArenaStanding(
+      matchups: mapValueOfType<int>(json, r'matchups')!,
+      opponents: json[r'opponents'] == null ? null : num.parse('${json[r'opponents']}'),
+      place: mapValueOfType<int>(json, r'place')!,
+      qualified: mapValueOfType<bool>(json, r'qualified') ?? true,
+      rating: num.parse('${json[r'rating']}'),
+      score: num.parse('${json[r'score']}'),
+    );
   }
 
-  static List<ArenaStanding> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <ArenaStanding>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ArenaStanding.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<ArenaStanding> listFromJson(dynamic json, {bool growable = false}) => <ArenaStanding>[
+    if (json is List)
+      for (final row in json) ?ArenaStanding.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, ArenaStanding> mapFromJson(dynamic json) {
-    final map = <String, ArenaStanding>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = ArenaStanding.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of ArenaStanding-objects as value to a dart map
-  static Map<String, List<ArenaStanding>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<ArenaStanding>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = ArenaStanding.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'matchups', 'place', 'rating', 'score'};
 }

@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class FightResponse {
-  /// Returns a new [FightResponse] instance.
   FightResponse({
     required this.byChance,
     required this.challenger,
@@ -48,152 +47,50 @@ class FightResponse {
 
   bool unwinnable;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is FightResponse &&
-          other.byChance == byChance &&
-          other.challenger == challenger &&
-          other.day == day &&
-          _deepEquality.equals(other.fighters, fighters) &&
-          other.forfeited == forfeited &&
-          other.held == held &&
-          other.id == id &&
-          other.oneMore == oneMore &&
-          other.outcome == outcome &&
-          other.ownerPosition == ownerPosition &&
-          other.surrendered == surrendered &&
-          other.unwinnable == unwinnable;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'by_chance': byChance,
+    r'challenger': challenger,
+    r'day': day,
+    r'fighters': fighters,
+    r'forfeited': forfeited,
+    r'held': held,
+    r'id': id,
+    r'one_more': oneMore,
+    r'outcome': outcome,
+    r'owner_position': ownerPosition,
+    r'surrendered': surrendered,
+    r'unwinnable': unwinnable,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (byChance.hashCode) +
-      (challenger.hashCode) +
-      (day.hashCode) +
-      (fighters.hashCode) +
-      (forfeited.hashCode) +
-      (held.hashCode) +
-      (id.hashCode) +
-      (oneMore.hashCode) +
-      (outcome.hashCode) +
-      (ownerPosition.hashCode) +
-      (surrendered.hashCode) +
-      (unwinnable.hashCode);
-
-  @override
-  String toString() =>
-      'FightResponse[byChance=$byChance, challenger=$challenger, day=$day, fighters=$fighters, forfeited=$forfeited, held=$held, id=$id, oneMore=$oneMore, outcome=$outcome, ownerPosition=$ownerPosition, surrendered=$surrendered, unwinnable=$unwinnable]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'by_chance'] = this.byChance;
-    json[r'challenger'] = this.challenger;
-    json[r'day'] = this.day;
-    json[r'fighters'] = this.fighters;
-    json[r'forfeited'] = this.forfeited;
-    json[r'held'] = this.held;
-    json[r'id'] = this.id;
-    json[r'one_more'] = this.oneMore;
-    json[r'outcome'] = this.outcome;
-    json[r'owner_position'] = this.ownerPosition;
-    json[r'surrendered'] = this.surrendered;
-    json[r'unwinnable'] = this.unwinnable;
-    return json;
-  }
-
-  /// Returns a new [FightResponse] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [FightResponse] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static FightResponse? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'by_chance'), 'Required key "FightResponse[by_chance]" is missing from JSON.');
-        assert(json[r'by_chance'] != null, 'Required key "FightResponse[by_chance]" has a null value in JSON.');
-        assert(json.containsKey(r'challenger'), 'Required key "FightResponse[challenger]" is missing from JSON.');
-        assert(json[r'challenger'] != null, 'Required key "FightResponse[challenger]" has a null value in JSON.');
-        assert(json.containsKey(r'day'), 'Required key "FightResponse[day]" is missing from JSON.');
-        assert(json[r'day'] != null, 'Required key "FightResponse[day]" has a null value in JSON.');
-        assert(json.containsKey(r'fighters'), 'Required key "FightResponse[fighters]" is missing from JSON.');
-        assert(json[r'fighters'] != null, 'Required key "FightResponse[fighters]" has a null value in JSON.');
-        assert(json.containsKey(r'id'), 'Required key "FightResponse[id]" is missing from JSON.');
-        assert(json[r'id'] != null, 'Required key "FightResponse[id]" has a null value in JSON.');
-        assert(json.containsKey(r'outcome'), 'Required key "FightResponse[outcome]" is missing from JSON.');
-        assert(json[r'outcome'] != null, 'Required key "FightResponse[outcome]" has a null value in JSON.');
-        assert(
-          json.containsKey(r'owner_position'),
-          'Required key "FightResponse[owner_position]" is missing from JSON.',
-        );
-        assert(
-          json[r'owner_position'] != null,
-          'Required key "FightResponse[owner_position]" has a null value in JSON.',
-        );
-        return true;
-      }());
-
-      return FightResponse(
-        byChance: mapValueOfType<bool>(json, r'by_chance')!,
-        challenger: CharacterResponse.fromJson(json[r'challenger'])!,
-        day: mapValueOfType<int>(json, r'day')!,
-        fighters: FighterResponse.listFromJson(json[r'fighters']),
-        forfeited: mapValueOfType<bool>(json, r'forfeited') ?? false,
-        held: mapValueOfType<bool>(json, r'held') ?? false,
-        id: mapValueOfType<String>(json, r'id')!,
-        oneMore: mapValueOfType<int>(json, r'one_more') ?? 0,
-        outcome: OutcomeResponse.fromJson(json[r'outcome'])!,
-        ownerPosition: mapValueOfType<int>(json, r'owner_position')!,
-        surrendered: mapValueOfType<bool>(json, r'surrendered') ?? false,
-        unwinnable: mapValueOfType<bool>(json, r'unwinnable') ?? false,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return FightResponse(
+      byChance: mapValueOfType<bool>(json, r'by_chance')!,
+      challenger: CharacterResponse.fromJson(json[r'challenger'])!,
+      day: mapValueOfType<int>(json, r'day')!,
+      fighters: FighterResponse.listFromJson(json[r'fighters']),
+      forfeited: mapValueOfType<bool>(json, r'forfeited') ?? false,
+      held: mapValueOfType<bool>(json, r'held') ?? false,
+      id: mapValueOfType<String>(json, r'id')!,
+      oneMore: mapValueOfType<int>(json, r'one_more') ?? 0,
+      outcome: OutcomeResponse.fromJson(json[r'outcome'])!,
+      ownerPosition: mapValueOfType<int>(json, r'owner_position')!,
+      surrendered: mapValueOfType<bool>(json, r'surrendered') ?? false,
+      unwinnable: mapValueOfType<bool>(json, r'unwinnable') ?? false,
+    );
   }
 
-  static List<FightResponse> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <FightResponse>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = FightResponse.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<FightResponse> listFromJson(dynamic json, {bool growable = false}) => <FightResponse>[
+    if (json is List)
+      for (final row in json) ?FightResponse.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, FightResponse> mapFromJson(dynamic json) {
-    final map = <String, FightResponse>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = FightResponse.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of FightResponse-objects as value to a dart map
-  static Map<String, List<FightResponse>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<FightResponse>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = FightResponse.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'by_chance', 'challenger', 'day', 'fighters', 'id', 'outcome', 'owner_position'};
 }

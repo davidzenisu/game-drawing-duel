@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class AdminPlayer {
-  /// Returns a new [AdminPlayer] instance.
   AdminPlayer({required this.joined, required this.name, required this.position});
 
   bool joined;
@@ -17,96 +16,28 @@ class AdminPlayer {
 
   int position;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is AdminPlayer && other.joined == joined && other.name == name && other.position == position;
+  Map<String, dynamic> toJson() => <String, dynamic>{r'joined': joined, r'name': name, r'position': position};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (joined.hashCode) + (name.hashCode) + (position.hashCode);
-
-  @override
-  String toString() => 'AdminPlayer[joined=$joined, name=$name, position=$position]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'joined'] = this.joined;
-    json[r'name'] = this.name;
-    json[r'position'] = this.position;
-    return json;
-  }
-
-  /// Returns a new [AdminPlayer] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [AdminPlayer] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static AdminPlayer? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'joined'), 'Required key "AdminPlayer[joined]" is missing from JSON.');
-        assert(json[r'joined'] != null, 'Required key "AdminPlayer[joined]" has a null value in JSON.');
-        assert(json.containsKey(r'name'), 'Required key "AdminPlayer[name]" is missing from JSON.');
-        assert(json[r'name'] != null, 'Required key "AdminPlayer[name]" has a null value in JSON.');
-        assert(json.containsKey(r'position'), 'Required key "AdminPlayer[position]" is missing from JSON.');
-        assert(json[r'position'] != null, 'Required key "AdminPlayer[position]" has a null value in JSON.');
-        return true;
-      }());
-
-      return AdminPlayer(
-        joined: mapValueOfType<bool>(json, r'joined')!,
-        name: mapValueOfType<String>(json, r'name')!,
-        position: mapValueOfType<int>(json, r'position')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return AdminPlayer(
+      joined: mapValueOfType<bool>(json, r'joined')!,
+      name: mapValueOfType<String>(json, r'name')!,
+      position: mapValueOfType<int>(json, r'position')!,
+    );
   }
 
-  static List<AdminPlayer> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <AdminPlayer>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = AdminPlayer.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<AdminPlayer> listFromJson(dynamic json, {bool growable = false}) => <AdminPlayer>[
+    if (json is List)
+      for (final row in json) ?AdminPlayer.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, AdminPlayer> mapFromJson(dynamic json) {
-    final map = <String, AdminPlayer>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = AdminPlayer.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of AdminPlayer-objects as value to a dart map
-  static Map<String, List<AdminPlayer>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<AdminPlayer>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = AdminPlayer.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'joined', 'name', 'position'};
 }

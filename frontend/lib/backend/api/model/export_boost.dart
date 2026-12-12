@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class ExportBoost {
-  /// Returns a new [ExportBoost] instance.
   ExportBoost({
     required this.boostedAt,
     required this.booster,
@@ -27,110 +26,36 @@ class ExportBoost {
 
   int stars;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ExportBoost &&
-          other.boostedAt == boostedAt &&
-          other.booster == booster &&
-          other.byChance == byChance &&
-          other.day == day &&
-          other.stars == stars;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'boosted_at': boostedAt.toUtc().toIso8601String(),
+    r'booster': booster,
+    r'by_chance': byChance,
+    r'day': day,
+    r'stars': stars,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (boostedAt.hashCode) + (booster.hashCode) + (byChance.hashCode) + (day.hashCode) + (stars.hashCode);
-
-  @override
-  String toString() =>
-      'ExportBoost[boostedAt=$boostedAt, booster=$booster, byChance=$byChance, day=$day, stars=$stars]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'boosted_at'] = this.boostedAt.toUtc().toIso8601String();
-    json[r'booster'] = this.booster;
-    json[r'by_chance'] = this.byChance;
-    json[r'day'] = this.day;
-    json[r'stars'] = this.stars;
-    return json;
-  }
-
-  /// Returns a new [ExportBoost] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [ExportBoost] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static ExportBoost? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'boosted_at'), 'Required key "ExportBoost[boosted_at]" is missing from JSON.');
-        assert(json[r'boosted_at'] != null, 'Required key "ExportBoost[boosted_at]" has a null value in JSON.');
-        assert(json.containsKey(r'booster'), 'Required key "ExportBoost[booster]" is missing from JSON.');
-        assert(json[r'booster'] != null, 'Required key "ExportBoost[booster]" has a null value in JSON.');
-        assert(json.containsKey(r'by_chance'), 'Required key "ExportBoost[by_chance]" is missing from JSON.');
-        assert(json[r'by_chance'] != null, 'Required key "ExportBoost[by_chance]" has a null value in JSON.');
-        assert(json.containsKey(r'day'), 'Required key "ExportBoost[day]" is missing from JSON.');
-        assert(json[r'day'] != null, 'Required key "ExportBoost[day]" has a null value in JSON.');
-        assert(json.containsKey(r'stars'), 'Required key "ExportBoost[stars]" is missing from JSON.');
-        assert(json[r'stars'] != null, 'Required key "ExportBoost[stars]" has a null value in JSON.');
-        return true;
-      }());
-
-      return ExportBoost(
-        boostedAt: mapDateTime(json, r'boosted_at', r'')!,
-        booster: ExportPlayer.fromJson(json[r'booster'])!,
-        byChance: mapValueOfType<bool>(json, r'by_chance')!,
-        day: mapValueOfType<int>(json, r'day')!,
-        stars: mapValueOfType<int>(json, r'stars')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return ExportBoost(
+      boostedAt: mapDateTime(json, r'boosted_at')!,
+      booster: ExportPlayer.fromJson(json[r'booster'])!,
+      byChance: mapValueOfType<bool>(json, r'by_chance')!,
+      day: mapValueOfType<int>(json, r'day')!,
+      stars: mapValueOfType<int>(json, r'stars')!,
+    );
   }
 
-  static List<ExportBoost> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <ExportBoost>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ExportBoost.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<ExportBoost> listFromJson(dynamic json, {bool growable = false}) => <ExportBoost>[
+    if (json is List)
+      for (final row in json) ?ExportBoost.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, ExportBoost> mapFromJson(dynamic json) {
-    final map = <String, ExportBoost>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = ExportBoost.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of ExportBoost-objects as value to a dart map
-  static Map<String, List<ExportBoost>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<ExportBoost>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = ExportBoost.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'boosted_at', 'booster', 'by_chance', 'day', 'stars'};
 }

@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class ServerCreate {
-  /// Returns a new [ServerCreate] instance.
   ServerCreate({
     this.isTest = false,
     this.mode = const ServerCreateModeEnum._('regular'),
@@ -24,110 +23,41 @@ class ServerCreate {
 
   String? yourName;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ServerCreate &&
-          other.isTest == isTest &&
-          other.mode == mode &&
-          _deepEquality.equals(other.otherNames, otherNames) &&
-          other.yourName == yourName;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'is_test': isTest,
+    r'mode': mode,
+    r'other_names': otherNames,
+    r'your_name': yourName,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (isTest.hashCode) + (mode.hashCode) + (otherNames.hashCode) + (yourName == null ? 0 : yourName!.hashCode);
-
-  @override
-  String toString() => 'ServerCreate[isTest=$isTest, mode=$mode, otherNames=$otherNames, yourName=$yourName]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'is_test'] = this.isTest;
-    json[r'mode'] = this.mode;
-    json[r'other_names'] = this.otherNames;
-    if (this.yourName != null) {
-      json[r'your_name'] = this.yourName;
-    } else {
-      json[r'your_name'] = null;
-    }
-    return json;
-  }
-
-  /// Returns a new [ServerCreate] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [ServerCreate] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static ServerCreate? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'other_names'), 'Required key "ServerCreate[other_names]" is missing from JSON.');
-        assert(json[r'other_names'] != null, 'Required key "ServerCreate[other_names]" has a null value in JSON.');
-        return true;
-      }());
-
-      return ServerCreate(
-        isTest: mapValueOfType<bool>(json, r'is_test') ?? false,
-        mode: ServerCreateModeEnum.fromJson(json[r'mode']) ?? const ServerCreateModeEnum._('regular'),
-        otherNames: json[r'other_names'] is Iterable
-            ? (json[r'other_names'] as Iterable).cast<String>().toList(growable: false)
-            : const [],
-        yourName: mapValueOfType<String>(json, r'your_name'),
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return ServerCreate(
+      isTest: mapValueOfType<bool>(json, r'is_test') ?? false,
+      mode: ServerCreateModeEnum.fromJson(json[r'mode']) ?? const ServerCreateModeEnum._('regular'),
+      otherNames: json[r'other_names'] is Iterable
+          ? (json[r'other_names'] as Iterable).cast<String>().toList(growable: false)
+          : const [],
+      yourName: mapValueOfType<String>(json, r'your_name'),
+    );
   }
 
-  static List<ServerCreate> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <ServerCreate>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ServerCreate.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<ServerCreate> listFromJson(dynamic json, {bool growable = false}) => <ServerCreate>[
+    if (json is List)
+      for (final row in json) ?ServerCreate.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, ServerCreate> mapFromJson(dynamic json) {
-    final map = <String, ServerCreate>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = ServerCreate.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of ServerCreate-objects as value to a dart map
-  static Map<String, List<ServerCreate>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<ServerCreate>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = ServerCreate.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'other_names'};
 }
 
 class ServerCreateModeEnum {
-  /// Instantiate a new enum with the provided value.
   const ServerCreateModeEnum._(this._value);
 
   static const regular = ServerCreateModeEnum._(r'regular');
@@ -136,72 +66,22 @@ class ServerCreateModeEnum {
   /// All the values, in the order the schema lists them.
   static const values = <ServerCreateModeEnum>[regular, speed];
 
-  /// The underlying value of this enum member.
   final String _value;
 
   @override
   String toString() => _value;
 
-  /// Encodes this enum as a value suitable for JSON.
   String toJson() => _value;
 
-  /// Returns the instance of [ServerCreateModeEnum] that was successfully decoded
-  /// from the passed [value] on success, null otherwise.
-  static ServerCreateModeEnum? fromJson(dynamic value) => ServerCreateModeEnumTypeTransformer().decode(value);
+  /// The value [value] encodes, null if it's none of them.
+  static ServerCreateModeEnum? fromJson(dynamic value) => switch (value) {
+    r'regular' => regular,
+    r'speed' => speed,
+    _ => null,
+  };
 
-  /// Returns a [List] containing instances of [ServerCreateModeEnum]
-  /// that were successfully decoded from the passed [JSON][json].
-  static List<ServerCreateModeEnum> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <ServerCreateModeEnum>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ServerCreateModeEnum.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
-}
-
-/// Transformation class that can [encode] an instance of [ServerCreateModeEnum] to String,
-/// and [decode] dynamic data back to [ServerCreateModeEnum].
-class ServerCreateModeEnumTypeTransformer {
-  factory ServerCreateModeEnumTypeTransformer() => _instance ??= const ServerCreateModeEnumTypeTransformer._();
-
-  const ServerCreateModeEnumTypeTransformer._();
-
-  String encode(ServerCreateModeEnum data) => data._value;
-
-  /// Returns the instance of [ServerCreateModeEnum] that was successfully decoded
-  /// from the passed [data] value on success, null otherwise.
-  ///
-  /// If [allowNull] is true and the [dynamic value][data] cannot be decoded successfully,
-  /// then null is returned. However, if [allowNull] is false and the [dynamic value][data]
-  /// cannot be decoded successfully, then an [UnimplementedError] is thrown.
-  ///
-  /// The [allowNull] is very handy when an API changes and a new enum value is added or removed,
-  /// and users are still using an old app with the old code.
-  ServerCreateModeEnum? decode(dynamic data, {bool allowNull = true}) {
-    if (data is ServerCreateModeEnum) {
-      return data;
-    }
-    if (data != null) {
-      switch (data) {
-        case r'regular':
-          return ServerCreateModeEnum.regular;
-        case r'speed':
-          return ServerCreateModeEnum.speed;
-        default:
-          if (!allowNull) {
-            throw ArgumentError('Unknown enum value to decode: $data');
-          }
-      }
-    }
-    return null;
-  }
-
-  /// The singleton instance of this transformer.
-  static ServerCreateModeEnumTypeTransformer? _instance;
+  static List<ServerCreateModeEnum> listFromJson(dynamic json, {bool growable = false}) => <ServerCreateModeEnum>[
+    if (json is List)
+      for (final row in json) ?ServerCreateModeEnum.fromJson(row),
+  ].toList(growable: growable);
 }

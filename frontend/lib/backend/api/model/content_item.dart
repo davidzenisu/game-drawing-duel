@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class ContentItem {
-  /// Returns a new [ContentItem] instance.
   ContentItem({
     required this.createdAt,
     required this.id,
@@ -27,110 +26,36 @@ class ContentItem {
 
   Theme theme;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ContentItem &&
-          other.createdAt == createdAt &&
-          other.id == id &&
-          other.premadeTitle == premadeTitle &&
-          other.text == text &&
-          other.theme == theme;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'created_at': createdAt.toUtc().toIso8601String(),
+    r'id': id,
+    r'premade_title': premadeTitle,
+    r'text': text,
+    r'theme': theme,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (createdAt.hashCode) + (id.hashCode) + (premadeTitle.hashCode) + (text.hashCode) + (theme.hashCode);
-
-  @override
-  String toString() =>
-      'ContentItem[createdAt=$createdAt, id=$id, premadeTitle=$premadeTitle, text=$text, theme=$theme]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'created_at'] = this.createdAt.toUtc().toIso8601String();
-    json[r'id'] = this.id;
-    json[r'premade_title'] = this.premadeTitle;
-    json[r'text'] = this.text;
-    json[r'theme'] = this.theme;
-    return json;
-  }
-
-  /// Returns a new [ContentItem] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [ContentItem] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static ContentItem? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'created_at'), 'Required key "ContentItem[created_at]" is missing from JSON.');
-        assert(json[r'created_at'] != null, 'Required key "ContentItem[created_at]" has a null value in JSON.');
-        assert(json.containsKey(r'id'), 'Required key "ContentItem[id]" is missing from JSON.');
-        assert(json[r'id'] != null, 'Required key "ContentItem[id]" has a null value in JSON.');
-        assert(json.containsKey(r'premade_title'), 'Required key "ContentItem[premade_title]" is missing from JSON.');
-        assert(json[r'premade_title'] != null, 'Required key "ContentItem[premade_title]" has a null value in JSON.');
-        assert(json.containsKey(r'text'), 'Required key "ContentItem[text]" is missing from JSON.');
-        assert(json[r'text'] != null, 'Required key "ContentItem[text]" has a null value in JSON.');
-        assert(json.containsKey(r'theme'), 'Required key "ContentItem[theme]" is missing from JSON.');
-        assert(json[r'theme'] != null, 'Required key "ContentItem[theme]" has a null value in JSON.');
-        return true;
-      }());
-
-      return ContentItem(
-        createdAt: mapDateTime(json, r'created_at', r'')!,
-        id: mapValueOfType<String>(json, r'id')!,
-        premadeTitle: mapValueOfType<String>(json, r'premade_title')!,
-        text: mapValueOfType<String>(json, r'text')!,
-        theme: Theme.fromJson(json[r'theme'])!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return ContentItem(
+      createdAt: mapDateTime(json, r'created_at')!,
+      id: mapValueOfType<String>(json, r'id')!,
+      premadeTitle: mapValueOfType<String>(json, r'premade_title')!,
+      text: mapValueOfType<String>(json, r'text')!,
+      theme: Theme.fromJson(json[r'theme'])!,
+    );
   }
 
-  static List<ContentItem> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <ContentItem>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ContentItem.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<ContentItem> listFromJson(dynamic json, {bool growable = false}) => <ContentItem>[
+    if (json is List)
+      for (final row in json) ?ContentItem.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, ContentItem> mapFromJson(dynamic json) {
-    final map = <String, ContentItem>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = ContentItem.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of ContentItem-objects as value to a dart map
-  static Map<String, List<ContentItem>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<ContentItem>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = ContentItem.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'created_at', 'id', 'premade_title', 'text', 'theme'};
 }

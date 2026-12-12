@@ -8,133 +8,50 @@
 part of '../api.dart';
 
 class GiftSend {
-  /// Returns a new [GiftSend] instance.
   GiftSend({required this.message, this.positions, this.pulls = 0, this.serverCode, this.stars = 0});
 
   String message;
 
   List<int>? positions;
 
-  /// Minimum value: 0
-  /// Maximum value: 100
   int pulls;
 
   String? serverCode;
 
-  /// Minimum value: 0
-  /// Maximum value: 1000
   int stars;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is GiftSend &&
-          other.message == message &&
-          _deepEquality.equals(other.positions, positions) &&
-          other.pulls == pulls &&
-          other.serverCode == serverCode &&
-          other.stars == stars;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'message': message,
+    r'positions': positions,
+    r'pulls': pulls,
+    r'server_code': serverCode,
+    r'stars': stars,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (message.hashCode) +
-      (positions == null ? 0 : positions!.hashCode) +
-      (pulls.hashCode) +
-      (serverCode == null ? 0 : serverCode!.hashCode) +
-      (stars.hashCode);
-
-  @override
-  String toString() =>
-      'GiftSend[message=$message, positions=$positions, pulls=$pulls, serverCode=$serverCode, stars=$stars]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'message'] = this.message;
-    if (this.positions != null) {
-      json[r'positions'] = this.positions;
-    } else {
-      json[r'positions'] = null;
-    }
-    json[r'pulls'] = this.pulls;
-    if (this.serverCode != null) {
-      json[r'server_code'] = this.serverCode;
-    } else {
-      json[r'server_code'] = null;
-    }
-    json[r'stars'] = this.stars;
-    return json;
-  }
-
-  /// Returns a new [GiftSend] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [GiftSend] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static GiftSend? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'message'), 'Required key "GiftSend[message]" is missing from JSON.');
-        assert(json[r'message'] != null, 'Required key "GiftSend[message]" has a null value in JSON.');
-        return true;
-      }());
-
-      return GiftSend(
-        message: mapValueOfType<String>(json, r'message')!,
-        positions: json[r'positions'] is Iterable
-            ? (json[r'positions'] as Iterable).cast<int>().toList(growable: false)
-            : const [],
-        pulls: mapValueOfType<int>(json, r'pulls') ?? 0,
-        serverCode: mapValueOfType<String>(json, r'server_code'),
-        stars: mapValueOfType<int>(json, r'stars') ?? 0,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return GiftSend(
+      message: mapValueOfType<String>(json, r'message')!,
+      positions: json[r'positions'] is Iterable
+          ? (json[r'positions'] as Iterable).cast<int>().toList(growable: false)
+          : const [],
+      pulls: mapValueOfType<int>(json, r'pulls') ?? 0,
+      serverCode: mapValueOfType<String>(json, r'server_code'),
+      stars: mapValueOfType<int>(json, r'stars') ?? 0,
+    );
   }
 
-  static List<GiftSend> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <GiftSend>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = GiftSend.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<GiftSend> listFromJson(dynamic json, {bool growable = false}) => <GiftSend>[
+    if (json is List)
+      for (final row in json) ?GiftSend.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, GiftSend> mapFromJson(dynamic json) {
-    final map = <String, GiftSend>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = GiftSend.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of GiftSend-objects as value to a dart map
-  static Map<String, List<GiftSend>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<GiftSend>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = GiftSend.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'message'};
 }

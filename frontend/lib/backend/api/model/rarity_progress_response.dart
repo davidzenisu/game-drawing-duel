@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class RarityProgressResponse {
-  /// Returns a new [RarityProgressResponse] instance.
   RarityProgressResponse({
     required this.collected,
     required this.duplicatesToMax,
@@ -39,163 +38,45 @@ class RarityProgressResponse {
 
   int unlockedSteps;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is RarityProgressResponse &&
-          other.collected == collected &&
-          other.duplicatesToMax == duplicatesToMax &&
-          other.inPool == inPool &&
-          other.maxed == maxed &&
-          other.owned == owned &&
-          other.rarity == rarity &&
-          other.spareDuplicates == spareDuplicates &&
-          other.steps == steps &&
-          other.unlockedSteps == unlockedSteps;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'collected': collected,
+    r'duplicates_to_max': duplicatesToMax,
+    r'in_pool': inPool,
+    r'maxed': maxed,
+    r'owned': owned,
+    r'rarity': rarity,
+    r'spare_duplicates': spareDuplicates,
+    r'steps': steps,
+    r'unlocked_steps': unlockedSteps,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (collected.hashCode) +
-      (duplicatesToMax.hashCode) +
-      (inPool.hashCode) +
-      (maxed.hashCode) +
-      (owned.hashCode) +
-      (rarity.hashCode) +
-      (spareDuplicates.hashCode) +
-      (steps.hashCode) +
-      (unlockedSteps.hashCode);
-
-  @override
-  String toString() =>
-      'RarityProgressResponse[collected=$collected, duplicatesToMax=$duplicatesToMax, inPool=$inPool, maxed=$maxed, owned=$owned, rarity=$rarity, spareDuplicates=$spareDuplicates, steps=$steps, unlockedSteps=$unlockedSteps]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'collected'] = this.collected;
-    json[r'duplicates_to_max'] = this.duplicatesToMax;
-    json[r'in_pool'] = this.inPool;
-    json[r'maxed'] = this.maxed;
-    json[r'owned'] = this.owned;
-    json[r'rarity'] = this.rarity;
-    json[r'spare_duplicates'] = this.spareDuplicates;
-    json[r'steps'] = this.steps;
-    json[r'unlocked_steps'] = this.unlockedSteps;
-    return json;
-  }
-
-  /// Returns a new [RarityProgressResponse] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [RarityProgressResponse] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static RarityProgressResponse? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(
-          json.containsKey(r'collected'),
-          'Required key "RarityProgressResponse[collected]" is missing from JSON.',
-        );
-        assert(
-          json[r'collected'] != null,
-          'Required key "RarityProgressResponse[collected]" has a null value in JSON.',
-        );
-        assert(
-          json.containsKey(r'duplicates_to_max'),
-          'Required key "RarityProgressResponse[duplicates_to_max]" is missing from JSON.',
-        );
-        assert(
-          json[r'duplicates_to_max'] != null,
-          'Required key "RarityProgressResponse[duplicates_to_max]" has a null value in JSON.',
-        );
-        assert(json.containsKey(r'in_pool'), 'Required key "RarityProgressResponse[in_pool]" is missing from JSON.');
-        assert(json[r'in_pool'] != null, 'Required key "RarityProgressResponse[in_pool]" has a null value in JSON.');
-        assert(json.containsKey(r'maxed'), 'Required key "RarityProgressResponse[maxed]" is missing from JSON.');
-        assert(json[r'maxed'] != null, 'Required key "RarityProgressResponse[maxed]" has a null value in JSON.');
-        assert(json.containsKey(r'owned'), 'Required key "RarityProgressResponse[owned]" is missing from JSON.');
-        assert(json[r'owned'] != null, 'Required key "RarityProgressResponse[owned]" has a null value in JSON.');
-        assert(json.containsKey(r'rarity'), 'Required key "RarityProgressResponse[rarity]" is missing from JSON.');
-        assert(json[r'rarity'] != null, 'Required key "RarityProgressResponse[rarity]" has a null value in JSON.');
-        assert(
-          json.containsKey(r'spare_duplicates'),
-          'Required key "RarityProgressResponse[spare_duplicates]" is missing from JSON.',
-        );
-        assert(
-          json[r'spare_duplicates'] != null,
-          'Required key "RarityProgressResponse[spare_duplicates]" has a null value in JSON.',
-        );
-        assert(json.containsKey(r'steps'), 'Required key "RarityProgressResponse[steps]" is missing from JSON.');
-        assert(json[r'steps'] != null, 'Required key "RarityProgressResponse[steps]" has a null value in JSON.');
-        assert(
-          json.containsKey(r'unlocked_steps'),
-          'Required key "RarityProgressResponse[unlocked_steps]" is missing from JSON.',
-        );
-        assert(
-          json[r'unlocked_steps'] != null,
-          'Required key "RarityProgressResponse[unlocked_steps]" has a null value in JSON.',
-        );
-        return true;
-      }());
-
-      return RarityProgressResponse(
-        collected: mapValueOfType<int>(json, r'collected')!,
-        duplicatesToMax: mapValueOfType<int>(json, r'duplicates_to_max')!,
-        inPool: mapValueOfType<int>(json, r'in_pool')!,
-        maxed: mapValueOfType<int>(json, r'maxed')!,
-        owned: mapValueOfType<int>(json, r'owned')!,
-        rarity: Rarity.fromJson(json[r'rarity'])!,
-        spareDuplicates: mapValueOfType<int>(json, r'spare_duplicates')!,
-        steps: mapValueOfType<int>(json, r'steps')!,
-        unlockedSteps: mapValueOfType<int>(json, r'unlocked_steps')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return RarityProgressResponse(
+      collected: mapValueOfType<int>(json, r'collected')!,
+      duplicatesToMax: mapValueOfType<int>(json, r'duplicates_to_max')!,
+      inPool: mapValueOfType<int>(json, r'in_pool')!,
+      maxed: mapValueOfType<int>(json, r'maxed')!,
+      owned: mapValueOfType<int>(json, r'owned')!,
+      rarity: Rarity.fromJson(json[r'rarity'])!,
+      spareDuplicates: mapValueOfType<int>(json, r'spare_duplicates')!,
+      steps: mapValueOfType<int>(json, r'steps')!,
+      unlockedSteps: mapValueOfType<int>(json, r'unlocked_steps')!,
+    );
   }
 
-  static List<RarityProgressResponse> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <RarityProgressResponse>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = RarityProgressResponse.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<RarityProgressResponse> listFromJson(dynamic json, {bool growable = false}) => <RarityProgressResponse>[
+    if (json is List)
+      for (final row in json) ?RarityProgressResponse.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, RarityProgressResponse> mapFromJson(dynamic json) {
-    final map = <String, RarityProgressResponse>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = RarityProgressResponse.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of RarityProgressResponse-objects as value to a dart map
-  static Map<String, List<RarityProgressResponse>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<RarityProgressResponse>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = RarityProgressResponse.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{
     'collected',
     'duplicates_to_max',

@@ -8,100 +8,32 @@
 part of '../api.dart';
 
 class FightersSubmit {
-  /// Returns a new [FightersSubmit] instance.
   FightersSubmit({this.characterIds = const []});
 
   List<String> characterIds;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) || other is FightersSubmit && _deepEquality.equals(other.characterIds, characterIds);
+  Map<String, dynamic> toJson() => <String, dynamic>{r'character_ids': characterIds};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (characterIds.hashCode);
-
-  @override
-  String toString() => 'FightersSubmit[characterIds=$characterIds]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'character_ids'] = this.characterIds;
-    return json;
-  }
-
-  /// Returns a new [FightersSubmit] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [FightersSubmit] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static FightersSubmit? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(
-          json.containsKey(r'character_ids'),
-          'Required key "FightersSubmit[character_ids]" is missing from JSON.',
-        );
-        assert(
-          json[r'character_ids'] != null,
-          'Required key "FightersSubmit[character_ids]" has a null value in JSON.',
-        );
-        return true;
-      }());
-
-      return FightersSubmit(
-        characterIds: json[r'character_ids'] is Iterable
-            ? (json[r'character_ids'] as Iterable).cast<String>().toList(growable: false)
-            : const [],
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return FightersSubmit(
+      characterIds: json[r'character_ids'] is Iterable
+          ? (json[r'character_ids'] as Iterable).cast<String>().toList(growable: false)
+          : const [],
+    );
   }
 
-  static List<FightersSubmit> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <FightersSubmit>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = FightersSubmit.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<FightersSubmit> listFromJson(dynamic json, {bool growable = false}) => <FightersSubmit>[
+    if (json is List)
+      for (final row in json) ?FightersSubmit.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, FightersSubmit> mapFromJson(dynamic json) {
-    final map = <String, FightersSubmit>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = FightersSubmit.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of FightersSubmit-objects as value to a dart map
-  static Map<String, List<FightersSubmit>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<FightersSubmit>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = FightersSubmit.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'character_ids'};
 }

@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class ArenaHeroResponse {
-  /// Returns a new [ArenaHeroResponse] instance.
   ArenaHeroResponse({required this.character, required this.place, required this.week});
 
   CharacterResponse character;
@@ -17,96 +16,28 @@ class ArenaHeroResponse {
 
   int week;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ArenaHeroResponse && other.character == character && other.place == place && other.week == week;
+  Map<String, dynamic> toJson() => <String, dynamic>{r'character': character, r'place': place, r'week': week};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (character.hashCode) + (place.hashCode) + (week.hashCode);
-
-  @override
-  String toString() => 'ArenaHeroResponse[character=$character, place=$place, week=$week]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'character'] = this.character;
-    json[r'place'] = this.place;
-    json[r'week'] = this.week;
-    return json;
-  }
-
-  /// Returns a new [ArenaHeroResponse] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [ArenaHeroResponse] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static ArenaHeroResponse? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'character'), 'Required key "ArenaHeroResponse[character]" is missing from JSON.');
-        assert(json[r'character'] != null, 'Required key "ArenaHeroResponse[character]" has a null value in JSON.');
-        assert(json.containsKey(r'place'), 'Required key "ArenaHeroResponse[place]" is missing from JSON.');
-        assert(json[r'place'] != null, 'Required key "ArenaHeroResponse[place]" has a null value in JSON.');
-        assert(json.containsKey(r'week'), 'Required key "ArenaHeroResponse[week]" is missing from JSON.');
-        assert(json[r'week'] != null, 'Required key "ArenaHeroResponse[week]" has a null value in JSON.');
-        return true;
-      }());
-
-      return ArenaHeroResponse(
-        character: CharacterResponse.fromJson(json[r'character'])!,
-        place: mapValueOfType<int>(json, r'place')!,
-        week: mapValueOfType<int>(json, r'week')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return ArenaHeroResponse(
+      character: CharacterResponse.fromJson(json[r'character'])!,
+      place: mapValueOfType<int>(json, r'place')!,
+      week: mapValueOfType<int>(json, r'week')!,
+    );
   }
 
-  static List<ArenaHeroResponse> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <ArenaHeroResponse>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = ArenaHeroResponse.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<ArenaHeroResponse> listFromJson(dynamic json, {bool growable = false}) => <ArenaHeroResponse>[
+    if (json is List)
+      for (final row in json) ?ArenaHeroResponse.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, ArenaHeroResponse> mapFromJson(dynamic json) {
-    final map = <String, ArenaHeroResponse>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = ArenaHeroResponse.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of ArenaHeroResponse-objects as value to a dart map
-  static Map<String, List<ArenaHeroResponse>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<ArenaHeroResponse>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = ArenaHeroResponse.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'character', 'place', 'week'};
 }

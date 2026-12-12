@@ -8,7 +8,6 @@
 part of '../api.dart';
 
 class AssignmentResponse {
-  /// Returns a new [AssignmentResponse] instance.
   AssignmentResponse({
     required this.basedOn,
     required this.character,
@@ -30,134 +29,38 @@ class AssignmentResponse {
 
   int subjectPosition;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is AssignmentResponse &&
-          other.basedOn == basedOn &&
-          other.character == character &&
-          other.hint == hint &&
-          other.id == id &&
-          other.prompt == prompt &&
-          other.subjectPosition == subjectPosition;
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'based_on': basedOn,
+    r'character': character,
+    r'hint': hint,
+    r'id': id,
+    r'prompt': prompt,
+    r'subject_position': subjectPosition,
+  };
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (basedOn == null ? 0 : basedOn!.hashCode) +
-      (character == null ? 0 : character!.hashCode) +
-      (hint == null ? 0 : hint!.hashCode) +
-      (id.hashCode) +
-      (prompt.hashCode) +
-      (subjectPosition.hashCode);
-
-  @override
-  String toString() =>
-      'AssignmentResponse[basedOn=$basedOn, character=$character, hint=$hint, id=$id, prompt=$prompt, subjectPosition=$subjectPosition]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    if (this.basedOn != null) {
-      json[r'based_on'] = this.basedOn;
-    } else {
-      json[r'based_on'] = null;
-    }
-    if (this.character != null) {
-      json[r'character'] = this.character;
-    } else {
-      json[r'character'] = null;
-    }
-    if (this.hint != null) {
-      json[r'hint'] = this.hint;
-    } else {
-      json[r'hint'] = null;
-    }
-    json[r'id'] = this.id;
-    json[r'prompt'] = this.prompt;
-    json[r'subject_position'] = this.subjectPosition;
-    return json;
-  }
-
-  /// Returns a new [AssignmentResponse] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [AssignmentResponse] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static AssignmentResponse? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'based_on'), 'Required key "AssignmentResponse[based_on]" is missing from JSON.');
-        assert(json.containsKey(r'character'), 'Required key "AssignmentResponse[character]" is missing from JSON.');
-        assert(json.containsKey(r'id'), 'Required key "AssignmentResponse[id]" is missing from JSON.');
-        assert(json[r'id'] != null, 'Required key "AssignmentResponse[id]" has a null value in JSON.');
-        assert(json.containsKey(r'prompt'), 'Required key "AssignmentResponse[prompt]" is missing from JSON.');
-        assert(json[r'prompt'] != null, 'Required key "AssignmentResponse[prompt]" has a null value in JSON.');
-        assert(
-          json.containsKey(r'subject_position'),
-          'Required key "AssignmentResponse[subject_position]" is missing from JSON.',
-        );
-        assert(
-          json[r'subject_position'] != null,
-          'Required key "AssignmentResponse[subject_position]" has a null value in JSON.',
-        );
-        return true;
-      }());
-
-      return AssignmentResponse(
-        basedOn: mapValueOfType<String>(json, r'based_on'),
-        character: CharacterResponse.fromJson(json[r'character']),
-        hint: mapValueOfType<String>(json, r'hint'),
-        id: mapValueOfType<String>(json, r'id')!,
-        prompt: mapValueOfType<String>(json, r'prompt')!,
-        subjectPosition: mapValueOfType<int>(json, r'subject_position')!,
-      );
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return AssignmentResponse(
+      basedOn: mapValueOfType<String>(json, r'based_on'),
+      character: CharacterResponse.fromJson(json[r'character']),
+      hint: mapValueOfType<String>(json, r'hint'),
+      id: mapValueOfType<String>(json, r'id')!,
+      prompt: mapValueOfType<String>(json, r'prompt')!,
+      subjectPosition: mapValueOfType<int>(json, r'subject_position')!,
+    );
   }
 
-  static List<AssignmentResponse> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <AssignmentResponse>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = AssignmentResponse.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<AssignmentResponse> listFromJson(dynamic json, {bool growable = false}) => <AssignmentResponse>[
+    if (json is List)
+      for (final row in json) ?AssignmentResponse.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, AssignmentResponse> mapFromJson(dynamic json) {
-    final map = <String, AssignmentResponse>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = AssignmentResponse.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of AssignmentResponse-objects as value to a dart map
-  static Map<String, List<AssignmentResponse>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<AssignmentResponse>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = AssignmentResponse.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'based_on', 'character', 'id', 'prompt', 'subject_position'};
 }

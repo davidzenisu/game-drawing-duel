@@ -8,90 +8,28 @@
 part of '../api.dart';
 
 class EffectsRequest {
-  /// Returns a new [EffectsRequest] instance.
   EffectsRequest({this.hidden = const []});
 
   List<UpgradeEffect> hidden;
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) || other is EffectsRequest && _deepEquality.equals(other.hidden, hidden);
+  Map<String, dynamic> toJson() => <String, dynamic>{r'hidden': hidden};
 
-  @override
-  int get hashCode =>
-      // ignore: unnecessary_parenthesis
-      (hidden.hashCode);
-
-  @override
-  String toString() => 'EffectsRequest[hidden=$hidden]';
-
-  Map<String, dynamic> toJson() {
-    final json = <String, dynamic>{};
-    json[r'hidden'] = this.hidden;
-    return json;
-  }
-
-  /// Returns a new [EffectsRequest] instance and imports its values from
-  /// [value] if it's a [Map], null otherwise.
+  /// Returns a new [EffectsRequest] read from [value] if it's a [Map], null
+  /// otherwise.
   // ignore: prefer_constructors_over_static_methods
   static EffectsRequest? fromJson(dynamic value) {
-    if (value is Map) {
-      final json = value.cast<String, dynamic>();
-
-      // Ensure that the map contains the required keys.
-      // Note 1: the values aren't checked for validity beyond being non-null.
-      // Note 2: this code is stripped in release mode!
-      assert(() {
-        assert(json.containsKey(r'hidden'), 'Required key "EffectsRequest[hidden]" is missing from JSON.');
-        assert(json[r'hidden'] != null, 'Required key "EffectsRequest[hidden]" has a null value in JSON.');
-        return true;
-      }());
-
-      return EffectsRequest(hidden: UpgradeEffect.listFromJson(json[r'hidden']));
+    if (value is! Map) {
+      return null;
     }
-    return null;
+    final json = value.cast<String, dynamic>();
+    return EffectsRequest(hidden: UpgradeEffect.listFromJson(json[r'hidden']));
   }
 
-  static List<EffectsRequest> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <EffectsRequest>[];
-    if (json is List && json.isNotEmpty) {
-      for (final row in json) {
-        final value = EffectsRequest.fromJson(row);
-        if (value != null) {
-          result.add(value);
-        }
-      }
-    }
-    return result.toList(growable: growable);
-  }
+  static List<EffectsRequest> listFromJson(dynamic json, {bool growable = false}) => <EffectsRequest>[
+    if (json is List)
+      for (final row in json) ?EffectsRequest.fromJson(row),
+  ].toList(growable: growable);
 
-  static Map<String, EffectsRequest> mapFromJson(dynamic json) {
-    final map = <String, EffectsRequest>{};
-    if (json is Map && json.isNotEmpty) {
-      json = json.cast<String, dynamic>(); // ignore: parameter_assignments
-      for (final entry in json.entries) {
-        final value = EffectsRequest.fromJson(entry.value);
-        if (value != null) {
-          map[entry.key] = value;
-        }
-      }
-    }
-    return map;
-  }
-
-  // maps a json object with a list of EffectsRequest-objects as value to a dart map
-  static Map<String, List<EffectsRequest>> mapListFromJson(dynamic json, {bool growable = false}) {
-    final map = <String, List<EffectsRequest>>{};
-    if (json is Map && json.isNotEmpty) {
-      // ignore: parameter_assignments
-      json = json.cast<String, dynamic>();
-      for (final entry in json.entries) {
-        map[entry.key] = EffectsRequest.listFromJson(entry.value, growable: growable);
-      }
-    }
-    return map;
-  }
-
-  /// The list of required keys that must be present in a JSON.
+  /// The keys a JSON object must have.
   static const requiredKeys = <String>{'hidden'};
 }
