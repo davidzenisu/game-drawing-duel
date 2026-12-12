@@ -1039,9 +1039,10 @@ class RankTile extends StatelessWidget {
               SizedBox(
                 width: 28,
                 // Without a place outside the ranking.
-                child: entry.place > 0
-                    ? Text('${entry.place}', style: textTheme.titleMedium, textAlign: TextAlign.center)
-                    : null,
+                child: switch (entry.place) {
+                  final place? => Text('$place', style: textTheme.titleMedium, textAlign: TextAlign.center),
+                  null => null,
+                },
               ),
               const SizedBox(width: 8),
               SizedBox(width: 44, child: CardboardCard(child: SketchView(card.sketch))),

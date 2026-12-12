@@ -211,7 +211,7 @@ the game is in early development (0.x), versions stay below 1.0.
   its wins earn nothing, and its characters rest afterwards. The fight
   tutorial says so.
 
-## [0.71.0] - 2026-12-06
+## [0.71.0] - 2026-12-07
 
 ### Added
 - **Behind the ranking**: in the week ranking's **Players**, last week's

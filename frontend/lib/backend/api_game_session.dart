@@ -1805,6 +1805,12 @@ class ApiGameSession extends GameSession {
     return json;
   }
 
+  /// Whether a kept answer about a week, [json], still holds: until the
+  /// next week is over, a week after the day under its [key] (the last day
+  /// it counts, or the last day of its votes).
+  bool _untilNextWeekIsOver(Object? json, [String key = 'to_day']) =>
+      json is Map && json[key] is int && day <= (json[key] as int) + 7;
+
   /// [_kept], or with [reveal] the answer to GET [path] with `reveal=true`,
   /// what the week ranking keeps secret, for server admins: always asked
   /// anew, and never kept, so it doesn't show without [reveal].
@@ -1894,7 +1900,7 @@ class ApiGameSession extends GameSession {
             refresh: refresh,
             reveal: reveal,
             // Until the next Arena is decided, the day after its week of votes.
-            stillCurrent: (json, _) => json is Map && json['ends_on'] is int && day <= (json['ends_on'] as int) + 7,
+            stillCurrent: (json, _) => _untilNextWeekIsOver(json, 'ends_on'),
           );
     ArenaStanding? standing(Object? json) => switch (json) {
       null => null,
@@ -2301,7 +2307,7 @@ class ApiGameSession extends GameSession {
       json['day'] is int &&
       json['challengers'] is List &&
       (json['challengers'] as List).every((c) => c is Map && c.containsKey('artist_boost_stars')) &&
-      (server.isSpeed || day <= (json['day'] as int) + 7);
+      (server.isSpeed || _untilNextWeekIsOver(json, 'day'));
 
   static String _playerStatsKey(StatPeriod period, ServerSession server) => 'player-stats:${period.key}:${server.code}';
 
@@ -2318,7 +2324,7 @@ class ApiGameSession extends GameSession {
         // This week's for the day it was asked on.
         StatPeriod.week => (_, askedOn) => askedOn == day,
         // Last week's until the next week is over, like the week ranking.
-        StatPeriod.lastWeek => (json, _) => json is Map && json['to_day'] is int && day <= (json['to_day'] as int) + 7,
+        StatPeriod.lastWeek => (json, _) => _untilNextWeekIsOver(json),
       },
     );
     return switch (json) {
@@ -2381,7 +2387,7 @@ class ApiGameSession extends GameSession {
       '/servers/${server.code}/player-stats/last-week/$position',
       refresh: refresh,
       // Until the next week is over, like last week's stats.
-      stillCurrent: (json, _) => json is Map && json['to_day'] is int && day <= (json['to_day'] as int) + 7,
+      stillCurrent: (json, _) => _untilNextWeekIsOver(json),
     );
     return switch (json) {
       null => null,
@@ -2447,7 +2453,7 @@ class ApiGameSession extends GameSession {
       '/servers/${server.code}/win-rates',
       refresh: refresh,
       // They hold for the week after the one they count.
-      stillCurrent: (json, _) => json is Map && json['to_day'] is int && day <= (json['to_day'] as int) + 7,
+      stillCurrent: (json, _) => _untilNextWeekIsOver(json),
     );
     return switch (json) {
       {'from_day': int fromDay, 'to_day': int toDay, 'win_rates': List rates} => WeekWinRates(

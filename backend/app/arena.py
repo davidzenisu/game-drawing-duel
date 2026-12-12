@@ -63,6 +63,7 @@ def challengers(
     (`finale.settle`)."""
     heroes = finale.heroes_of(session, server, week)
     if not ranked:
+        drawn_from, drawn_to = days.drawn_for_fights(week - 6, week)
         return [
             c
             for c in session.scalars(
@@ -70,8 +71,8 @@ def challengers(
                 .where(
                     Character.server_id == server.id,
                     Character.assignment_id.is_(None),
-                    Character.day >= week - 6 - finale.FIGHT_AFTER_DRAWING,
-                    Character.day <= week - finale.FIGHT_AFTER_DRAWING,
+                    Character.day >= drawn_from,
+                    Character.day <= drawn_to,
                 )
                 .order_by(Character.created_at, Character.id)
             )

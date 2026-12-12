@@ -28,10 +28,6 @@ from sqlalchemy.orm.attributes import set_committed_value
 from app import days, fights, player_stats, rules, speed
 from app.models import Boost, Character, Fight, Fighter, Server, WeeklyHero
 
-# A challenger is fought this many days after it was drawn (its prompt is
-# written the day before): boosted the day after, fought the day after that.
-FIGHT_AFTER_DRAWING = days.FIGHT_DAY_OFFSET - 1
-
 
 def finale_day(server: Server, day: int) -> int:
     """The last day of `day`'s week (Sunday, UTC), the day of its finale."""
@@ -70,14 +66,14 @@ def ranking(session: Session, server: Server, day: int) -> list[Ranked]:
 
     A few queries whatever the number of challengers: the challengers, all of
     their fights with the fighters, and all of their boost stars at once."""
+    drawn_from, drawn_to = days.drawn_for_fights(day - 6, day)
     challengers = session.scalars(
         select(Character)
         .where(
             Character.server_id == server.id,
             Character.assignment_id.is_(None),
-            # Fought two days after they were drawn.
-            Character.day >= day - 6 - FIGHT_AFTER_DRAWING,
-            Character.day <= day - FIGHT_AFTER_DRAWING,
+            Character.day >= drawn_from,
+            Character.day <= drawn_to,
         )
         .options(selectinload(Character.artist), selectinload(Character.subject))
     ).all()

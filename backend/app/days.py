@@ -84,6 +84,16 @@ def week_start(server: Server, day: int) -> int:
 # takes the theme of the day it's fought.
 FIGHT_DAY_OFFSET = 3
 
+# A challenger is fought this many days after it was drawn (its prompt is
+# written the day before): boosted the day after, fought the day after that.
+FIGHT_AFTER_DRAWING = FIGHT_DAY_OFFSET - 1
+
+
+def drawn_for_fights(first: int, last: int) -> tuple[int, int]:
+    """The first and last day the challengers fought from day `first` to day
+    `last` were drawn on: the ones a week ranks, for that week's days."""
+    return first - FIGHT_AFTER_DRAWING, last - FIGHT_AFTER_DRAWING
+
 
 def challenger_theme(server: Server, prompt_day: int) -> Theme:
     """The theme of a challenger whose prompt is written on `prompt_day`: the
