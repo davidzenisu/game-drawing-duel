@@ -75,10 +75,6 @@ NAMES = {
     "most-prompted": "Prompt Engineer",
 }
 
-# A challenger is fought this many days after it was drawn.
-_FIGHT_AFTER_DRAWING = days.FIGHT_DAY_OFFSET - 1
-
-
 @dataclass(frozen=True)
 class Placed:
     seat: ServerSeat
@@ -293,8 +289,7 @@ def values(
     ):
         stats["most-wins"][seat_id] = won
 
-    drawn_from = first - _FIGHT_AFTER_DRAWING
-    drawn_to = last - _FIGHT_AFTER_DRAWING
+    drawn_from, drawn_to = days.drawn_for_fights(first, last)
     authors = days.written_prompt_authors(session, server, drawn_from, drawn_to)
     for artist_id, day, boosted in session.execute(
         select(Character.artist_seat_id, Character.day, func.sum(Boost.stars))
@@ -376,15 +371,17 @@ def portrayed(session: Session, server: Server, week_end: int) -> dict[uuid.UUID
     """How many of the challengers the week ending on `week_end` ranks
     (fought that week, as `app.finale.ranking`) portray each seat, of the
     ones drawn so far."""
-    first = days.week_start(server, week_end)
+    drawn_from, drawn_to = days.drawn_for_fights(
+        days.week_start(server, week_end), week_end
+    )
     return dict(
         session.execute(
             select(Character.subject_seat_id, func.count())
             .where(
                 Character.server_id == server.id,
                 Character.assignment_id.is_(None),
-                Character.day >= first - _FIGHT_AFTER_DRAWING,
-                Character.day <= week_end - _FIGHT_AFTER_DRAWING,
+                Character.day >= drawn_from,
+                Character.day <= drawn_to,
             )
             .group_by(Character.subject_seat_id)
         ).all()

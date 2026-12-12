@@ -407,6 +407,30 @@ class PlayerStatsTests(PlayerStatsTestCase):
             ["Trophy: Prompt Engineer in week 1!"],
         )
 
+    def test_grand_artist_counts_the_boosts_of_the_ranked_challengers_you_drew(
+        self,
+    ) -> None:
+        # The admin boosts a challenger each day; chance boosts the others.
+        with self.without_rest():
+            for _ in range(4, 8):
+                self.do_all()
+                self.next_day()
+        ranking = self.get(f"/servers/{self.code}/ranking").json()
+        by_artist = dict.fromkeys(range(3), 0)
+        for challenger in ranking["challengers"]:
+            by_artist[challenger["character"]["artist_position"]] += sum(
+                b["stars"] for b in challenger["boosts"]
+            )
+        self.assertTrue(all(by_artist.values()), by_artist)
+        boosted = self.stat(self.stats("last-week"), "most-boosted")
+        self.assertEqual({p: v for p, v, _ in boosted}, by_artist)
+        # And as the ranking shows it on each challenger.
+        for challenger in ranking["challengers"]:
+            self.assertEqual(
+                challenger["artist_boost_stars"],
+                by_artist[challenger["character"]["artist_position"]],
+            )
+
     def player_week(self, position: int, subject: str = ADMIN):
         response = self.get(
             f"/servers/{self.code}/player-stats/last-week/{position}", subject

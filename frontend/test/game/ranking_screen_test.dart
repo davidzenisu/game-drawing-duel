@@ -442,6 +442,42 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets("a challenger outside the ranking shows without a place", (tester) async {
+    _phone(tester);
+    final controller = await launchedGame(launchDate: firstMonday);
+    for (var day = 1; day < 9; day++) {
+      await controller.advanceDay();
+    }
+    final ranked = (await controller.weekRanking())!.challengers.last;
+    final outside = RankedChallenger(card: ranked.card, stars: ranked.stars, fights: 0, wins: 0, place: null);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              RankTile(entry: ranked),
+              RankTile(entry: outside),
+            ],
+          ),
+        ),
+      ),
+    );
+    final places = find.descendant(of: find.byType(RankTile), matching: find.text('${ranked.place}'));
+    expect(places, findsOneWidget, reason: 'the ranked one alone');
+    expect(find.text('null'), findsNothing);
+
+    await tester.tap(find.byType(RankTile).last);
+    await tester.pumpAndSettle();
+    expect(find.byType(RankingDetailScreen), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(AppBar), matching: find.text(ranked.card.subject)),
+      findsOneWidget,
+      reason: 'its title without a place',
+    );
+    expect(find.textContaining('#null'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets("this week's players show nothing behind the ranking: it's last week's alone", (tester) async {
     _phone(tester);
     final controller = await launchedGame(launchDate: firstMonday);

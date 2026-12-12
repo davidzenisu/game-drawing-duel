@@ -25,7 +25,12 @@ class RankingDetailScreen extends StatelessWidget {
     final heroRarity = entry.heroRarity;
     final author = entry.promptAuthor;
     return Scaffold(
-      appBar: AppBar(title: Text('#${entry.place} · ${card.subject}')),
+      appBar: AppBar(
+        title: Text(switch (entry.place) {
+          final place? => '#$place · ${card.subject}',
+          null => card.subject,
+        }),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

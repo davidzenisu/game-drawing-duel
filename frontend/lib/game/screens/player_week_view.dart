@@ -160,7 +160,7 @@ class _PlayerWeekViewState extends State<PlayerWeekView> {
   /// place.
   static RankedChallenger _entryOf(FightSetup fight, WeekRanking? ranking) =>
       ranking?.challengers.where((c) => c.card.id == fight.challenger.id).firstOrNull ??
-      RankedChallenger(card: fight.challenger, stars: fight.challengerStars, fights: 0, wins: 0, place: 0);
+      RankedChallenger(card: fight.challenger, stars: fight.challengerStars, fights: 0, wins: 0, place: null);
 
   static Widget _load<T>(Future<T> future, Widget Function(T answer) builder) => FutureBuilder<T>(
     future: future,

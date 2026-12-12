@@ -737,8 +737,9 @@ class RankedChallenger {
   final int wins;
 
   /// Its place in the ranking ([Finale.order]); a weekly hero's is the
-  /// one it was crowned with.
-  final int place;
+  /// one it was crowned with. None for a challenger the ranking doesn't
+  /// have, shown on its own (a fight's against one outside it).
+  final int? place;
 
   /// The boost stars all of its artist's challengers ranked that week got,
   /// its own included: the ranking's first tiebreak.
@@ -818,7 +819,7 @@ class WeekRanking {
   List<RankedChallenger> get heroes => [
     for (final c in challengers)
       if (c.isWeeklyHero) c,
-  ]..sort((a, b) => a.place.compareTo(b.place));
+  ]..sort((a, b) => (a.place ?? 0).compareTo(b.place ?? 0));
 }
 
 /// The Arena: everyone votes on matchups of two of the week before's

@@ -1943,7 +1943,7 @@ class MockGameSession extends GameSession {
       }
       _weeklyHeroes = [
         for (final hero in heroes)
-          WeeklyHero(card: _asCrowned(hero.card), day: _day - 1, stars: hero.stars, place: hero.place),
+          WeeklyHero(card: _asCrowned(hero.card), day: _day - 1, stars: hero.stars, place: hero.place!),
       ];
       // The Arena voted on last week, of the week before's challengers,
       // crowns its winners too.
