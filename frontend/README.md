@@ -38,7 +38,7 @@ values are included in the client-side app, so they are not secrets.
 The app reads the API's answers through Dart models generated from the API's
 OpenAPI schema (`backend/openapi.json`), in `lib/backend/api/` (import it with a prefix, `as
 api`: some names are the game's too). `ApiGameSession` turns them into the
-game's own types, and the fake API its tests run against
+game's own types (one file per feature in `lib/backend/api_game_session/`), and the fake API its tests run against
 (`test/backend/fakes.dart`) answers with them too. So a field the API renames,
 removes or changes the type of breaks the build instead of failing at runtime.
 
