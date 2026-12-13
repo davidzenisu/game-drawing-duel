@@ -382,6 +382,7 @@ class MockGameSession extends GameSession {
     _gacha = GachaMachine(random: _random);
     _yourPrompts.clear();
     _yourChallengers.clear();
+    _challengerRetries.clear();
     _yourFights.clear();
     _oneMore.clear();
     _accepted.clear();
@@ -2249,6 +2250,28 @@ class MockGameSession extends GameSession {
     );
     _tickets++;
     _stars += StarRewards.challenger;
+    notifyListeners();
+  }
+
+  /// The retries paid for each day's challenger drawing.
+  final Map<int, int> _challengerRetries = {};
+
+  @override
+  int get challengerRetries => _challengerRetries[_day] ?? 0;
+
+  @override
+  int? get challengerRetryStars {
+    if (server.isSpeed || promptToDraw == null || challengerDrawn) return null;
+    return StarRewards.challengerRetries.elementAtOrNull(challengerRetries);
+  }
+
+  @override
+  Future<void> retryChallenger() async {
+    final price = challengerRetryStars;
+    if (price == null) throw StateError('No retry left.');
+    if (price > _stars) throw StateError('Not enough stars.');
+    _stars -= price;
+    _challengerRetries[_day] = challengerRetries + 1;
     notifyListeners();
   }
 

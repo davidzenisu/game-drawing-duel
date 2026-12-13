@@ -217,6 +217,11 @@ abstract final class StarRewards {
   /// of with them.
   static const pullPrice = 10;
 
+  /// Before sending today's challenger, you can throw the drawing away and
+  /// draw the prompt again: the first, second and third retry of a day cost
+  /// these stars, and there are no more that day. None in speed mode.
+  static const challengerRetries = [1, 2, 3];
+
   /// Once a week is over, the first place of each player stat wins a
   /// trophy worth these stars, as a gift; tied first places each win one.
   static const weekStat = 3;

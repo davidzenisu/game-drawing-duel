@@ -166,6 +166,11 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
           nameplate: true,
           startOnReady: true,
           save: (result) => runGameAction(context, () => _controller.submitChallenger(result.sketch)),
+          retry: DrawingRetry(
+            stars: () => _controller.challengerRetryStars,
+            starsOwned: () => _controller.stars,
+            pay: () => runGameAction(context, _controller.retryChallenger),
+          ),
           then: (result) => DrawingRecapScreen(subject: prompt.subject.name, result: result, theme: prompt.theme),
         ),
       ),

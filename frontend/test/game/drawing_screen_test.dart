@@ -305,6 +305,113 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('Retry throws the drawing away for stars and starts over, hurries and all', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var stars = 3;
+    var retries = 0;
+    int? price() => StarRewards.challengerRetries.elementAtOrNull(retries);
+    DrawingResult? saved;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DrawingScreen(
+          subject: 'Sam',
+          prompt: '"Sauna Lord"',
+          hint: 'A challenger prompt',
+          rarity: Rarity.hero,
+          initialTitle: 'Sauna Lord',
+          titleLocked: true,
+          timeLimit: challengerDrawTime,
+          hurries: const [HurryPlan(by: 'Alex', left: Duration(seconds: 45))],
+          noBackingOut: true,
+          save: (result) async {
+            saved = result;
+            return true;
+          },
+          then: (_) => const Scaffold(body: Text('Recap')),
+          retry: DrawingRetry(
+            stars: price,
+            starsOwned: () => stars,
+            pay: () async {
+              stars -= price()!;
+              retries++;
+              return true;
+            },
+          ),
+        ),
+      ),
+    );
+    final pad = find.byType(SketchPad);
+    SketchPadController controller() => tester.widget<SketchPad>(pad).controller;
+    await tester.dragFrom(tester.getRect(pad).center, const Offset(60, 30));
+    // Alex's hurry hits with 45s left.
+    await tester.pump(const Duration(milliseconds: 45200));
+    expect(find.text('Alex sent a hurry! -5s'), findsOneWidget);
+    expect(find.text('1 ★'), findsOneWidget);
+
+    // Keeping it changes nothing.
+    await tester.tap(find.text('1 ★'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start over?'), findsOneWidget);
+    await tester.tap(find.text('Keep this one'));
+    await tester.pumpAndSettle();
+    expect((retries, controller().isEmpty), (0, false));
+
+    await tester.tap(find.text('1 ★'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Retry for 1 ★'));
+    await tester.pump();
+    expect((retries, stars), (1, 2));
+    expect(controller().isEmpty, isTrue, reason: 'a blank canvas');
+    expect(controller().canUndo, isFalse, reason: 'the old drawing is gone for good');
+    expect(find.text('1:30'), findsOneWidget, reason: 'the full time');
+    expect(find.text('2 ★'), findsOneWidget, reason: 'the next one costs more');
+
+    // The hurry hits again.
+    await tester.dragFrom(tester.getRect(pad).center, const Offset(-40, 20));
+    await tester.pump(const Duration(milliseconds: 45200));
+    expect(find.text('Alex sent a hurry! -5s'), findsOneWidget);
+    expect(find.text('0:39'), findsOneWidget);
+
+    // 2 stars for the second retry, then 3 for the third: not enough.
+    await tester.tap(find.text('2 ★'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Retry for 2 ★'));
+    await tester.pumpAndSettle();
+    expect((retries, stars), (2, 0));
+    final third = find.widgetWithText(OutlinedButton, '3 ★');
+    expect(tester.widget<OutlinedButton>(third).onPressed, isNull, reason: 'not enough stars');
+
+    await tester.dragFrom(tester.getRect(pad).center, const Offset(30, 30));
+    await tester.pump();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recap'), findsOneWidget);
+    expect(saved!.sketch.marks, hasLength(1), reason: 'only the last drawing');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('no Retry button once the retries are used, or without them', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DrawingScreen(
+          subject: 'Sam',
+          prompt: '"Sauna Lord"',
+          hint: 'A challenger prompt',
+          rarity: Rarity.hero,
+          timeLimit: challengerDrawTime,
+          retry: DrawingRetry(stars: () => null, starsOwned: () => 10, pay: () async => true),
+        ),
+      ),
+    );
+    expect(find.byIcon(Icons.replay_rounded), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a failed save keeps the drawing for Done to try again, then the next screen takes its place', (
     tester,
   ) async {

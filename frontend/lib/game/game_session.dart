@@ -857,6 +857,18 @@ abstract class GameSession extends ChangeNotifier {
   /// Step 2: draw the challenger for the prompt you were given.
   Future<void> submitChallenger(Sketch sketch);
 
+  /// How many times you paid to draw today's challenger again
+  /// ([StarRewards.challengerRetries]).
+  int get challengerRetries;
+
+  /// What drawing today's challenger again costs now, in stars: null once
+  /// the day's retries are used, once it's sent, and in speed mode.
+  int? get challengerRetryStars;
+
+  /// Pays [challengerRetryStars] of your [stars] to throw away the drawing
+  /// you haven't sent yet and draw today's prompt again.
+  Future<void> retryChallenger();
+
   /// Step 3: gives [boostTargets]' challengers these boost stars, by
   /// challenger id, replacing the ones you gave today. Up to [boostStars]
   /// in all, and on one.

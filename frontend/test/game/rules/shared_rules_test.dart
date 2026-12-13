@@ -213,6 +213,7 @@ void main() {
     final stars = rules['stars'] as Map<String, dynamic>;
     expect((StarRewards.prompt, StarRewards.challenger), (stars['prompt'], stars['challenger']));
     expect(StarRewards.pullPrice, stars['pull_price']);
+    expect(StarRewards.challengerRetries, stars['challenger_retries']);
     expect(StarRewards.weekStat, stars['week_stat']);
     expect(StarRewards.addictRoundWeeks, stars['addict_round_weeks']);
     expect((StarRewards.leastPicked, StarRewards.leastPickedMax), (stars['least_picked'], stars['least_picked_max']));

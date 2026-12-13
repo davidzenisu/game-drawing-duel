@@ -13,6 +13,8 @@ class PromptToDrawResponse {
     required this.challenger,
     required this.hint,
     required this.premade,
+    this.retries = 0,
+    this.retryStars,
     required this.subjectPosition,
     required this.theme,
     required this.title,
@@ -26,6 +28,10 @@ class PromptToDrawResponse {
 
   bool premade;
 
+  int retries;
+
+  int? retryStars;
+
   int subjectPosition;
 
   String theme;
@@ -37,6 +43,8 @@ class PromptToDrawResponse {
     r'challenger': challenger,
     r'hint': hint,
     r'premade': premade,
+    r'retries': retries,
+    r'retry_stars': retryStars,
     r'subject_position': subjectPosition,
     r'theme': theme,
     r'title': title,
@@ -55,6 +63,8 @@ class PromptToDrawResponse {
       challenger: CharacterResponse.fromJson(json[r'challenger']),
       hint: mapValueOfType<String>(json, r'hint'),
       premade: mapValueOfType<bool>(json, r'premade')!,
+      retries: mapValueOfType<int>(json, r'retries') ?? 0,
+      retryStars: mapValueOfType<int>(json, r'retry_stars'),
       subjectPosition: mapValueOfType<int>(json, r'subject_position')!,
       theme: mapValueOfType<String>(json, r'theme')!,
       title: mapValueOfType<String>(json, r'title')!,

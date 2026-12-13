@@ -30,6 +30,21 @@ class DrawingResult {
 }
 
 /// Timed drawing of a single character. Pops with a [DrawingResult].
+/// Throwing the drawing away to draw it again, for stars: see
+/// [DrawingScreen.retry].
+class DrawingRetry {
+  const DrawingRetry({required this.stars, required this.starsOwned, required this.pay});
+
+  /// What a retry costs now; null once there are none left.
+  final int? Function() stars;
+
+  /// The stars you have to pay with.
+  final int Function() starsOwned;
+
+  /// Pays for it; completes with whether it worked.
+  final Future<bool> Function() pay;
+}
+
 class DrawingScreen extends StatefulWidget {
   const DrawingScreen({
     super.key,
@@ -49,6 +64,7 @@ class DrawingScreen extends StatefulWidget {
     this.startOnReady = false,
     this.save,
     this.then,
+    this.retry,
   });
 
   final String subject;
@@ -97,6 +113,11 @@ class DrawingScreen extends StatefulWidget {
   /// The screen that takes this one's place once the drawing is done (and
   /// saved), e.g. its recap; without it, the screen pops with the result.
   final Widget Function(DrawingResult result)? then;
+
+  /// Before Done, a Retry button throws the drawing away for stars and
+  /// starts it over: a clean canvas, the full time, the hurries hitting
+  /// again. Without it, there's no retry.
+  final DrawingRetry? retry;
 
   @override
   State<DrawingScreen> createState() => _DrawingScreenState();
@@ -254,6 +275,43 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
   }
 
   bool get _canSubmit => !_pad.isEmpty && !_saving;
+
+  /// Retry: once the stars are paid, the drawing is thrown away and it all
+  /// starts over, hurries included.
+  Future<void> _retry(int stars) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Start over?'),
+        content: Text(
+          'Your drawing is thrown away and you draw this prompt again, with the full time. '
+          'This costs $stars ${stars == 1 ? 'star' : 'stars'}.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep this one')),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text('Retry for $stars ★')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || _saving || _done) return;
+    final paid = await widget.retry!.pay();
+    if (!paid || !mounted) return;
+    _ticker?.cancel();
+    _stopwatch
+      ..stop()
+      ..reset();
+    _pad.reset();
+    _pad.unlock();
+    setState(() {
+      _timeUp = false;
+      _hits = 0;
+      _cut = Duration.zero;
+      _hitAt = null;
+      _bannerFrom = 0;
+      _secondsHeard = null;
+    });
+    _startClock();
+  }
 
   /// Done: a title given by the prompt goes with it as is, otherwise it's
   /// asked for now, so typing it never takes room from the canvas.
@@ -724,6 +782,7 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
                     ),
                   ),
                 ),
+                if (_retryButton(context) case final retry?) ...[const SizedBox(width: 4), retry],
                 const SizedBox(width: 4),
                 FilledButton.icon(
                   onPressed: _canSubmit ? _finish : null,
@@ -735,6 +794,27 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Retry for its price, while there are retries left and the clock has
+  /// started; greyed out without the stars for it.
+  Widget? _retryButton(BuildContext context) {
+    final retry = widget.retry;
+    if (retry == null || !_started || _done) return null;
+    final stars = retry.stars();
+    if (stars == null) return null;
+    final affordable = retry.starsOwned() >= stars;
+    return Tooltip(
+      message: affordable
+          ? 'Throw this drawing away and draw it again'
+          : 'A retry costs $stars ${stars == 1 ? 'star' : 'stars'}',
+      child: OutlinedButton.icon(
+        onPressed: affordable && !_saving ? () => _retry(stars) : null,
+        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
+        icon: const Icon(Icons.replay_rounded),
+        label: Text('$stars ★'),
       ),
     );
   }

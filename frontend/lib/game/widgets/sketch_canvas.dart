@@ -343,6 +343,17 @@ class SketchPadController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Starts over with a blank pad: unlike [clear], nothing to undo.
+  void reset() {
+    _end();
+    _marks.clear();
+    _history.clear();
+    _undone.clear();
+    _current = null;
+    _version++;
+    notifyListeners();
+  }
+
   void lock() {
     enabled = false;
     _end();

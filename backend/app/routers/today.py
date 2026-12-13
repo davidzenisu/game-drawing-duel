@@ -14,6 +14,7 @@ from app import (
     days,
     fights,
     finale,
+    pulls,
     randomness,
     speed,
     stars,
@@ -117,6 +118,7 @@ def _today(session: Session, server: Server, seat: ServerSeat) -> TodayResponse:
         else []
     )
     hurry_target, hurry_message = _hurry_sent(session, server, seat, day)
+    retries = stars.challenger_retries(session, seat.id, day) if to_draw else 0
     return TodayResponse(
         day=day,
         theme=days.theme_of(server, day).value,
@@ -144,6 +146,10 @@ def _today(session: Session, server: Server, seat: ServerSeat) -> TodayResponse:
             hint=to_draw.hint,
             premade=to_draw.premade,
             challenger=character_response(drawn) if drawn else None,
+            retries=retries,
+            retry_stars=None
+            if drawn or speed.is_speed(server)
+            else stars.next_retry_stars(retries),
         ),
         fight=_fight_step(session, server, day, seat),
         rest_days=fights.resting(session, server, seat, day, sent_today=True),
@@ -375,6 +381,38 @@ def draw_challenger(
         before_insert=reward,
     )
     day_flow.end_speed_day_if_done(session, server)
+    return _with_gacha(session, _today(session, server, seat), seat)
+
+
+@router.post("/{code}/today/challenger/retry", response_model=TodayResponse)
+def retry_challenger(
+    code: Code, player: CurrentPlayer, session: DbSession
+) -> TodayResponse:
+    """Pays the stars for drawing today's prompt again
+    (`rules.CHALLENGER_RETRY_STARS`): the app throws the drawing it hasn't
+    sent yet away and starts over, hurries and all. Up to three times a day,
+    before the challenger is sent; not in speed mode."""
+    server, seat = running_game(session, code, player.id)
+    if speed.is_speed(server):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="There are no retries in speed mode"
+        )
+    day = days.current_day(server)
+    if days.prompt_to_draw(session, server, day, seat) is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="There's no prompt to draw today"
+        )
+    pulls.lock(session, seat.id)
+    if days.drawn_challenger(session, seat, day) is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="You drew today's challenger already"
+        )
+    try:
+        stars.pay_challenger_retry(session, seat.id, day)
+    except stars.CantRetry as error:
+        session.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(error)) from error
+    session.commit()
     return _with_gacha(session, _today(session, server, seat), seat)
 
 

@@ -1190,7 +1190,11 @@ class FakeBackend {
         gifted +
         achieved +
         arena -
-        10 * (starPulls[(code, playerId)] ?? 0);
+        10 * (starPulls[(code, playerId)] ?? 0) -
+        [
+          for (final MapEntry(:key, :value) in challengerRetries.entries)
+            if (key.$1 == code && key.$2 == yours) ...value,
+        ].fold(0, (a, b) => a + b);
   }
 
   /// Like the real API, but only the fight achievements: 1, 3 and 10 fights
@@ -1318,6 +1322,13 @@ class FakeBackend {
           ),
           sketch: body!['sketch'],
         );
+      case ('POST', ['today', 'challenger', 'retry']):
+        if (challenger() != null) return _json(409, {'detail': "You drew today's challenger already"});
+        final paid = challengerRetries[(code, yours, day)] ?? const <int>[];
+        final price = StarRewards.challengerRetries.elementAtOrNull(paid.length);
+        if (price == null) return _json(409, {'detail': "You retried today's drawing as often as you can"});
+        if (_stars(code, playerId) < price) return _json(409, {'detail': 'A retry costs $price stars'});
+        challengerRetries[(code, yours, day)] = [...paid, price];
       case ('PUT', ['today', 'fighters']):
         final challenger = fightChallenger();
         if (challenger == null) return _json(409, {'detail': "There's no challenger to fight today"});
@@ -1411,6 +1422,14 @@ class FakeBackend {
                 hint: written == null ? null : 'a challenger on a ${theme(today + 2)} day',
                 premade: written == null,
                 challenger: _characters(code).where((c) => c.artistPosition == yours && c.day == today).firstOrNull,
+                retries: challengerRetries[(code, yours, today)]?.length ?? 0,
+                retryStars:
+                    _characters(code).any((c) => c.artistPosition == yours && c.day == today) ||
+                        speedServers.contains(code)
+                    ? null
+                    : StarRewards.challengerRetries.elementAtOrNull(
+                        challengerRetries[(code, yours, today)]?.length ?? 0,
+                      ),
               ),
         fight: switch (fightChallenger()) {
           null => null,
@@ -1462,7 +1481,7 @@ class FakeBackend {
         gacha:
             !oldBackend &&
                 method != 'GET' &&
-                const {'prompt', 'challenger', 'fighters', 'surrender'}.contains(path.last)
+                const {'prompt', 'challenger', 'fighters', 'surrender', 'retry'}.contains(path.last)
             ? _gacha(code, playerId)
             : null,
       ),
@@ -1482,6 +1501,10 @@ class FakeBackend {
   /// day is over.
   /// Pulls bought with stars, by server code and player.
   final Map<(String, String), int> starPulls = {};
+
+  /// The stars paid for retries of a day's challenger drawing, by server,
+  /// seat and day.
+  final Map<(String, int, int), List<int>> challengerRetries = {};
 
   /// The challengers whose stars their artist collected, by server code.
   final Set<(String, Object?)> collectedChallengers = {};
