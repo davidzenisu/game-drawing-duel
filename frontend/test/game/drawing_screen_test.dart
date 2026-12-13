@@ -305,7 +305,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('Retry throws the drawing away for stars and starts over, hurries and all', (tester) async {
+  testWidgets('once time is up, Draw again throws the drawing away for stars and starts over, hurries and all', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -348,43 +350,55 @@ void main() {
     // Alex's hurry hits with 45s left.
     await tester.pump(const Duration(milliseconds: 45200));
     expect(find.text('Alex sent a hurry! -5s'), findsOneWidget);
-    expect(find.text('1 ★'), findsOneWidget);
+    expect(find.textContaining('Draw again'), findsNothing, reason: 'not while drawing');
+
+    // Time's up: 85s with the hurry.
+    await tester.pump(const Duration(seconds: 40));
+    await tester.pumpAndSettle();
+    expect(find.text("Time's up!"), findsOneWidget);
+    expect(find.text('Draw again · 1 ★'), findsOneWidget);
+    expect(find.text('Or press Done to send this one.'), findsOneWidget);
 
     // Keeping it changes nothing.
-    await tester.tap(find.text('1 ★'));
+    await tester.tap(find.text('Draw again · 1 ★'));
     await tester.pumpAndSettle();
-    expect(find.text('Start over?'), findsOneWidget);
+    expect(find.text('Draw it again?'), findsOneWidget);
     await tester.tap(find.text('Keep this one'));
     await tester.pumpAndSettle();
     expect((retries, controller().isEmpty), (0, false));
 
-    await tester.tap(find.text('1 ★'));
+    await tester.tap(find.text('Draw again · 1 ★'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Retry for 1 ★'));
+    await tester.tap(find.text('Draw again for 1 ★'));
     await tester.pump();
     expect((retries, stars), (1, 2));
     expect(controller().isEmpty, isTrue, reason: 'a blank canvas');
     expect(controller().canUndo, isFalse, reason: 'the old drawing is gone for good');
     expect(find.text('1:30'), findsOneWidget, reason: 'the full time');
-    expect(find.text('2 ★'), findsOneWidget, reason: 'the next one costs more');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.textContaining('Draw again'), findsNothing, reason: 'drawing again');
 
-    // The hurry hits again.
+    // The hurry hits again, then time's up again: the next one costs 2.
     await tester.dragFrom(tester.getRect(pad).center, const Offset(-40, 20));
     await tester.pump(const Duration(milliseconds: 45200));
     expect(find.text('Alex sent a hurry! -5s'), findsOneWidget);
     expect(find.text('0:39'), findsOneWidget);
-
-    // 2 stars for the second retry, then 3 for the third: not enough.
-    await tester.tap(find.text('2 ★'));
+    await tester.pump(const Duration(seconds: 40));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Retry for 2 ★'));
+    await tester.tap(find.text('Draw again · 2 ★'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Draw again for 2 ★'));
     await tester.pumpAndSettle();
     expect((retries, stars), (2, 0));
-    final third = find.widgetWithText(OutlinedButton, '3 ★');
-    expect(tester.widget<OutlinedButton>(third).onPressed, isNull, reason: 'not enough stars');
 
+    // The third costs 3 stars: not enough.
     await tester.dragFrom(tester.getRect(pad).center, const Offset(30, 30));
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 91));
+    await tester.pumpAndSettle();
+    final third = find.widgetWithText(FilledButton, 'Draw again · 3 ★');
+    expect(tester.widget<FilledButton>(third).onPressed, isNull, reason: 'not enough stars');
+    expect(find.text('Drawing again costs 3 stars.'), findsOneWidget);
+
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     expect(find.text('Recap'), findsOneWidget);
@@ -392,7 +406,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('no Retry button once the retries are used, or without them', (tester) async {
+  testWidgets('no Draw again once the retries are used, or without them', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -408,7 +422,10 @@ void main() {
         ),
       ),
     );
-    expect(find.byIcon(Icons.replay_rounded), findsNothing);
+    await tester.pump(const Duration(seconds: 91));
+    await tester.pumpAndSettle();
+    expect(find.text("Time's up!"), findsOneWidget);
+    expect(find.textContaining('Draw again'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

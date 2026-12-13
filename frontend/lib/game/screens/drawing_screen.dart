@@ -114,9 +114,9 @@ class DrawingScreen extends StatefulWidget {
   /// saved), e.g. its recap; without it, the screen pops with the result.
   final Widget Function(DrawingResult result)? then;
 
-  /// Before Done, a Retry button throws the drawing away for stars and
-  /// starts it over: a clean canvas, the full time, the hurries hitting
-  /// again. Without it, there's no retry.
+  /// Once time is up, before Done sends the drawing, a Draw again button
+  /// throws it away for stars and starts it over: a clean canvas, the full
+  /// time, the hurries hitting again. Without it, there's no retry.
   final DrawingRetry? retry;
 
   @override
@@ -282,14 +282,14 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Start over?'),
+        title: const Text('Draw it again?'),
         content: Text(
           'Your drawing is thrown away and you draw this prompt again, with the full time. '
           'This costs $stars ${stars == 1 ? 'star' : 'stars'}.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep this one')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text('Retry for $stars ★')),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text('Draw again for $stars ★')),
         ],
       ),
     );
@@ -701,15 +701,22 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
             SketchPad(controller: _pad),
             if (!_started) _readyCover(context),
             IgnorePointer(
+              ignoring: !_timeUp,
               child: AnimatedOpacity(
                 opacity: _timeUp ? 1 : 0,
                 duration: const Duration(milliseconds: 300),
                 child: ColoredBox(
                   color: Colors.black.withValues(alpha: 0.35),
-                  child: const Center(
-                    child: Text(
-                      "Time's up!",
-                      style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          "Time's up!",
+                          style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900),
+                        ),
+                        if (_retryOffer(context) case final retry?) ...[const SizedBox(height: 12), retry],
+                      ],
                     ),
                   ),
                 ),
@@ -782,7 +789,6 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
                     ),
                   ),
                 ),
-                if (_retryButton(context) case final retry?) ...[const SizedBox(width: 4), retry],
                 const SizedBox(width: 4),
                 FilledButton.icon(
                   onPressed: _canSubmit ? _finish : null,
@@ -798,23 +804,33 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
     );
   }
 
-  /// Retry for its price, while there are retries left and the clock has
-  /// started; greyed out without the stars for it.
-  Widget? _retryButton(BuildContext context) {
+  /// Once time is up, before Done sends the drawing: draw it again for
+  /// its price, while there are retries left; greyed out without the
+  /// stars for it.
+  Widget? _retryOffer(BuildContext context) {
     final retry = widget.retry;
-    if (retry == null || !_started || _done) return null;
+    if (retry == null || !_timeUp || _done || _saving) return null;
     final stars = retry.stars();
     if (stars == null) return null;
     final affordable = retry.starsOwned() >= stars;
-    return Tooltip(
-      message: affordable
-          ? 'Throw this drawing away and draw it again'
-          : 'A retry costs $stars ${stars == 1 ? 'star' : 'stars'}',
-      child: OutlinedButton.icon(
-        onPressed: affordable && !_saving ? () => _retry(stars) : null,
-        style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12)),
-        icon: const Icon(Icons.replay_rounded),
-        label: Text('$stars ★'),
+    final price = '$stars ${stars == 1 ? 'star' : 'stars'}';
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FilledButton.tonalIcon(
+            onPressed: affordable ? () => _retry(stars) : null,
+            icon: const Icon(Icons.replay_rounded),
+            label: Text('Draw again · $stars ★'),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            affordable ? 'Or press Done to send this one.' : 'Drawing again costs $price.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+          ),
+        ],
       ),
     );
   }
