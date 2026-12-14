@@ -9,14 +9,22 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
-## [0.83.0] - 2026-12-13
+## [0.83.0] - 2026-12-14
 
 ### Added
 - Not happy with today's **challenger drawing**? Once its time is up, before
   you send it, **Draw again** throws it away and you draw the prompt again,
-  with the full time and hurries hitting again. The first retry of the day costs 1 star, the
-  second 2 and the third 3; there are no more after that, and none in speed
-  mode.
+  with the full time and hurries hitting again. The first retry of the day
+  costs 1 star, the second 2 and the third 3; there are no more after that,
+  and none in speed mode.
+
+## [0.82.1] - 2026-12-14
+
+### Fixed
+- On Monday, the game wouldn't load (**Today**, the **gacha** and the
+  **pool** failed) on a server whose new **campaign** world had a challenger
+  boosted to more than 15 ★. Such a challenger now counts as 15 ★ in the
+  campaign: it's still its stage's boss, and four legends can beat it.
 
 ## [0.82.0] - 2026-12-11
 
