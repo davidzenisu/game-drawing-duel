@@ -345,6 +345,34 @@ void main() {
       }
     });
 
+    test('a challenger boosted past a fight\'s stars is still its theme\'s boss, its stars capped', () {
+      // 3 + 13 boost stars and a crowd favourite: 18 stars of its own.
+      final top = _challenger('top', DailyTheme.forest, subject: 'Kim', boost: 13);
+      final capped = Campaign.generate(
+        id: 'w',
+        week: 7,
+        number: 1,
+        challengers: [top, for (var i = 0; i < 4; i++) _challenger('forest$i', DailyTheme.forest, subject: _players[i])],
+        crowned: const {},
+        ratings: {'top': 9.0, for (var i = 0; i < 4; i++) 'forest$i': 1.0 - i / 10},
+        winRates: _noRates,
+        seed: 1,
+        themes: [DailyTheme.forest],
+      );
+      final boss = capped.stages.single.boss;
+      expect(boss.lead.card.id, 'top');
+      expect(boss.foes, hasLength(1));
+      expect(boss.lead.stars, Campaign.maxStars);
+      expect(boss.lead.starParts, const ChallengerStars(boost: Campaign.maxStars - Stars.challengerBase));
+      expect(capped.stages.single.ability!.maxBossStars, Campaign.maxStars);
+    });
+
+    test('a challenger\'s Arena stars give way first past a fight\'s stars', () {
+      final foe = CampaignFoe(entry: _challenger('c', DailyTheme.forest, boost: 11), rating: 9, arenaStars: 2);
+      expect(foe.starParts, const ChallengerStars(boost: 11, arena: 1));
+      expect(foe.stars, Campaign.maxStars);
+    });
+
     test('a world without challengers has no stages', () {
       final empty = Campaign.generate(
         id: 'e',
@@ -495,6 +523,22 @@ void main() {
       expect(f.arenaStars, 2);
       expect(f.challengerTotal, 3 + 1 + 2);
       expect(f.fightersWin, isFalse);
+    });
+
+    test('four legends beat a challenger boosted past a fight\'s stars', () {
+      final f = Campaign.fight(
+        id: 'f',
+        owner: const Player(id: 'you', name: 'Pat', isYou: true),
+        day: 8,
+        world: world,
+        fight: CampaignFight([
+          CampaignFoe(entry: _challenger('top', DailyTheme.forest, subject: 'Kim', boost: 13), rating: 9, arenaStars: 2),
+        ]),
+        fighters: [for (final p in ['Alex', 'Jo', 'Robin', 'Sam']) _hero(p, p, Rarity.legend)],
+      );
+      expect((f.boostStars, f.arenaStars), (Campaign.maxStars - Stars.challengerBase, 0));
+      expect(f.challengerTotal, Campaign.maxStars);
+      expect(f.fightersWin, isTrue);
     });
 
     test('a fight with more challengers: their stars add up, each meets every hero', () {

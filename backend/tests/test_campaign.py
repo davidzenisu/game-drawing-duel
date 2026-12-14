@@ -224,6 +224,20 @@ class CampaignRuleTests(SeededTestCase):
         self.assertEqual([len(s.fights) for s in world.stages], campaign.fight_counts(2))
         self.assertTrue(world.stages[1].fights, "castle has no challengers of its own: it borrows")
 
+    def test_a_challenger_boosted_past_the_fight_stars_is_still_a_boss_capped(self) -> None:
+        # 3 + 13 boost stars, a crowd favourite on top: 18 stars of its own.
+        top = foe("top", "forest", boost=13, rating=9.0, arena=2)
+        self.assertEqual(top.total, campaign.MAX_STARS)
+        others = [foe(f"forest{i}", "forest", rating=1.0 - i / 10) for i in range(4)]
+        for themes in (["forest"], [t.value for t in rules.Theme]):
+            world = campaign.generate([top, *others], RATES, seed="capped", themes=themes)
+            forest = next(s for s in world.stages if s.theme == "forest")
+            self.assertEqual(forest.fights[-1], ["top"], "the top-rated is still its boss")
+            self.assertIn(forest.ability, (Ability.SHIELD, Ability.RIVAL), "the abilities a 15-star boss can have")
+        result = campaign.fight([top], [hero(f"l{i}", "robin", rules.Rarity.LEGEND) for i in range(4)], [])
+        self.assertEqual(result.challenger_stars, campaign.MAX_STARS)
+        self.assertTrue(result.fighters_win, "four legends beat it")
+
     def test_net_win_rates_against_a_full_team(self) -> None:
         # Sam beats everyone; Robin and Jo beat Kim.
         rates = [

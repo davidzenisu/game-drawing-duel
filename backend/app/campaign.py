@@ -205,8 +205,10 @@ class Foe:
 
     @property
     def total(self) -> int:
-        """Its stars before win rates: its own, boost and Arena stars."""
-        return self.stars + self.arena_stars
+        """Its stars before win rates: its own, boost and Arena stars, at
+        most `MAX_STARS`, so even a challenger boosted past it can be a boss
+        that four legends beat."""
+        return min(self.stars + self.arena_stars, MAX_STARS)
 
     @property
     def strength(self) -> float:
