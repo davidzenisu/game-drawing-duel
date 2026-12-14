@@ -388,9 +388,9 @@ abstract final class Campaign {
           ),
       ],
       day: day,
-      boostStars: lead.entry.boostStars,
+      boostStars: lead.starParts.boost,
       challengerExtraStars: challengerExtra,
-      arenaStars: lead.arenaStars,
+      arenaStars: lead.starParts.arena,
       companions: [for (final f in fight.foes.skip(1)) f.card],
       companionStarList: [for (final f in fight.foes.skip(1)) f.starParts],
       campaign: true,
@@ -570,11 +570,17 @@ class CampaignFoe {
   CharacterCard get card => entry.card;
 
   /// Its stars before win rates: its own, its boost stars and its Arena
-  /// stars.
-  int get stars => entry.stars + arenaStars;
+  /// stars, at most [Campaign.maxStars], so even a challenger boosted past
+  /// it can be a boss that four legends beat.
+  int get stars => starParts.total;
 
-  /// The same, by where they come from, for its nameplate.
-  ChallengerStars get starParts => ChallengerStars(boost: entry.boostStars, arena: arenaStars);
+  /// The same, by where they come from, for its nameplate: past
+  /// [Campaign.maxStars], its Arena stars give way first, then its boost
+  /// stars.
+  ChallengerStars get starParts {
+    final boost = min(entry.boostStars, Campaign.maxStars - Stars.challengerBase);
+    return ChallengerStars(boost: boost, arena: min(arenaStars, Campaign.maxStars - Stars.challengerBase - boost));
+  }
 
   /// What orders a theme's challengers: its rating, the middle (an average
   /// drawing's) without one.

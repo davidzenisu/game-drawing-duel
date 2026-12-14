@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.82.1] - 2026-12-14
+
+### Fixed
+- On Monday, the game wouldn't load (**Today**, the **gacha** and the
+  **pool** failed) on a server whose new **campaign** world had a challenger
+  boosted to more than 15 ★. Such a challenger now counts as 15 ★ in the
+  campaign: it's still its stage's boss, and four legends can beat it.
+
 ## [0.82.0] - 2026-12-11
 
 ### Changed
