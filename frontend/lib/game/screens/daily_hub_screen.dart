@@ -26,6 +26,7 @@ import 'drawing_recap_screen.dart';
 import 'drawing_screen.dart';
 import 'fight_setup_screen.dart';
 import 'campaign_screen.dart';
+import 'trading_post_screen.dart';
 import 'heroes_menu_screen.dart';
 import 'how_to_play_screen.dart';
 import 'prompt_screen.dart';
@@ -420,6 +421,20 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
                               title: 'Campaign',
                               height: 112,
                               onTap: () => _open(CampaignScreen(controller: _controller), Tutorial.campaign),
+                            ),
+                          ],
+                          if (_controller.tradingPost case final post?) ...[
+                            const SizedBox(height: 12),
+                            HubTile(
+                              icon: Icons.storefront_rounded,
+                              title: 'Trading Post',
+                              height: 112,
+                              // Today's pack.
+                              badge: post.packReady ? 1 : 0,
+                              unavailable: Unavailable.tradingPost(_controller),
+                              onTap: post.open && !_controller.sessionOver
+                                  ? () => _open(TradingPostScreen(controller: _controller), Tutorial.tradingPost)
+                                  : null,
                             ),
                           ],
                         ],

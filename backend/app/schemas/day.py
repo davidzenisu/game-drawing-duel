@@ -13,6 +13,7 @@ from app.rules import (
 from app.schemas.arena import ArenaHeroResponse, ArenaStatus
 from app.schemas.character import CharacterResponse
 from app.schemas.gacha import GachaResponse
+from app.schemas.trading_post import TradingPostStatus
 
 
 class YourPrompt(BaseModel):
@@ -282,6 +283,8 @@ class TodayResponse(BaseModel):
     # The latest Arena's winners, by place; empty before the first one is
     # decided and after an Arena without any.
     arena_heroes: list[ArenaHeroResponse] = []
+    # The Trading Post (`app.trading_post`); null in speed mode.
+    trading_post: TradingPostStatus | None = None
     # Your pulls and stars, from the actions that change them (prompt,
     # challenger, fighters); null from `GET /today`, which polls.
     gacha: GachaResponse | None = None

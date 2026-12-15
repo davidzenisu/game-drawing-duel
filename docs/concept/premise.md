@@ -42,10 +42,13 @@ Below it, a **Heroes** button opens the heroes menu with the same big buttons:
 |---|---|
 | **Summon** (an animated banner with the pulls ready) | |
 | Hero List | Challengers |
-| Rewards | Win rates |
-| Fight replay (past days' fights) | Week ranking |
+| Cards | Rewards |
+| Win rates | Fight replay (past days' fights) |
+| Week ranking | |
 
-Except in speed mode, the hub also has a **Campaign** button below Heroes: past weeks' challengers as worlds of stages to clear (see [Campaign](./campaign.md)). Their cards are meant to end up at a **Trading Post**, a concept for now (see [Trading Post](./trading-post.md)).
+Except in speed mode, the hub also has a **Campaign** button below Heroes: past weeks' challengers as worlds of stages to clear (see [Campaign](./campaign.md)). Below it, a **Trading Post** button opens the Trading Post, where a week's challengers become cards a week after their world: a free pack of cards every day, with a badge while today's is there to open (see [Trading Post](./trading-post.md)).
+
+**Cards** lists your Trading Post cards, by week (see [Trading Post](./trading-post.md)).
 
 **Challengers** lists the challengers you drew (for now only your own, not the ones you fought or boosted), each with its record in its decided fights.
 

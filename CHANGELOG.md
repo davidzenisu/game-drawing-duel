@@ -9,6 +9,19 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.84.0] - 2026-12-15
+
+### Added
+- The **Trading Post** opens on the hub, below Campaign: a week after its
+  campaign world opens, a week's challengers become **cards**. Come by
+  every day for a free pack of 5 cards, drawn from every week that reached
+  the Trading Post; a day you miss, its pack is gone.
+- A card is **common**, **silver** or **gold** by its challenger's stars
+  in its world (drawn, boost and Arena stars together: silver from 6 ★,
+  gold from 10 ★), and keeps its role there: boss, enemy or dud.
+- Find your cards under **Heroes**, **Cards**, by week, with how many of
+  each you have.
+
 ## [0.83.0] - 2026-12-14
 
 ### Added

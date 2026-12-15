@@ -73,6 +73,15 @@ abstract final class Unavailable {
     return "The Arena opens next week, with this week's challengers.";
   }
 
+  /// A week's challengers reach the Trading Post a week after their
+  /// campaign world opens.
+  static String? tradingPost(GameSession c) => switch (c.tradingPost) {
+    null => 'Speed mode has no Trading Post.',
+    final post when !post.open =>
+      "The Trading Post opens on day ${post.opensOn}, a week after the first campaign world, with its week's cards.",
+    _ => null,
+  };
+
   static String? weekRanking(GameSession c) =>
       c.server.isSpeed ? 'Speed mode ranks all of its challengers at the end instead.' : null;
 

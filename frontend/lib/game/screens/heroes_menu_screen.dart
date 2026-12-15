@@ -8,6 +8,7 @@ import '../widgets/hub_tile.dart';
 import '../widgets/notification_board.dart';
 import '../widgets/ticket_chip.dart';
 import '../widgets/tutorial_dialog.dart';
+import 'cards_screen.dart';
 import 'challengers_screen.dart';
 import 'collection_screen.dart';
 import 'fight_history_screen.dart';
@@ -17,7 +18,7 @@ import 'rewards_screen.dart';
 import 'win_rates_screen.dart';
 
 /// Everything around your heroes, off the daily hub: summoning, your
-/// heroes, the challengers, rewards, win rates, replays of past fights, the
+/// heroes, the challengers, your cards, rewards, win rates, replays of past fights, the
 /// week ranking and hurries. What doesn't apply right now is greyed out.
 class HeroesMenuScreen extends StatelessWidget {
   const HeroesMenuScreen({super.key, required this.controller});
@@ -72,6 +73,13 @@ class HeroesMenuScreen extends StatelessWidget {
                             title: 'Challengers',
                             badge: c.challengersToCollect,
                             onTap: () => open(ChallengersScreen(controller: c)),
+                          ),
+                          HubTile(
+                            icon: Icons.style_rounded,
+                            title: 'Cards',
+                            unavailable: Unavailable.tradingPost(c),
+                            // Packs come from the Trading Post.
+                            onTap: c.tradingPost?.open ?? false ? () => open(CardsScreen(controller: c)) : null,
                           ),
                           HubTile(
                             icon: Icons.military_tech_rounded,

@@ -1,0 +1,170 @@
+import 'package:flutter/material.dart';
+
+import '../game_session.dart';
+import '../rules/trading_post.dart';
+import '../widgets/game_action.dart';
+import '../widgets/session_builder.dart';
+import '../widgets/trading_card_tile.dart';
+import 'cards_screen.dart';
+
+/// The Trading Post (`docs/concept/trading-post.md`): today's free pack of
+/// cards, and the way to your cards.
+class TradingPostScreen extends StatefulWidget {
+  const TradingPostScreen({super.key, required this.controller});
+
+  final GameSession controller;
+
+  @override
+  State<TradingPostScreen> createState() => _TradingPostScreenState();
+}
+
+class _TradingPostScreenState extends State<TradingPostScreen> {
+  TradingPostCards? _cards;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    // After the first frame, so errors can show in the scaffold.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    final cards = await runGameQuery(context, widget.controller.tradingPostCards);
+    if (!mounted) return;
+    setState(() {
+      _cards = cards ?? _cards;
+      _loading = false;
+    });
+  }
+
+  Future<void> _openPack() async {
+    TradingPostCards? opened;
+    await runGameAction(context, () async => opened = await widget.controller.openCardPack());
+    if (!mounted || opened == null) return;
+    setState(() => _cards = opened);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controller;
+    return SessionBuilder(
+      listenable: c,
+      builder: (context) {
+        final cards = _cards;
+        final text = Theme.of(context).textTheme;
+        final packReady = c.tradingPost?.packReady ?? false;
+        return Scaffold(
+          appBar: AppBar(title: const Text('Trading Post')),
+          body: _loading && cards == null
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 640),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  children: [
+                                    const Icon(Icons.inventory_2_rounded, size: 48),
+                                    const SizedBox(height: 8),
+                                    Text("Today's pack", style: text.titleLarge),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      packReady
+                                          ? '${TradingPost.packSize} cards from the weeks that reached the '
+                                                'Trading Post, free every day.'
+                                          : 'Opened. Come back tomorrow for the next one.',
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    if (packReady) ...[
+                                      const SizedBox(height: 12),
+                                      BusyButton(
+                                        onPressed: _openPack,
+                                        icon: const Icon(Icons.card_giftcard_rounded),
+                                        child: const Text('Open pack'),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                            if (cards != null && cards.opened.isNotEmpty) ...[
+                              const SizedBox(height: 16),
+                              Text('In the pack', style: text.titleMedium),
+                              const SizedBox(height: 8),
+                              _Opened(cards: cards.opened, weekOf: c.weekOf),
+                            ],
+                            const SizedBox(height: 16),
+                            Card(
+                              child: ListTile(
+                                leading: const Icon(Icons.style_rounded),
+                                title: const Text('Your cards'),
+                                subtitle: Text(switch (cards?.cards.length ?? 0) {
+                                  0 => 'None yet',
+                                  1 => '1 card',
+                                  final n => '$n cards',
+                                }),
+                                trailing: const Icon(Icons.chevron_right_rounded),
+                                onTap: () => Navigator.of(
+                                  context,
+                                ).push(MaterialPageRoute<void>(builder: (_) => CardsScreen(controller: c))),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              "Soon: raise an army of cards for a week's heroes, and they join you.",
+                              style: text.bodySmall,
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}
+
+/// The cards of the pack just opened, turning up one after another.
+class _Opened extends StatelessWidget {
+  const _Opened({required this.cards, required this.weekOf});
+
+  final List<TradingCard> cards;
+  final int Function(int day) weekOf;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 12,
+      runSpacing: 12,
+      children: [
+        for (final (i, card) in cards.indexed)
+          TweenAnimationBuilder<double>(
+            key: ValueKey(card.id),
+            tween: Tween(begin: 0, end: 1),
+            duration: Duration(milliseconds: 300 + 200 * i),
+            curve: Interval(i / (cards.length + 1), 1, curve: Curves.easeOutBack),
+            builder: (context, t, child) => Opacity(
+              opacity: t.clamp(0, 1),
+              child: Transform.scale(scale: 0.6 + 0.4 * t, child: child),
+            ),
+            child: SizedBox(
+              width: 150,
+              child: TradingCardTile(card: card, week: weekOf(card.week)),
+            ),
+          ),
+      ],
+    );
+  }
+}

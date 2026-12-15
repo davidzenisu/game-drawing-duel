@@ -177,6 +177,7 @@ mixin _Today on _ApiSessionBase {
         WeeklyHero(card: await _card(server, hero.character), day: hero.day, stars: hero.stars, place: hero.place),
     ];
     _arena = _arenaStatusOf(today.arena);
+    _tradingPost = _tradingPostStatusOf(today.tradingPost);
     _arenaWinners = [
       for (final winner in today.arenaHeroes)
         ArenaWinner(card: await _card(server, winner.character), week: winner.week, place: winner.place),

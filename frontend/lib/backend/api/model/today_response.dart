@@ -26,6 +26,7 @@ class TodayResponse {
     this.results = const [],
     required this.theme,
     required this.toDraw,
+    this.tradingPost,
     this.weeklyHeroes = const [],
   });
 
@@ -63,6 +64,8 @@ class TodayResponse {
 
   PromptToDrawResponse? toDraw;
 
+  TradingPostStatus? tradingPost;
+
   List<WeeklyHeroResponse> weeklyHeroes;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -83,6 +86,7 @@ class TodayResponse {
     r'results': results,
     r'theme': theme,
     r'to_draw': toDraw,
+    r'trading_post': tradingPost,
     r'weekly_heroes': weeklyHeroes,
   };
 
@@ -114,6 +118,7 @@ class TodayResponse {
       results: FightResponse.listFromJson(json[r'results']),
       theme: mapValueOfType<String>(json, r'theme')!,
       toDraw: PromptToDrawResponse.fromJson(json[r'to_draw']),
+      tradingPost: TradingPostStatus.fromJson(json[r'trading_post']),
       weeklyHeroes: WeeklyHeroResponse.listFromJson(json[r'weekly_heroes']),
     );
   }

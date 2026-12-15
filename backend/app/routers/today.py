@@ -41,6 +41,7 @@ from app.responses import (
     ranked_challengers,
 )
 from app.routers import arena as arena_routes
+from app.routers import trading_post as trading_post_routes
 from app.rules import (
     BOOST_STARS,
     CHALLENGER,
@@ -169,6 +170,9 @@ def _today(session: Session, server: Server, seat: ServerSeat) -> TodayResponse:
             arena.state(session, server, seat, day, with_matchup=False)
         ),
         arena_heroes=arena_routes.arena_heroes(session, server),
+        trading_post=trading_post_routes.trading_post_status(
+            session, server, seat, day
+        ),
     )
 
 

@@ -198,6 +198,13 @@ class FakeBackend {
   final Map<String, api.CampaignFightResult> campaignFights = {};
   final Map<String, api.CampaignWorldResponse> campaignRetries = {};
 
+  /// The Trading Post by server code: today's status, as `GET today` sends
+  /// it, and what `GET trading-post` and opening a pack answer; tests set
+  /// them up.
+  final Map<String, api.TradingPostStatus> tradingPostStatus = {};
+  final Map<String, api.TradingPostResponse> tradingPost = {};
+  final Map<String, api.TradingPostResponse> tradingPostPacks = {};
+
   /// What sharing a hero and borrowing one for a stage answer, by server
   /// code; tests set them up.
   final Map<String, api.CampaignResponse> campaignShares = {};
@@ -764,6 +771,10 @@ class FakeBackend {
         if (request.method == 'POST' && path.last == 'retry') return _json(200, campaignRetries[code]!);
         if (request.method == 'PUT' && path.last == 'shared-hero') return _json(200, campaignShares[code]!);
         if (request.method == 'PUT' && path.last == 'support') return _json(200, campaignSupports[code]!);
+      }
+      if (path.length >= 3 && path[2] == 'trading-post') {
+        if (request.method == 'GET' && path.length == 3) return _json(200, tradingPost[code]!);
+        if (request.method == 'POST' && path.last == 'pack') return _json(200, tradingPostPacks[code]!);
       }
       if (request.method == 'GET' && path.length == 3 && path[2] == 'win-rates') {
         if (speedServers.contains(code)) return _json(409, {'detail': 'Speed mode sessions have no win rates'});
@@ -1478,6 +1489,7 @@ class FakeBackend {
         weeklyHeroes: [...?weeklyHeroes[code]],
         arena: arenaStatus[code],
         arenaHeroes: [...?arenaWinners[code]],
+        tradingPost: tradingPostStatus[code],
         gacha:
             !oldBackend &&
                 method != 'GET' &&

@@ -54,6 +54,33 @@ def card_rarity(stored: str) -> str:
     )
 
 
+class CardRarity(StrEnum):
+    """A Trading Post card's rarity (`app.trading_post`), from its
+    challenger's stars in its campaign world."""
+
+    COMMON = "common"
+    SILVER = "silver"
+    GOLD = "gold"
+
+
+# A card is silver from this many stars (its challenger's own, boost and
+# Arena stars, as its world froze them, `app.campaign.Foe.total`), gold
+# from the second; common below.
+CARD_SILVER_STARS = 6
+CARD_GOLD_STARS = 10
+# The cards in the daily pack.
+CARD_PACK_SIZE = 5
+
+
+def card_tier(stars: int) -> CardRarity:
+    """The rarity of a card whose challenger had `stars` in its world."""
+    if stars >= CARD_GOLD_STARS:
+        return CardRarity.GOLD
+    if stars >= CARD_SILVER_STARS:
+        return CardRarity.SILVER
+    return CardRarity.COMMON
+
+
 class SetupPrompt(StrEnum):
     """The default prompts of the initial drawing setup."""
 

@@ -1,0 +1,90 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/game/rules/trading_post.dart';
+import 'package:frontend/game/screens/cards_screen.dart';
+import 'package:frontend/game/screens/daily_hub_screen.dart';
+import 'package:frontend/game/screens/heroes_menu_screen.dart';
+import 'package:frontend/game/screens/trading_post_screen.dart';
+import 'package:frontend/game/tutorials.dart';
+import 'package:frontend/game/unavailable.dart';
+import 'package:frontend/game/widgets/hub_tile.dart';
+import 'package:frontend/game/widgets/trading_card_tile.dart';
+
+import '../helpers.dart';
+
+void main() {
+  test('a card is common, silver or gold by its stars', () {
+    expect(CardRarity.ofStars(3), CardRarity.common);
+    expect(CardRarity.ofStars(5), CardRarity.common);
+    expect(CardRarity.ofStars(6), CardRarity.silver);
+    expect(CardRarity.ofStars(9), CardRarity.silver);
+    expect(CardRarity.ofStars(10), CardRarity.gold);
+  });
+
+  test('speed mode has no Trading Post', () async {
+    final game = await launchedGame(speed: true, day: 2);
+    expect(game.tradingPost, isNull);
+    expect(Unavailable.tradingPost(game), 'Speed mode has no Trading Post.');
+  });
+
+  testWidgets('the hub shows the Trading Post below Campaign, closed until day 22', (tester) async {
+    tester.view.physicalSize = const Size(400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 2);
+    for (final key in Tutorial.values.map((t) => t.key)) {
+      await game.markTutorialSeen(key);
+    }
+    expect(game.tradingPost?.opensOn, 22);
+    expect(game.tradingPost?.open, isFalse);
+    await tester.pumpWidget(MaterialApp(home: DailyHubScreen(controller: game)));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Trading Post'), 200, scrollable: find.byType(Scrollable).first);
+    expect(
+      tester.getTopLeft(find.text('Trading Post')).dy,
+      greaterThan(tester.getTopLeft(find.text('Campaign')).dy),
+      reason: 'below Campaign',
+    );
+    final tile = tester.widget<HubTile>(find.widgetWithText(HubTile, 'Trading Post'));
+    expect(tile.onTap, isNull, reason: 'closed');
+    expect(tile.unavailable, contains('opens on day 22'));
+  });
+
+  testWidgets('a pack a day at the Trading Post, its cards under Heroes, Cards', (tester) async {
+    tester.view.physicalSize = const Size(500, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    for (final key in Tutorial.values.map((t) => t.key)) {
+      await game.markTutorialSeen(key);
+    }
+    expect(game.tradingPost?.open, isTrue);
+    expect(game.tradingPost?.packReady, isTrue);
+
+    await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
+    await tester.pumpAndSettle();
+    expect(find.text('None yet'), findsOneWidget);
+    await tester.tap(find.text('Open pack'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TradingCardTile), findsNWidgets(TradingPost.packSize));
+    expect(find.text('Open pack'), findsNothing, reason: 'once a day');
+    expect(find.text('${TradingPost.packSize} cards'), findsOneWidget);
+    expect(game.tradingPost?.packReady, isFalse);
+    expect(tester.takeException(), isNull);
+
+    final cards = await game.tradingPostCards();
+    for (final card in cards.cards) {
+      expect(card.week, 7, reason: "week 1's challengers, the only ones that reached it");
+      expect(card.rarity, CardRarity.ofStars(card.stars));
+    }
+
+    await tester.pumpWidget(MaterialApp(home: HeroesMenuScreen(controller: game)));
+    await tester.pump();
+    tester.widget<HubTile>(find.widgetWithText(HubTile, 'Cards')).onTap!();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(CardsScreen), findsOneWidget);
+    expect(find.text('Week 1'), findsOneWidget);
+    expect(find.byType(TradingCardTile), findsWidgets);
+  });
+}

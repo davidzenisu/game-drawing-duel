@@ -234,6 +234,11 @@ class SpeedDayTests(SpeedTestCase):
         response = self.get(f"/servers/{self.code}/win-rates")
         self.assertEqual(response.status_code, 409)
 
+    def test_speed_mode_has_no_trading_post(self) -> None:
+        self.assertIsNone(self.today()["trading_post"])
+        self.assertEqual(self.get(f"/servers/{self.code}/trading-post").status_code, 409)
+        self.assertEqual(self.post("trading-post/pack").status_code, 409)
+
     def test_speed_mode_has_no_giving_up(self) -> None:
         response = self.post("today/surrender")
         self.assertEqual(response.status_code, 409)

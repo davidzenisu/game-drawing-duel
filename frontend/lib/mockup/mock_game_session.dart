@@ -11,6 +11,7 @@ import '../game/rules/models.dart';
 import '../game/rules/progress.dart';
 import '../game/rules/setup_plan.dart';
 import '../game/rules/themes.dart';
+import '../game/rules/trading_post.dart';
 import '../game/rules/upgrades.dart';
 import 'bot_artist.dart';
 import 'demo_days.dart';
@@ -397,6 +398,7 @@ class MockGameSession extends GameSession {
     _crowned.clear();
     _campaignWorlds.clear();
     _campaignProgress.clear();
+    _tradingCards.clear();
     _sharedHeroId = null;
     _friendsShared.clear();
     _hurrySentTo = null;
@@ -1677,7 +1679,9 @@ class MockGameSession extends GameSession {
       PlayerStatKind.mostBoosted => roll(to * 1009 + i * 31 + 2, 4 * (to - from + 1) + 1),
       // Of this round only, like online.
       PlayerStatKind.busyStreak =>
-        server.players[i].isYou ? to - _addictRoundStart(to) + 1 : roll(to * 1009 + i * 31 + 3, to - _addictRoundStart(to) + 1),
+        server.players[i].isYou
+            ? to - _addictRoundStart(to) + 1
+            : roll(to * 1009 + i * 31 + 3, to - _addictRoundStart(to) + 1),
       PlayerStatKind.mostHurried => roll(to * 1009 + i * 31 + 4, to - from + 2),
       PlayerStatKind.mostPrompted => roll(to * 1009 + i * 31 + 5, 4 * (to - from + 1) + 1),
     };
@@ -1790,6 +1794,107 @@ class MockGameSession extends GameSession {
   Future<List<CampaignWorld>> campaignWorlds() async {
     if (server.isSpeed) return const [];
     return [for (final week in _campaignWorlds.keys.toList()..sort((a, b) => b.compareTo(a))) _world(week)];
+  }
+
+  // The Trading Post -----------------------------------------------------------
+
+  /// Your cards, the latest pack's first.
+  final List<TradingCard> _tradingCards = [];
+
+  /// The day a week's cards reach the Trading Post: a week after its world.
+  static int _cardsOn(int week) => week + 7 + TradingPost.opensAfterArena;
+
+  /// The day the first week's cards come: a week after its world opens
+  /// (day 22 for a game launched on a Monday).
+  int get _tradingPostOpensOn {
+    // This week's Monday, then the launch week's, as in [weekOf].
+    final monday = _day - theme.index;
+    return _cardsOn(monday - ((monday + 5) ~/ 7) * 7 + 6);
+  }
+
+  /// Every card a pack can hold: each challenger of the worlds that reached
+  /// the Trading Post, with its role and stars there.
+  List<TradingCard> _cardPool() => [
+    for (final world in _campaignWorlds.values)
+      if (_cardsOn(world.week) <= _day) ..._worldCards(world),
+  ];
+
+  List<TradingCard> _worldCards(CampaignWorld world) {
+    final roles = <String, CardRole>{};
+    final stars = <String, int>{};
+    final cards = <String, CharacterCard>{};
+    for (final stage in world.stages) {
+      for (final fight in stage.fights) {
+        for (final foe in fight.foes) {
+          cards[foe.card.id] = foe.card;
+          stars[foe.card.id] = foe.stars;
+          if (roles[foe.card.id] != CardRole.boss) roles[foe.card.id] = CardRole.enemy;
+        }
+      }
+      if (stage.fights.isNotEmpty) roles[stage.boss.lead.card.id] = CardRole.boss;
+    }
+    for (final stage in world.stages) {
+      for (final dud in stage.gallery) {
+        if (cards.containsKey(dud.card.id)) continue;
+        cards[dud.card.id] = dud.card;
+        stars[dud.card.id] = dud.stars;
+        roles[dud.card.id] = CardRole.dud;
+      }
+    }
+    return [
+      for (final id in cards.keys)
+        TradingCard(
+          id: id,
+          card: cards[id]!,
+          week: world.week,
+          day: _day,
+          role: roles[id]!,
+          stars: stars[id]!,
+          rarity: CardRarity.ofStars(stars[id]!),
+        ),
+    ];
+  }
+
+  @override
+  TradingPostStatus? get tradingPost => server.isSpeed
+      ? null
+      : TradingPostStatus(
+          opensOn: _tradingPostOpensOn,
+          open: _day >= _tradingPostOpensOn,
+          packReady: _day >= _tradingPostOpensOn && _cardPool().isNotEmpty && !_tradingCards.any((c) => c.day == _day),
+        );
+
+  TradingPostCards _tradingPostCards([List<TradingCard> opened = const []]) =>
+      TradingPostCards(status: tradingPost!, cards: List.unmodifiable(_tradingCards), opened: opened);
+
+  @override
+  Future<TradingPostCards> tradingPostCards() async {
+    if (server.isSpeed) throw StateError('Speed mode has no Trading Post.');
+    return _tradingPostCards();
+  }
+
+  @override
+  Future<TradingPostCards> openCardPack() async {
+    if (!(tradingPost?.packReady ?? false)) throw StateError('No pack to open today.');
+    final pool = _cardPool();
+    final rng = Random(_day * 7919 + _tradingCards.length);
+    final opened = [
+      for (var slot = 0; slot < TradingPost.packSize; slot++)
+        switch (pool[rng.nextInt(pool.length)]) {
+          final card => TradingCard(
+            id: 'card-$_day-$slot',
+            card: card.card,
+            week: card.week,
+            day: _day,
+            role: card.role,
+            stars: card.stars,
+            rarity: card.rarity,
+          ),
+        },
+    ];
+    _tradingCards.insertAll(0, opened);
+    notifyListeners();
+    return _tradingPostCards(opened);
   }
 
   @override
