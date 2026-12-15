@@ -406,6 +406,74 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('Done before time is up stops the clock to offer Draw again, and Done again sends it', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var stars = 1;
+    var retries = 0;
+    int? price() => StarRewards.challengerRetries.elementAtOrNull(retries);
+    final saved = <DrawingResult>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DrawingScreen(
+          subject: 'Sam',
+          prompt: '"Sauna Lord"',
+          hint: 'A challenger prompt',
+          rarity: Rarity.hero,
+          initialTitle: 'Sauna Lord',
+          titleLocked: true,
+          timeLimit: challengerDrawTime,
+          noBackingOut: true,
+          save: (result) async {
+            saved.add(result);
+            return true;
+          },
+          then: (_) => const Scaffold(body: Text('Recap')),
+          retry: DrawingRetry(
+            stars: price,
+            starsOwned: () => stars,
+            pay: () async {
+              stars -= price()!;
+              retries++;
+              return true;
+            },
+          ),
+        ),
+      ),
+    );
+    final pad = find.byType(SketchPad);
+    await tester.dragFrom(tester.getRect(pad).center, const Offset(60, 30));
+    await tester.pump(const Duration(seconds: 20));
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(saved, isEmpty, reason: 'not sent yet');
+    expect(find.text('Done!'), findsOneWidget);
+    expect(find.text('Draw again · 1 ★'), findsOneWidget);
+    expect(find.text('Or press Done to send this one.'), findsOneWidget);
+    final clock = tester.widget<Text>(find.textContaining(RegExp(r'^\d:\d\d$'))).data;
+    await tester.pump(const Duration(seconds: 5));
+    expect(tester.widget<Text>(find.textContaining(RegExp(r'^\d:\d\d$'))).data, clock, reason: 'the clock stopped');
+
+    await tester.tap(find.text('Draw again · 1 ★'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Draw again for 1 ★'));
+    await tester.pump();
+    expect((retries, stars), (1, 0));
+    expect(find.text('1:30'), findsOneWidget, reason: 'the full time again');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Done!'), findsNothing);
+
+    // Without the stars for another retry, Done sends it right away.
+    await tester.dragFrom(tester.getRect(pad).center, const Offset(-40, 20));
+    await tester.pump();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(saved, hasLength(1));
+    expect(find.text('Recap'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('no Draw again once the retries are used, or without them', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;

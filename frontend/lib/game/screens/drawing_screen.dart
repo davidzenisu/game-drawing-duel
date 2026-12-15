@@ -116,7 +116,9 @@ class DrawingScreen extends StatefulWidget {
 
   /// Once time is up, before Done sends the drawing, a Draw again button
   /// throws it away for stars and starts it over: a clean canvas, the full
-  /// time, the hurries hitting again. Without it, there's no retry.
+  /// time, the hurries hitting again. Done before time is up stops the
+  /// clock first, to offer it, if the stars are there for it; Done again
+  /// sends the drawing. Without it, there's no retry.
   final DrawingRetry? retry;
 
   @override
@@ -131,6 +133,14 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
   late final AnimationController _shake;
   Timer? _ticker;
   bool _timeUp = false;
+
+  /// Done was pressed before time was up while a retry is on offer: the
+  /// clock stopped and the canvas closed, see [DrawingScreen.retry]. Done
+  /// again sends the drawing.
+  bool _stoppedEarly = false;
+
+  /// The drawing time is over, ran out or stopped early with Done.
+  bool get _over => _timeUp || _stoppedEarly;
   bool _done = false;
   final _leaveGuard = LeaveGuard();
 
@@ -163,7 +173,7 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
 
   Duration get _sinceHit => _stopwatch.elapsed - _hitAt!;
 
-  bool get _showBanner => _hitAt != null && !_timeUp && _sinceHit < _bannerTime * max(1, _bannerMessages.length);
+  bool get _showBanner => _hitAt != null && !_over && _sinceHit < _bannerTime * max(1, _bannerMessages.length);
 
   Duration? get _limit => widget.timeLimit ?? widget.rarity.drawTime;
 
@@ -304,6 +314,7 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
     _pad.unlock();
     setState(() {
       _timeUp = false;
+      _stoppedEarly = false;
       _hits = 0;
       _cut = Duration.zero;
       _hitAt = null;
@@ -321,7 +332,28 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
       if (title == null || !mounted) return;
       _title.text = title;
     }
+    if (!_over && _canRetry) {
+      _stopEarly();
+      return;
+    }
     _submit();
+  }
+
+  /// Whether a retry is on offer now and the stars are there for it.
+  bool get _canRetry {
+    final retry = widget.retry;
+    if (retry == null) return false;
+    final stars = retry.stars();
+    return stars != null && retry.starsOwned() >= stars;
+  }
+
+  /// Done before time is up, with a retry on offer: the clock stops and the
+  /// canvas closes, for the player to draw again or press Done to send it.
+  void _stopEarly() {
+    _ticker?.cancel();
+    _stopwatch.stop();
+    _pad.lock();
+    setState(() => _stoppedEarly = true);
   }
 
   /// Asks for the drawing's title; null if they'd rather keep drawing.
@@ -701,9 +733,9 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
             SketchPad(controller: _pad),
             if (!_started) _readyCover(context),
             IgnorePointer(
-              ignoring: !_timeUp,
+              ignoring: !_over,
               child: AnimatedOpacity(
-                opacity: _timeUp ? 1 : 0,
+                opacity: _over ? 1 : 0,
                 duration: const Duration(milliseconds: 300),
                 child: ColoredBox(
                   color: Colors.black.withValues(alpha: 0.35),
@@ -711,8 +743,8 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text(
-                          "Time's up!",
+                        Text(
+                          _stoppedEarly ? 'Done!' : "Time's up!",
                           style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900),
                         ),
                         if (_retryOffer(context) case final retry?) ...[const SizedBox(height: 12), retry],
@@ -804,12 +836,12 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
     );
   }
 
-  /// Once time is up, before Done sends the drawing: draw it again for
-  /// its price, while there are retries left; greyed out without the
-  /// stars for it.
+  /// Once time is up, or Done stopped it early, before Done sends the
+  /// drawing: draw it again for its price, while there are retries left;
+  /// greyed out without the stars for it.
   Widget? _retryOffer(BuildContext context) {
     final retry = widget.retry;
-    if (retry == null || !_timeUp || _done || _saving) return null;
+    if (retry == null || !_over || _done || _saving) return null;
     final stars = retry.stars();
     if (stars == null) return null;
     final affordable = retry.starsOwned() >= stars;
