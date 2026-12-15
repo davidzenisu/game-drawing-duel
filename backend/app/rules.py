@@ -658,6 +658,10 @@ STARS_FOR_PROMPT = 3
 STARS_FOR_CHALLENGER = 3
 # Stars buy a pull for this many, any time.
 STARS_PER_PULL = 10
+# Before sending today's challenger, a player can throw the drawing away and
+# draw the prompt again, paying these stars for the first, second and third
+# retry of the day; no more after that. Not in speed mode.
+CHALLENGER_RETRY_STARS = (1, 2, 3)
 # Once a week is over, the first place of each player stat (`app.player_stats`)
 # wins a trophy worth these stars, as a gift; tied first places each win one.
 STARS_FOR_WEEK_STAT = 3

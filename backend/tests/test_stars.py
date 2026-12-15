@@ -4,6 +4,8 @@ from sqlalchemy import select
 
 from app import randomness, rules
 from app.models import Player, Server, ServerSeat, StarGrant
+from tests.helpers import bearer, make_token
+from tests.test_drawing_uploads import SKETCH
 from tests.test_fights import PLAYERS, SAM, FightTestCase
 from tests.test_setup import ADMIN
 
@@ -169,3 +171,91 @@ class BuyPullTests(FightTestCase):
         response = self.post("pulls", ADMIN, {"count": 1, "top_up": True})
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["gacha"]["stars"], 3)
+
+
+class ChallengerRetryTests(FightTestCase):
+    """Day 3: before sending today's challenger, players pay stars to draw it
+    again. Everyone has the 3 stars of yesterday's drawing."""
+
+    def retry(self, subject: str = SAM):
+        return self.post("today/challenger/retry", subject)
+
+    def draw(self, subject: str = SAM):
+        return self.client.put(
+            f"/servers/{self.code}/today/challenger",
+            json={"sketch": SKETCH},
+            headers=bearer(make_token(subject)),
+        )
+
+    def stars(self, subject: str = SAM) -> int:
+        return self.get(f"/servers/{self.code}/gacha", subject).json()["stars"]
+
+    def give_stars(self, stars: int, subject: str = SAM) -> None:
+        with self.session_factory() as session:
+            seat = session.scalar(
+                select(ServerSeat)
+                .join(Server)
+                .join(Player, ServerSeat.player_id == Player.id)
+                .where(Server.code == self.code, Player.auth0_id == subject)
+            )
+            session.add(
+                StarGrant(seat_id=seat.id, reason=f"test:{randomness.new_id()}", stars=stars)
+            )
+            session.commit()
+
+    def to_draw(self, subject: str = SAM) -> dict:
+        return self.today(subject)["to_draw"]
+
+    def test_retries_cost_one_two_then_three_stars_up_to_three_a_day(self) -> None:
+        self.give_stars(3)
+        self.assertEqual(
+            (self.to_draw()["retries"], self.to_draw()["retry_stars"]), (0, 1)
+        )
+        for n, price, left in ((1, 1, 5), (2, 2, 3), (3, 3, 0)):
+            response = self.retry()
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["gacha"]["stars"], left, f"retry {n}")
+            self.assertEqual(response.json()["to_draw"]["retries"], n)
+        self.assertIsNone(self.to_draw()["retry_stars"], "all used")
+        self.give_stars(10)
+        response = self.retry()
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("as often as you can", response.json()["detail"])
+        self.assertEqual(self.stars(), 10)
+
+    def test_the_retries_start_over_the_next_day(self) -> None:
+        self.give_stars(3)
+        for _ in range(3):
+            self.retry()
+        self.next_day()
+        self.give_stars(1)
+        self.assertEqual(
+            (self.to_draw()["retries"], self.to_draw()["retry_stars"]), (0, 1)
+        )
+        self.assertEqual(self.retry().status_code, 200)
+
+    def test_a_retry_needs_its_stars(self) -> None:
+        self.retry()
+        self.retry()
+        self.assertEqual(self.stars(), 0)
+        response = self.retry()
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["detail"], "A retry costs 3 stars")
+        self.assertEqual(self.to_draw()["retries"], 2)
+
+    def test_no_retry_once_the_challenger_is_sent(self) -> None:
+        self.retry()
+        response = self.draw()
+        self.assertEqual(response.status_code, 200, response.text)
+        to_draw = response.json()["to_draw"]
+        self.assertEqual((to_draw["retries"], to_draw["retry_stars"]), (1, None))
+        self.assertEqual(response.json()["gacha"]["stars"], 2 + 3, "rewarded once")
+        response = self.retry()
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.json()["detail"], "You drew today's challenger already")
+        self.assertEqual(self.stars(), 5)
+
+    def test_retries_are_each_players_own(self) -> None:
+        self.retry(SAM)
+        self.assertEqual(self.to_draw(ADMIN)["retries"], 0)
+        self.assertEqual(self.stars(ADMIN), 3)

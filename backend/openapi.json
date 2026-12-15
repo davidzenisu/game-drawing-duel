@@ -2958,6 +2958,22 @@
             "title": "Premade",
             "type": "boolean"
           },
+          "retries": {
+            "default": 0,
+            "title": "Retries",
+            "type": "integer"
+          },
+          "retry_stars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Stars"
+          },
           "subject_position": {
             "title": "Subject Position",
             "type": "integer"
@@ -4310,7 +4326,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.82.1"
+    "version": "0.83.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -8076,6 +8092,55 @@
           }
         ],
         "summary": "Draw Challenger",
+        "tags": [
+          "today"
+        ]
+      }
+    },
+    "/servers/{code}/today/challenger/retry": {
+      "post": {
+        "description": "Pays the stars for drawing today's prompt again\n(`rules.CHALLENGER_RETRY_STARS`): the app throws the drawing it hasn't\nsent yet away and starts over, hurries and all. Up to three times a day,\nbefore the challenger is sent; not in speed mode.",
+        "operationId": "retry_challenger_servers__code__today_challenger_retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Retry Challenger",
         "tags": [
           "today"
         ]

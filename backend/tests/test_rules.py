@@ -279,6 +279,9 @@ class SharedRulesTest(SeededTestCase):
         self.assertEqual(rules.STARS_FOR_PROMPT, stars["prompt"])
         self.assertEqual(rules.STARS_FOR_CHALLENGER, stars["challenger"])
         self.assertEqual(rules.STARS_PER_PULL, stars["pull_price"])
+        self.assertEqual(
+            list(rules.CHALLENGER_RETRY_STARS), stars["challenger_retries"]
+        )
         self.assertEqual(rules.STARS_FOR_WEEK_STAT, stars["week_stat"])
         self.assertEqual(rules.ADDICT_ROUND_WEEKS, stars["addict_round_weeks"])
         self.assertEqual(rules.STARS_FOR_LEAST_PICKED, stars["least_picked"])

@@ -129,6 +129,10 @@ abstract class _ApiSessionBase extends GameSession {
 
   CharacterCard? _yourChallenger;
 
+  int _challengerRetries = 0;
+
+  int? _challengerRetryStars;
+
   Set<String> _dayEnded = const {};
 
   CharacterCard? _fightChallenger;

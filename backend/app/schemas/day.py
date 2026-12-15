@@ -49,6 +49,11 @@ class PromptToDrawResponse(BaseModel):
     premade: bool
     # What you drew, or null.
     challenger: CharacterResponse | None
+    # The times you paid to throw today's drawing away and draw it again
+    # (`rules.CHALLENGER_RETRY_STARS`), and what the next retry costs: null
+    # once they're all used, in speed mode and once you sent the drawing.
+    retries: int = 0
+    retry_stars: int | None = None
 
 
 class FighterResponse(BaseModel):

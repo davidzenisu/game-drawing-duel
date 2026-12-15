@@ -1007,7 +1007,22 @@ void main() {
       expect(admin.promptToDraw!.premade, isTrue, reason: 'Sam wrote nothing');
       expect(admin.promptToDraw!.hint, isNull);
 
+      // Drawing it again costs stars: 1, then 2.
+      await sam.refreshServer();
+      expect((sam.challengerRetries, sam.challengerRetryStars, sam.stars), (0, 1, 0));
+      await expectLater(sam.retryChallenger(), throwsA(isA<ApiException>()), reason: 'no stars yet');
+      for (final seat in backend.servers['123456']!.seats) {
+        if (seat['player'] case final String player) backend.arenaStars[('123456', player)] = 3;
+      }
+      await sam.refreshServer();
+      final stars = sam.stars;
+      await sam.retryChallenger();
+      expect((sam.challengerRetries, sam.challengerRetryStars, sam.stars), (1, 2, stars - 1));
+      expect(sam.promptToDraw!.title, 'The Owl King', reason: 'the same prompt');
+
       await sam.submitChallenger(doodle);
+      expect(sam.challengerRetryStars, isNull, reason: 'sent: no more retries');
+      await expectLater(sam.retryChallenger(), throwsA(isA<ApiException>()));
       expect(sam.yourChallenger!.title, 'The Owl King');
       expect(sam.yourChallenger!.rarity, Rarity.hero);
       expect(sam.yourChallenger!.sketch, same(doodle));

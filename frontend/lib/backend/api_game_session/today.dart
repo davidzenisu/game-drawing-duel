@@ -114,6 +114,8 @@ mixin _Today on _ApiSessionBase {
     }
     _promptToDraw = null;
     _yourChallenger = null;
+    _challengerRetries = 0;
+    _challengerRetryStars = null;
     if (today.toDraw case final toDraw?) {
       _promptToDraw = ChallengerPrompt(
         id: 'prompt-${day - 1}-${_seatId(toDraw.authorPosition)}',
@@ -125,6 +127,8 @@ mixin _Today on _ApiSessionBase {
         hint: toDraw.hint,
         premade: toDraw.premade,
       );
+      _challengerRetries = toDraw.retries;
+      _challengerRetryStars = toDraw.retryStars;
       if (toDraw.challenger case final challenger?) {
         _yourChallenger = await _loadCharacter(server, challenger, known: known);
       }
@@ -195,6 +199,12 @@ mixin _Today on _ApiSessionBase {
   CharacterCard? get yourChallenger => _yourChallenger;
 
   @override
+  int get challengerRetries => _challengerRetries;
+
+  @override
+  int? get challengerRetryStars => _challengerRetryStars;
+
+  @override
   CharacterCard? get fightChallenger => _fightChallenger;
 
   @override
@@ -258,6 +268,14 @@ mixin _Today on _ApiSessionBase {
       _gachaOf(json),
     ).wait;
     await _setChallengers(server, challengers);
+    _setGacha(gacha);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> retryChallenger() async {
+    final json = await _post('/servers/${server.code}/today/challenger/retry');
+    final (_, gacha) = await (_setToday(server, json), _gachaOf(json)).wait;
     _setGacha(gacha);
     notifyListeners();
   }

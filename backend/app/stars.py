@@ -2,7 +2,8 @@
 drawing a challenger and winning a fight (`rules.STARS_FOR_PROMPT`, …),
 and, for its artist, a challenger's stars in every fight it won, to collect
 once the fight's day is over (`challenger_stars`). Stars buy pulls, any
-time (`buy_pulls`): a pull tops up the ones it's short of with them.
+time (`buy_pulls`): a pull tops up the ones it's short of with them. They
+also pay for drawing today's challenger again (`pay_challenger_retry`).
 Each reward is a `StarGrant` with a reason that names it, so it's never
 awarded twice."""
 
@@ -12,7 +13,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import PullGrant, StarGrant
-from app.rules import STARS_PER_PULL
+from app.rules import CHALLENGER_RETRY_STARS, STARS_PER_PULL
 
 
 def grant(seat_id: uuid.UUID, reason: str, stars: int) -> StarGrant:
@@ -75,4 +76,45 @@ def buy_pulls(session: Session, seat_id: uuid.UUID, count: int) -> None:
     for n in range(bought + 1, bought + count + 1):
         session.add(grant(seat_id, f"pull:{n}", -STARS_PER_PULL))
         session.add(PullGrant(seat_id=seat_id, reason=f"stars:{n}"))
+    session.flush()
+
+
+class CantRetry(Exception):
+    pass
+
+
+def _retry_reason(day: int, n: int) -> str:
+    return f"challenger-retry:day-{day}:{n}"
+
+
+def challenger_retries(session: Session, seat_id: uuid.UUID, day: int) -> int:
+    """How many times the seat paid to draw `day`'s challenger again."""
+    return session.scalar(
+        select(func.count()).where(
+            StarGrant.seat_id == seat_id,
+            StarGrant.reason.like(f"challenger-retry:day-{day}:%"),
+        )
+    )
+
+
+def next_retry_stars(retries: int) -> int | None:
+    """What the next retry of a day costs after `retries`, or None once
+    they're all used (`rules.CHALLENGER_RETRY_STARS`)."""
+    if retries >= len(CHALLENGER_RETRY_STARS):
+        return None
+    return CHALLENGER_RETRY_STARS[retries]
+
+
+def pay_challenger_retry(session: Session, seat_id: uuid.UUID, day: int) -> None:
+    """Spends the stars for the next retry of `day`'s challenger drawing.
+    Each retry is numbered, so the same one is never paid twice. The caller
+    commits (and locks the seat, so two retries at once don't take the same
+    number)."""
+    retries = challenger_retries(session, seat_id, day)
+    price = next_retry_stars(retries)
+    if price is None:
+        raise CantRetry("You retried today's drawing as often as you can")
+    if balance(session, seat_id) < price:
+        raise CantRetry(f"A retry costs {price} {'star' if price == 1 else 'stars'}")
+    session.add(grant(seat_id, _retry_reason(day, retries + 1), -price))
     session.flush()
