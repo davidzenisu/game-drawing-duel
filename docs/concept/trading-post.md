@@ -6,7 +6,7 @@ repo:
 title: trading-post
 category: concept
 ---
-*Cards and their daily pack are built, for now only for accounts that manage servers (`manage:servers`), while they're tried out: the server answers no one else. The app comes next. Raising an army is a concept, not built yet.*
+*Cards and their daily pack are built, for now only for accounts that manage servers (`manage:servers`), while they're tried out: the server answers no one else, and the app shows it to no one else. Raising an army is a concept, not built yet.*
 
 The Trading Post is the fourth and last phase of a week's drawings. A week's challengers go through four weeks:
 
@@ -37,6 +37,12 @@ A week's cards reach the Trading Post a week after its campaign world opens: wee
 
 - **A pack a day**: once it's open, every player gets a free **pack** of **5 cards** a day for coming by: each a challenger drawn at random from every week that reached the Trading Post, any card any number of times. A day's pack is that day's only: a day you miss, its pack is gone.
 - Campaign fights don't drop cards for now.
+
+## The app
+
+For now only accounts that manage servers see it. Except in speed mode, the hub has a **Trading Post** button below Campaign, greyed out until the first week's cards come ("The Trading Post opens on day 22, a week after the first campaign world, with its week's cards."), and with a badge while today's pack is there to open. The first time, an intro shows (replayable under **How to play**): *Every challenger a card*, *A pack a day*, *Common, silver and gold*.
+
+The Trading Post shows **today's pack**, with **Open pack** until it's opened (then "Opened. Come back tomorrow for the next one."). Opening it shows its 5 cards turning up one after another, below it.
 
 ## Raising an army
 

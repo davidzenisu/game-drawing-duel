@@ -9,6 +9,7 @@ import 'rules/models.dart';
 import 'rules/progress.dart';
 import 'rules/setup_plan.dart';
 import 'rules/themes.dart';
+import 'rules/trading_post.dart';
 import 'rules/upgrades.dart';
 
 enum GamePhase {
@@ -656,6 +657,19 @@ abstract class GameSession extends ChangeNotifier {
       Future.error(UnsupportedError(_noCampaign));
 
   static const _noCampaign = 'This game has no campaign.';
+
+  /// The Trading Post today (`docs/concept/trading-post.md`), loaded with
+  /// the day; null in speed mode, which has none, and for now for accounts
+  /// that don't manage servers ([canManageServers]), while it's tried out.
+  TradingPostStatus? get tradingPost => null;
+
+  /// Loads your cards from the Trading Post.
+  Future<TradingPostCards> tradingPostCards() => Future.error(UnsupportedError(_noTradingPost));
+
+  /// Opens today's pack; completes with your cards and the ones it held.
+  Future<TradingPostCards> openCardPack() => Future.error(UnsupportedError(_noTradingPost));
+
+  static const _noTradingPost = 'This game has no Trading Post.';
 
   /// Loads how far another [player]'s collection has come, per rarity: only
   /// the totals, not which characters they own. Yours is worked out from

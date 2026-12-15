@@ -18,6 +18,7 @@ import 'package:frontend/game/rules/models.dart';
 import 'package:frontend/game/rules/progress.dart';
 import 'package:frontend/game/rules/setup_plan.dart';
 import 'package:frontend/game/rules/themes.dart';
+import 'package:frontend/game/rules/trading_post.dart';
 import 'package:frontend/game/rules/upgrades.dart';
 
 import 'fakes.dart';
@@ -1419,6 +1420,64 @@ void main() {
       expect(progress.medals, {CampaignMedal.thrifty});
       expect(progress.attempt, isEmpty);
     });
+
+    test(
+      'the Trading Post, for accounts that manage servers: its status with the day, your cards and a pack',
+      () async {
+        backend.tradingPostStatus['123456'] = api.TradingPostStatus(opensOn: 22, open: true, packReady: true);
+        admin = await signedUpAgain('alex');
+        await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
+        await admin.startSetup();
+        await drawAll(admin);
+        await admin.launch();
+        expect(admin.tradingPost, isNull, reason: 'not for other accounts, for now');
+        expect(backend.requests.where((r) => r.url.path.contains('trading-post')), isEmpty);
+
+        backend.serverManagers.add('alex');
+        admin = await signedUpAgain('alex');
+        expect(admin.tradingPost, const TradingPostStatus(opensOn: 22, open: true, packReady: true));
+
+        final [a, b, ...] = [for (final d in backend.drawings.values) d.character];
+        api.TradingCardResponse card(
+          String id,
+          api.CharacterResponse character,
+          String role,
+          int stars,
+          String rarity,
+        ) => api.TradingCardResponse(
+          id: id,
+          character: character,
+          week: 7,
+          day: 22,
+          role: role,
+          stars: stars,
+          rarity: rarity,
+        );
+        backend.tradingPost['123456'] = api.TradingPostResponse(
+          status: api.TradingPostStatus(opensOn: 22, open: true, packReady: true),
+        );
+        expect((await admin.tradingPostCards()).cards, isEmpty);
+        expect(backend.requests.last.url.path, '/servers/123456/trading-post');
+
+        final opened = [card('c1', a, 'boss', 11, 'gold'), card('c2', b, 'dud', 3, 'common')];
+        backend.tradingPostPacks['123456'] = api.TradingPostResponse(
+          status: api.TradingPostStatus(opensOn: 22, open: true, packReady: false),
+          cards: opened,
+          opened: opened,
+        );
+        final cards = await admin.openCardPack();
+        final post = backend.requests.last;
+        expect((post.method, post.url.path), ('POST', '/servers/123456/trading-post/pack'));
+        expect(cards.opened, hasLength(2));
+        final [boss, dud] = cards.opened;
+        expect(
+          (boss.card.id, boss.role, boss.stars, boss.rarity, boss.week),
+          (a.id, CardRole.boss, 11, CardRarity.gold, 7),
+        );
+        expect((dud.role, dud.rarity), (CardRole.dud, CardRarity.common));
+        expect(admin.tradingPost!.packReady, isFalse, reason: 'the hub knows too');
+      },
+    );
 
     test('the campaign: sharing a hero and borrowing one for a stage', () async {
       admin = await signedUpAgain('alex');
