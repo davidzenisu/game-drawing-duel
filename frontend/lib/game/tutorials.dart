@@ -341,7 +341,7 @@ enum Tutorial {
         title: 'A pack a day',
         text:
             'Come by every day to open a free pack of ${TradingPost.packSize} cards, drawn from every week that '
-            "reached the Trading Post. A day you miss, its pack is gone.",
+            "reached the Trading Post. A day you miss, its pack is gone. Find your cards under Heroes, Cards.",
       ),
       TutorialPage(
         icon: Icons.workspace_premium_rounded,

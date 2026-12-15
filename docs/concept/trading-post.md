@@ -42,7 +42,9 @@ A week's cards reach the Trading Post a week after its campaign world opens: wee
 
 For now only accounts that manage servers see it. Except in speed mode, the hub has a **Trading Post** button below Campaign, greyed out until the first week's cards come ("The Trading Post opens on day 22, a week after the first campaign world, with its week's cards."), and with a badge while today's pack is there to open. The first time, an intro shows (replayable under **How to play**): *Every challenger a card*, *A pack a day*, *Common, silver and gold*.
 
-The Trading Post shows **today's pack**, with **Open pack** until it's opened (then "Opened. Come back tomorrow for the next one."). Opening it shows its 5 cards turning up one after another, below it.
+The Trading Post shows **today's pack**, with **Open pack** until it's opened (then "Opened. Come back tomorrow for the next one."). Opening it shows its 5 cards turning up one after another, below it. **Your cards** (with how many you have) opens your cards.
+
+Your cards are also under **Heroes**, **Cards** (for the same accounts, greyed out until the Trading Post opens): by week, the newest first, each challenger once with how many of it you have ("×2"), the rarest and most stars first.
 
 ## Raising an army
 
