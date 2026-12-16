@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/trading_post.dart';
+import 'package:frontend/game/screens/cards_screen.dart';
 import 'package:frontend/game/screens/daily_hub_screen.dart';
+import 'package:frontend/game/screens/heroes_menu_screen.dart';
 import 'package:frontend/game/screens/how_to_play_screen.dart';
 import 'package:frontend/game/screens/trading_post_screen.dart';
 import 'package:frontend/game/tutorials.dart';
@@ -47,6 +49,17 @@ void main() {
     expect(find.text(Tutorial.campaign.title), findsOneWidget);
   });
 
+  testWidgets('nor Cards under Heroes', (tester) async {
+    tester.view.physicalSize = const Size(400, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(create: _NoAdmin.new, day: 22);
+    await tester.pumpWidget(MaterialApp(home: HeroesMenuScreen(controller: game)));
+    await tester.pump();
+    expect(find.text('Cards'), findsNothing);
+    expect(find.text('Rewards'), findsOneWidget);
+  });
+
   testWidgets('the hub shows the Trading Post below Campaign, closed until day 22', (tester) async {
     tester.view.physicalSize = const Size(400, 1600);
     tester.view.devicePixelRatio = 1;
@@ -83,10 +96,12 @@ void main() {
 
     await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
     await tester.pumpAndSettle();
+    expect(find.text('None yet'), findsOneWidget);
     await tester.tap(find.text('Open pack'));
     await tester.pumpAndSettle();
     expect(find.byType(TradingCardTile), findsNWidgets(TradingPost.packSize));
     expect(find.text('Open pack'), findsNothing, reason: 'once a day');
+    expect(find.text('${TradingPost.packSize} cards'), findsOneWidget);
     expect(game.tradingPost?.packReady, isFalse);
     expect(tester.takeException(), isNull);
 
@@ -95,6 +110,27 @@ void main() {
       expect(card.week, 7, reason: "week 1's challengers, the only ones that reached it");
       expect(card.rarity, CardRarity.ofStars(card.stars));
     }
+  });
+
+  testWidgets('your cards under Heroes, Cards, by week, each once with its copies', (tester) async {
+    tester.view.physicalSize = const Size(500, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    await game.openCardPack();
+    final cards = (await game.tradingPostCards()).cards;
+
+    await tester.pumpWidget(MaterialApp(home: HeroesMenuScreen(controller: game)));
+    await tester.pump();
+    tester.widget<HubTile>(find.widgetWithText(HubTile, 'Cards')).onTap!();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(CardsScreen), findsOneWidget);
+    expect(find.text('Week 1'), findsOneWidget);
+    final distinct = {for (final c in cards) c.card.id};
+    expect(find.byType(TradingCardTile, skipOffstage: false), findsNWidgets(distinct.length));
+    final grouped = CardsScreen.byWeek(cards);
+    expect(grouped.single.$2.fold(0, (sum, held) => sum + held.$2), TradingPost.packSize, reason: 'every copy counted');
   });
 }
 

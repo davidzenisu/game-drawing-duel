@@ -5,9 +5,10 @@ import '../rules/trading_post.dart';
 import '../widgets/game_action.dart';
 import '../widgets/session_builder.dart';
 import '../widgets/trading_card_tile.dart';
+import 'cards_screen.dart';
 
 /// The Trading Post (`docs/concept/trading-post.md`): today's free pack of
-/// cards.
+/// cards, and the way to your cards.
 class TradingPostScreen extends StatefulWidget {
   const TradingPostScreen({super.key, required this.controller});
 
@@ -100,6 +101,22 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                               const SizedBox(height: 8),
                               _Opened(cards: cards.opened, weekOf: c.weekOf),
                             ],
+                            const SizedBox(height: 16),
+                            Card(
+                              child: ListTile(
+                                leading: const Icon(Icons.style_rounded),
+                                title: const Text('Your cards'),
+                                subtitle: Text(switch (cards?.cards.length ?? 0) {
+                                  0 => 'None yet',
+                                  1 => '1 card',
+                                  final n => '$n cards',
+                                }),
+                                trailing: const Icon(Icons.chevron_right_rounded),
+                                onTap: () => Navigator.of(
+                                  context,
+                                ).push(MaterialPageRoute<void>(builder: (_) => CardsScreen(controller: c))),
+                              ),
+                            ),
                             const SizedBox(height: 16),
                             Text(
                               "Soon: raise an army of cards for a week's heroes, and they join you.",
