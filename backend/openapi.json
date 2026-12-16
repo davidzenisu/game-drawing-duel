@@ -4059,6 +4059,102 @@
         "title": "TodayResponse",
         "type": "object"
       },
+      "TradingCardResponse": {
+        "description": "A card you own: a challenger as its campaign world froze it.",
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "day": {
+            "title": "Day",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "rarity": {
+            "title": "Rarity",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "stars": {
+            "title": "Stars",
+            "type": "integer"
+          },
+          "week": {
+            "title": "Week",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "character",
+          "week",
+          "day",
+          "role",
+          "stars",
+          "rarity"
+        ],
+        "title": "TradingCardResponse",
+        "type": "object"
+      },
+      "TradingPostResponse": {
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/TradingCardResponse"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "opened": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TradingCardResponse"
+            },
+            "title": "Opened",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TradingPostStatus"
+          }
+        },
+        "required": [
+          "status",
+          "cards"
+        ],
+        "title": "TradingPostResponse",
+        "type": "object"
+      },
+      "TradingPostStatus": {
+        "description": "The Trading Post (`app.trading_post`) today.",
+        "properties": {
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "opens_on": {
+            "title": "Opens On",
+            "type": "integer"
+          },
+          "pack_ready": {
+            "title": "Pack Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "opens_on",
+          "open",
+          "pack_ready"
+        ],
+        "title": "TradingPostStatus",
+        "type": "object"
+      },
       "UpgradeEffect": {
         "description": "Special effects unlocked by spending duplicates.",
         "enum": [
@@ -8624,6 +8720,153 @@
         "summary": "Surrender",
         "tags": [
           "today"
+        ]
+      }
+    },
+    "/servers/{code}/trading-post": {
+      "get": {
+        "description": "Your cards, and whether today's pack is there to open.",
+        "operationId": "get_trading_post_servers__code__trading_post_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradingPostResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Trading Post",
+        "tags": [
+          "trading-post"
+        ]
+      }
+    },
+    "/servers/{code}/trading-post/pack": {
+      "post": {
+        "description": "Opens today's pack of cards, once a day.",
+        "operationId": "open_pack_servers__code__trading_post_pack_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradingPostResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Open Pack",
+        "tags": [
+          "trading-post"
+        ]
+      }
+    },
+    "/servers/{code}/trading-post/status": {
+      "get": {
+        "description": "Whether the Trading Post is open, and today's pack there to open:\ncheap, for the hub, without your cards.",
+        "operationId": "get_status_servers__code__trading_post_status_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradingPostStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Status",
+        "tags": [
+          "trading-post"
         ]
       }
     },

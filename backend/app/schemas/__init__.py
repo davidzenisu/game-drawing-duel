@@ -111,6 +111,11 @@ from app.schemas.suggestion import (
     SuggestionStatusChange,
     SuggestionSubmit,
 )
+from app.schemas.trading_post import (
+    TradingCardResponse,
+    TradingPostResponse,
+    TradingPostStatus,
+)
 
 __all__ = [
     "AchievementResponse",
@@ -206,6 +211,9 @@ __all__ = [
     "SuggestionSubmit",
     "ThemedHintDraft",
     "TodayResponse",
+    "TradingCardResponse",
+    "TradingPostResponse",
+    "TradingPostStatus",
     "UpgradeRequest",
     "WeeklyHeroResponse",
     "WinRate",
