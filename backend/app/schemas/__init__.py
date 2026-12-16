@@ -112,9 +112,13 @@ from app.schemas.suggestion import (
     SuggestionSubmit,
 )
 from app.schemas.trading_post import (
+    ArmyOrderResponse,
+    ArmyRequest,
+    CallToArmsResponse,
     TradingCardResponse,
     TradingPostResponse,
     TradingPostStatus,
+    WantedCardResponse,
 )
 
 __all__ = [
@@ -130,6 +134,8 @@ __all__ = [
     "ArenaStanding",
     "ArenaStatus",
     "ArenaVoteSubmit",
+    "ArmyOrderResponse",
+    "ArmyRequest",
     "AssignmentResponse",
     "BoostBalanceResponse",
     "BoostGiven",
@@ -137,6 +143,7 @@ __all__ = [
     "BoostSubmit",
     "BoostTarget",
     "BuyPullsRequest",
+    "CallToArmsResponse",
     "CampaignChallenger",
     "CampaignFightResponse",
     "CampaignFightResult",
@@ -215,6 +222,7 @@ __all__ = [
     "TradingPostResponse",
     "TradingPostStatus",
     "UpgradeRequest",
+    "WantedCardResponse",
     "WeeklyHeroResponse",
     "WinRate",
     "WinRatesResponse",

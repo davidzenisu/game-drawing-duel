@@ -546,6 +546,51 @@
         "title": "ArenaVoteSubmit",
         "type": "object"
       },
+      "ArmyOrderResponse": {
+        "description": "An extra condition of a call to arms (`app.armies.Order`).",
+        "properties": {
+          "count": {
+            "default": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "positions": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Positions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "ArmyOrderResponse",
+        "type": "object"
+      },
+      "ArmyRequest": {
+        "description": "The cards of an army for a call to arms, by card id.",
+        "properties": {
+          "card_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Card Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "card_ids"
+        ],
+        "title": "ArmyRequest",
+        "type": "object"
+      },
       "AssignmentResponse": {
         "description": "A drawing you make during the initial setup.",
         "properties": {
@@ -774,6 +819,66 @@
           }
         },
         "title": "BuyPullsRequest",
+        "type": "object"
+      },
+      "CallToArmsResponse": {
+        "description": "A crowned hero's call to arms: the army it asks for\n(`app.armies`).",
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "boolean"
+          },
+          "hero": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "hero_stars": {
+            "title": "Hero Stars",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/ArmyOrderResponse"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "target": {
+            "title": "Target",
+            "type": "integer"
+          },
+          "wanted": {
+            "items": {
+              "$ref": "#/components/schemas/WantedCardResponse"
+            },
+            "title": "Wanted",
+            "type": "array"
+          },
+          "week": {
+            "title": "Week",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "hero",
+          "hero_stars",
+          "week",
+          "size",
+          "target",
+          "wanted",
+          "orders",
+          "answered"
+        ],
+        "title": "CallToArmsResponse",
         "type": "object"
       },
       "CampaignChallenger": {
@@ -4086,6 +4191,10 @@
             "title": "Stars",
             "type": "integer"
           },
+          "theme": {
+            "title": "Theme",
+            "type": "string"
+          },
           "week": {
             "title": "Week",
             "type": "integer"
@@ -4098,13 +4207,22 @@
           "day",
           "role",
           "stars",
-          "rarity"
+          "rarity",
+          "theme"
         ],
         "title": "TradingCardResponse",
         "type": "object"
       },
       "TradingPostResponse": {
         "properties": {
+          "calls": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CallToArmsResponse"
+            },
+            "title": "Calls",
+            "type": "array"
+          },
           "cards": {
             "items": {
               "$ref": "#/components/schemas/TradingCardResponse"
@@ -4119,6 +4237,16 @@
             },
             "title": "Opened",
             "type": "array"
+          },
+          "recruited": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CharacterResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "status": {
             "$ref": "#/components/schemas/TradingPostStatus"
@@ -4226,6 +4354,39 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WantedCardResponse": {
+        "description": "A card a call to arms asks for by name: a challenger of the hero's\nweek, as its world froze it.",
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "rarity": {
+            "title": "Rarity",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "stars": {
+            "title": "Stars",
+            "type": "integer"
+          },
+          "theme": {
+            "title": "Theme",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character",
+          "role",
+          "stars",
+          "rarity",
+          "theme"
+        ],
+        "title": "WantedCardResponse",
         "type": "object"
       },
       "WeeklyHeroResponse": {
@@ -8725,7 +8886,7 @@
     },
     "/servers/{code}/trading-post": {
       "get": {
-        "description": "Your cards, and whether today's pack is there to open.",
+        "description": "Your cards, whether today's pack is there to open, and the calls to\narms.",
         "operationId": "get_trading_post_servers__code__trading_post_get",
         "parameters": [
           {
@@ -8767,6 +8928,75 @@
           }
         ],
         "summary": "Get Trading Post",
+        "tags": [
+          "trading-post"
+        ]
+      }
+    },
+    "/servers/{code}/trading-post/calls/{call_id}/army": {
+      "post": {
+        "description": "Answers a call to arms with an army of your cards, once a call: uses\nthem up and brings a copy of the hero to your roster.",
+        "operationId": "send_army_servers__code__trading_post_calls__call_id__army_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArmyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradingPostResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Army",
         "tags": [
           "trading-post"
         ]

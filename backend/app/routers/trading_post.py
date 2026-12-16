@@ -1,17 +1,38 @@
-"""The Trading Post (`app.trading_post`): its status today, your cards and
-today's pack. For now only for accounts that manage servers, while it's
+"""The Trading Post (`app.trading_post`): its status today, your cards,
+today's pack and the calls to arms (`app.armies`). For now only for accounts that manage servers, while it's
 being tried out."""
 
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import campaign_worlds, days, finale, speed, trading_post
+from app import (
+    armies,
+    campaign,
+    campaign_worlds,
+    days,
+    finale,
+    rules,
+    speed,
+    trading_post,
+)
 from app.auth import CurrentPlayer, require_server_admin
 from app.deps import Code, DbSession, running_game
-from app.models import Card, Server, ServerSeat
+from app.models import Card, Character, Server, ServerSeat
 from app.responses import character_response
-from app.schemas import TradingCardResponse, TradingPostResponse, TradingPostStatus
+from app.schemas import (
+    ArmyOrderResponse,
+    ArmyRequest,
+    CallToArmsResponse,
+    CharacterResponse,
+    TradingCardResponse,
+    TradingPostResponse,
+    TradingPostStatus,
+    WantedCardResponse,
+)
 
 router = APIRouter(
     prefix="/servers",
@@ -38,9 +59,11 @@ def _game(session: Session, code: str, player_id) -> tuple[Server, ServerSeat]:
         raise HTTPException(
             status.HTTP_409_CONFLICT, detail="Speed mode has no Trading Post"
         )
-    # Cards come from the campaign worlds, generated lazily.
+    # Cards come from the campaign worlds, generated lazily, and so do the
+    # calls to arms.
     finale.settle(session, server)
     campaign_worlds.settle(session, server)
+    armies.settle(session, server, days.current_day(server))
     return server, seat
 
 
@@ -56,19 +79,85 @@ def _cards(
             role=info.role.value,
             stars=info.stars,
             rarity=info.rarity.value,
+            theme=info.theme,
         )
         for info in trading_post.describe(session, server, cards)
     ]
 
 
+def _calls(
+    session: Session, server: Server, seat: ServerSeat
+) -> list[CallToArmsResponse]:
+    rows = armies.calls_of(session, server)
+    if not rows:
+        return []
+    positions = {
+        str(s.id): s.position
+        for s in session.scalars(select(ServerSeat).where(ServerSeat.server_id == server.id))
+    }
+    wanted = {uuid.UUID(id) for row in rows for id in row.data["wanted"]}
+    characters = {
+        c.id: c
+        for c in session.scalars(
+            select(Character).where(
+                Character.id.in_(wanted | {row.character_id for row in rows})
+            )
+        )
+    }
+    weeks = {row.week for row in rows}
+    worlds = [w for w in campaign_worlds.worlds(session, server) if w.week in weeks]
+    foes = {w.week: campaign_worlds.foes_of(w) for w in worlds}
+    roles = {w.week: campaign.roles(w.data) for w in worlds}
+    answered = armies.answered(session, seat)
+    result = []
+    for row in rows:
+        call = armies.call_of(row)
+        result.append(
+            CallToArmsResponse(
+                id=row.id,
+                hero=character_response(characters[row.character_id]),
+                hero_stars=row.stars,
+                week=row.week,
+                size=call.size,
+                target=call.target,
+                wanted=[
+                    WantedCardResponse(
+                        character=character_response(characters[uuid.UUID(id)]),
+                        role=roles[row.week][id].value,
+                        stars=foes[row.week][id].total,
+                        rarity=rules.card_tier(foes[row.week][id].total).value,
+                        theme=foes[row.week][id].theme,
+                    )
+                    for id in call.wanted
+                ],
+                orders=[
+                    ArmyOrderResponse(
+                        kind=o.kind.value,
+                        count=o.count,
+                        positions=sorted(positions[s] for s in o.seats if s in positions),
+                    )
+                    for o in call.orders
+                ],
+                answered=row.id in answered,
+            )
+        )
+    return result
+
+
 def _response(
-    session: Session, server: Server, seat: ServerSeat, opened: list[Card]
+    session: Session,
+    server: Server,
+    seat: ServerSeat,
+    opened: list[Card],
+    recruited: CharacterResponse | None = None,
 ) -> TradingPostResponse:
     day = days.current_day(server)
     return TradingPostResponse(
         status=trading_post_status(session, server, seat, day),
         cards=_cards(session, server, trading_post.cards_of(session, seat)),
         opened=_cards(session, server, opened),
+        calls=_calls(session, server, seat),
+        recruited=recruited,
     )
 
 
@@ -86,7 +175,8 @@ def get_status(
 def get_trading_post(
     code: Code, player: CurrentPlayer, session: DbSession
 ) -> TradingPostResponse:
-    """Your cards, and whether today's pack is there to open."""
+    """Your cards, whether today's pack is there to open, and the calls to
+    arms."""
     server, seat = _game(session, code, player.id)
     return _response(session, server, seat, [])
 
@@ -109,3 +199,30 @@ def open_pack(
             status.HTTP_409_CONFLICT, detail="Today's pack is already open"
         ) from None
     return _response(session, server, seat, opened)
+
+
+@router.post("/{code}/trading-post/calls/{call_id}/army", response_model=TradingPostResponse)
+def send_army(
+    code: Code,
+    call_id: uuid.UUID,
+    body: ArmyRequest,
+    player: CurrentPlayer,
+    session: DbSession,
+) -> TradingPostResponse:
+    """Answers a call to arms with an army of your cards, once a call: uses
+    them up and brings a copy of the hero to your roster."""
+    server, seat = _game(session, code, player.id)
+    day = days.current_day(server)
+    try:
+        recruit = armies.send(session, server, seat, call_id, body.card_ids, day)
+        session.commit()
+    except armies.ArmyError as error:
+        session.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="You already answered this call"
+        ) from None
+    hero = session.get(Character, recruit.character_id)
+    return _response(session, server, seat, [], character_response(hero))

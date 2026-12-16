@@ -6,7 +6,7 @@ repo:
 title: trading-post
 category: concept
 ---
-*Cards and their daily pack are built, for now only for accounts that manage servers (`manage:servers`), while they're tried out: the server answers no one else, and the app shows it to no one else. Raising an army is a concept, not built yet.*
+*Cards and their daily pack are built, for now only for accounts that manage servers (`manage:servers`), while they're tried out: the server answers no one else, and the app shows it to no one else. Raising an army is being built: its calls to arms and sending an army are on the server, for the same accounts; the app's call-to-arms screen is still to come.*
 
 The Trading Post is the fourth and last phase of a week's drawings. A week's challengers go through four weeks:
 
@@ -48,27 +48,39 @@ Your cards are also under **Heroes**, **Cards** (for the same accounts, greyed o
 
 ## Raising an army
 
-From week X + 3 on, week X's crowned heroes (the weekly hero and the Arena's top 3) are raising an army, and each joins whoever assembles it for them. Every hero has a **call to arms**: the army it asks for, drawn when its week reaches the Trading Post and frozen then, the same for every player, so friends can compare how they solved it. It stays open for good (there's no deadline).
+From week X + 3 on, week X's crowned heroes (the weekly hero and the Arena's top 3) are raising an army, and each joins whoever assembles it for them. Every hero has a **call to arms**: the army it asks for, drawn when its week reaches the Trading Post and frozen then, the same for every player, so friends can compare how they solved it. It stays open for good (there's no deadline). The weeks before the Trading Post came get theirs too.
 
 An army is a handful of cards that together meet every one of the call's rules:
 
-- **Size**: a hero asks for more the rarer it is: **5 cards** for a 2 star, **6** for a 3 star, **7** for a 4 star.
+- **Size**: a hero asks for more the rarer it is: **5 cards** for a 2 star, **6** for a 3 star, **7** for a 4 star. Fewer while the cards have fewer themes than that: a server's first week has fights from day 4 on only, so its calls ask for 4 at most.
 - **One per theme**: every card in the army comes from a different theme (a 7-card army takes one of each).
-- **Strength**: the cards' rarities add up to at least the hero's target, counting a common card as 1, a silver one as 2 and a gold one as 4. The target is **10** for a 2 star, **14** for a 3 star and **18** for a 4 star.
+- **Stars**: the cards' stars (their challengers' stars in their worlds, as on the cards) add up to at least the call's **target**. It follows the hero's week: its size times the average stars of that week's cards, times **1.0** for a 2 star, **1.1** for a 3 star and **1.2** for a 4 star, rounded half up. In an early week (3 boost stars a day, about 6 ★ a card) that's about 30, 40 and 50; with 6 boost stars a day (about 9 ★ a card) about 45, 59 and 76. So it keeps up with the boost balance, the server's size and players who don't boost.
 - **A boss to lead it**: at least one boss card.
 - **Wanted**: 2 named cards from the hero's own week, enemies or duds of two different themes, never the hero's own drawing ("Wanted: Sam's Pirate Toad"). They are the hero's comrades from its week, and each takes its theme's place in the army.
+- **Orders**: **1** for a 2 star, **2** for a 3 star, **3** for a 4 star, drawn from six, about the characters in the army:
+  - **Many faces**: the cards portray at least **3 / 4 / 5** different players (for a 2 / 3 / 4 star; the hero's player counts too, so a 5-player server can meet it);
+  - **Many hands**: they were drawn by at least **3 / 4 / 5** different artists;
+  - **A rival**: a card portrays a player whose portraits clearly beat the hero's player's in its week's Arena (the win rates that Arena gave, see [Win Rates](./win-rates.md));
+  - **Settle the score**: a card portrays a player the hero's player's portraits clearly beat there;
+  - **Kin**: a card portrays the hero's player;
+  - **The artist's hand**: a card was drawn by the hero's artist.
 
-The other cards can be any you own, from any week. The wanted cards bring little strength and fix two of the themes, so the rest has to make up for them with rare ones (silver and gold cards) in the themes that are left: a light puzzle, mostly about which theme each rare card fills. With 7 cards for a 4 star, every theme is used, so there's no room for a weak one.
+  A rival and Settle the score only come when the week has such a win rate (small or quiet servers often have none).
 
-The call to arms shows the hero's card with a slot for each card it asks for: the wanted ones shown as silhouettes with their names, a strength bar filling up to the target, and the boss slot marked with a crown. Your cards fill the slots by theme, and **Send the army** (only once every rule is met) uses up the cards and brings the hero to your roster.
+The other cards can be any you own, from any week. The wanted cards bring few stars and fix two of the themes, so the rest has to make up for them with strong ones in the themes that are left, while meeting the orders: a light puzzle. With 7 cards for a 4 star, every theme is used, so there's no room for a weak one.
 
-The hero comes as a copy: a new hero for the roster, or a duplicate that counts for its upgrades, like a summoned one. Raising an army is not a pull, though: it doesn't count towards the summons' pity (see [Gacha Rates](./gacha-rates.md)), and the summons don't change what an army costs. A hero can be recruited again with another army, as many times as you can assemble one.
+**Every call can be answered.** Before a call is frozen, the server looks through the cards of every week that reached the Trading Post by then for an army that meets it. If none does, it draws the wanted cards and orders again, then tries fewer orders, then fewer wanted cards, and if not even the strongest army reaches the target (a small week of evenly boosted challengers), the target becomes the most stars one can reach. Whether you own those cards is up to your packs.
+
+The call to arms shows the hero's card with a slot for each card it asks for: the wanted ones shown as silhouettes with their names, a star bar filling up to the target, the orders, each ticked once met, and the boss slot marked with a crown. Your cards fill the slots by theme, and **Send the army** (only once every rule is met) uses up the cards and brings the hero to your roster.
+
+The hero comes as a copy: a new hero for the roster, or a duplicate that counts for its upgrades, like a summoned one. Raising an army is not a pull, though: it doesn't count towards the summons' pity (see [Gacha Rates](./gacha-rates.md)), and the summons don't change what an army costs. Each player answers a call **once**.
 
 ## Open ideas
 
 - How often packs come, and how many cards are in one.
 - Trading cards with other players, one for one (later).
-- The rarity points and strength targets, and the star bands of the rarities, to be tuned once players have cards.
+- The star targets' factors, the orders' counts and the star bands of the rarities, to be tuned once players have cards.
+- Filling an army for you from your cards.
 - Shiny cards for crowd favourites, and campaign fights dropping cards.
 - Royalties: a star to the player who drew a card whenever it marches in an army.
 - An album of every card collected, week by week.

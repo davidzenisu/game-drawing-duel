@@ -1452,6 +1452,7 @@ void main() {
           role: role,
           stars: stars,
           rarity: rarity,
+          theme: 'forest',
         );
         backend.tradingPost['123456'] = api.TradingPostResponse(
           status: api.TradingPostStatus(opensOn: 22, open: true, packReady: true),

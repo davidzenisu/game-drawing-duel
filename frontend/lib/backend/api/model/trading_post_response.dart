@@ -8,15 +8,31 @@
 part of '../api.dart';
 
 class TradingPostResponse {
-  TradingPostResponse({this.cards = const [], this.opened = const [], required this.status});
+  TradingPostResponse({
+    this.calls = const [],
+    this.cards = const [],
+    this.opened = const [],
+    this.recruited,
+    required this.status,
+  });
+
+  List<CallToArmsResponse> calls;
 
   List<TradingCardResponse> cards;
 
   List<TradingCardResponse> opened;
 
+  CharacterResponse? recruited;
+
   TradingPostStatus status;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{r'cards': cards, r'opened': opened, r'status': status};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'calls': calls,
+    r'cards': cards,
+    r'opened': opened,
+    r'recruited': recruited,
+    r'status': status,
+  };
 
   /// Returns a new [TradingPostResponse] read from [value] if it's a [Map], null
   /// otherwise.
@@ -27,8 +43,10 @@ class TradingPostResponse {
     }
     final json = value.cast<String, dynamic>();
     return TradingPostResponse(
+      calls: CallToArmsResponse.listFromJson(json[r'calls']),
       cards: TradingCardResponse.listFromJson(json[r'cards']),
       opened: TradingCardResponse.listFromJson(json[r'opened']),
+      recruited: CharacterResponse.fromJson(json[r'recruited']),
       status: TradingPostStatus.fromJson(json[r'status'])!,
     );
   }
