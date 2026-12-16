@@ -93,3 +93,39 @@ class ArmyRequest(BaseModel):
     """The cards of an army for a call to arms, by card id."""
 
     card_ids: list[uuid.UUID]
+
+
+class AlbumEntryResponse(BaseModel):
+    """An entry of the card album (`app.album`): a card, a crowned hero or
+    a setup drawing, with its number by season (`#season-number`)."""
+
+    season: int
+    number: int
+    # "card", "hero" (a weekly hero or Arena winner) or "starter" (a setup
+    # drawing). Only cards trade and go in armies.
+    kind: str
+    # The day it was fought and its week's last day; 0 for a setup drawing.
+    day: int
+    week: int
+    # Its name, shown even as a blank: who it portrays and its title.
+    subject_position: int
+    title: str
+    # Its theme, for a challenger.
+    theme: str | None = None
+    # How many you have: your cards of it, or your copies of a hero or
+    # setup drawing. The character (and its drawing) only once you have one.
+    copies: int
+    character: CharacterResponse | None = None
+    # A card's role, stars and rarity in its world (`app.rules.CardRarity`);
+    # a hero's or setup drawing's rarity (`app.rules.Rarity`).
+    role: str | None = None
+    stars: int | None = None
+    rarity: str
+
+
+class AlbumResponse(BaseModel):
+    """The card album: season 0 (the setup drawings), then every season's
+    entries, oldest first, each day in its order (the lowest-ranked
+    first)."""
+
+    entries: list[AlbumEntryResponse]

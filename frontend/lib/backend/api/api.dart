@@ -15,6 +15,8 @@ part 'model/achievements_collected.dart';
 part 'model/admin_drawing.dart';
 part 'model/admin_player.dart';
 part 'model/admin_server.dart';
+part 'model/album_entry_response.dart';
+part 'model/album_response.dart';
 part 'model/arena_hero_response.dart';
 part 'model/arena_ranked.dart';
 part 'model/arena_ranking_response.dart';

@@ -112,6 +112,8 @@ from app.schemas.suggestion import (
     SuggestionSubmit,
 )
 from app.schemas.trading_post import (
+    AlbumEntryResponse,
+    AlbumResponse,
     ArmyOrderResponse,
     ArmyRequest,
     CallToArmsResponse,
@@ -127,6 +129,8 @@ __all__ = [
     "AdminDrawing",
     "AdminPlayer",
     "AdminServer",
+    "AlbumEntryResponse",
+    "AlbumResponse",
     "ArenaHeroResponse",
     "ArenaRanked",
     "ArenaRankingResponse",
