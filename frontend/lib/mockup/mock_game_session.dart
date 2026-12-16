@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:flutter/foundation.dart';
 
 import '../game/game_session.dart';
 import '../game/rules/achievements.dart';
@@ -1814,6 +1815,9 @@ class MockGameSession extends GameSession {
 
   /// Every card a pack can hold: each challenger of the worlds that reached
   /// the Trading Post, with its role and stars there.
+  @visibleForTesting
+  List<TradingCard> get cardPool => _cardPool();
+
   List<TradingCard> _cardPool() => [
     for (final world in _campaignWorlds.values)
       if (_cardsOn(world.week) <= _day) ..._worldCards(world),
@@ -1851,6 +1855,7 @@ class MockGameSession extends GameSession {
           role: roles[id]!,
           stars: stars[id]!,
           rarity: CardRarity.ofStars(stars[id]!),
+          theme: cards[id]!.scenery,
         ),
     ];
   }
@@ -1864,8 +1869,152 @@ class MockGameSession extends GameSession {
           packReady: _day >= _tradingPostOpensOn && _cardPool().isNotEmpty && !_tradingCards.any((c) => c.day == _day),
         );
 
-  TradingPostCards _tradingPostCards([List<TradingCard> opened = const []]) =>
-      TradingPostCards(status: tradingPost!, cards: List.unmodifiable(_tradingCards), opened: opened);
+  TradingPostCards _tradingPostCards([List<TradingCard> opened = const [], CharacterCard? recruited]) =>
+      TradingPostCards(
+        status: tradingPost!,
+        cards: List.unmodifiable(_tradingCards),
+        opened: opened,
+        calls: _callsToArms(),
+        recruited: recruited,
+      );
+
+  /// The heroes each world's week crowned, by character id, with the stars
+  /// they were crowned with.
+  final Map<int, Map<String, int>> _worldHeroes = {};
+
+  /// The calls to arms drawn so far, by hero, frozen once drawn; and the
+  /// ones you answered.
+  final Map<String, CallToArms> _calls = {};
+  final Set<String> _answered = {};
+
+  /// The calls of every week that reached the Trading Post, drawn the first
+  /// time they're asked for, the newest week's first.
+  List<CallToArms> _callsToArms() {
+    final weeks = [
+      for (final world in _campaignWorlds.values)
+        if (_cardsOn(world.week) <= _day) world.week,
+    ]..sort();
+    for (final week in weeks) {
+      final pool = [
+        for (final w in weeks)
+          if (w <= week) ..._worldCards(_campaignWorlds[w]!),
+      ];
+      final weekCards = _worldCards(_campaignWorlds[week]!);
+      for (final MapEntry(key: id, value: stars) in (_worldHeroes[week] ?? const <String, int>{}).entries) {
+        if (_calls.containsKey(id) || !Army.sizes.containsKey(stars)) continue;
+        final hero = _pool.where((c) => c.id == id).firstOrNull;
+        if (hero == null) continue;
+        final call = _drawCall(hero, stars, week, weekCards, pool, Random(id.hashCode));
+        if (call != null) _calls[id] = call;
+      }
+    }
+    return [
+      for (final call
+          in _calls.values.toList()
+            ..sort((a, b) => b.week != a.week ? b.week.compareTo(a.week) : b.heroStars.compareTo(a.heroStars)))
+        _answered.contains(call.id)
+            ? CallToArms(
+                id: call.id,
+                hero: call.hero,
+                heroStars: call.heroStars,
+                week: call.week,
+                size: call.size,
+                target: call.target,
+                wanted: call.wanted,
+                orders: call.orders,
+                answered: true,
+              )
+            : call,
+    ];
+  }
+
+  /// A call to arms for [hero] that [pool] holds an army for, like
+  /// online: fewer orders, then fewer wanted cards, then a lower target if
+  /// none does. Without win rates here, so no rival or score to settle.
+  CallToArms? _drawCall(
+    CharacterCard hero,
+    int stars,
+    int week,
+    List<TradingCard> weekCards,
+    List<TradingCard> pool,
+    Random rng,
+  ) {
+    if (weekCards.isEmpty) return null;
+    final cards = [for (final c in pool) ArmyCard.of(c)];
+    final size = min(Army.sizes[stars]!, {for (final c in cards) c.theme}.length);
+    final goal = Army.target(stars, [for (final c in weekCards) c.stars], size);
+    final count = min(Army.distinct[stars]!, size);
+    final orders = [
+      ArmyOrder(kind: ArmyOrderKind.manyFaces, count: count),
+      ArmyOrder(kind: ArmyOrderKind.manyHands, count: count),
+      ArmyOrder(kind: ArmyOrderKind.kin, players: [hero.subject]),
+      ArmyOrder(kind: ArmyOrderKind.artistsHand, players: [hero.artist]),
+    ];
+    final wantedByTheme = <DailyTheme, List<TradingCard>>{};
+    for (final c in weekCards) {
+      if (c.role != CardRole.boss) wantedByTheme.putIfAbsent(c.theme, () => []).add(c);
+    }
+    final wantedCount = min(Army.wanted, min(wantedByTheme.length, size - 1));
+    CallToArms drawn(int n, int k, int target) {
+      final themes = (wantedByTheme.keys.toList()..shuffle(rng)).take(n);
+      final picked = (orders.toList()..shuffle(rng)).take(k).toList()
+        ..sort((a, b) => orders.indexOf(a).compareTo(orders.indexOf(b)));
+      return CallToArms(
+        id: 'call-${hero.id}',
+        hero: hero,
+        heroStars: stars,
+        week: week,
+        size: size,
+        target: target,
+        wanted: [
+          for (final theme in themes)
+            switch (wantedByTheme[theme]![rng.nextInt(wantedByTheme[theme]!.length)]) {
+              final c => WantedCard(card: c.card, role: c.role, stars: c.stars, rarity: c.rarity, theme: c.theme),
+            },
+        ],
+        orders: picked,
+      );
+    }
+
+    final tries = [
+      for (var n = wantedCount; n >= 0; n--)
+        for (var k = min(Army.orders[stars]!, orders.length); k >= 0; k--) (n, k),
+    ];
+    for (final (n, k) in tries) {
+      for (var i = 0; i < 6; i++) {
+        final call = drawn(n, k, goal);
+        if (Army.solve(call, cards) != null) return call;
+      }
+    }
+    for (final (n, k) in tries) {
+      final call = drawn(n, k, 0);
+      if (Army.solve(call, cards) case final army?) {
+        final best = army.fold(0, (sum, c) => sum + c.stars);
+        return drawn(n, k, min(goal, best));
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<TradingPostCards> sendArmy(CallToArms call, List<TradingCard> army) async {
+    if (tradingPost == null) throw StateError('No Trading Post here.');
+    if (_answered.contains(call.id)) throw StateError('You already answered this call.');
+    if (!army.every(_tradingCards.contains)) throw StateError("Those aren't all your cards.");
+    final unmet = call.problems([for (final c in army) ArmyCard.of(c)]);
+    if (unmet.isNotEmpty) throw StateError("The army doesn't meet the call: ${unmet.join(', ')}");
+    _tradingCards.removeWhere(army.contains);
+    _answered.add(call.id);
+    final hero = _pool.where((c) => c.id == call.hero.id).firstOrNull ?? call.hero;
+    final owned = _owned[hero.id];
+    if (owned == null) {
+      _owned[hero.id] = OwnedCard(hero);
+    } else {
+      owned.copies++;
+    }
+    notifyListeners();
+    return _tradingPostCards(const [], hero);
+  }
 
   @override
   Future<TradingPostCards> tradingPostCards() async {
@@ -1889,6 +2038,7 @@ class MockGameSession extends GameSession {
             role: card.role,
             stars: card.stars,
             rarity: card.rarity,
+            theme: card.theme,
           ),
         },
     ];
@@ -2058,6 +2208,10 @@ class MockGameSession extends GameSession {
         _latestArena = arena;
         // Its challengers become a campaign world, frozen from now on.
         _campaignWorlds[arena.week] = _generateWorld(arena);
+        _worldHeroes[arena.week] = {
+          for (final hero in _week(arena.week).heroes) hero.card.id: hero.heroRarity!.stars,
+          for (final winner in arena.winners) winner.card.id: winner.winnerRarity!.stars,
+        };
         for (final winner in arena.winners) {
           _crowned[winner.card.id] = winner.winnerRarity!;
           _pool.removeWhere((c) => c.id == winner.card.id);

@@ -1477,6 +1477,54 @@ void main() {
         );
         expect((dud.role, dud.rarity), (CardRole.dud, CardRarity.common));
         expect(admin.tradingPost!.packReady, isFalse, reason: 'the hub knows too');
+
+        // A call to arms, and answering it with an army.
+        final call = api.CallToArmsResponse(
+          id: 'call-1',
+          hero: b,
+          heroStars: 2,
+          week: 7,
+          size: 2,
+          target: 12,
+          wanted: [api.WantedCardResponse(character: a, role: 'boss', stars: 11, rarity: 'gold', theme: 'forest')],
+          orders: [
+            api.ArmyOrderResponse(kind: 'kin', positions: [b.subjectPosition]),
+            api.ArmyOrderResponse(kind: 'many-faces', count: 2),
+          ],
+          answered: false,
+        );
+        backend.tradingPost['123456'] = api.TradingPostResponse(
+          status: api.TradingPostStatus(opensOn: 22, open: true, packReady: false),
+          cards: opened,
+          calls: [call],
+        );
+        final [called] = (await admin.tradingPostCards()).calls;
+        expect((called.id, called.hero.id, called.heroStars, called.size, called.target), ('call-1', b.id, 2, 2, 12));
+        expect(called.wanted.single.card.id, a.id);
+        expect(called.wanted.single.theme, DailyTheme.forest);
+        expect(
+          [for (final o in called.orders) (o.kind, o.count)],
+          [(ArmyOrderKind.kin, 0), (ArmyOrderKind.manyFaces, 2)],
+        );
+        expect(called.orders.first.players, [called.hero.subject], reason: 'positions become names');
+
+        final copies = admin.collection.where((o) => o.card.id == b.id).firstOrNull?.copies ?? 0;
+        backend.tradingPostArmies['123456'] = api.TradingPostResponse(
+          status: api.TradingPostStatus(opensOn: 22, open: true, packReady: false),
+          cards: const [],
+          calls: [call..answered = true],
+          recruited: b,
+        );
+        final sent = await admin.sendArmy(called, cards.opened);
+        final request = backend.requests.last;
+        expect((request.method, request.url.path), ('POST', '/servers/123456/trading-post/calls/call-1/army'));
+        expect(jsonDecode(request.body), {
+          'card_ids': ['c1', 'c2'],
+        });
+        expect(sent.recruited?.id, b.id);
+        expect(sent.cards, isEmpty, reason: 'used up');
+        expect(sent.calls.single.answered, isTrue);
+        expect(admin.collection.firstWhere((o) => o.card.id == b.id).copies, copies + 1, reason: 'the hero joins you');
       },
     );
 

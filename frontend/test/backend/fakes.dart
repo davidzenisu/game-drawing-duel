@@ -205,6 +205,9 @@ class FakeBackend {
   final Map<String, api.TradingPostResponse> tradingPost = {};
   final Map<String, api.TradingPostResponse> tradingPostPacks = {};
 
+  /// What sending an army answers, by server code; tests set it up.
+  final Map<String, api.TradingPostResponse> tradingPostArmies = {};
+
   /// What sharing a hero and borrowing one for a stage answer, by server
   /// code; tests set them up.
   final Map<String, api.CampaignResponse> campaignShares = {};
@@ -783,6 +786,7 @@ class FakeBackend {
         }
         if (request.method == 'GET' && path.length == 3) return _json(200, tradingPost[code]!);
         if (request.method == 'POST' && path.last == 'pack') return _json(200, tradingPostPacks[code]!);
+        if (request.method == 'POST' && path.last == 'army') return _json(200, tradingPostArmies[code]!);
       }
       if (request.method == 'GET' && path.length == 3 && path[2] == 'win-rates') {
         if (speedServers.contains(code)) return _json(409, {'detail': 'Speed mode sessions have no win rates'});
