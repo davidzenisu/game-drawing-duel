@@ -4,7 +4,9 @@ import '../game_session.dart';
 import '../rules/trading_post.dart';
 import '../widgets/game_action.dart';
 import '../widgets/session_builder.dart';
+import '../widgets/card_art.dart';
 import '../widgets/trading_card_tile.dart';
+import 'call_to_arms_screen.dart';
 import 'cards_screen.dart';
 
 /// The Trading Post (`docs/concept/trading-post.md`): today's free pack of
@@ -36,6 +38,16 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
       _cards = cards ?? _cards;
       _loading = false;
     });
+  }
+
+  Future<void> _answer(CallToArms call, List<TradingCard> cards) async {
+    final sent = await Navigator.of(context).push(
+      MaterialPageRoute<TradingPostCards>(
+        builder: (_) => CallToArmsScreen(controller: widget.controller, call: call, cards: cards),
+      ),
+    );
+    if (!mounted || sent == null) return;
+    setState(() => _cards = sent);
   }
 
   Future<void> _openPack() async {
@@ -118,11 +130,44 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                               ),
                             ),
                             const SizedBox(height: 16),
+                            Text('Calls to arms', style: text.titleMedium),
                             Text(
-                              "Soon: raise an army of cards for a week's heroes, and they join you.",
+                              "A week's heroes raise an army of cards, and join whoever assembles it.",
                               style: text.bodySmall,
-                              textAlign: TextAlign.center,
                             ),
+                            const SizedBox(height: 8),
+                            if (cards == null || cards.calls.isEmpty)
+                              const Card(
+                                child: ListTile(
+                                  leading: Icon(Icons.flag_outlined),
+                                  title: Text('No calls yet'),
+                                  subtitle: Text("They come with the heroes of the weeks that reach the Trading Post."),
+                                ),
+                              )
+                            else
+                              for (final call in cards.calls)
+                                Card(
+                                  child: ListTile(
+                                    leading: SizedBox(
+                                      width: 48,
+                                      height: 56,
+                                      child: FittedBox(child: Standee(card: call.hero, width: 96)),
+                                    ),
+                                    title: Text("${call.hero.subject}'s ${call.hero.title}"),
+                                    subtitle: Text(
+                                      call.answered
+                                          ? '${'★' * call.heroStars} · Week ${c.weekOf(call.week)} · Answered'
+                                          : '${'★' * call.heroStars} · Week ${c.weekOf(call.week)} · '
+                                                '${call.size} cards, ${call.target} ★'
+                                                '${call.orders.isEmpty ? '' : ', ${call.orders.length} '
+                                                          '${call.orders.length == 1 ? 'order' : 'orders'}'}',
+                                    ),
+                                    trailing: Icon(
+                                      call.answered ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
+                                    ),
+                                    onTap: () => _answer(call, cards.cards),
+                                  ),
+                                ),
                           ],
                         ),
                       ),

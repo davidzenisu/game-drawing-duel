@@ -1,4 +1,5 @@
 import 'models.dart';
+import 'themes.dart';
 
 /// The Trading Post (`docs/concept/trading-post.md`): a week's challengers
 /// become cards in the fourth week of their cycle, a week after their
@@ -54,6 +55,7 @@ class TradingCard {
     required this.role,
     required this.stars,
     required this.rarity,
+    required this.theme,
   });
 
   final String id;
@@ -67,6 +69,9 @@ class TradingCard {
   /// Its challenger's own, boost and Arena stars in its world.
   final int stars;
   final CardRarity rarity;
+
+  /// Its theme in its world, the one an army counts.
+  final DailyTheme theme;
 }
 
 /// The Trading Post today ([GameSession.tradingPost]).
@@ -88,9 +93,15 @@ class TradingPostStatus {
   int get hashCode => Object.hash(opensOn, open, packReady);
 }
 
-/// Your cards, and the pack you just opened.
+/// Your cards, the pack you just opened, and the calls to arms.
 class TradingPostCards {
-  const TradingPostCards({required this.status, required this.cards, this.opened = const []});
+  const TradingPostCards({
+    required this.status,
+    required this.cards,
+    this.opened = const [],
+    this.calls = const [],
+    this.recruited,
+  });
 
   final TradingPostStatus status;
 
@@ -99,4 +110,252 @@ class TradingPostCards {
 
   /// The pack you just opened, in its order; empty otherwise.
   final List<TradingCard> opened;
+
+  /// The calls to arms, the newest week's first.
+  final List<CallToArms> calls;
+
+  /// The hero your army just recruited; null otherwise.
+  final CharacterCard? recruited;
 }
+
+/// Raising an army (`docs/concept/trading-post.md`): the rules a crowned
+/// hero's call to arms sets, by the stars it was crowned with, checked
+/// against `shared/rules.json` like the server's.
+abstract final class Army {
+  /// The cards an army takes, one per theme (fewer while the cards have
+  /// fewer themes, see [CallToArms.size]).
+  static const sizes = {2: 5, 3: 6, 4: 7};
+
+  /// Its star target: the size times its week's average card stars times
+  /// this, rounded half up.
+  static const targetFactors = {2: 1.0, 3: 1.1, 4: 1.2};
+
+  /// The orders a call draws, and the different players or artists a
+  /// "many faces" or "many hands" one asks for.
+  static const orders = {2: 1, 3: 2, 4: 3};
+  static const distinct = {2: 3, 3: 4, 4: 5};
+
+  /// The wanted cards of a call.
+  static const wanted = 2;
+
+  /// A call's star target for [heroStars] and its week's card stars.
+  static int target(int heroStars, List<int> weekStars, [int? size]) {
+    final average = weekStars.reduce((a, b) => a + b) / weekStars.length;
+    return ((size ?? sizes[heroStars]!) * average * targetFactors[heroStars]! + 0.5).floor();
+  }
+
+  /// An army of [pool]'s cards that meets [call], or null: a search
+  /// through the strongest cards of each theme first, like the server's
+  /// (`armies.solve`), which checks every call can be answered; here for
+  /// the mockup's calls. Gives up after [budget] steps.
+  static List<ArmyCard>? solve(CallToArms call, List<ArmyCard> pool, {int budget = 5000}) {
+    final byId = {for (final c in pool) c.id: c};
+    final wantedIds = [for (final w in call.wanted) w.card.id];
+    if (!wantedIds.every(byId.containsKey)) return null;
+    final fixed = [for (final id in wantedIds) byId[id]!];
+    final taken = {for (final c in fixed) c.theme};
+    final options = <String, List<ArmyCard>>{};
+    for (final c in pool.toList()..sort((a, b) => b.stars.compareTo(a.stars))) {
+      if (taken.contains(c.theme) || wantedIds.contains(c.id)) continue;
+      final cards = options.putIfAbsent(c.theme, () => []);
+      if (!cards.any(
+        (o) => o.subject == c.subject && o.artist == c.artist && (o.role == CardRole.boss) == (c.role == CardRole.boss),
+      )) {
+        cards.add(c);
+      }
+    }
+    final themes = options.keys.toList()..sort((a, b) => options[b]![0].stars.compareTo(options[a]![0].stars));
+    var steps = 0;
+    List<ArmyCard>? search(int i, List<ArmyCard> army, int stars) {
+      if (++steps > budget) return null;
+      final slots = call.size - army.length;
+      if (slots == 0) return call.problems(army).isEmpty ? army : null;
+      if (themes.length - i < slots) return null;
+      final best = [for (final t in themes.skip(i)) options[t]![0].stars]..sort((a, b) => b.compareTo(a));
+      if (stars + best.take(slots).fold(0, (a, b) => a + b) < call.target) return null;
+      for (final c in options[themes[i]]!) {
+        final found = search(i + 1, [...army, c], stars + c.stars);
+        if (found != null || steps > budget) return found;
+      }
+      return themes.length - i > slots ? search(i + 1, army, stars) : null;
+    }
+
+    return search(0, fixed, fixed.fold(0, (sum, c) => sum + c.stars));
+  }
+}
+
+/// An extra condition of a call to arms, on the characters of the army.
+enum ArmyOrderKind {
+  manyFaces('many-faces', 'Many faces'),
+  manyHands('many-hands', 'Many hands'),
+  rival('rival', 'A rival'),
+  settleTheScore('settle-the-score', 'Settle the score'),
+  kin('kin', 'Kin'),
+  artistsHand('artists-hand', "The artist's hand");
+
+  const ArmyOrderKind(this.key, this.label);
+
+  /// Its name in the API.
+  final String key;
+  final String label;
+
+  static ArmyOrderKind byKey(String key) =>
+      values.firstWhere((k) => k.key == key, orElse: () => throw FormatException('Unknown order $key.'));
+}
+
+/// An order of a call: [count] for "many faces" and "many hands", else the
+/// [players] it names (the rivals, the beaten ones, the hero's player or
+/// its artist).
+class ArmyOrder {
+  const ArmyOrder({required this.kind, this.count = 0, this.players = const []});
+
+  final ArmyOrderKind kind;
+  final int count;
+  final List<String> players;
+
+  bool met(List<ArmyCard> cards) => switch (kind) {
+    ArmyOrderKind.manyFaces => {for (final c in cards) c.subject}.length >= count,
+    ArmyOrderKind.manyHands => {for (final c in cards) c.artist}.length >= count,
+    ArmyOrderKind.artistsHand => cards.any((c) => players.contains(c.artist)),
+    _ => cards.any((c) => players.contains(c.subject)),
+  };
+
+  /// What it asks for, e.g. "Cards portraying at least 4 different players".
+  String get description => switch (kind) {
+    ArmyOrderKind.manyFaces => 'Cards portraying at least $count different players',
+    ArmyOrderKind.manyHands => 'Cards drawn by at least $count different artists',
+    ArmyOrderKind.rival => 'A card portraying ${_either(players)}, who beat the hero\'s player in its Arena',
+    ArmyOrderKind.settleTheScore => 'A card portraying ${_either(players)}, beaten by the hero\'s player in its Arena',
+    ArmyOrderKind.kin => 'Another portrait of ${_either(players)}',
+    ArmyOrderKind.artistsHand => 'A card drawn by ${_either(players)}',
+  };
+}
+
+String _either(List<String> players) => switch (players) {
+  [] => 'nobody',
+  [final one] => one,
+  [...final rest, final last] => '${rest.join(', ')} or $last',
+};
+
+/// A card as an army sees it: by its challenger ([id]), with who it
+/// portrays and who drew it.
+class ArmyCard {
+  const ArmyCard({
+    required this.id,
+    required this.theme,
+    required this.role,
+    required this.stars,
+    required this.subject,
+    required this.artist,
+  });
+
+  ArmyCard.of(TradingCard card)
+    : this(
+        id: card.card.id,
+        theme: card.theme.name,
+        role: card.role,
+        stars: card.stars,
+        subject: card.card.subject,
+        artist: card.card.artist,
+      );
+
+  final String id;
+  final String theme;
+  final CardRole role;
+  final int stars;
+  final String subject;
+  final String artist;
+}
+
+/// A rule an army must meet, as [CallToArms.problems] names the unmet ones
+/// (an order's by its kind).
+enum ArmyRule {
+  size('size'),
+  themes('themes'),
+  stars('stars'),
+  boss('boss'),
+  wanted('wanted');
+
+  const ArmyRule(this.key);
+
+  final String key;
+}
+
+/// A card a call to arms asks for by name: a challenger of the hero's
+/// week.
+class WantedCard {
+  const WantedCard({
+    required this.card,
+    required this.role,
+    required this.stars,
+    required this.rarity,
+    required this.theme,
+  });
+
+  final CharacterCard card;
+  final CardRole role;
+  final int stars;
+  final CardRarity rarity;
+  final DailyTheme theme;
+}
+
+/// A crowned hero's call to arms: the army it asks for, the same for every
+/// player.
+class CallToArms {
+  const CallToArms({
+    required this.id,
+    required this.hero,
+    required this.heroStars,
+    required this.week,
+    required this.size,
+    required this.target,
+    this.wanted = const [],
+    this.orders = const [],
+    this.answered = false,
+  });
+
+  final String id;
+  final CharacterCard hero;
+
+  /// The stars it was crowned with, and its week (its world's last day).
+  final int heroStars;
+  final int week;
+
+  /// The cards the army takes, one per theme, and the stars they must add
+  /// up to at least.
+  final int size;
+  final int target;
+  final List<WantedCard> wanted;
+  final List<ArmyOrder> orders;
+
+  /// You answered it: each player answers a call once.
+  final bool answered;
+
+  /// The rules [cards] don't meet as an army, in order: the size, one per
+  /// theme, the star target, a boss, the wanted cards, then each unmet
+  /// order (by its kind's key). None: it can be sent.
+  List<String> problems(List<ArmyCard> cards) => armyProblems(
+    size: size,
+    target: target,
+    wanted: [for (final w in wanted) w.card.id],
+    orders: orders,
+    cards: cards,
+  );
+}
+
+/// The rules [cards] don't meet as an army, see [CallToArms.problems].
+List<String> armyProblems({
+  required int size,
+  required int target,
+  required List<String> wanted,
+  required List<ArmyOrder> orders,
+  required List<ArmyCard> cards,
+}) => [
+  if (cards.length != size) ArmyRule.size.key,
+  if ({for (final c in cards) c.theme}.length != cards.length) ArmyRule.themes.key,
+  if (cards.fold(0, (sum, c) => sum + c.stars) < target) ArmyRule.stars.key,
+  if (!cards.any((c) => c.role == CardRole.boss)) ArmyRule.boss.key,
+  if (!wanted.every((id) => cards.any((c) => c.id == id))) ArmyRule.wanted.key,
+  for (final o in orders)
+    if (!o.met(cards)) o.kind.key,
+];

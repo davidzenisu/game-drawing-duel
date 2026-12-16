@@ -1,0 +1,469 @@
+import 'package:flutter/material.dart';
+
+import '../game_session.dart';
+import '../rules/themes.dart';
+import '../rules/trading_post.dart';
+import '../widgets/card_art.dart';
+import '../widgets/game_action.dart';
+import '../widgets/trading_card_tile.dart';
+
+/// A crowned hero's call to arms (`docs/concept/trading-post.md`): a slot
+/// for each card its army takes, the stars they add up to, the rules and
+/// orders it sets, and your cards by theme to fill the slots. Pops with
+/// your cards once the army is sent.
+class CallToArmsScreen extends StatefulWidget {
+  const CallToArmsScreen({super.key, required this.controller, required this.call, required this.cards});
+
+  final GameSession controller;
+  final CallToArms call;
+
+  /// Your cards.
+  final List<TradingCard> cards;
+
+  @override
+  State<CallToArmsScreen> createState() => _CallToArmsScreenState();
+}
+
+class _CallToArmsScreenState extends State<CallToArmsScreen> {
+  /// The army so far: a card per theme.
+  final Map<DailyTheme, TradingCard> _army = {};
+
+  CallToArms get _call => widget.call;
+
+  List<TradingCard> get _picked => [for (final theme in DailyTheme.values) ?_army[theme]];
+
+  void _toggle(TradingCard card) => setState(() {
+    if (_army[card.theme]?.card.id == card.card.id) {
+      _army.remove(card.theme);
+    } else {
+      _army[card.theme] = card;
+    }
+  });
+
+  Future<void> _send() async {
+    final title = '${_call.hero.subject}\'s ${_call.hero.title}';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Send the army?'),
+        content: Text('Its ${_call.size} cards are used up, and $title joins you. You answer this call once.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Not yet')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Send the army')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    TradingPostCards? sent;
+    await runGameAction(context, () async => sent = await widget.controller.sendArmy(_call, _picked));
+    if (!mounted || sent == null) return;
+    final hero = sent!.recruited ?? _call.hero;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${hero.title} joins you!'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Standee(card: hero, width: 140),
+            const SizedBox(height: 8),
+            Nameplate(name: hero.subject, title: hero.title, compact: true),
+            const SizedBox(height: 8),
+            const Text('A copy for your collection: a new hero, or a duplicate for its upgrades.'),
+          ],
+        ),
+        actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Welcome'))],
+      ),
+    );
+    if (mounted) Navigator.of(context).pop(sent);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final picked = _picked;
+    final army = [for (final c in picked) ArmyCard.of(c)];
+    final problems = _call.problems(army);
+    final stars = picked.fold(0, (sum, c) => sum + c.stars);
+    final answered = _call.answered;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Call to arms')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Hero(call: _call, week: widget.controller.weekOf(_call.week)),
+                  const SizedBox(height: 16),
+                  if (answered)
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.check_circle_rounded),
+                        title: const Text('Answered'),
+                        subtitle: Text('${_call.hero.title} joined you. You answer a call once.'),
+                      ),
+                    )
+                  else ...[
+                    Text('Your army', style: text.titleMedium),
+                    const SizedBox(height: 8),
+                    _Slots(call: _call, picked: picked, onRemove: _toggle),
+                    const SizedBox(height: 12),
+                    _StarBar(stars: stars, target: _call.target),
+                    const SizedBox(height: 12),
+                    _Rules(call: _call, army: army, problems: problems),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: problems.isEmpty ? _send : null,
+                      icon: const Icon(Icons.flag_rounded),
+                      label: const Text('Send the army'),
+                    ),
+                    const SizedBox(height: 24),
+                    Text('Your cards', style: text.titleMedium),
+                    Text('Tap a card to add it to the army, one per theme.', style: text.bodySmall),
+                    const SizedBox(height: 8),
+                    _YourCards(cards: widget.cards, army: _army, weekOf: widget.controller.weekOf, onTap: _toggle),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The hero calling: its drawing, nameplate, stars and week.
+class _Hero extends StatelessWidget {
+  const _Hero({required this.call, required this.week});
+
+  final CallToArms call;
+
+  /// Its week's number.
+  final int week;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final hero = call.hero;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Standee(card: hero, width: 96),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Nameplate(name: hero.subject, title: hero.title, compact: true),
+                  const SizedBox(height: 6),
+                  Text('${'★' * call.heroStars} · crowned in week $week', style: text.labelLarge),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Raising an army: ${call.size} cards, one per theme, and ${hero.title} joins whoever '
+                    'assembles it.',
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A slot for each card the army takes: the wanted ones first, shown as
+/// named silhouettes until you add them, then the others, the first empty
+/// one marked with a crown while no boss leads the army.
+class _Slots extends StatelessWidget {
+  const _Slots({required this.call, required this.picked, required this.onRemove});
+
+  final CallToArms call;
+  final List<TradingCard> picked;
+  final void Function(TradingCard card) onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final wantedIds = {for (final w in call.wanted) w.card.id};
+    final others = [
+      for (final c in picked)
+        if (!wantedIds.contains(c.card.id)) c,
+    ];
+    final hasBoss = picked.any((c) => c.role == CardRole.boss);
+    final empty = call.size - call.wanted.length - others.length;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      alignment: WrapAlignment.center,
+      children: [
+        for (final wanted in call.wanted)
+          switch (picked.where((c) => c.card.id == wanted.card.id).firstOrNull) {
+            final card? => _Filled(card: card, onTap: () => onRemove(card), wanted: true),
+            null => _Silhouette(
+              icon: Icons.person_search_rounded,
+              label: 'Wanted',
+              detail: "${wanted.card.subject}'s ${wanted.card.title}\n${wanted.theme.label}",
+            ),
+          },
+        for (final card in others) _Filled(card: card, onTap: () => onRemove(card)),
+        for (var i = 0; i < empty; i++)
+          i == 0 && !hasBoss
+              ? const _Silhouette(icon: Icons.workspace_premium_rounded, label: 'Boss', detail: 'A boss leads it')
+              : const _Silhouette(icon: Icons.add_rounded, label: 'Any card', detail: 'Of a theme not taken'),
+      ],
+    );
+  }
+}
+
+const _slotWidth = 104.0;
+const _slotHeight = 156.0;
+
+class _Silhouette extends StatelessWidget {
+  const _Silhouette({required this.icon, required this.label, required this.detail});
+
+  final IconData icon;
+  final String label;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Container(
+      width: _slotWidth,
+      height: _slotHeight,
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.outlineVariant, width: 2),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 32, color: scheme.onSurfaceVariant),
+          const SizedBox(height: 4),
+          Text(label, style: text.labelLarge, textAlign: TextAlign.center),
+          Text(
+            detail,
+            style: text.labelSmall,
+            textAlign: TextAlign.center,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Filled extends StatelessWidget {
+  const _Filled({required this.card, required this.onTap, this.wanted = false});
+
+  final TradingCard card;
+  final VoidCallback onTap;
+  final bool wanted;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final character = card.card;
+    return Tooltip(
+      message: 'Remove from the army',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: _slotWidth,
+          height: _slotHeight,
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: cardRarityColor(card.rarity), width: 3),
+          ),
+          child: Column(
+            children: [
+              Expanded(
+                child: FittedBox(child: Standee(card: character, width: 96)),
+              ),
+              Text(
+                character.title,
+                style: text.labelSmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+              ),
+              Text(
+                [if (wanted) 'Wanted', if (card.role == CardRole.boss) 'Boss', '${card.stars} ★'].join(' · '),
+                style: text.labelSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The army's stars filling up to the call's target.
+class _StarBar extends StatelessWidget {
+  const _StarBar({required this.stars, required this.target});
+
+  final int stars;
+  final int target;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('$stars / $target ★', style: text.titleSmall, textAlign: TextAlign.end),
+        const SizedBox(height: 4),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: LinearProgressIndicator(value: target == 0 ? 1 : (stars / target).clamp(0, 1), minHeight: 10),
+        ),
+      ],
+    );
+  }
+}
+
+/// Every rule of the call, each ticked once the army meets it.
+class _Rules extends StatelessWidget {
+  const _Rules({required this.call, required this.army, required this.problems});
+
+  final CallToArms call;
+  final List<ArmyCard> army;
+  final List<String> problems;
+
+  @override
+  Widget build(BuildContext context) {
+    bool met(String rule) => !problems.contains(rule);
+    final wanted = [for (final w in call.wanted) "${w.card.subject}'s ${w.card.title}"];
+    return Card(
+      child: Column(
+        children: [
+          _Rule(
+            met: met(ArmyRule.size.key) && met(ArmyRule.themes.key),
+            title: '${call.size} cards, one per theme',
+            subtitle: '${army.length} of ${call.size}',
+          ),
+          _Rule(
+            met: met(ArmyRule.stars.key),
+            title: 'At least ${call.target} ★ together',
+            subtitle: "The cards' stars, as on the cards",
+          ),
+          _Rule(met: met(ArmyRule.boss.key), title: 'A boss to lead it', subtitle: 'At least one boss card'),
+          if (wanted.isNotEmpty)
+            _Rule(
+              met: met(ArmyRule.wanted.key),
+              title: 'Wanted: ${wanted.join(' and ')}',
+              subtitle: "The hero's comrades from its week",
+            ),
+          for (final order in call.orders)
+            _Rule(met: order.met(army), title: order.kind.label, subtitle: order.description),
+        ],
+      ),
+    );
+  }
+}
+
+class _Rule extends StatelessWidget {
+  const _Rule({required this.met, required this.title, required this.subtitle});
+
+  final bool met;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ListTile(
+      dense: true,
+      leading: Icon(
+        met ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+        color: met ? scheme.primary : scheme.outline,
+        semanticLabel: met ? 'Met' : 'Not met yet',
+      ),
+      title: Text(title),
+      subtitle: Text(subtitle),
+    );
+  }
+}
+
+/// Your cards by theme, each character once (with its copies); the ones
+/// in the army marked.
+class _YourCards extends StatelessWidget {
+  const _YourCards({required this.cards, required this.army, required this.weekOf, required this.onTap});
+
+  final List<TradingCard> cards;
+  final Map<DailyTheme, TradingCard> army;
+  final int Function(int day) weekOf;
+  final void Function(TradingCard card) onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final byTheme = <DailyTheme, Map<String, List<TradingCard>>>{};
+    for (final card in cards) {
+      byTheme.putIfAbsent(card.theme, () => {}).putIfAbsent(card.card.id, () => []).add(card);
+    }
+    if (cards.isEmpty) return const Text('No cards yet: open a pack a day at the Trading Post.');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final theme in DailyTheme.values)
+          if (byTheme[theme] case final characters?) ...[
+            const SizedBox(height: 8),
+            Text(theme.label, style: text.titleSmall),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final copies in characters.values.toList()..sort((a, b) => b.first.stars.compareTo(a.first.stars)))
+                  switch (army[theme]?.card.id == copies.first.card.id) {
+                    final inArmy => InkWell(
+                      key: ValueKey('army-card-${copies.first.card.id}'),
+                      onTap: () => onTap(copies.first),
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        width: 140,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: inArmy ? scheme.primary : Colors.transparent, width: 3),
+                        ),
+                        child: Stack(
+                          children: [
+                            TradingCardTile(card: copies.first, week: weekOf(copies.first.week), copies: copies.length),
+                            if (inArmy)
+                              Positioned(
+                                left: 4,
+                                top: 4,
+                                child: Icon(
+                                  Icons.check_circle_rounded,
+                                  color: scheme.primary,
+                                  semanticLabel: 'In the army',
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  },
+              ],
+            ),
+          ],
+      ],
+    );
+  }
+}

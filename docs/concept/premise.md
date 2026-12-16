@@ -48,7 +48,7 @@ Below it, a **Heroes** button opens the heroes menu with the same big buttons:
 
 (**Cards** shows only for accounts that manage servers, while the Trading Post is tried out; without it, the buttons after it move up.)
 
-Except in speed mode, the hub also has a **Campaign** button below Heroes: past weeks' challengers as worlds of stages to clear (see [Campaign](./campaign.md)). For accounts that manage servers, while it's tried out, a **Trading Post** button follows below it: a week's challengers become cards a week after their world, with a free pack of cards every day and a badge while today's is there to open (see [Trading Post](./trading-post.md)). Their cards are meant to end up at a **Trading Post**, a concept for now (see [Trading Post](./trading-post.md)).
+Except in speed mode, the hub also has a **Campaign** button below Heroes: past weeks' challengers as worlds of stages to clear (see [Campaign](./campaign.md)). For accounts that manage servers, while it's tried out, a **Trading Post** button follows below it: a week's challengers become cards a week after their world, with a free pack of cards every day and a badge while today's is there to open, and the calls to arms of the weeks' heroes, answered with an army of cards (see [Trading Post](./trading-post.md)).
 
 **Cards** lists your Trading Post cards, by week (see [Trading Post](./trading-post.md)).
 

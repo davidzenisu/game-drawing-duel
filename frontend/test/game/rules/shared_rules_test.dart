@@ -10,6 +10,7 @@ import 'package:frontend/game/rules/gacha.dart';
 import 'package:frontend/game/rules/models.dart';
 import 'package:frontend/game/rules/setup_plan.dart';
 import 'package:frontend/game/rules/themes.dart';
+import 'package:frontend/game/rules/trading_post.dart';
 import 'package:frontend/game/rules/upgrades.dart';
 
 /// Checks the rules against `shared/rules.json`, which the backend's tests
@@ -284,6 +285,54 @@ void main() {
           preferHigher: guaranteed,
         );
         expect(tier.name, expected, reason: '$available, $wanted, $guaranteed');
+      }
+    });
+  });
+
+  group('armies', () {
+    final armies = rules['armies'] as Map<String, dynamic>;
+    Map<String, Object?> byStars(Map<int, Object> table) => {
+      for (final MapEntry(:key, :value) in table.entries) '$key': value,
+    };
+
+    test('numbers', () {
+      expect(byStars(Army.sizes), armies['sizes']);
+      expect(byStars(Army.targetFactors), armies['target_factors']);
+      expect(byStars(Army.orders), armies['orders']);
+      expect(byStars(Army.distinct), armies['distinct']);
+      expect(Army.wanted, armies['wanted']);
+      for (final [int stars, List week, int target] in armies['target_cases'] as List) {
+        expect(Army.target(stars, week.cast<int>()), target, reason: '$stars, $week');
+      }
+    });
+
+    test('an army meets every rule of its call', () {
+      for (final [Map call, List cards, List problems] in armies['cases'] as List) {
+        final unmet = armyProblems(
+          size: call['size'] as int,
+          target: call['target'] as int,
+          wanted: (call['wanted'] as List).cast<String>(),
+          orders: [
+            for (final o in call['orders'] as List)
+              ArmyOrder(
+                kind: ArmyOrderKind.byKey(o['kind'] as String),
+                count: o['count'] as int,
+                players: (o['seats'] as List).cast<String>(),
+              ),
+          ],
+          cards: [
+            for (final c in cards)
+              ArmyCard(
+                id: c['id'] as String,
+                theme: c['theme'] as String,
+                role: CardRole.values.byName(c['role'] as String),
+                stars: c['stars'] as int,
+                subject: c['subject'] as String,
+                artist: c['artist'] as String,
+              ),
+          ],
+        );
+        expect(unmet, problems, reason: '$call');
       }
     });
   });

@@ -669,6 +669,12 @@ abstract class GameSession extends ChangeNotifier {
   /// Opens today's pack; completes with your cards and the ones it held.
   Future<TradingPostCards> openCardPack() => Future.error(UnsupportedError(_noTradingPost));
 
+  /// Answers [call] with an [army] of your cards: uses them up and brings
+  /// the hero to your collection; completes with your cards and the hero
+  /// ([TradingPostCards.recruited]).
+  Future<TradingPostCards> sendArmy(CallToArms call, List<TradingCard> army) =>
+      Future.error(UnsupportedError(_noTradingPost));
+
   static const _noTradingPost = 'This game has no Trading Post.';
 
   /// Loads how far another [player]'s collection has come, per rarity: only

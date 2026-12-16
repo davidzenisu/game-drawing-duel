@@ -36,14 +36,78 @@ mixin _TradingPost on _ApiSessionBase {
     return cards;
   }
 
+  @override
+  Future<TradingPostCards> sendArmy(CallToArms call, List<TradingCard> army) async {
+    final cards = await _tradingPostCards(
+      server,
+      _tradingPostResponse(
+        await _post('/servers/${server.code}/trading-post/calls/${call.id}/army', {
+          'card_ids': [for (final card in army) card.id],
+        }),
+      ),
+    );
+    // The hero joins your collection, like a pulled one.
+    if (cards.recruited case final hero?) {
+      final owned = _collection.where((o) => o.card.id == hero.id).firstOrNull;
+      if (owned == null) {
+        _collection = [..._collection, OwnedCard(_pool.where((c) => c.id == hero.id).firstOrNull ?? hero)];
+      } else {
+        owned.copies++;
+      }
+    }
+    notifyListeners();
+    unawaited(
+      _reloadAchievements(server).then(
+        (_) => notifyListeners(),
+        onError: (Object _) {
+          // They load again with the next action or day.
+        },
+      ),
+    );
+    return cards;
+  }
+
   Future<TradingPostCards> _tradingPostCards(ServerSession server, api.TradingPostResponse response) async {
     _tradingPost = _tradingPostStatusOf(response.status);
     return TradingPostCards(
       status: _tradingPost!,
       cards: [for (final card in response.cards) await _tradingCard(server, card)],
       opened: [for (final card in response.opened) await _tradingCard(server, card)],
+      calls: [for (final call in response.calls) await _callToArms(server, call)],
+      recruited: switch (response.recruited) {
+        final hero? => await _card(server, hero),
+        null => null,
+      },
     );
   }
+
+  Future<CallToArms> _callToArms(ServerSession server, api.CallToArmsResponse call) async => CallToArms(
+    id: call.id,
+    hero: await _card(server, call.hero),
+    heroStars: call.heroStars,
+    week: call.week,
+    size: call.size,
+    target: call.target,
+    wanted: [
+      for (final wanted in call.wanted)
+        WantedCard(
+          card: await _card(server, wanted.character),
+          role: CardRole.values.byName(wanted.role),
+          stars: wanted.stars,
+          rarity: CardRarity.values.byName(wanted.rarity),
+          theme: _theme(wanted.theme),
+        ),
+    ],
+    orders: [
+      for (final order in call.orders)
+        ArmyOrder(
+          kind: ArmyOrderKind.byKey(order.kind),
+          count: order.count,
+          players: [for (final position in order.positions) _seat(server, position).name],
+        ),
+    ],
+    answered: call.answered,
+  );
 
   Future<TradingCard> _tradingCard(ServerSession server, api.TradingCardResponse card) async => TradingCard(
     id: card.id,
@@ -53,6 +117,7 @@ mixin _TradingPost on _ApiSessionBase {
     role: CardRole.values.byName(card.role),
     stars: card.stars,
     rarity: CardRarity.values.byName(card.rarity),
+    theme: _theme(card.theme),
   );
 }
 
