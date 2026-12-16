@@ -10,6 +10,7 @@ import '../game/rules/daily_loop.dart';
 import '../game/rules/gacha.dart';
 import '../game/rules/models.dart';
 import '../game/rules/progress.dart';
+import '../game/rules/seasons.dart';
 import '../game/rules/setup_plan.dart';
 import '../game/rules/themes.dart';
 import '../game/rules/trading_post.dart';
@@ -400,6 +401,7 @@ class MockGameSession extends GameSession {
     _campaignWorlds.clear();
     _campaignProgress.clear();
     _tradingCards.clear();
+    _worldRanks.clear();
     _sharedHeroId = null;
     _friendsShared.clear();
     _hurrySentTo = null;
@@ -1882,6 +1884,130 @@ class MockGameSession extends GameSession {
   /// they were crowned with.
   final Map<int, Map<String, int>> _worldHeroes = {};
 
+  /// Each world's challengers and heroes ranked for the album, by week;
+  /// unrated ones aren't in it.
+  final Map<int, Map<String, (int, double)>> _worldRanks = {};
+
+  /// Like online, see `backend/app/album.py`.
+  @override
+  Future<List<AlbumEntry>> cardAlbum() async {
+    if (server.isSpeed || !canManageServers) throw UnsupportedError('This game has no Trading Post.');
+    final positions = {for (final (i, p) in server.players.indexed) p.name: i};
+    final setup =
+        {
+          for (final card in _pool)
+            if (card.day == 0) card.id: card,
+        }.values.toList()..sort(
+          (a, b) => (positions[a.artist] ?? 0) != (positions[b.artist] ?? 0)
+              ? (positions[a.artist] ?? 0).compareTo(positions[b.artist] ?? 0)
+              : a.rarity.index.compareTo(b.rarity.index),
+        );
+    int copies(String id) => _owned[id]?.copies ?? 0;
+    final album = [
+      for (final (i, card) in setup.indexed)
+        AlbumEntry(
+          season: 0,
+          number: i + 1,
+          kind: AlbumKind.starter,
+          day: 0,
+          week: 0,
+          title: card.title,
+          subject: card.subject,
+          copies: copies(card.id),
+          card: copies(card.id) > 0 ? card : null,
+          rarity: card.rarity,
+        ),
+    ];
+    final numbers = <int, int>{};
+    final weeks = [
+      for (final world in _campaignWorlds.values)
+        if (_cardsOn(world.week) <= _day) world.week,
+    ]..sort();
+    for (final week in weeks) {
+      final season = Seasons.of(weekOf(week));
+      final ranks = _worldRanks[week] ?? const {};
+      final entries = <(int, (int, double), int, AlbumEntry)>[];
+      for (final card in _worldCards(_campaignWorlds[week]!)) {
+        final held = _tradingCards.where((c) => c.card.id == card.card.id).length;
+        final day = card.card.day + 2;
+        entries.add((
+          day,
+          ranks[card.card.id] ?? (0, 0.0),
+          card.stars,
+          AlbumEntry(
+            season: season,
+            number: 0,
+            kind: AlbumKind.card,
+            day: day,
+            week: week,
+            title: card.card.title,
+            subject: card.card.subject,
+            theme: card.theme,
+            copies: held,
+            card: held > 0 ? card.card : null,
+            role: card.role,
+            stars: card.stars,
+            cardRarity: card.rarity,
+          ),
+        ));
+      }
+      for (final id in (_worldHeroes[week] ?? const <String, int>{}).keys) {
+        final hero = _pool.where((c) => c.id == id).firstOrNull;
+        if (hero == null) continue;
+        final day = hero.day + 2;
+        entries.add((
+          day,
+          ranks[id] ?? (3, 0.0),
+          0,
+          AlbumEntry(
+            season: season,
+            number: 0,
+            kind: AlbumKind.hero,
+            day: day,
+            week: week,
+            title: hero.title,
+            subject: hero.subject,
+            theme: hero.scenery,
+            copies: copies(id),
+            card: copies(id) > 0 ? hero : null,
+            rarity: hero.rarity,
+          ),
+        ));
+      }
+      entries.sort(
+        (a, b) => a.$1 != b.$1
+            ? a.$1.compareTo(b.$1)
+            : a.$2.$1 != b.$2.$1
+            ? a.$2.$1.compareTo(b.$2.$1)
+            : a.$2.$2 != b.$2.$2
+            ? a.$2.$2.compareTo(b.$2.$2)
+            : a.$3.compareTo(b.$3),
+      );
+      for (final (_, _, _, e) in entries) {
+        final number = numbers[season] = (numbers[season] ?? 0) + 1;
+        album.add(
+          AlbumEntry(
+            season: e.season,
+            number: number,
+            kind: e.kind,
+            day: e.day,
+            week: e.week,
+            title: e.title,
+            subject: e.subject,
+            theme: e.theme,
+            copies: e.copies,
+            card: e.card,
+            role: e.role,
+            stars: e.stars,
+            cardRarity: e.cardRarity,
+            rarity: e.rarity,
+          ),
+        );
+      }
+    }
+    return album;
+  }
+
   /// The calls to arms drawn so far, by hero, frozen once drawn; and the
   /// ones you answered.
   final Map<String, CallToArms> _calls = {};
@@ -2211,6 +2337,14 @@ class MockGameSession extends GameSession {
         _worldHeroes[arena.week] = {
           for (final hero in _week(arena.week).heroes) hero.card.id: hero.heroRarity!.stars,
           for (final winner in arena.winners) winner.card.id: winner.winnerRarity!.stars,
+        };
+        // The album's order, like online: unrated, by rating, the winners
+        // 3rd to 1st, the weekly hero.
+        _worldRanks[arena.week] = {
+          for (final c in arena.challengers)
+            if (c.qualified) c.card.id: (1, c.rating),
+          for (final winner in arena.winners) winner.card.id: (2, -winner.place.toDouble()),
+          for (final hero in _week(arena.week).heroes) hero.card.id: (3, 0.0),
         };
         for (final winner in arena.winners) {
           _crowned[winner.card.id] = winner.winnerRarity!;

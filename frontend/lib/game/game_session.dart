@@ -676,6 +676,10 @@ abstract class GameSession extends ChangeNotifier {
   Future<TradingPostCards> sendArmy(CallToArms call, List<TradingCard> army) =>
       Future.error(UnsupportedError(_noTradingPost));
 
+  /// Loads the card album: every card, crowned hero and setup drawing,
+  /// numbered by season, in its order (season 0 first, then oldest first).
+  Future<List<AlbumEntry>> cardAlbum() => Future.error(UnsupportedError(_noTradingPost));
+
   static const _noTradingPost = 'This game has no Trading Post.';
 
   /// Loads how far another [player]'s collection has come, per rarity: only

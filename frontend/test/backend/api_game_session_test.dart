@@ -1525,6 +1525,50 @@ void main() {
         expect(sent.cards, isEmpty, reason: 'used up');
         expect(sent.calls.single.answered, isTrue);
         expect(admin.collection.firstWhere((o) => o.card.id == b.id).copies, copies + 1, reason: 'the hero joins you');
+
+        // The album: your cards with their drawing, the others only by
+        // number and name.
+        backend.albums['123456'] = api.AlbumResponse(
+          entries: [
+            api.AlbumEntryResponse(
+              season: 0,
+              number: 1,
+              kind: 'starter',
+              day: 0,
+              week: 0,
+              subjectPosition: b.subjectPosition,
+              title: b.title,
+              copies: 2,
+              character: b,
+              rarity: 'adventurer',
+            ),
+            api.AlbumEntryResponse(
+              season: 1,
+              number: 1,
+              kind: 'card',
+              day: 9,
+              week: 7,
+              subjectPosition: a.subjectPosition,
+              title: a.title,
+              theme: 'beach',
+              copies: 0,
+              role: 'boss',
+              stars: 11,
+              rarity: 'gold',
+            ),
+          ],
+        );
+        final [starter, blank] = await admin.cardAlbum();
+        expect(backend.requests.last.url.path, '/servers/123456/trading-post/album');
+        expect(
+          (starter.label, starter.kind, starter.card?.id, starter.copies, starter.rarity),
+          ('#0-1', AlbumKind.starter, b.id, 2, Rarity.adventurer),
+        );
+        expect(
+          (blank.label, blank.kind, blank.card, blank.owned, blank.role, blank.cardRarity, blank.theme),
+          ('#1-1', AlbumKind.card, null, false, CardRole.boss, CardRarity.gold, DailyTheme.beach),
+        );
+        expect(blank.subject, admin.server.players[a.subjectPosition].name);
       },
     );
 

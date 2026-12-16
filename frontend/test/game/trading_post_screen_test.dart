@@ -113,13 +113,58 @@ void main() {
     }
   });
 
-  testWidgets('your cards under Heroes, Cards, by week, each once with its copies', (tester) async {
+  test('the album numbers every card, crowned hero and setup drawing by season', () async {
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    await game.openCardPack();
+    final cards = (await game.tradingPostCards()).cards;
+    final album = await game.cardAlbum();
+
+    final starters = album.where((e) => e.season == 0).toList();
+    final season = album.where((e) => e.season == 1).toList();
+    expect(album, [...starters, ...season], reason: 'season 0 first');
+    expect(starters.map((e) => e.kind).toSet(), {AlbumKind.starter});
+    expect([for (final e in starters) e.number], [for (var n = 1; n <= starters.length; n++) n]);
+    expect([for (final e in season) e.number], [for (var n = 1; n <= season.length; n++) n], reason: 'no gaps');
+    expect(season.first.label, '#1-1');
+
+    expect(season.where((e) => e.kind == AlbumKind.card), hasLength(game.cardPool.length));
+    expect(season.where((e) => e.kind == AlbumKind.hero), isNotEmpty, reason: "week 1's crowned heroes");
+    for (final e in season) {
+      expect(e.week, 7);
+      expect(e.card == null, !e.owned, reason: 'a blank until you have it');
+    }
+    final days = [for (final e in season) e.day];
+    expect(days, [...days]..sort(), reason: 'day by day');
+    for (final day in days.toSet()) {
+      final kinds = [
+        for (final e in season)
+          if (e.day == day) e.kind,
+      ];
+      expect(
+        kinds,
+        [...kinds]..sort((a, b) => (a == AlbumKind.hero ? 1 : 0) - (b == AlbumKind.hero ? 1 : 0)),
+        reason: 'the crowned heroes last',
+      );
+    }
+    // Your cards, each once with its copies.
+    final held = season.where((e) => e.kind == AlbumKind.card && e.owned).toList();
+    expect({for (final e in held) e.card!.id}, {for (final c in cards) c.card.id});
+    expect(held.fold(0, (sum, e) => sum + e.copies), TradingPost.packSize, reason: 'every copy counted');
+    expect(starters.where((e) => e.owned), isNotEmpty, reason: 'your setup drawings');
+
+    final grouped = AlbumDay.group(album);
+    expect(grouped.last.season, 0, reason: 'the newest first');
+    expect(AlbumDay.group(album, newestFirst: false).first.season, 0);
+    expect(grouped.expand((d) => d.entries), hasLength(album.length));
+  });
+
+  testWidgets('the album under Heroes, Cards: yours drawn, the others blanks, newest first or oldest', (tester) async {
     tester.view.physicalSize = const Size(500, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
     await game.openCardPack();
-    final cards = (await game.tradingPostCards()).cards;
+    final album = await game.cardAlbum();
 
     await tester.pumpWidget(MaterialApp(home: HeroesMenuScreen(controller: game)));
     await tester.pump();
@@ -127,11 +172,38 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(CardsScreen), findsOneWidget);
-    expect(find.text('Week 1'), findsOneWidget);
-    final distinct = {for (final c in cards) c.card.id};
-    expect(find.byType(TradingCardTile, skipOffstage: false), findsNWidgets(distinct.length));
-    final grouped = CardsScreen.byWeek(cards);
-    expect(grouped.single.$2.fold(0, (sum, held) => sum + held.$2), TradingPost.packSize, reason: 'every copy counted');
+    expect(find.textContaining('Collected ${album.where((e) => e.owned).length} of ${album.length}'), findsOneWidget);
+    final newest = AlbumDay.group(album).first;
+    expect(find.textContaining('Season 1 · Week 1 · Day ${newest.day}'), findsOneWidget);
+    final top = tester.getTopLeft(find.textContaining('Day ${newest.day}')).dy;
+    final held = album.where((e) => e.kind == AlbumKind.card && e.owned).length;
+    final blank = album.firstWhere((e) => !e.owned);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byTooltip('Newest first'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('Season 0 · Setup drawings')).dy,
+      top,
+      reason: 'the oldest first, in the newest day\'s place',
+    );
+    expect(find.byTooltip('Oldest first'), findsOneWidget);
+    expect(find.byType(AlbumTile), findsWidgets);
+    var cards = 0;
+    final scrollable = find.byType(Scrollable).first;
+    final seen = <String>{};
+    var blankShown = false;
+    for (var i = 0; i < 60; i++) {
+      blankShown |= find.text(blank.title).evaluate().isNotEmpty;
+      for (final tile in tester.widgetList<TradingCardTile>(find.byType(TradingCardTile))) {
+        if (seen.add(tile.card.id)) cards++;
+      }
+      await tester.drag(scrollable, const Offset(0, -600));
+      await tester.pump();
+    }
+    expect(cards, held, reason: 'your cards with their drawing');
+    expect(blankShown, isTrue, reason: 'a blank shows its name');
+    expect(tester.takeException(), isNull);
   });
 
   test("every call to arms can be answered with the Trading Post's cards", () async {
