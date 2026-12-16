@@ -13,6 +13,7 @@ import '../game/rules/models.dart';
 import '../game/rules/progress.dart';
 import '../game/rules/setup_plan.dart';
 import '../game/rules/themes.dart';
+import '../game/rules/trading_post.dart';
 import '../game/rules/upgrades.dart';
 import '../game/sketch_json.dart';
 import '../platform/local_cache.dart';
@@ -26,6 +27,7 @@ part 'api_game_session/today.dart';
 part 'api_game_session/pool.dart';
 part 'api_game_session/arena.dart';
 part 'api_game_session/campaign.dart';
+part 'api_game_session/trading_post.dart';
 part 'api_game_session/progress.dart';
 part 'api_game_session/editing.dart';
 
@@ -34,7 +36,8 @@ part 'api_game_session/editing.dart';
 /// One mixin per feature, each in its own file in `api_game_session/`, on
 /// [_ApiSessionBase]: the state, the requests, sign-in and loading
 /// characters and their drawings.
-class ApiGameSession extends _ApiSessionBase with _Servers, _Today, _Pool, _Arena, _Campaign, _Progress, _Editing {
+class ApiGameSession extends _ApiSessionBase
+    with _Servers, _Today, _Pool, _Arena, _Campaign, _TradingPost, _Progress, _Editing {
   ApiGameSession({required super.api, super.signInProblem, super.retryDelay, super.sketchStore, super.localCache});
 }
 
@@ -193,6 +196,8 @@ abstract class _ApiSessionBase extends GameSession {
 
   ArenaStatus? _arena;
 
+  TradingPostStatus? _tradingPost;
+
   List<ArenaWinner> _arenaWinners = const [];
 
   // The campaign: the state of campaign.dart.
@@ -221,6 +226,10 @@ abstract class _ApiSessionBase extends GameSession {
   /// pool.dart
   Future<void> _loadPool(ServerSession server);
   void _setGacha(Object? json);
+
+  /// trading_post.dart: the Trading Post's status for the hub, only for
+  /// accounts that manage servers while it's tried out.
+  Future<void> _loadTradingPostStatus(ServerSession server);
 
   /// arena.dart
   Future<RankedChallenger> _rankedChallenger(ServerSession server, api.RankedChallenger entry);

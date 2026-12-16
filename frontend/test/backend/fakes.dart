@@ -198,6 +198,13 @@ class FakeBackend {
   final Map<String, api.CampaignFightResult> campaignFights = {};
   final Map<String, api.CampaignWorldResponse> campaignRetries = {};
 
+  /// The Trading Post by server code: what `GET trading-post/status`,
+  /// `GET trading-post` and opening a pack answer; tests set them up. Only
+  /// accounts that manage servers reach them, like the API.
+  final Map<String, api.TradingPostStatus> tradingPostStatus = {};
+  final Map<String, api.TradingPostResponse> tradingPost = {};
+  final Map<String, api.TradingPostResponse> tradingPostPacks = {};
+
   /// What sharing a hero and borrowing one for a stage answer, by server
   /// code; tests set them up.
   final Map<String, api.CampaignResponse> campaignShares = {};
@@ -764,6 +771,18 @@ class FakeBackend {
         if (request.method == 'POST' && path.last == 'retry') return _json(200, campaignRetries[code]!);
         if (request.method == 'PUT' && path.last == 'shared-hero') return _json(200, campaignShares[code]!);
         if (request.method == 'PUT' && path.last == 'support') return _json(200, campaignSupports[code]!);
+      }
+      if (path.length >= 3 && path[2] == 'trading-post') {
+        if (!serverManagers.contains(token)) return _json(403, {'detail': 'Missing permission manage:servers'});
+        if (request.method == 'GET' && path.last == 'status') {
+          // Closed until the first week's cards come, unless a test opens it.
+          return _json(
+            200,
+            tradingPostStatus[code] ?? api.TradingPostStatus(opensOn: 22, open: false, packReady: false),
+          );
+        }
+        if (request.method == 'GET' && path.length == 3) return _json(200, tradingPost[code]!);
+        if (request.method == 'POST' && path.last == 'pack') return _json(200, tradingPostPacks[code]!);
       }
       if (request.method == 'GET' && path.length == 3 && path[2] == 'win-rates') {
         if (speedServers.contains(code)) return _json(409, {'detail': 'Speed mode sessions have no win rates'});

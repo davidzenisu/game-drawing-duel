@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'game_session.dart';
 import 'rules/campaign.dart';
+import 'rules/trading_post.dart';
 import 'rules/daily_loop.dart';
 import 'rules/gacha.dart';
 import 'rules/models.dart';
@@ -32,7 +33,8 @@ enum Tutorial {
   arena('arena', 'The Arena', Icons.stadium_rounded),
   gacha('gacha', 'Summoning', Icons.auto_awesome_rounded),
   upgrades('upgrades', 'Duplicates and upgrades', Icons.collections_rounded),
-  campaign('campaign', 'The campaign', Icons.map_rounded);
+  campaign('campaign', 'The campaign', Icons.map_rounded),
+  tradingPost('trading-post', 'The Trading Post', Icons.storefront_rounded);
 
   const Tutorial(this.key, this.title, this.icon);
 
@@ -324,6 +326,30 @@ enum Tutorial {
             'Photo Finish, every fight won by exactly 1 ★ (${CampaignMedal.photoFinish.stars} ★), its twist '
             '(${CampaignMedal.twist.stars} ★) and Thrifty, few heroes (${CampaignMedal.thrifty.stars} ★). Play a '
             'cleared stage again for the ones missing.',
+      ),
+    ],
+    tradingPost => [
+      const TutorialPage(
+        icon: Icons.storefront_rounded,
+        title: 'Every challenger a card',
+        text:
+            "A week after its campaign world opens, a week's challengers reach the Trading Post as cards: the "
+            'bosses of its stages, the enemies they fight and the duds no stage uses.',
+      ),
+      TutorialPage(
+        icon: Icons.inventory_2_rounded,
+        title: 'A pack a day',
+        text:
+            'Come by every day to open a free pack of ${TradingPost.packSize} cards, drawn from every week that '
+            "reached the Trading Post. A day you miss, its pack is gone.",
+      ),
+      TutorialPage(
+        icon: Icons.workspace_premium_rounded,
+        title: 'Common, silver and gold',
+        text:
+            "A card's rarity comes from its challenger's stars in its world, drawn, boost and Arena stars "
+            'together: common up to ${TradingPost.silverStars - 1} ★, silver from ${TradingPost.silverStars} ★ '
+            'and gold from ${TradingPost.goldStars} ★. Soon, cards will raise armies for the heroes of their week.',
       ),
     ],
   };

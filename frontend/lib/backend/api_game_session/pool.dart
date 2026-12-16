@@ -28,6 +28,7 @@ mixin _Pool on _ApiSessionBase {
     await _setChallengers(server, challengers);
     _setGacha(gacha);
     await _setToday(server, today);
+    await _loadTradingPostStatus(server);
     _gifts = _parseGifts(gifts);
     _setAchievements(server, achievements);
     // The app was closed mid-chain: that was leaving it.
