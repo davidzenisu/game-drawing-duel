@@ -373,7 +373,15 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Expanded(
-                                child: _DayHeader(day: _controller.day, theme: theme, color: onScenery),
+                                child: _DayHeader(
+                                  day: _controller.day,
+                                  theme: theme,
+                                  color: onScenery,
+                                  // Speed mode has no weeks, so no seasons.
+                                  season: _controller.server.isSpeed
+                                      ? null
+                                      : (_controller.seasonOf(_controller.day), _controller.weekOf(_controller.day)),
+                                ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(child: HurryButton(controller: _controller)),
@@ -454,11 +462,14 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
 
 /// Today's day number and theme, big over the scenery.
 class _DayHeader extends StatelessWidget {
-  const _DayHeader({required this.day, required this.theme, required this.color});
+  const _DayHeader({required this.day, required this.theme, required this.color, this.season});
 
   final int day;
   final DailyTheme theme;
   final Color color;
+
+  /// The day's season and week; none in speed mode.
+  final (int, int)? season;
 
   @override
   Widget build(BuildContext context) {
@@ -475,10 +486,10 @@ class _DayHeader extends StatelessWidget {
             'Day $day',
             style: textTheme.headlineMedium?.copyWith(color: color, fontWeight: FontWeight.w900, shadows: shadow),
           ),
-          Text(
-            theme.label,
-            style: textTheme.titleMedium?.copyWith(color: color, shadows: shadow),
-          ),
+          Text(switch (season) {
+            (final season, final week) => 'Season $season · Week $week · ${theme.label}',
+            null => theme.label,
+          }, style: textTheme.titleMedium?.copyWith(color: color, shadows: shadow)),
         ],
       ),
     );

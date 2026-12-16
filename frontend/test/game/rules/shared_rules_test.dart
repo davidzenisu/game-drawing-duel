@@ -8,6 +8,7 @@ import 'package:frontend/game/rules/campaign.dart';
 import 'package:frontend/game/rules/daily_loop.dart';
 import 'package:frontend/game/rules/gacha.dart';
 import 'package:frontend/game/rules/models.dart';
+import 'package:frontend/game/rules/seasons.dart';
 import 'package:frontend/game/rules/setup_plan.dart';
 import 'package:frontend/game/rules/themes.dart';
 import 'package:frontend/game/rules/trading_post.dart';
@@ -208,6 +209,14 @@ void main() {
     String snake(String name) => name.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}');
     expect({for (final a in CampaignAbility.values) snake(a.name): a.maxBossStars}, campaign['max_boss_stars']);
     expect([for (final m in CampaignMedal.values) m.stars], campaign['medal_stars']);
+  });
+
+  test('seasons', () {
+    final seasons = rules['seasons'] as Map<String, dynamic>;
+    expect(Seasons.weeks, seasons['weeks']);
+    for (final [int week, int season] in (seasons['cases'] as List).cast<List>()) {
+      expect(Seasons.of(week), season, reason: 'week $week');
+    }
   });
 
   test('stars', () {

@@ -7,6 +7,7 @@ import 'rules/daily_loop.dart';
 import 'rules/gacha.dart';
 import 'rules/models.dart';
 import 'rules/progress.dart';
+import 'rules/seasons.dart';
 import 'rules/setup_plan.dart';
 import 'rules/themes.dart';
 import 'rules/trading_post.dart';
@@ -714,6 +715,9 @@ abstract class GameSession extends ChangeNotifier {
     final firstWeekStart = weekStart - ((weekStart + 5) ~/ 7) * 7;
     return (day - firstWeekStart) ~/ 7 + 1;
   }
+
+  /// The season [day] falls in ([Seasons]): season 1 is weeks 1 to 6.
+  int seasonOf(int day) => Seasons.of(weekOf(day));
 
   bool isUnlocked(DrawingAssignment assignment) {
     final basedOn = assignment.basedOn;

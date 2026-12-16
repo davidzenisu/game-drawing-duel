@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'dart:async';
 
 import 'package:frontend/game/rules/models.dart';
+import 'package:frontend/game/rules/themes.dart';
 import 'package:frontend/game/screens/daily_hub_screen.dart';
 import 'package:frontend/game/screens/drawing_recap_screen.dart';
 import 'package:frontend/game/screens/drawing_screen.dart';
@@ -66,6 +67,26 @@ void main() {
       'Draw a challenger',
       'Pick your fighters',
     ]);
+  });
+
+  testWidgets('the day header shows the season and week, but not in speed mode', (tester) async {
+    _phone(tester);
+    Future<void> onDay(int day, String line, {bool speed = false}) async {
+      final game = await launchedGame(launchDate: firstMonday, day: day, speed: speed);
+      await _seenAll(game);
+      await tester.pumpWidget(MaterialApp(home: DailyHubScreen(controller: game)));
+      await tester.pump();
+      expect(find.text(line), findsOneWidget, reason: 'day $day');
+      expect(tester.takeException(), isNull, reason: 'fits a phone');
+      await tester.pumpWidget(const SizedBox());
+    }
+
+    await onDay(1, 'Season 1 · Week 1 · ${DailyTheme.forest.label}');
+    // Week 6 is the season's last, from Monday day 36 to Sunday day 42; week
+    // 7 starts season 2.
+    await onDay(42, 'Season 1 · Week 6 · ${DailyTheme.values.last.label}');
+    await onDay(43, 'Season 2 · Week 7 · ${DailyTheme.forest.label}');
+    await onDay(2, DailyTheme.beach.label, speed: true);
   });
 
   testWidgets('speed mode greys out the steps its last days have no use for', (tester) async {

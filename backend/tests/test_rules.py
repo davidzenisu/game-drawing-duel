@@ -26,6 +26,12 @@ class SharedRulesTest(SeededTestCase):
         self.assertEqual(rules.MAX_SERVERS, SHARED["max_servers"])
         self.assertEqual(rules.MAX_TITLE_LENGTH, SHARED["max_title_length"])
 
+    def test_seasons(self):
+        seasons = SHARED["seasons"]
+        self.assertEqual(rules.SEASON_WEEKS, seasons["weeks"])
+        for week, season in seasons["cases"]:
+            self.assertEqual(rules.season_of(week), season, week)
+
     def test_rarities(self):
         self.assertEqual(
             [r.value for r in rules.Rarity], [r["name"] for r in SHARED["rarities"]]

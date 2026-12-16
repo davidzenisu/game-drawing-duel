@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.84.0] - 2026-12-16
+
+### Added
+- **Seasons**: every 6 weeks are a season, counted from your server's
+  launch week. The hub's header now shows the season and week under the
+  day, e.g. "Season 1 · Week 3 · Misty Jungle" (not in speed mode).
+
 ## [0.83.0] - 2026-12-14
 
 ### Added
