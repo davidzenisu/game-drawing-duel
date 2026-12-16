@@ -140,6 +140,7 @@ class CardInfo:
     character: Character
     role: campaign.Role
     stars: int
+    theme: str
 
     @property
     def rarity(self) -> rules.CardRarity:
@@ -147,7 +148,8 @@ class CardInfo:
 
 
 def describe(session: Session, server: Server, cards: list[Card]) -> list[CardInfo]:
-    """`cards` with their challenger, role and stars in their world."""
+    """`cards` with their challenger, role, stars and theme in their
+    world."""
     weeks = {c.week for c in cards}
     worlds = {
         w.week: w for w in campaign_worlds.worlds(session, server) if w.week in weeks
@@ -164,6 +166,7 @@ def describe(session: Session, server: Server, cards: list[Card]) -> list[CardIn
             character=characters[c.character_id],
             role=roles[c.week][str(c.character_id)],
             stars=foes[c.week][str(c.character_id)].total,
+            theme=foes[c.week][str(c.character_id)].theme,
         )
         for c in cards
     ]

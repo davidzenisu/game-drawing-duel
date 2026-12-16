@@ -1,7 +1,15 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, UniqueConstraint, Uuid, func
+from sqlalchemy import (
+    JSON,
+    DateTime,
+    ForeignKey,
+    Integer,
+    UniqueConstraint,
+    Uuid,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base, utc_now
@@ -31,6 +39,65 @@ class Card(Base):
     day: Mapped[int] = mapped_column(Integer, nullable=False)
     # Its place in that day's pack, from 0.
     slot: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+        server_default=func.now(),
+    )
+
+
+class CallToArms(Base):
+    """A crowned hero's call to arms (`app.armies`): the army it asks for,
+    drawn once its week (`week`, its world's) reaches the Trading Post and
+    frozen then, the same for every player. `stars` are the stars the hero
+    was crowned with; `data` holds the army's rules: its `size`, star
+    `target`, the `wanted` cards (character ids) and its `orders` (each a
+    `kind`, a `count` or the seat ids it names, `seats`)."""
+
+    __tablename__ = "call_to_arms"
+    __table_args__ = (UniqueConstraint("server_id", "character_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    server_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("server.id", ondelete="CASCADE"), nullable=False
+    )
+    character_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("character.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    week: Mapped[int] = mapped_column(Integer, nullable=False)
+    stars: Mapped[int] = mapped_column(Integer, nullable=False)
+    data: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+        server_default=func.now(),
+    )
+
+
+class Recruit(Base):
+    """A hero a seat recruited by answering its call to arms with an army
+    (`app.armies`): a copy of it (`character_id`), like a pulled one, but
+    not a pull, so not counted for pity. Each seat answers a call once. The
+    army's cards are used up; `cards` keeps their character ids, and `day`
+    the day it was sent."""
+
+    __tablename__ = "recruit"
+    __table_args__ = (UniqueConstraint("seat_id", "call_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    seat_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
+    )
+    call_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("call_to_arms.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    character_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("character.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    cards: Mapped[list] = mapped_column(JSON, nullable=False)
+    day: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

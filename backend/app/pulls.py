@@ -15,6 +15,7 @@ from app.models import (
     Character,
     Pull,
     PullGrant,
+    Recruit,
     ServerSeat,
     WeeklyHero,
 )
@@ -104,7 +105,8 @@ def _pulled(session: Session, seat_id: uuid.UUID) -> list[tuple[Banner, Rarity]]
 
 def copies(session: Session, seat: ServerSeat) -> dict[uuid.UUID, int]:
     """How many copies of each character the seat owns: the ones they drew
-    during the setup (in speed mode only the basic one), plus every pull."""
+    during the setup (in speed mode only the basic one), plus every pull
+    and every hero recruited with an army (`app.armies`)."""
     owned: dict[uuid.UUID, int] = defaultdict(int)
     drawn = select(Character.id).where(
         Character.artist_seat_id == seat.id, Character.assignment_id.is_not(None)
@@ -115,6 +117,10 @@ def copies(session: Session, seat: ServerSeat) -> dict[uuid.UUID, int]:
         owned[character_id] += 1
     for character_id in session.scalars(
         select(Pull.character_id).where(Pull.seat_id == seat.id)
+    ):
+        owned[character_id] += 1
+    for character_id in session.scalars(
+        select(Recruit.character_id).where(Recruit.seat_id == seat.id)
     ):
         owned[character_id] += 1
     return owned

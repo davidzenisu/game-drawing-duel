@@ -72,6 +72,21 @@ CARD_GOLD_STARS = 10
 CARD_PACK_SIZE = 5
 
 
+# A crowned hero's call to arms (`app.armies`), by the stars it was crowned
+# with: the cards its army takes (one per theme), the share of its week's
+# average card stars each card must bring on average (the star target is
+# the size times that average times this, rounded half up), how many orders
+# it draws, and how many different players (or artists) a "many faces"
+# (or "many hands") order asks for.
+ARMY_SIZES = {2: 5, 3: 6, 4: 7}
+ARMY_TARGET_FACTORS = {2: 1.0, 3: 1.1, 4: 1.2}
+ARMY_ORDERS = {2: 1, 3: 2, 4: 3}
+ARMY_DISTINCT = {2: 3, 3: 4, 4: 5}
+# The wanted cards of a call: enemies or duds of the hero's week, of
+# different themes.
+ARMY_WANTED = 2
+
+
 def card_tier(stars: int) -> CardRarity:
     """The rarity of a card whose challenger had `stars` in its world."""
     if stars >= CARD_GOLD_STARS:

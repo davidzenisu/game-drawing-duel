@@ -1,7 +1,12 @@
-from sqlalchemy import select
+import json
+import random
+import uuid
+from pathlib import Path
 
-from app import campaign, campaign_worlds, rules, trading_post
-from app.models import CampaignWorld, Card
+from sqlalchemy import func, select
+
+from app import armies, campaign, campaign_worlds, pulls, rules, trading_post
+from app.models import CallToArms, CampaignWorld, Card, Player, Pull, Server, ServerSeat
 from tests.helpers import SeededTestCase, bearer, make_token
 from tests.test_arena import ArenaTestCase
 from tests.test_fights import ADMIN, ROBIN
@@ -116,3 +121,324 @@ class TradingPostApiTests(ArenaTestCase):
         self.assertEqual(self.open_pack().status_code, 200)
         with self.session_factory() as session:
             self.assertEqual(len(session.scalars(select(Card)).all()), rules.CARD_PACK_SIZE)
+
+
+def _card(id: str, theme: str, stars: int, role: str = "enemy", subject: str = "s1", artist: str = "a1") -> armies.ArmyCard:
+    return armies.ArmyCard(id=id, theme=theme, role=campaign.Role(role), stars=stars, subject=subject, artist=artist)
+
+
+THEMES = [t.value for t in rules.Theme]
+
+
+class ArmyRuleTests(SeededTestCase):
+    """The armies' rules, see `app/armies.py`."""
+
+    def army(self) -> list[armies.ArmyCard]:
+        return [
+            _card("boss", THEMES[0], 9, "boss", "s1", "a2"),
+            _card("w1", THEMES[1], 4, "enemy", "s2", "a3"),
+            _card("w2", THEMES[2], 3, "dud", "s3", "a1"),
+            _card("c4", THEMES[3], 8, "enemy", "s4", "a4"),
+            _card("c5", THEMES[4], 7, "enemy", "s1", "a5"),
+        ]
+
+    def test_a_call_asks_more_of_a_rarer_hero(self) -> None:
+        self.assertEqual(rules.ARMY_SIZES, {2: 5, 3: 6, 4: 7})
+        # The size times the week's average card stars (6) times its factor.
+        self.assertEqual(armies.target(2, [5, 6, 7]), 30)
+        self.assertEqual(armies.target(3, [5, 6, 7]), 40)  # 39.6
+        self.assertEqual(armies.target(4, [5, 6, 7]), 50)  # 50.4
+        self.assertEqual(armies.target(4, [9, 9, 9]), 76)  # 75.6
+
+    def test_an_army_meets_every_rule(self) -> None:
+        call = armies.Call(hero_stars=2, size=5, target=31, wanted=("w1", "w2"))
+        self.assertEqual(armies.problems(call, self.army()), [])
+
+        self.assertEqual(armies.problems(call, self.army()[:4]), ["size", "stars"])
+        weak = armies.Call(hero_stars=2, size=5, target=32, wanted=("w1", "w2"))
+        self.assertEqual(armies.problems(weak, self.army()), ["stars"])
+        same_theme = [*self.army()[:4], _card("c6", THEMES[0], 7)]
+        self.assertEqual(armies.problems(call, same_theme), ["themes"])
+        no_boss = [_card("b", THEMES[0], 9), *self.army()[1:]]
+        self.assertEqual(armies.problems(call, no_boss), ["boss"])
+        other = armies.Call(hero_stars=2, size=5, target=31, wanted=("w1", "w3"))
+        self.assertEqual(armies.problems(other, self.army()), ["wanted"])
+
+    def test_orders(self) -> None:
+        Order, ArmyOrder = armies.Order, armies.ArmyOrder
+
+        def unmet(*orders: armies.ArmyOrder) -> list[str]:
+            call = armies.Call(hero_stars=4, size=5, target=0, orders=orders)
+            return armies.problems(call, self.army())
+
+        # Four players portrayed (s1 twice), five artists.
+        self.assertEqual(unmet(ArmyOrder(Order.MANY_FACES, count=4)), [])
+        self.assertEqual(unmet(ArmyOrder(Order.MANY_FACES, count=5)), ["many-faces"])
+        self.assertEqual(unmet(ArmyOrder(Order.MANY_HANDS, count=5)), [])
+        self.assertEqual(unmet(ArmyOrder(Order.RIVAL, seats=("s9", "s4"))), [])
+        self.assertEqual(unmet(ArmyOrder(Order.SETTLE_THE_SCORE, seats=("s9",))), ["settle-the-score"])
+        self.assertEqual(unmet(ArmyOrder(Order.KIN, seats=("s3",))), [])
+        self.assertEqual(unmet(ArmyOrder(Order.ARTISTS_HAND, seats=("a5",))), [])
+        self.assertEqual(unmet(ArmyOrder(Order.ARTISTS_HAND, seats=("s1",))), ["artists-hand"], "by who drew it")
+
+    def test_solving_a_call(self) -> None:
+        pool = [*self.army(), _card("weak", THEMES[5], 1), _card("weak2", THEMES[6], 2)]
+        call = armies.Call(hero_stars=2, size=5, target=31, wanted=("w1", "w2"))
+        army = armies.solve(call, pool)
+        self.assertIsNotNone(army)
+        self.assertEqual(armies.problems(call, army), [])
+        self.assertIsNone(armies.solve(armies.Call(hero_stars=2, size=5, target=32, wanted=("w1", "w2")), pool))
+        faces = armies.Call(
+            hero_stars=2,
+            size=5,
+            target=0,
+            orders=(armies.ArmyOrder(armies.Order.MANY_FACES, count=6),),
+        )
+        self.assertIsNone(armies.solve(faces, pool), "only five players portrayed")
+        self.assertIsNone(armies.solve(armies.Call(hero_stars=2, size=5, target=0, wanted=("nope",)), pool))
+
+    def pool(self, players: int) -> list[armies.ArmyCard]:
+        """A week of challengers: one a day from each of `players`, each
+        portraying the next."""
+        cards = []
+        for day, theme in enumerate(THEMES):
+            for p in range(players):
+                cards.append(
+                    _card(
+                        f"{theme}-{p}",
+                        theme,
+                        3 + (day * 7 + p * 3) % 8,
+                        "boss" if p == day % players else ("dud" if p % 3 == 2 else "enemy"),
+                        f"s{(p + 1) % players}",
+                        f"s{p}",
+                    )
+                )
+        return cards
+
+    def test_every_call_can_be_answered_whatever_the_player_count(self) -> None:
+        for players in range(rules.MIN_PLAYERS, rules.MAX_PLAYERS + 1):
+            week = self.pool(players)
+            rates = [campaign.WinRate(player="s2", against="s1", matchups=9, wins=9, voters=5)]
+            for stars in (2, 3, 4):
+                hero = armies.Hero(id="hero", stars=stars, subject="s1", artist="s0")
+                call = armies.draw(hero, week, week, rates, random.Random(f"{players}:{stars}"))
+                self.assertIsNotNone(call, (players, stars))
+                self.assertEqual(call.size, rules.ARMY_SIZES[stars])
+                self.assertEqual(call.target, armies.target(stars, [c.stars for c in week]))
+                self.assertEqual(len(call.wanted), rules.ARMY_WANTED)
+                self.assertEqual(len(call.orders), rules.ARMY_ORDERS[stars], (players, stars))
+                by_id = {c.id: c for c in week}
+                self.assertEqual(len({by_id[id].theme for id in call.wanted}), 2)
+                self.assertTrue(all(by_id[id].role != campaign.Role.BOSS for id in call.wanted))
+                self.assertIsNotNone(armies.solve(call, week), (players, stars))
+
+    def test_win_rate_orders_only_with_win_rates(self) -> None:
+        week = self.pool(5)
+        hero = armies.Hero(id="hero", stars=4, subject="s1", artist="s0")
+        kinds = set()
+        for seed in range(40):
+            call = armies.draw(hero, week, week, [], random.Random(seed))
+            kinds |= {o.kind for o in call.orders}
+        self.assertNotIn(armies.Order.RIVAL, kinds)
+        self.assertNotIn(armies.Order.SETTLE_THE_SCORE, kinds)
+        self.assertIn(armies.Order.KIN, kinds)
+
+        rates = [
+            campaign.WinRate(player="s2", against="s1", matchups=9, wins=9, voters=5),
+            campaign.WinRate(player="s1", against="s3", matchups=9, wins=9, voters=5),
+            campaign.WinRate(player="s4", against="s1", matchups=9, wins=4, voters=5),
+        ]
+        orders = {}
+        for seed in range(40):
+            for o in armies.draw(hero, week, week, rates, random.Random(seed)).orders:
+                orders[o.kind] = o
+        self.assertEqual(orders[armies.Order.RIVAL].seats, ("s2",), "only a clear lead")
+        self.assertEqual(orders[armies.Order.SETTLE_THE_SCORE].seats, ("s3",))
+        self.assertEqual(orders[armies.Order.KIN].seats, ("s1",))
+        self.assertEqual(orders[armies.Order.ARTISTS_HAND].seats, ("s0",))
+        self.assertEqual(orders[armies.Order.MANY_FACES].count, 5)
+
+    def test_fewer_cards_while_the_cards_have_fewer_themes(self) -> None:
+        week = [c for c in self.pool(5) if c.theme in THEMES[3:]]
+        hero = armies.Hero(id="hero", stars=4, subject="s1", artist="s0")
+        call = armies.draw(hero, week, week, [], random.Random(1))
+        self.assertEqual(call.size, 4)
+        self.assertLessEqual(call.target, armies.target(4, [c.stars for c in week], 4))
+        self.assertIsNotNone(armies.solve(call, week))
+
+    def test_fewer_orders_rather_than_an_impossible_call(self) -> None:
+        # Two players only, all portraying each other: "many faces" can't be met.
+        week = [
+            _card(f"c{i}", theme, 6, "boss" if i == 0 else "enemy", f"s{i % 2}", f"s{(i + 1) % 2}")
+            for i, theme in enumerate(THEMES)
+        ]
+        hero = armies.Hero(id="hero", stars=4, subject="s0", artist="s1")
+        for seed in range(10):
+            call = armies.draw(hero, week, week, [], random.Random(seed))
+            self.assertIsNotNone(call)
+            self.assertNotIn(armies.Order.MANY_FACES, {o.kind for o in call.orders})
+            self.assertIsNotNone(armies.solve(call, week))
+            # 7 cards of 6 stars can't reach 50 (7 x 6 x 1.2): every one of
+            # them it is, 42.
+            self.assertEqual(call.target, 42)
+
+
+class ArmyApiTests(TradingPostApiTests):
+    """Calls to arms and armies, see `app/routers/trading_post.py`."""
+
+    def server(self, session) -> Server:
+        return session.scalar(select(Server).where(Server.code == self.code))
+
+    def seat_of(self, session, subject: str) -> ServerSeat:
+        return session.scalar(
+            select(ServerSeat)
+            .join(Player, Player.id == ServerSeat.player_id)
+            .join(Server, Server.id == ServerSeat.server_id)
+            .where(Server.code == self.code, Player.auth0_id == subject)
+        )
+
+    def send(self, call_id: str, card_ids: list[str], subject: str = ADMIN):
+        return self.client.post(
+            f"/servers/{self.code}/trading-post/calls/{call_id}/army",
+            headers=manager(subject),
+            json={"card_ids": card_ids},
+        )
+
+    def give(self, subject: str, character_ids: list[str], week: int = 7) -> list[str]:
+        """Gives `subject` a card of each of `character_ids`."""
+        with self.session_factory() as session:
+            seat = self.seat_of(session, subject)
+            cards = [
+                Card(seat_id=seat.id, character_id=uuid.UUID(id), week=week, day=100 + i, slot=0)
+                for i, id in enumerate(character_ids)
+            ]
+            session.add_all(cards)
+            session.commit()
+            return [str(c.id) for c in cards]
+
+    def test_the_crowned_heroes_call_to_arms(self) -> None:
+        self.to_the_first_world()
+        self.go_to_day(21)
+        self.assertEqual(self.trading_post()["calls"], [], "not before the week reaches it")
+        self.go_to_day(22)
+        calls = self.trading_post()["calls"]
+        with self.session_factory() as session:
+            server = self.server(session)
+            crowned = armies.crowned(session, server, 7)
+            world = session.scalar(select(CampaignWorld).where(CampaignWorld.week == 7))
+            foes = campaign_worlds.foes_of(world)
+            roles = campaign.roles(world.data)
+        self.assertEqual({c["hero"]["id"] for c in calls}, {str(id) for id in crowned})
+        for call in calls:
+            stars = crowned[uuid.UUID(call["hero"]["id"])]
+            self.assertEqual(call["hero_stars"], stars)
+            self.assertEqual(call["week"], 7)
+            # The first week's cards have only two themes here (a real
+            # server's first week four at most), so two cards.
+            self.assertEqual(call["size"], 2)
+            self.assertLessEqual(call["target"], armies.target(stars, [f.total for f in foes.values()], 2))
+            self.assertFalse(call["answered"])
+            for wanted in call["wanted"]:
+                id = wanted["character"]["id"]
+                self.assertNotEqual(roles[id], campaign.Role.BOSS)
+                self.assertEqual(wanted["stars"], foes[id].total)
+            self.assertLessEqual(len(call["orders"]), rules.ARMY_ORDERS[stars])
+        self.assertEqual(self.trading_post()["calls"], calls, "frozen")
+
+    def test_answering_a_call_with_an_army(self) -> None:
+        self.to_the_first_world()
+        self.go_to_day(22)
+        call = self.trading_post()["calls"][0]
+        with self.session_factory() as session:
+            row = session.get(CallToArms, uuid.UUID(call["id"]))
+            pool = trading_post_cards(session, self.server(session))
+            army = armies.solve(armies.call_of(row), pool)
+            seat = self.seat_of(session, ADMIN)
+            before = pulls.copies(session, seat).get(row.character_id, 0)
+            pulled = session.scalar(select(func.count()).select_from(Pull).where(Pull.seat_id == seat.id))
+        self.assertIsNotNone(army)
+        cards = self.give(ADMIN, [c.id for c in army])
+
+        response = self.send(call["id"], cards[:-1])
+        self.assertEqual(response.status_code, 409, "too few")
+        self.assertIn("size", response.json()["detail"])
+        self.assertEqual(self.send(call["id"], cards, ROBIN).status_code, 409, "not Robin's cards")
+
+        response = self.send(call["id"], cards)
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(body["recruited"]["id"], call["hero"]["id"])
+        self.assertEqual(body["cards"], [], "used up")
+        self.assertTrue(next(c for c in body["calls"] if c["id"] == call["id"])["answered"])
+        with self.session_factory() as session:
+            seat = self.seat_of(session, ADMIN)
+            self.assertEqual(pulls.copies(session, seat)[row.character_id], before + 1)
+            self.assertEqual(
+                session.scalar(select(func.count()).select_from(Pull).where(Pull.seat_id == seat.id)),
+                pulled,
+                "not a pull: no pity",
+            )
+
+        again = self.give(ADMIN, [c.id for c in army])
+        response = self.send(call["id"], again)
+        self.assertEqual(response.status_code, 409, "once a call")
+        self.assertIn("already answered", response.json()["detail"])
+        self.assertEqual(len(self.trading_post()["cards"]), len(army), "kept")
+
+    def test_answering_is_only_for_accounts_that_manage_servers_for_now(self) -> None:
+        response = self.client.post(
+            f"/servers/{self.code}/trading-post/calls/{uuid.uuid4()}/army",
+            headers=bearer(make_token(ADMIN)),
+            json={"card_ids": []},
+        )
+        self.assertEqual(response.status_code, 403)
+
+
+def trading_post_cards(session, server) -> list[armies.ArmyCard]:
+    worlds = trading_post.open_worlds(session, server, 10_000)
+    cards, _ = armies._cards(session, worlds)
+    return [c for cs in cards.values() for c in cs]
+
+
+class SharedArmyRulesTests(SeededTestCase):
+    """The armies' rules against `shared/rules.json`, which the frontend
+    checks its own against too."""
+
+    shared = json.loads((Path(__file__).resolve().parents[2] / "shared" / "rules.json").read_text())["armies"]
+
+    def test_numbers(self) -> None:
+        def by_stars(table: dict) -> dict:
+            return {int(k): v for k, v in table.items()}
+
+        self.assertEqual(rules.ARMY_SIZES, by_stars(self.shared["sizes"]))
+        self.assertEqual(rules.ARMY_TARGET_FACTORS, by_stars(self.shared["target_factors"]))
+        self.assertEqual(rules.ARMY_ORDERS, by_stars(self.shared["orders"]))
+        self.assertEqual(rules.ARMY_DISTINCT, by_stars(self.shared["distinct"]))
+        self.assertEqual(rules.ARMY_WANTED, self.shared["wanted"])
+        for stars, week, target in self.shared["target_cases"]:
+            self.assertEqual(armies.target(stars, week), target, (stars, week))
+
+    def test_cases(self) -> None:
+        for call, cards, problems in self.shared["cases"]:
+            parsed = armies.Call(
+                hero_stars=0,
+                size=call["size"],
+                target=call["target"],
+                wanted=tuple(call["wanted"]),
+                orders=tuple(
+                    armies.ArmyOrder(armies.Order(o["kind"]), count=o["count"], seats=tuple(o["seats"]))
+                    for o in call["orders"]
+                ),
+            )
+            army = [
+                armies.ArmyCard(
+                    id=c["id"],
+                    theme=c["theme"],
+                    role=campaign.Role(c["role"]),
+                    stars=c["stars"],
+                    subject=c["subject"],
+                    artist=c["artist"],
+                )
+                for c in cards
+            ]
+            self.assertEqual(armies.problems(parsed, army), problems, call)

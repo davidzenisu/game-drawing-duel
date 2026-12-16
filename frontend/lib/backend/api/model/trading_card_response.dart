@@ -15,6 +15,7 @@ class TradingCardResponse {
     required this.rarity,
     required this.role,
     required this.stars,
+    required this.theme,
     required this.week,
   });
 
@@ -30,6 +31,8 @@ class TradingCardResponse {
 
   int stars;
 
+  String theme;
+
   int week;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -39,6 +42,7 @@ class TradingCardResponse {
     r'rarity': rarity,
     r'role': role,
     r'stars': stars,
+    r'theme': theme,
     r'week': week,
   };
 
@@ -57,6 +61,7 @@ class TradingCardResponse {
       rarity: mapValueOfType<String>(json, r'rarity')!,
       role: mapValueOfType<String>(json, r'role')!,
       stars: mapValueOfType<int>(json, r'stars')!,
+      theme: mapValueOfType<String>(json, r'theme')!,
       week: mapValueOfType<int>(json, r'week')!,
     );
   }
@@ -67,5 +72,5 @@ class TradingCardResponse {
   ].toList(growable: growable);
 
   /// The keys a JSON object must have.
-  static const requiredKeys = <String>{'character', 'day', 'id', 'rarity', 'role', 'stars', 'week'};
+  static const requiredKeys = <String>{'character', 'day', 'id', 'rarity', 'role', 'stars', 'theme', 'week'};
 }
