@@ -1,10 +1,12 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../rules/daily_loop.dart';
 import '../rules/trading_post.dart';
 import '../widgets/collectible_card.dart';
-import 'ranking_detail_screen.dart';
+import 'ranking_detail_screen.dart' show DetailLine;
 
 /// The album's entries you have, one at a time, starting at [initial]:
 /// each with all its details ([AlbumDetails]). The arrows, swiping and the
@@ -78,9 +80,9 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
   }
 }
 
-/// An album entry you have, with all its details: the card in full, which
-/// tilts as you point at it (tap it for the drawing full screen), its
-/// number and kind, and its details: like the Arena's
+/// An album entry you have, with all its details: the card in full (tap
+/// it to see it alone and tilt it, [FullScreenCard]), its number and
+/// kind, and its details: like the Arena's
 /// (who drew it, when, its theme, who wrote its prompt, its standing in its
 /// week's Arena, everyone's and by your votes) and the campaign's (its
 /// rarity, its stars). A setup drawing shows only who drew it and its
@@ -181,15 +183,12 @@ class AlbumDetails extends StatelessWidget {
                     constraints: const BoxConstraints(maxWidth: 380),
                     child: GestureDetector(
                       onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => FullScreenDrawing(card: card)),
+                        MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => FullScreenCard(face: face)),
                       ),
                       child: Semantics(
                         button: true,
-                        label: 'Show the drawing full screen',
-                        child: TiltingCard(
-                          frame: face.frame,
-                          child: CollectibleCard(face: face),
-                        ),
+                        label: 'Show the card full screen',
+                        child: CollectibleCard(face: face),
                       ),
                     ),
                   ),
@@ -241,6 +240,47 @@ class AlbumDetails extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A card alone, as large as it fits: pointing at it, or dragging a finger
+/// across it, tilts it ([TiltingCard]). Nothing scrolls here, so the drag
+/// is the card's alone.
+class FullScreenCard extends StatelessWidget {
+  const FullScreenCard({super.key, required this.face});
+
+  final CardFace face;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text('${face.number} · ${face.card.subject}', overflow: TextOverflow.ellipsis),
+      ),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            const margin = 24.0;
+            final width = min(
+              constraints.maxWidth - 2 * margin,
+              (constraints.maxHeight - 2 * margin) * CollectibleCard.aspectRatio,
+            );
+            return Center(
+              child: SizedBox(
+                width: max(0, width),
+                child: TiltingCard(
+                  frame: face.frame,
+                  child: CollectibleCard(face: face),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }

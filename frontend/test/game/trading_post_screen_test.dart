@@ -254,7 +254,8 @@ void main() {
     expect(find.text('${card.stars}'), findsOneWidget, reason: 'its total');
     expect(find.byIcon(Icons.star_rounded), findsNWidgets(card.stars + 1), reason: 'each star, and the total');
     expect(find.text(card.label), findsOneWidget);
-    expect(find.text('Illus. ${card.card.artist}'), findsOneWidget);
+    expect(find.text(card.card.artist), findsOneWidget);
+    expect(find.byIcon(Icons.brush_rounded), findsOneWidget, reason: 'its artist, by a brush');
     expect(find.text('Week 1'), findsOneWidget);
 
     TiltingCardState state() => tester.state<TiltingCardState>(find.byType(TiltingCard));
@@ -271,12 +272,21 @@ void main() {
   });
 
   test(
-    "a crowned hero's or setup drawing's card has the special frame, doesn't trade and shows its rarity's stars",
+    "a crowned hero's or setup drawing's card has its rarity's frame, doesn't trade and shows its rarity's stars",
     () async {
       final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
       final starter = (await game.cardAlbum()).firstWhere((e) => e.kind == AlbumKind.starter && e.opens);
       final face = CardFace.ofEntry(starter, starter.card!, week: 0);
-      expect((face.frame, face.tradeable, face.theme, face.week), (CardFrame.special, false, 'Setup drawing', null));
+      expect(
+        (face.frame, face.tradeable, face.theme, face.week),
+        (CardFrame.ofRarity(starter.rarity!), false, 'Setup drawing', null),
+      );
+      expect(
+        [for (final r in Rarity.values) CardFrame.ofRarity(r)],
+        [CardFrame.basic, CardFrame.adventurer, CardFrame.hero, CardFrame.legend],
+        reason: 'grey, green, purple, yellow',
+      );
+      expect([for (final r in CardRarity.values) CardFrame.of(r).tradeable], everyElement(isTrue));
       expect(face.stars, starter.rarity!.stars);
       expect(face.starColors, everyElement(AppPalette.star));
     },
@@ -350,6 +360,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 / ${opens.length}'), findsOneWidget, reason: 'the ← key');
     expect(tester.takeException(), isNull);
+
+    expect(find.byType(TiltingCard), findsNothing, reason: "here it doesn't tilt: it would fight the scrolling");
+    await tester.tap(find.byType(CollectibleCard).hitTestable().first);
+    await tester.pumpAndSettle();
+    expect(find.byType(FullScreenCard), findsOneWidget);
+    expect(find.byType(TiltingCard), findsOneWidget, reason: 'alone, it tilts');
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(FullScreenCard), findsNothing);
   });
 
   test('a setup drawing shows only who drew it and its rarity', () async {
