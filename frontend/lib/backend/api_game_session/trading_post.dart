@@ -102,6 +102,21 @@ mixin _TradingPost on _ApiSessionBase {
           stars: entry.stars,
           cardRarity: entry.kind == 'card' ? CardRarity.values.byName(entry.rarity) : null,
           rarity: entry.kind == 'card' ? null : Rarity.values.byName(entry.rarity),
+          promptAuthor: switch (entry.promptAuthorPosition) {
+            final position? => _seat(server, position).name,
+            null => null,
+          },
+          defaultPrompt: entry.defaultPrompt,
+          boostStars: entry.boostStars,
+          arenaStars: entry.arenaStars,
+          crown: switch (entry.crown) {
+            final crown? => AlbumCrown.values.byName(crown),
+            null => null,
+          },
+          crownPlace: entry.crownPlace,
+          arena: _albumStanding(entry.arena),
+          arenaMine: _albumStanding(entry.arenaMine),
+          own: entry.own,
         ),
     ];
   }
@@ -166,4 +181,16 @@ api.TradingPostResponse _tradingPostResponse(Object? json) =>
 TradingPostStatus? _tradingPostStatusOf(api.TradingPostStatus? status) => switch (status) {
   null => null,
   final status => TradingPostStatus(opensOn: status.opensOn, open: status.open, packReady: status.packReady),
+};
+
+ArenaStanding? _albumStanding(api.ArenaStanding? standing) => switch (standing) {
+  null => null,
+  final s => ArenaStanding(
+    place: s.place,
+    score: s.score.toDouble(),
+    matchups: s.matchups,
+    rating: s.rating.toDouble(),
+    opponents: s.opponents?.toDouble(),
+    qualified: s.qualified,
+  ),
 };

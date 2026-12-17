@@ -57,6 +57,17 @@ The album shows them by day, the newest first, with a button to show the oldest 
 - a crowned hero or setup drawing you own a copy of shows in a frame of its rarity's colour, with its rarity, "Hero" or "Setup drawing" and "Not tradeable": it's in the album, but not a card, so it doesn't trade or go in an army;
 - the others are **blanks**: only their number and name (title and who it portrays), no drawing.
 
+**Jump to** (the button beside the sort) opens a sheet to get anywhere quickly: the seasons as a row of buttons, the chosen season's weeks as chips, and the chosen week's days, each with its number and theme ("Day 16 · Misty Jungle"). A day, or **Go to week 3** (the week's first day in the album's order), scrolls the album to it; nothing is filtered out. Season 0 has a single **Setup drawings**. Along the right edge, a thumb drags through the whole album like a photo timeline, with a bubble saying where you are ("Season 1 · Week 3 · Day 16 · Misty Jungle").
+
+**Tapping** one you have opens its **details** (blanks don't open): its number and what it is ("#1-12 · Gold card · Boss", "Arena winner, 1st (Legend)", "Weekly hero (Hero)"), its drawing (tap it for full screen) and nameplate, a card's stars colored as in its campaign fights, and:
+
+- who drew it, the day it was drawn and fought, its season and week, its theme and who wrote its prompt;
+- a card's rarity and its stars in its world by where they come from ("11 ★: 3 drawn, 6 boost, 2 Arena"); a hero's rarity;
+- its Arena, like the Arena's details: its place ("Place 5 in the Arena", "Arena winner (Legend)", "Not ranked: 3 of 5 matchups", or "Not in the Arena: a weekly hero"), how often it would beat an average drawing, its rating, its matchups, how often its opponents won, and its place by your votes;
+- how many you have, and "Not tradeable" for a hero or setup drawing.
+
+A setup drawing shows only who drew it and its rarity. The arrows at the top, swiping and the ← → keys step to the one before or after, through the ones you have, in the album's order ("3 / 14").
+
 ## Raising an army
 
 From week X + 3 on, week X's crowned heroes (the weekly hero and the Arena's top 3) are raising an army, and each joins whoever assembles it for them. Every hero has a **call to arms**: the army it asks for, drawn when its week reaches the Trading Post and frozen then, the same for every player, so friends can compare how they solved it. It stays open for good (there's no deadline). The weeks before the Trading Post came get theirs too.

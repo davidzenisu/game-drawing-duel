@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/trading_post.dart';
+import 'package:frontend/game/screens/album_detail_screen.dart';
 import 'package:frontend/game/screens/call_to_arms_screen.dart';
 import 'package:frontend/game/screens/cards_screen.dart';
 import 'package:frontend/game/screens/daily_hub_screen.dart';
@@ -203,6 +205,151 @@ void main() {
     }
     expect(cards, held, reason: 'your cards with their drawing');
     expect(blankShown, isTrue, reason: 'a blank shows its name');
+    expect(tester.takeException(), isNull);
+  });
+
+  test("the album's cards you have carry their details, the others none", () async {
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    await game.openCardPack();
+    final album = await game.cardAlbum();
+    final held = album.where((e) => e.kind == AlbumKind.card && e.owned).toList();
+    expect(held, isNotEmpty);
+    for (final e in held) {
+      expect(e.starParts?.total, e.stars, reason: 'its stars by where they come from');
+      expect(e.promptAuthor, isNotNull);
+      expect(e.arena, isNotNull, reason: "its week's Arena");
+      expect(e.arenaMine == null, e.own, reason: 'you never vote on yours');
+      expect(e.opens, isTrue);
+    }
+    for (final e in album.where((e) => !e.owned)) {
+      expect((e.opens, e.starParts, e.arena, e.promptAuthor), (false, null, null, null), reason: 'a blank');
+    }
+  });
+
+  testWidgets("tapping a card you have shows all its details; arrows, keys and swipes step through them", (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(500, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    await game.openCardPack();
+    final album = await game.cardAlbum();
+    final opens = [
+      for (final day in AlbumDay.group(album))
+        for (final e in day.entries)
+          if (e.opens) e,
+    ];
+    expect(opens.length, greaterThan(2));
+
+    await tester.pumpWidget(MaterialApp(home: CardsScreen(controller: game)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final first = opens.first;
+    final tile = find.byWidgetPredicate((w) => w is AlbumTile && w.entry.label == first.label);
+    await tester.scrollUntilVisible(tile, 300, scrollable: find.byType(Scrollable).first);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlbumDetailScreen), findsOneWidget);
+    expect(find.textContaining('${first.label} · '), findsWidgets);
+    expect(find.text('1 / ${opens.length}'), findsOneWidget);
+    if (first.kind == AlbumKind.card) {
+      expect(find.text(AlbumDetails.starsText(first.starParts!)), findsOneWidget);
+      expect(find.text('Beats an average drawing'), findsOneWidget);
+    }
+    expect(tester.takeException(), isNull);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(find.text('2 / ${opens.length}'), findsOneWidget, reason: 'the → key');
+    await tester.tap(find.byTooltip('Next card'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 / ${opens.length}'), findsOneWidget, reason: 'the arrow');
+    await tester.fling(find.byType(PageView), const Offset(400, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('2 / ${opens.length}'), findsOneWidget, reason: 'a swipe');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('1 / ${opens.length}'), findsOneWidget, reason: 'the ← key');
+    expect(tester.takeException(), isNull);
+  });
+
+  test('a setup drawing shows only who drew it and its rarity', () async {
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    final starter = (await game.cardAlbum()).firstWhere((e) => e.kind == AlbumKind.starter && e.opens);
+    expect(AlbumDetails.kindText(starter), 'Setup drawing (${starter.rarity!.label})');
+  });
+
+  testWidgets('a setup drawing\'s details: who drew it and its rarity, nothing more', (tester) async {
+    tester.view.physicalSize = const Size(500, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    final starter = (await game.cardAlbum()).firstWhere((e) => e.kind == AlbumKind.starter && e.opens);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AlbumDetailScreen(entries: [starter], initial: 0, weekOf: game.weekOf),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Drawn by'), findsOneWidget);
+    expect(find.text('Rarity'), findsOneWidget);
+    expect(find.text('Prompt by'), findsNothing);
+    expect(find.text('Arena'), findsNothing);
+    expect(find.text('Not tradeable'), findsOneWidget);
+  });
+
+  testWidgets('Jump to scrolls to a season, a week or a day; the scrubber drags through the album', (tester) async {
+    tester.view.physicalSize = const Size(500, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    final days = AlbumDay.group(await game.cardAlbum());
+
+    await tester.pumpWidget(MaterialApp(home: CardsScreen(controller: game)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final listTop = tester.getTopLeft(find.byType(CustomScrollView)).dy;
+
+    // A day in the middle: its header lands at the top.
+    final day = days[1];
+    await tester.tap(find.byTooltip('Jump to'));
+    await tester.pumpAndSettle();
+    expect(find.text('Season 1'), findsOneWidget);
+    await tester.tap(find.text('Week 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Day ${day.day} · ${day.theme!.label}'));
+    await tester.pumpAndSettle();
+    final header = find.textContaining('Season 1 · Week 1 · Day ${day.day}');
+    expect(header, findsOneWidget);
+    // The header's row is 32 high, its text centred in it.
+    expect(tester.getCenter(header).dy, moreOrLessEquals(listTop + 16 + 16, epsilon: 1), reason: 'at the top');
+
+    // Season 0, the last in this order: as far as the list goes.
+    await tester.tap(find.byTooltip('Jump to'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Season 0'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Setup drawings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Season 0 · Setup drawings'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // The scrubber: dragged to the top, the newest day; a bubble says where.
+    final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    final thumb = find.bySemanticsLabel('Drag to scroll through the album');
+    final gesture = await tester.startGesture(tester.getCenter(thumb));
+    await gesture.moveBy(const Offset(0, -2000));
+    await tester.pump();
+    expect(scroll.pixels, 0);
+    expect(
+      find.text('Season 1 · Week 1 · Day ${days.first.day} · ${days.first.theme!.label}'),
+      findsNWidgets(2),
+      reason: 'the header and the bubble',
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Season 1 · Week 1 · Day ${days.first.day} · ${days.first.theme!.label}'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

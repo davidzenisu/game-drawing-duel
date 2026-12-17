@@ -402,6 +402,8 @@ class MockGameSession extends GameSession {
     _campaignProgress.clear();
     _tradingCards.clear();
     _worldRanks.clear();
+    _worldArenas.clear();
+    _worldCrowns.clear();
     _sharedHeroId = null;
     _friendsShared.clear();
     _hurrySentTo = null;
@@ -1888,6 +1890,28 @@ class MockGameSession extends GameSession {
   /// unrated ones aren't in it.
   final Map<int, Map<String, (int, double)>> _worldRanks = {};
 
+  /// Each world's decided Arena, and how its heroes were crowned, by week.
+  final Map<int, ArenaRanking> _worldArenas = {};
+  final Map<int, Map<String, (AlbumCrown, int)>> _worldCrowns = {};
+
+  /// A world's challengers' boost and Arena stars, by id.
+  Map<String, (int, int)> _worldStarParts(CampaignWorld world) {
+    final parts = <String, (int, int)>{};
+    for (final stage in world.stages) {
+      for (final fight in stage.fights) {
+        for (final foe in fight.foes) {
+          parts[foe.card.id] = (foe.entry.stars - Stars.challengerBase, foe.arenaStars);
+        }
+      }
+    }
+    for (final stage in world.stages) {
+      for (final dud in stage.gallery) {
+        parts.putIfAbsent(dud.card.id, () => (dud.stars - Stars.challengerBase, 0));
+      }
+    }
+    return parts;
+  }
+
   /// Like online, see `backend/app/album.py`.
   @override
   Future<List<AlbumEntry>> cardAlbum() async {
@@ -1926,6 +1950,10 @@ class MockGameSession extends GameSession {
     for (final week in weeks) {
       final season = Seasons.of(weekOf(week));
       final ranks = _worldRanks[week] ?? const {};
+      final parts = _worldStarParts(_campaignWorlds[week]!);
+      final arena = {for (final c in _worldArenas[week]?.challengers ?? const <ArenaRanked>[]) c.card.id: c};
+      final mine = {for (final c in _myArena(week)) c.card.id: c};
+      final crowns = _worldCrowns[week] ?? const {};
       final entries = <(int, (int, double), int, AlbumEntry)>[];
       for (final card in _worldCards(_campaignWorlds[week]!)) {
         final held = _tradingCards.where((c) => c.card.id == card.card.id).length;
@@ -1948,6 +1976,13 @@ class MockGameSession extends GameSession {
             role: card.role,
             stars: card.stars,
             cardRarity: card.rarity,
+            promptAuthor: held > 0 ? _promptOf(card.card).$1.name : null,
+            defaultPrompt: held > 0 && _promptOf(card.card).$2,
+            boostStars: held > 0 ? parts[card.card.id]?.$1 : null,
+            arenaStars: held > 0 ? parts[card.card.id]?.$2 : null,
+            arena: held > 0 ? arena[card.card.id] : null,
+            arenaMine: held > 0 ? mine[card.card.id] : null,
+            own: held > 0 && card.card.artist == you.name,
           ),
         ));
       }
@@ -1971,6 +2006,13 @@ class MockGameSession extends GameSession {
             copies: copies(id),
             card: copies(id) > 0 ? hero : null,
             rarity: hero.rarity,
+            promptAuthor: copies(id) > 0 ? _promptOf(hero).$1.name : null,
+            defaultPrompt: copies(id) > 0 && _promptOf(hero).$2,
+            crown: copies(id) > 0 ? crowns[id]?.$1 : null,
+            crownPlace: copies(id) > 0 ? crowns[id]?.$2 : null,
+            arena: copies(id) > 0 ? arena[id] : null,
+            arenaMine: copies(id) > 0 ? mine[id] : null,
+            own: copies(id) > 0 && hero.artist == you.name,
           ),
         ));
       }
@@ -1984,25 +2026,7 @@ class MockGameSession extends GameSession {
             : a.$3.compareTo(b.$3),
       );
       for (final (_, _, _, e) in entries) {
-        final number = numbers[season] = (numbers[season] ?? 0) + 1;
-        album.add(
-          AlbumEntry(
-            season: e.season,
-            number: number,
-            kind: e.kind,
-            day: e.day,
-            week: e.week,
-            title: e.title,
-            subject: e.subject,
-            theme: e.theme,
-            copies: e.copies,
-            card: e.card,
-            role: e.role,
-            stars: e.stars,
-            cardRarity: e.cardRarity,
-            rarity: e.rarity,
-          ),
-        );
+        album.add(e.withNumber(numbers[season] = (numbers[season] ?? 0) + 1));
       }
     }
     return album;
@@ -2340,6 +2364,11 @@ class MockGameSession extends GameSession {
         };
         // The album's order, like online: unrated, by rating, the winners
         // 3rd to 1st, the weekly hero.
+        _worldArenas[arena.week] = arena;
+        _worldCrowns[arena.week] = {
+          for (final hero in _week(arena.week).heroes) hero.card.id: (AlbumCrown.week, hero.place ?? 1),
+          for (final winner in arena.winners) winner.card.id: (AlbumCrown.arena, winner.place),
+        };
         _worldRanks[arena.week] = {
           for (final c in arena.challengers)
             if (c.qualified) c.card.id: (1, c.rating),

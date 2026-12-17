@@ -1541,6 +1541,43 @@ void main() {
               copies: 2,
               character: b,
               rarity: 'adventurer',
+              own: true,
+            ),
+            api.AlbumEntryResponse(
+              season: 1,
+              number: 2,
+              kind: 'hero',
+              day: 9,
+              week: 7,
+              subjectPosition: b.subjectPosition,
+              title: b.title,
+              theme: 'beach',
+              copies: 1,
+              character: b,
+              rarity: 'legend',
+              promptAuthorPosition: a.subjectPosition,
+              defaultPrompt: true,
+              crown: 'arena',
+              crownPlace: 1,
+              arena: api.ArenaStanding(place: 1, rating: 3.27, score: 6.5, matchups: 8, opponents: 0.58),
+              arenaMine: api.ArenaStanding(place: 2, rating: 2, score: 1, matchups: 2, qualified: true),
+            ),
+            api.AlbumEntryResponse(
+              season: 1,
+              number: 3,
+              kind: 'card',
+              day: 9,
+              week: 7,
+              subjectPosition: a.subjectPosition,
+              title: a.title,
+              theme: 'beach',
+              copies: 1,
+              character: a,
+              role: 'enemy',
+              stars: 11,
+              rarity: 'gold',
+              boostStars: 6,
+              arenaStars: 2,
             ),
             api.AlbumEntryResponse(
               season: 1,
@@ -1558,7 +1595,7 @@ void main() {
             ),
           ],
         );
-        final [starter, blank] = await admin.cardAlbum();
+        final [starter, hero, owned, blank] = await admin.cardAlbum();
         expect(backend.requests.last.url.path, '/servers/123456/trading-post/album');
         expect(
           (starter.label, starter.kind, starter.card?.id, starter.copies, starter.rarity),
@@ -1569,6 +1606,15 @@ void main() {
           ('#1-1', AlbumKind.card, null, false, CardRole.boss, CardRarity.gold, DailyTheme.beach),
         );
         expect(blank.subject, admin.server.players[a.subjectPosition].name);
+        expect(starter.own, isTrue);
+        final name = admin.server.players[a.subjectPosition].name;
+        expect(
+          (hero.crown, hero.crownPlace, hero.promptAuthor, hero.defaultPrompt, hero.rarity),
+          (AlbumCrown.arena, 1, name, true, Rarity.legend),
+        );
+        expect((hero.arena?.place, hero.arena?.ratingText, hero.arena?.opponentsPercent), (1, '3.27', 58));
+        expect((hero.arenaMine?.place, hero.arenaMine?.matchups), (2, 2));
+        expect(owned.starParts, const ChallengerStars(boost: 6, arena: 2), reason: '3 drawn, 6 boost, 2 Arena');
       },
     );
 

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../game_session.dart';
@@ -6,6 +8,7 @@ import '../rules/trading_post.dart';
 import '../widgets/card_art.dart';
 import '../widgets/game_action.dart';
 import '../widgets/trading_card_tile.dart';
+import 'album_detail_screen.dart';
 
 /// The card album (`docs/concept/trading-post.md`): every card of every
 /// week that reached the Trading Post, its crowned heroes and the setup
@@ -25,12 +28,34 @@ class _CardsScreenState extends State<CardsScreen> {
   List<AlbumEntry>? _album;
   bool _loading = true;
   bool _newestFirst = true;
+  final _scroll = ScrollController();
+
+  /// Where each day's header starts in the list, as last laid out.
+  List<(AlbumDay, double)> _offsets = const [];
+
+  // The list's layout, fixed so where a day starts can be worked out
+  // without building it: the summary line, each day's header, the grid.
+  static const _summaryHeight = 16.0 + 24;
+  static const _headerHeight = 16.0 + 32 + 8;
+  static const _tileExtent = 384.0;
+  static const _maxTileWidth = 170.0;
+  static const _spacing = 12.0;
+  static const _padding = 16.0;
+
+  /// Room on the right for the [TimelineScrubber].
+  static const _rightPadding = 24.0;
 
   @override
   void initState() {
     super.initState();
     // After the first frame, so errors can show in the scaffold.
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -52,6 +77,73 @@ class _CardsScreenState extends State<CardsScreen> {
     ].join(' · ');
   }
 
+  /// Where each of [days] starts in a list [width] wide, as the grid lays
+  /// it out (`SliverGridDelegateWithMaxCrossAxisExtent`).
+  static List<(AlbumDay, double)> offsetsOf(List<AlbumDay> days, double width) {
+    final columns = max(1, ((width - _padding - _rightPadding) / (_maxTileWidth + _spacing)).ceil());
+    var offset = _summaryHeight;
+    final offsets = <(AlbumDay, double)>[];
+    for (final day in days) {
+      offsets.add((day, offset));
+      final rows = (day.entries.length / columns).ceil();
+      offset += _headerHeight + rows * _tileExtent + max(0, rows - 1) * _spacing;
+    }
+    return offsets;
+  }
+
+  /// Scrolls to [day]'s header.
+  void _jumpTo(AlbumDay day) {
+    final offset = _offsets.where((o) => o.$1.season == day.season && o.$1.day == day.day).firstOrNull?.$2;
+    if (offset == null || !_scroll.hasClients) return;
+    _scroll.animateTo(
+      min(offset, _scroll.position.maxScrollExtent),
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  /// The day shown at the top of the list.
+  AlbumDay? _dayAt(double offset) {
+    AlbumDay? shown;
+    for (final (day, start) in _offsets) {
+      if (start > offset + 1) break;
+      shown = day;
+    }
+    return shown ?? _offsets.firstOrNull?.$1;
+  }
+
+  /// The sheet to jump to a season, a week or one of its days.
+  Future<void> _showJumpTo(List<AlbumDay> days) async {
+    final day = await showModalBottomSheet<AlbumDay>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => JumpToSheet(
+        days: days,
+        current: _scroll.hasClients ? _dayAt(_scroll.offset) : null,
+        weekOf: widget.controller.weekOf,
+      ),
+    );
+    if (day != null) _jumpTo(day);
+  }
+
+  void _open(List<AlbumDay> days, AlbumEntry entry) {
+    final entries = [
+      for (final day in days)
+        for (final e in day.entries)
+          if (e.opens) e,
+    ];
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AlbumDetailScreen(
+          entries: entries,
+          initial: max(0, entries.indexOf(entry)),
+          weekOf: widget.controller.weekOf,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final album = _album;
@@ -61,10 +153,17 @@ class _CardsScreenState extends State<CardsScreen> {
       final (owned, all) = seasons[entry.season] ?? (0, 0);
       seasons[entry.season] = (owned + (entry.owned ? 1 : 0), all + 1);
     }
+    final days = album == null ? const <AlbumDay>[] : AlbumDay.group(album, newestFirst: _newestFirst);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Cards'),
         actions: [
+          if (days.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.manage_search_rounded),
+              tooltip: 'Jump to',
+              onPressed: () => _showJumpTo(days),
+            ),
           IconButton(
             icon: Icon(_newestFirst ? Icons.arrow_downward : Icons.arrow_upward),
             tooltip: _newestFirst ? 'Newest first' : 'Oldest first',
@@ -84,56 +183,312 @@ class _CardsScreenState extends State<CardsScreen> {
                 ),
               ),
             )
-          : CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  sliver: SliverToBoxAdapter(
-                    child: Text(
-                      [
-                        'Collected ${album.where((e) => e.owned).length} of ${album.length}',
-                        for (final MapEntry(key: season, value: (owned, all)) in seasons.entries)
-                          'Season $season: $owned of $all',
-                      ].join(' · '),
-                      style: text.bodyMedium,
-                    ),
-                  ),
-                ),
-                for (final day in AlbumDay.group(album, newestFirst: _newestFirst)) ...[
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                    sliver: SliverToBoxAdapter(
-                      child: Row(
-                        children: [
-                          Expanded(child: Text(_header(day), style: text.titleMedium)),
-                          Text(
-                            '${day.entries.where((e) => e.owned).length}/${day.entries.length}',
-                            style: text.labelLarge,
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                _offsets = offsetsOf(days, constraints.maxWidth);
+                return Stack(
+                  children: [
+                    ScrollConfiguration(
+                      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+                      child: CustomScrollView(
+                        controller: _scroll,
+                        slivers: [
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(_padding, 16, _rightPadding, 0),
+                            sliver: SliverToBoxAdapter(
+                              child: SizedBox(
+                                height: 24,
+                                child: Text(
+                                  [
+                                    'Collected ${album.where((e) => e.owned).length} of ${album.length}',
+                                    for (final MapEntry(key: season, value: (owned, all)) in seasons.entries)
+                                      'Season $season: $owned of $all',
+                                  ].join(' · '),
+                                  style: text.bodyMedium,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
                           ),
+                          for (final day in days) ...[
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(_padding, 16, _rightPadding, 8),
+                              sliver: SliverToBoxAdapter(
+                                child: SizedBox(
+                                  height: 32,
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          _header(day),
+                                          style: text.titleMedium,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${day.entries.where((e) => e.owned).length}/${day.entries.length}',
+                                        style: text.labelLarge,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(_padding, 0, _rightPadding, 0),
+                              sliver: SliverGrid.builder(
+                                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                                  maxCrossAxisExtent: _maxTileWidth,
+                                  // Room for the number, titles on two lines
+                                  // and the card's label.
+                                  mainAxisExtent: _tileExtent,
+                                  crossAxisSpacing: _spacing,
+                                  mainAxisSpacing: _spacing,
+                                ),
+                                itemCount: day.entries.length,
+                                itemBuilder: (context, index) {
+                                  final entry = day.entries[index];
+                                  return AlbumTile(
+                                    entry: entry,
+                                    week: widget.controller.weekOf(entry.week),
+                                    onTap: entry.opens ? () => _open(days, entry) : null,
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                          const SliverToBoxAdapter(child: SizedBox(height: 16)),
                         ],
                       ),
                     ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    sliver: SliverGrid.builder(
-                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                        maxCrossAxisExtent: 170,
-                        // Room for the number, titles on two lines and the
-                        // card's label.
-                        mainAxisExtent: 384,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
+                    Positioned(
+                      top: 0,
+                      bottom: 0,
+                      right: 0,
+                      child: TimelineScrubber(
+                        controller: _scroll,
+                        labelAt: (offset) => switch (_dayAt(offset)) {
+                          final day? => _header(day),
+                          null => '',
+                        },
                       ),
-                      itemCount: day.entries.length,
-                      itemBuilder: (context, index) =>
-                          AlbumTile(entry: day.entries[index], week: widget.controller.weekOf(day.entries[index].week)),
+                    ),
+                  ],
+                );
+              },
+            ),
+    );
+  }
+}
+
+/// The sheet to jump to a part of the album: its seasons as a segmented
+/// row, the chosen season's weeks as chips, and the chosen week's days,
+/// each with its day number and theme. A day, or **Go to week N**, pops
+/// with the day to scroll to (a week's first, in the album's order).
+class JumpToSheet extends StatefulWidget {
+  const JumpToSheet({super.key, required this.days, required this.current, required this.weekOf});
+
+  /// The album's days, in its order.
+  final List<AlbumDay> days;
+
+  /// The day shown at the top, to start from.
+  final AlbumDay? current;
+  final int Function(int day) weekOf;
+
+  @override
+  State<JumpToSheet> createState() => _JumpToSheetState();
+}
+
+class _JumpToSheetState extends State<JumpToSheet> {
+  late int _season = widget.current?.season ?? widget.days.first.season;
+  late int? _week = widget.current?.week;
+
+  List<int> get _seasons => {for (final d in widget.days) d.season}.toList()..sort();
+
+  List<int> _weeks(int season) => {
+    for (final d in widget.days)
+      if (d.season == season) d.week,
+  }.toList()..sort();
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final weeks = _weeks(_season);
+    final week = weeks.contains(_week) ? _week : null;
+    final days = [
+      for (final d in widget.days)
+        if (d.season == _season && (_season == 0 || d.week == week)) d,
+    ]..sort((a, b) => a.day.compareTo(b.day));
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Jump to', style: text.titleLarge),
+            const SizedBox(height: 12),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SegmentedButton<int>(
+                segments: [for (final season in _seasons) ButtonSegment(value: season, label: Text('Season $season'))],
+                selected: {_season},
+                showSelectedIcon: false,
+                onSelectionChanged: (selected) => setState(() {
+                  _season = selected.single;
+                  _week = null;
+                }),
+              ),
+            ),
+            if (_season != 0) ...[
+              const SizedBox(height: 12),
+              Text('Weeks', style: text.labelLarge),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final w in weeks)
+                    ChoiceChip(
+                      label: Text('Week ${widget.weekOf(w)}'),
+                      selected: w == week,
+                      onSelected: (_) => setState(() => _week = w),
+                    ),
+                ],
+              ),
+            ],
+            if (days.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('Days', style: text.labelLarge),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final d in days)
+                    ActionChip(
+                      label: Text(
+                        d.season == 0
+                            ? 'Setup drawings'
+                            : ['Day ${d.day}', if (d.theme case final theme?) theme.label].join(' · '),
+                      ),
+                      onPressed: () => Navigator.of(context).pop(d),
+                    ),
+                ],
+              ),
+              if (_season != 0) ...[
+                const SizedBox(height: 12),
+                FilledButton.tonal(
+                  // The week's first day in the album's order.
+                  onPressed: () =>
+                      Navigator.of(context).pop(widget.days.firstWhere((d) => d.season == _season && d.week == week)),
+                  child: Text('Go to week ${widget.weekOf(week!)}'),
+                ),
+              ],
+            ] else if (_season != 0) ...[
+              const SizedBox(height: 12),
+              Text('Pick a week to see its days.', style: text.bodyMedium),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A thumb on the right edge to drag through the album, like a photo
+/// timeline: while it's dragged, a bubble beside it says where you are
+/// ([labelAt] the list's offset).
+class TimelineScrubber extends StatefulWidget {
+  const TimelineScrubber({super.key, required this.controller, required this.labelAt});
+
+  final ScrollController controller;
+  final String Function(double offset) labelAt;
+
+  @override
+  State<TimelineScrubber> createState() => _TimelineScrubberState();
+}
+
+class _TimelineScrubberState extends State<TimelineScrubber> {
+  bool _dragging = false;
+  static const _thumbHeight = 48.0;
+
+  void _drag(double y, double height) {
+    final position = widget.controller.position;
+    final fraction = ((y - _thumbHeight / 2) / (height - _thumbHeight)).clamp(0.0, 1.0);
+    widget.controller.jumpTo(fraction * position.maxScrollExtent);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final height = constraints.maxHeight;
+        return ListenableBuilder(
+          listenable: widget.controller,
+          builder: (context, _) {
+            if (!widget.controller.hasClients || widget.controller.position.maxScrollExtent <= 0) {
+              return const SizedBox(width: 24);
+            }
+            final position = widget.controller.position;
+            final top = (position.pixels / position.maxScrollExtent).clamp(0.0, 1.0) * (height - _thumbHeight);
+            return SizedBox(
+              width: _dragging ? 320 : 24,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    right: 0,
+                    top: top,
+                    width: 24,
+                    height: _thumbHeight,
+                    child: Semantics(
+                      label: 'Drag to scroll through the album',
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onVerticalDragStart: (_) => setState(() => _dragging = true),
+                        onVerticalDragUpdate: (details) => _drag(top + details.localPosition.dy, height),
+                        onVerticalDragEnd: (_) => setState(() => _dragging = false),
+                        onVerticalDragCancel: () => setState(() => _dragging = false),
+                        child: Center(
+                          child: Container(
+                            width: 8,
+                            height: _thumbHeight,
+                            decoration: BoxDecoration(
+                              color: _dragging ? colors.primary : colors.outline,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
+                  if (_dragging)
+                    Positioned(
+                      right: 32,
+                      top: top + _thumbHeight / 2 - 18,
+                      child: Material(
+                        color: colors.primaryContainer,
+                        elevation: 2,
+                        borderRadius: BorderRadius.circular(18),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          child: Text(
+                            widget.labelAt(position.pixels),
+                            style: TextStyle(color: colors.onPrimaryContainer),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
-                const SliverToBoxAdapter(child: SizedBox(height: 16)),
-              ],
-            ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }
@@ -141,9 +496,12 @@ class _CardsScreenState extends State<CardsScreen> {
 /// An album entry: its number, then the card if you have it, a crowned
 /// hero or setup drawing in its rarity's frame, or a blank with its name.
 class AlbumTile extends StatelessWidget {
-  const AlbumTile({super.key, required this.entry, required this.week});
+  const AlbumTile({super.key, required this.entry, required this.week, this.onTap});
 
   final AlbumEntry entry;
+
+  /// Opens its details; null for a blank.
+  final VoidCallback? onTap;
 
   /// Its week number.
   final int week;
@@ -152,7 +510,7 @@ class AlbumTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final card = entry.card;
-    return Column(
+    final tile = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
@@ -183,6 +541,14 @@ class AlbumTile extends StatelessWidget {
         ),
       ],
     );
+    return switch (onTap) {
+      null => tile,
+      final onTap => Semantics(
+        button: true,
+        label: 'Show ${entry.label} in full',
+        child: InkWell(borderRadius: BorderRadius.circular(14), onTap: onTap, child: tile),
+      ),
+    };
   }
 }
 

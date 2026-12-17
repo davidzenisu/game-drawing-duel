@@ -1,3 +1,7 @@
+import 'dart:math';
+
+import 'campaign.dart';
+import 'daily_loop.dart';
 import 'models.dart';
 import 'themes.dart';
 
@@ -364,6 +368,10 @@ List<String> armyProblems({
 /// weekly hero or an Arena winner) or a setup drawing. Only cards trade.
 enum AlbumKind { card, hero, starter }
 
+/// How a crowned hero was: one of its week's heroes, or one of its Arena's
+/// winners.
+enum AlbumCrown { week, arena }
+
 /// An entry of the card album ([GameSession.cardAlbum]): every card of
 /// every week that reached the Trading Post, its crowned heroes and the
 /// setup drawings, each numbered by season (`#season-number`, season 0
@@ -385,6 +393,15 @@ class AlbumEntry {
     this.stars,
     this.cardRarity,
     this.rarity,
+    this.promptAuthor,
+    this.defaultPrompt = false,
+    this.boostStars,
+    this.arenaStars,
+    this.crown,
+    this.crownPlace,
+    this.arena,
+    this.arenaMine,
+    this.own = false,
   });
 
   final int season;
@@ -416,10 +433,74 @@ class AlbumEntry {
   /// A hero's or setup drawing's rarity.
   final Rarity? rarity;
 
+  // Its details, only once you have it.
+
+  /// Who wrote its prompt; [defaultPrompt] when a premade title stood in.
+  /// Null for a setup drawing, or when nobody did.
+  final String? promptAuthor;
+  final bool defaultPrompt;
+
+  /// A card's boost and Arena stars in its world; null for the others.
+  final int? boostStars;
+  final int? arenaStars;
+
+  /// How a hero was crowned, and its place there; null for the others.
+  final AlbumCrown? crown;
+  final int? crownPlace;
+
+  /// Its standing in its week's decided Arena: everyone's, and yours by your
+  /// votes (null for your own drawing). Both null for a weekly hero, which
+  /// isn't in the Arena, and a setup drawing.
+  final ArenaStanding? arena;
+  final ArenaStanding? arenaMine;
+
+  /// Whether you drew it.
+  final bool own;
+
   bool get owned => copies > 0;
+
+  /// Whether its details can be opened: only once you have it.
+  bool get opens => owned && card != null;
+
+  /// A card's stars by where they come from, as its fights showed them:
+  /// past [Campaign.maxStars], its Arena stars give way first, then its
+  /// boost stars. Null for the others.
+  ChallengerStars? get starParts {
+    final (boostStars, arenaStars) = (this.boostStars, this.arenaStars);
+    if (boostStars == null || arenaStars == null) return null;
+    final boost = min(boostStars, Campaign.maxStars - Stars.challengerBase);
+    return ChallengerStars(boost: boost, arena: min(arenaStars, Campaign.maxStars - Stars.challengerBase - boost));
+  }
 
   /// Its number in the album, like `#1-12`.
   String get label => '#$season-$number';
+
+  /// The same entry with [number].
+  AlbumEntry withNumber(int number) => AlbumEntry(
+    season: season,
+    number: number,
+    kind: kind,
+    day: day,
+    week: week,
+    title: title,
+    copies: copies,
+    subject: subject,
+    theme: theme,
+    card: card,
+    role: role,
+    stars: stars,
+    cardRarity: cardRarity,
+    rarity: rarity,
+    promptAuthor: promptAuthor,
+    defaultPrompt: defaultPrompt,
+    boostStars: boostStars,
+    arenaStars: arenaStars,
+    crown: crown,
+    crownPlace: crownPlace,
+    arena: arena,
+    arenaMine: arenaMine,
+    own: own,
+  );
 }
 
 /// A day of the album: season 0's setup drawings are one, day 0.
