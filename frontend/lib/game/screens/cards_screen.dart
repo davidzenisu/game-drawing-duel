@@ -415,10 +415,17 @@ class _TimelineScrubberState extends State<TimelineScrubber> {
   bool _dragging = false;
   static const _thumbHeight = 48.0;
 
+  /// Where the drag started: the finger's y on screen and the thumb's top.
+  double _startY = 0;
+  double _startTop = 0;
+
+  /// Moves the thumb with the finger, one for one: its top follows how far
+  /// the finger moved since the drag started, and the list follows the
+  /// thumb.
   void _drag(double y, double height) {
     final position = widget.controller.position;
-    final fraction = ((y - _thumbHeight / 2) / (height - _thumbHeight)).clamp(0.0, 1.0);
-    widget.controller.jumpTo(fraction * position.maxScrollExtent);
+    final top = (_startTop + y - _startY).clamp(0.0, height - _thumbHeight);
+    widget.controller.jumpTo(top / (height - _thumbHeight) * position.maxScrollExtent);
   }
 
   @override
@@ -449,8 +456,12 @@ class _TimelineScrubberState extends State<TimelineScrubber> {
                       label: 'Drag to scroll through the album',
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onVerticalDragStart: (_) => setState(() => _dragging = true),
-                        onVerticalDragUpdate: (details) => _drag(top + details.localPosition.dy, height),
+                        onVerticalDragStart: (details) => setState(() {
+                          _dragging = true;
+                          _startY = details.globalPosition.dy;
+                          _startTop = top;
+                        }),
+                        onVerticalDragUpdate: (details) => _drag(details.globalPosition.dy, height),
                         onVerticalDragEnd: (_) => setState(() => _dragging = false),
                         onVerticalDragCancel: () => setState(() => _dragging = false),
                         child: Center(

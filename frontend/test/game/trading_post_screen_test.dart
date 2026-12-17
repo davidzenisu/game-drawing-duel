@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -351,6 +353,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Season 1 · Week 1 · Day ${days.first.day} · ${days.first.theme!.label}'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the scrubber follows the finger one for one', (tester) async {
+    tester.view.physicalSize = const Size(500, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    await tester.pumpWidget(MaterialApp(home: CardsScreen(controller: game)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    final track = tester.getSize(find.byType(TimelineScrubber)).height;
+    final thumb = find.bySemanticsLabel('Drag to scroll through the album');
+    final start = tester.getCenter(thumb);
+
+    // Halfway down the track, in small steps like a real drag.
+    final half = (track - 48) / 2;
+    final gesture = await tester.startGesture(start);
+    for (var moved = 0.0; moved < half; moved += 10) {
+      await gesture.moveBy(Offset(0, min(10, half - moved)));
+      await tester.pump();
+    }
+    expect(scroll.pixels / scroll.maxScrollExtent, moreOrLessEquals(0.5, epsilon: 0.02), reason: 'halfway through');
+    expect(tester.getCenter(thumb).dy, moreOrLessEquals(start.dy + half, epsilon: 2), reason: 'under the finger');
+    await gesture.up();
+    await tester.pumpAndSettle();
   });
 
   test("every call to arms can be answered with the Trading Post's cards", () async {
