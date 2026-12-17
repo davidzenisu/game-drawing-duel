@@ -1,7 +1,7 @@
 """Stars, the currency players collect: for writing a challenger title,
 drawing a challenger and winning a fight (`rules.STARS_FOR_PROMPT`, …),
-and, for its artist, a challenger's stars in every fight it won, to collect
-once the fight's day is over (`challenger_stars`). Stars buy pulls, any
+and, for its artist, the victory stars of every fight a challenger won, to
+collect once the fight's day is over (`challenger_stars`). Stars buy pulls, any
 time (`buy_pulls`): a pull tops up the ones it's short of with them. They
 also pay for drawing today's challenger again (`pay_challenger_retry`).
 Each reward is a `StarGrant` with a reason that names it, so it's never
@@ -45,11 +45,13 @@ def granted(session: Session, seat_id: uuid.UUID, reasons: list[str]) -> set[str
 
 def challenger_stars(record, seat_id: uuid.UUID) -> list[tuple[str, int]]:
     """The stars `seat_id` gets for its challenger of `record`
-    (`fights.ChallengerRecord`): the challenger's stars in each decided fight
-    it won, by reason. None for someone else's challenger."""
+    (`fights.ChallengerRecord`): the victory stars of each decided fight it
+    won, by reason; none for a tie. None for someone else's challenger."""
     if record.challenger.artist_seat_id != seat_id:
         return []
-    return [(f"challenger-won:{fight.id}", stars) for fight, stars in record.won]
+    return [
+        (f"challenger-won:{fight.id}", stars) for fight, stars in record.won if stars
+    ]
 
 
 class CantBuyPull(Exception):

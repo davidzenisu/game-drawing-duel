@@ -2412,8 +2412,9 @@ class MockGameSession extends GameSession {
       // Fought once, two days after it was drawn; the challengerWins days' ones won.
       final fights = _day > card.day + 2 ? 1 : 0;
       final wins = fights > 0 && challengerWins(card.day) ? 1 : 0;
-      // Like online, the artist collects its stars in a fight it won.
-      final stars = wins > 0 ? Stars.ofChallenger(_boostStars(card)) : 0;
+      // Like online, the artist collects a won fight's victory stars; the
+      // mockup doesn't play that fight out, so it pays like one given up.
+      final stars = wins > 0 ? Stars.victory(0, Stars.ofChallenger(_boostStars(card))) : 0;
       final collected = _collectedChallengers.contains(card.id);
       return ChallengerRecord(
         card: card,
@@ -2754,7 +2755,7 @@ class MockGameSession extends GameSession {
   void _holdWin(FightSetup fight) {
     if (server.isSpeed) {
       _tickets += pullsForWin(fight);
-      _stars += fight.challengerStars;
+      _stars += fight.victoryStars;
       return;
     }
     _replaceToday(fight, fight.withChain(held: true));

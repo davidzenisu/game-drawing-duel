@@ -323,6 +323,7 @@ class FightTests(FightTestCase):
                 "fighter_extra_stars": 0,
                 "challenger_extra_stars": 0,
                 "fighters_win": stars > 6,
+                "victory_stars": min(5, abs(stars - 6)),
             },
         )
         self.assertEqual(self.pick(self.team(1)).status_code, 409, "once a day")
@@ -468,20 +469,22 @@ class FightTests(FightTestCase):
             self.assertEqual(len(set(portrayed)), len(portrayed), team)
             self.assertNotIn(against[fight_id], portrayed, "not the challenger's")
 
-    def test_a_win_earns_a_pull_and_the_challengers_stars(self) -> None:
+    def test_a_win_earns_a_pull_and_its_victory_stars(self) -> None:
         self.next_day()
         gacha = self.get(f"/servers/{self.code}/gacha").json()
-        with patch.object(rules, "team_stars", lambda team: 99):
+        with patch.object(rules, "team_stars", lambda team: 8):
             picked = self.pick(self.team(1)).json()
         won = picked["fight"]["yours"]["outcome"]
         self.assertTrue(won["fighters_win"])
+        # 8 stars against the challenger's 6: won by 2.
+        self.assertEqual((won["challenger_stars"], won["victory_stars"]), (6, 2))
         # Held while One more is offered, paid once it's declined.
         self.assertEqual(picked["gacha"], gacha, "held")
         declined = self.post("today/one-more/decline").json()
         after = self.get(f"/servers/{self.code}/gacha").json()
         self.assertEqual(declined["gacha"], after, "the pull and stars come with the answer")
         self.assertEqual(after["tickets"], gacha["tickets"] + 1, "a pull")
-        self.assertEqual(after["stars"], gacha["stars"] + won["challenger_stars"])
+        self.assertEqual(after["stars"], gacha["stars"] + 2)
         self.assertEqual(after["victory_stars"], after["stars"], "for older apps")
 
         # A loss earns nothing.
@@ -530,6 +533,7 @@ class FightTests(FightTestCase):
                     "fighter_extra_stars": 0,
                     "challenger_extra_stars": stored.challenger_extra_stars,
                     "fighters_win": stored.fighters_win,
+                    "victory_stars": stored.victory_stars,
                 },
                 alex_fight["outcome"],
             )
@@ -986,7 +990,8 @@ class SurrenderTests(FightTestCase):
         self.assertFalse(given_up["outcome"]["fighters_win"])
         self.assertEqual(self.gacha(), before, "nothing")
 
-        # Like any fight the challenger won, its artist gets its stars.
+        # Like any fight the challenger won, its artist gets its victory
+        # stars: its own stars against no fighters, at most 5.
         with self.session_factory() as session:
             challenger = session.get(Character, uuid.UUID(self.challenger["id"]))
             artist = challenger.artist_seat_id
@@ -1001,7 +1006,7 @@ class SurrenderTests(FightTestCase):
             ]
             self.assertEqual((record.fights, record.wins), (1, 1))
             self.assertEqual(
-                [s for _, s in stars.challenger_stars(record, artist)], [15]
+                [s for _, s in stars.challenger_stars(record, artist)], [5]
             )
 
     def test_the_challengers_stars_stay_secret_until_then(self) -> None:
@@ -1089,7 +1094,7 @@ class OneMoreTests(FightTestCase):
         tickets, stars_ = self.gacha()
         self.assertEqual(tickets, before[0] + 1)
         self.assertEqual(
-            stars_, before[1] + step["yours"]["outcome"]["challenger_stars"]
+            stars_, before[1] + step["yours"]["outcome"]["victory_stars"]
         )
         self.assertIsNone(declined["fight"]["one_more"], "gone for the day")
         self.assertFalse(declined["fight"]["held"])
@@ -1116,8 +1121,8 @@ class OneMoreTests(FightTestCase):
         self.assertIsNone(step["one_more"])
         self.assertFalse(step["held"], "paid at once")
         won_stars = (
-            first["yours"]["outcome"]["challenger_stars"]
-            + more["outcome"]["challenger_stars"]
+            first["yours"]["outcome"]["victory_stars"]
+            + more["outcome"]["victory_stars"]
         )
         self.assertEqual(self.gacha(), (before[0] + 2, before[1] + won_stars))
 

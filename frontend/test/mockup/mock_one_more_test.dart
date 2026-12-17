@@ -9,18 +9,18 @@ void main() {
     final fight = game.yourFight!;
     expect(fight.held, isTrue);
     expect(game.rewardsHeld, isTrue);
-    expect((game.heldPulls, game.heldStars), (1, fight.challengerStars));
+    expect((game.heldPulls, game.heldStars), (1, fight.victoryStars));
     final offered = game.oneMoreChallenger!;
     expect(offered.id, isNot(fight.challenger.id));
     expect(offered.artist, isNot(game.you.name), reason: 'never your own');
 
     final (tickets, stars) = (game.tickets, game.stars);
     await game.declineOneMore();
-    expect((game.tickets, game.stars), (tickets + 1, stars + fight.challengerStars));
+    expect((game.tickets, game.stars), (tickets + 1, stars + fight.victoryStars));
     expect(game.rewardsHeld, isFalse);
     expect(game.oneMoreChallenger, isNull, reason: 'gone for the day');
     await game.declineOneMore();
-    expect((game.tickets, game.stars), (tickets + 1, stars + fight.challengerStars), reason: 'once');
+    expect((game.tickets, game.stars), (tickets + 1, stars + fight.victoryStars), reason: 'once');
   });
 
   test('a One more fight rests the fighters sent before, and a loss loses it all', () async {

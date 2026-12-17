@@ -444,6 +444,19 @@ def fighters_win(
     )
 
 
+# The most victory stars a fight pays.
+VICTORY_STARS_MAX = 5
+
+
+def victory_stars(fighter_total: int, challenger_total: int) -> int:
+    """The stars a fight pays its winner, the fight's owner or the
+    challenger's artist: the difference between both sides' stars as they
+    decided the fight, win rate extra stars included, at most
+    `VICTORY_STARS_MAX`. A tie, which the challenger wins, pays none; a
+    fight given up pays the challenger's stars (the fighters have none)."""
+    return min(VICTORY_STARS_MAX, abs(fighter_total - challenger_total))
+
+
 # The weekly finale (`app.finale`) crowns the 1st place of the week's
 # ranking as its weekly hero, a hero.
 FINALE_RARITIES = (Rarity.HERO,)
@@ -694,8 +707,8 @@ HURRY_LAST_LEFT_SECONDS = 15.0
 HURRY_MESSAGE_MAX_LENGTH = 60
 
 # Stars, the currency players collect (`app.stars`): writing a challenger
-# title and drawing a challenger earn these; a won fight earns the
-# challenger's stars.
+# title and drawing a challenger earn these; a fight earns its winner its
+# victory stars (`victory_stars`).
 STARS_FOR_PROMPT = 3
 STARS_FOR_CHALLENGER = 3
 # Stars buy a pull for this many, any time.

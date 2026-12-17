@@ -118,6 +118,10 @@ void main() {
     for (final [int boostStars, bool unwinnable] in (fights['unwinnable_cases'] as List).cast<List>()) {
       expect(Stars.isUnwinnable(boostStars), unwinnable, reason: '$boostStars boost stars');
     }
+    expect(Stars.victoryMax, fights['victory_stars_max']);
+    for (final [int fighterTotal, int challengerTotal, int stars] in (fights['victory_stars_cases'] as List).cast<List>()) {
+      expect(Stars.victory(fighterTotal, challengerTotal), stars, reason: '$fighterTotal ★ against $challengerTotal ★');
+    }
     expect({for (final rarity in Rarity.values) rarity.name: rarity.restDays}, fights['rest_days']);
     for (final [List team, int boostStars, bool fightersWin] in (fights['cases'] as List).cast<List>()) {
       final stars = Stars.ofTeam([for (final name in team) Rarity.values.byName(name as String)]);

@@ -524,9 +524,12 @@ void main() {
     await game.declineOneMore();
     expect(game.oneMoreChallenger, isNull);
     final fight = game.yourFight!;
-    // A win earns a pull and the challenger's stars.
+    // A win earns a pull and the stars it was won by, at most 5.
     expect(game.tickets, ticketsBefore + (fight.fightersWin ? 1 : 0));
-    expect(game.stars - starsBefore, fight.fightersWin ? fight.challengerStars : 0);
+    expect(
+      game.stars - starsBefore,
+      fight.fightersWin ? min(5, fight.fighterTotal - fight.challengerTotal) : 0,
+    );
     expect(fight.fighters, hasLength(team.length));
     expect(fight.fighterStars, Stars.ofTeam(fight.fighters.map((f) => f.card.rarity)));
     expect(fight.fightersWin, fight.fighterStars > Stars.ofChallenger(fight.boostStars));

@@ -72,7 +72,7 @@ enum Tutorial {
         title: 'Earn stars',
         text:
             'Writing a title earns ${StarRewards.prompt} stars, drawing a challenger ${StarRewards.challenger}, '
-            'and beating a challenger its stars. Tap your pulls at the top to see yours. Short of pulls when '
+            'and beating a challenger the stars you beat it by. Tap your pulls at the top to see yours. Short of pulls when '
             'you summon? Stars top them up, ${StarRewards.pullPrice} stars a pull. Open "How to play" '
             'any time to see these intros again.',
       ),
@@ -158,8 +158,9 @@ enum Tutorial {
         text:
             'You need more stars than the challenger\'s ${_stars(Stars.challengerBase)} plus its boosts, '
             'which stay secret until you lock in; ties go to the challenger. The fight plays out right away, '
-            'and a win earns a pull (one per challenger star in speed mode) and the challenger\'s stars '
-            'as stars of yours, shown under your pulls.',
+            'and a win earns a pull (one per challenger star in speed mode) and the stars you won by '
+            '(up to ${Stars.victoryMax}) as stars of yours, shown under your pulls. When the challenger wins, '
+            'its artist gets the stars it won by.',
       ),
       const TutorialPage(
         icon: Icons.replay_rounded,

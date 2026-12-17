@@ -145,14 +145,16 @@ void main() {
     await _open(tester, win, rewardPulls: 1);
     await _skipToReveal(tester);
     expect(find.text('The fighters win!'), findsOneWidget);
-    expect(find.text('+1 pull · +${win.challengerStars} victory ★'), findsOneWidget);
+    // The stars it won by, not the challenger's.
+    expect(win.victoryStars, isNot(win.challengerStars));
+    expect(find.text('+1 pull · +${win.victoryStars} victory ★'), findsOneWidget);
     expect(tester.takeException(), isNull, reason: 'fits a phone');
     await tester.pumpWidget(const SizedBox());
 
     // In speed mode, a pull per challenger star.
     await _open(tester, win, rewardPulls: win.challengerStars);
     await _skipToReveal(tester);
-    expect(find.text('+${win.challengerStars} pulls · +${win.challengerStars} victory ★'), findsOneWidget);
+    expect(find.text('+${win.challengerStars} pulls · +${win.victoryStars} victory ★'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
 
     // A loss earns nothing, and replays never show it again.

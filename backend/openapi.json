@@ -2917,6 +2917,10 @@
           "fighters_win": {
             "title": "Fighters Win",
             "type": "boolean"
+          },
+          "victory_stars": {
+            "title": "Victory Stars",
+            "type": "integer"
           }
         },
         "required": [
@@ -2925,7 +2929,8 @@
           "challenger_stars",
           "fighter_extra_stars",
           "challenger_extra_stars",
-          "fighters_win"
+          "fighters_win",
+          "victory_stars"
         ],
         "title": "OutcomeResponse",
         "type": "object"
@@ -4782,7 +4787,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.84.0"
+    "version": "0.85.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -6645,7 +6650,7 @@
     },
     "/servers/{code}/challengers/{challenger_id}/stars": {
       "post": {
-        "description": "Collects the stars your challenger won in its fights: its stars in\neach, once that fight's day is over. Returns the challengers you\nencountered, and your pulls and stars. Collecting again changes\nnothing.",
+        "description": "Collects the stars your challenger won in its fights: each one's\nvictory stars, once that fight's day is over. Returns the challengers you\nencountered, and your pulls and stars. Collecting again changes\nnothing.",
         "operationId": "collect_challenger_stars_servers__code__challengers__challenger_id__stars_post",
         "parameters": [
           {
@@ -8653,7 +8658,7 @@
     },
     "/servers/{code}/today/fighters": {
       "put": {
-        "description": "Step 4: sends up to four of your characters against today's\nchallenger, boosted yesterday, each portraying a different player, none\nof them the challenger's. The stars decide right away: a win earns\na pull (`fight:day-N`), or in speed mode one per challenger star\n(`fight:day-N:1`, …), and the challenger's stars as stars (`app.stars`).\nOnce a day, with characters that don't rest after a fight\n(`rules.REST_DAYS`). Outside speed mode, a win's rewards are held while\nOne more is offered (`fights.hold_win`).",
+        "description": "Step 4: sends up to four of your characters against today's\nchallenger, boosted yesterday, each portraying a different player, none\nof them the challenger's. The stars decide right away: a win earns\na pull (`fight:day-N`), or in speed mode one per challenger star\n(`fight:day-N:1`, …), and its victory stars (`rules.victory_stars`).\nOnce a day, with characters that don't rest after a fight\n(`rules.REST_DAYS`). Outside speed mode, a win's rewards are held while\nOne more is offered (`fights.hold_win`).",
         "operationId": "pick_fighters_servers__code__today_fighters_put",
         "parameters": [
           {

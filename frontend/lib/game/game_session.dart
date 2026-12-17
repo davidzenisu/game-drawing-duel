@@ -374,8 +374,8 @@ abstract class GameSession extends ChangeNotifier {
   int get tickets;
 
   /// Your stars, the currency you collect: for writing a challenger title
-  /// and drawing a challenger ([StarRewards]), and a challenger's stars for
-  /// a fight you picked the fighters for and won.
+  /// and drawing a challenger ([StarRewards]), and the victory stars of a
+  /// fight you picked the fighters for and won ([FightSetup.victoryStars]).
   int get stars;
 
   /// The pulls a pull of [count] buys with stars: the ones you're short of.
@@ -459,7 +459,7 @@ abstract class GameSession extends ChangeNotifier {
   bool get rewardsHeld => heldWins.isNotEmpty;
 
   int get heldPulls => heldWins.fold(0, (sum, f) => sum + pullsForWin(f));
-  int get heldStars => heldWins.fold(0, (sum, f) => sum + f.challengerStars);
+  int get heldStars => heldWins.fold(0, (sum, f) => sum + f.victoryStars);
 
   /// Your characters that rest after a fight, by id, with how many days
   /// each still rests from today on (1: back tomorrow). After a fight, a

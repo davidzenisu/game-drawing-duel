@@ -15,6 +15,7 @@ class OutcomeResponse {
     required this.fighterExtraStars,
     required this.fighterStars,
     required this.fightersWin,
+    required this.victoryStars,
   });
 
   int boostStars;
@@ -29,6 +30,8 @@ class OutcomeResponse {
 
   bool fightersWin;
 
+  int victoryStars;
+
   Map<String, dynamic> toJson() => <String, dynamic>{
     r'boost_stars': boostStars,
     r'challenger_extra_stars': challengerExtraStars,
@@ -36,6 +39,7 @@ class OutcomeResponse {
     r'fighter_extra_stars': fighterExtraStars,
     r'fighter_stars': fighterStars,
     r'fighters_win': fightersWin,
+    r'victory_stars': victoryStars,
   };
 
   /// Returns a new [OutcomeResponse] read from [value] if it's a [Map], null
@@ -53,6 +57,7 @@ class OutcomeResponse {
       fighterExtraStars: mapValueOfType<int>(json, r'fighter_extra_stars')!,
       fighterStars: mapValueOfType<int>(json, r'fighter_stars')!,
       fightersWin: mapValueOfType<bool>(json, r'fighters_win')!,
+      victoryStars: mapValueOfType<int>(json, r'victory_stars')!,
     );
   }
 
@@ -69,5 +74,6 @@ class OutcomeResponse {
     'fighter_extra_stars',
     'fighter_stars',
     'fighters_win',
+    'victory_stars',
   };
 }

@@ -200,7 +200,9 @@ class SpeedDayTests(SpeedTestCase):
         self.assertGreater(outcome["challenger_stars"], 3, "boosted")
         gacha = self.get(f"/servers/{self.code}/gacha", player).json()
         self.assertEqual(gacha["tickets"], tickets + outcome["challenger_stars"])
-        self.assertEqual(gacha["stars"], stars + outcome["challenger_stars"])
+        # 99 stars win by far more than 5: the most victory stars a fight pays.
+        self.assertEqual(outcome["victory_stars"], 5)
+        self.assertEqual(gacha["stars"], stars + 5)
 
     def test_prompts_are_written_on_the_first_three_days_only(self) -> None:
         for day in range(1, 4):

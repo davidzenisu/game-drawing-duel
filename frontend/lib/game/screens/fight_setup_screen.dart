@@ -315,7 +315,7 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
         title: const Text('Give up this fight?'),
         content: Text(
           "Think today's challenger can't be beaten? Give up instead of picking fighters: it counts as a loss, and "
-          "the challenger's artist gets its stars. If it has ${Stars.unwinnable} ★ or more, more than any team can "
+          "the challenger's artist gets its stars (up to ${Stars.victoryMax}). If it has ${Stars.unwinnable} ★ or more, more than any team can "
           'beat, you still get the pull a win earns, without the stars; otherwise you get nothing. Its stars stay '
           'secret until you give up.',
         ),
