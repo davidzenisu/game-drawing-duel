@@ -1,8 +1,9 @@
 """The Trading Post (`docs/concept/trading-post.md`): a week's challengers
 become cards in the fourth week of their cycle (week X + 3), a week after
-their campaign world opened. Every day, each player opens a pack of
-`rules.CARD_PACK_SIZE` cards drawn from every week that reached it, the
-newest one's rated up (`draw_pack`). A
+their campaign world opened. Every day brings each player a pack of
+`rules.CARD_PACK_SIZE` cards drawn from every week that reached it by then,
+the newest one's rated up (`draw_pack`); a pack waits
+`rules.CARD_PACKS_KEPT` days to be opened (`waiting_packs`). A
 card's rarity goes by its challenger's stars in its world
 (`rules.card_tier`), and its role there (boss, enemy or dud) stays with it.
 Speed mode sessions have no weeks, and no Trading Post."""
@@ -15,7 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import arena, campaign, campaign_worlds, finale, randomness, rules, speed
-from app.models import CampaignWorld, Card, Character, Server, ServerSeat
+from app.models import CampaignWorld, Card, CardPack, Character, Server, ServerSeat
 
 # A week's cards come a week after its campaign world opens (the day after
 # its Arena's last day).
@@ -58,36 +59,46 @@ def pool(worlds: list[CampaignWorld]) -> list[Drawn]:
     ]
 
 
-def pack_opened(session: Session, seat: ServerSeat, day: int) -> bool:
-    return (
-        session.scalar(
-            select(Card.id).where(Card.seat_id == seat.id, Card.day == day).limit(1)
-        )
-        is not None
+def first_pack_day(session: Session, server: Server) -> int | None:
+    """The first day with a pack: the first week's cards reached the
+    Trading Post (`first_day`) and its campaign world is there. None before,
+    and in speed mode. Cheap, for the daily polls: it doesn't load the
+    worlds."""
+    if speed.is_speed(server):
+        return None
+    first = session.scalar(
+        select(func.min(CampaignWorld.week)).where(CampaignWorld.server_id == server.id)
     )
+    if first is None:
+        return None
+    return max(first_day(server), opens_on(first))
 
 
-def pack_ready(session: Session, server: Server, seat: ServerSeat, day: int) -> bool:
-    """Whether today's pack is there to open: a week reached the Trading
-    Post, and you haven't opened it yet. Cheap, for the daily polls: it
-    doesn't load the worlds."""
-    if speed.is_speed(server) or day < first_day(server):
-        return False
-    reached = session.scalar(
-        select(CampaignWorld.id)
-        .where(
-            CampaignWorld.server_id == server.id,
-            # opens_on(week) <= day
-            CampaignWorld.week <= day - opens_on(0),
+def waiting_packs(
+    session: Session, server: Server, seat: ServerSeat, day: int
+) -> list[int]:
+    """The days whose packs wait for you on `day`, oldest first: those of
+    the last `rules.CARD_PACKS_KEPT` days, today included, that you haven't
+    opened, from the first one on (`first_pack_day`), joined late or not.
+    Cheap, like `first_pack_day`."""
+    first = first_pack_day(session, server)
+    if first is None or day < first:
+        return []
+    days = range(max(first, day - rules.CARD_PACKS_KEPT + 1), day + 1)
+    opened = set(
+        session.scalars(
+            select(CardPack.day).where(
+                CardPack.seat_id == seat.id, CardPack.day.in_(list(days))
+            )
         )
-        .limit(1)
     )
-    return reached is not None and not pack_opened(session, seat, day)
+    return [d for d in days if d not in opened]
 
 
 def rate_up_week(session: Session, server: Server, day: int) -> int | None:
     """The newest week whose cards reached the Trading Post by `day`: the
-    one a pack's rate up is for (`open_pack`). Cheap, like `pack_ready`."""
+    one `day`'s pack's rate up is for (`open_pack`). Cheap, like
+    `waiting_packs`."""
     if speed.is_speed(server) or day < first_day(server):
         return None
     return session.scalar(
@@ -123,26 +134,31 @@ class PackError(Exception):
 def open_pack(
     session: Session, server: Server, seat: ServerSeat, day: int
 ) -> list[Card]:
-    """Opens today's pack: `rules.CARD_PACK_SIZE` cards drawn at random, the
-    same one any number of times, with the newest week's rated up
-    (`draw_pack`).
-    Doesn't commit; opening it twice at once breaks the cards' unique
+    """Opens the oldest pack waiting on `day` (`waiting_packs`), as it was
+    its own day: `rules.CARD_PACK_SIZE` cards drawn at random from the weeks
+    that had reached the Trading Post by then, the same one any number of
+    times, with the newest of them rated up (`draw_pack`). Its cards are
+    dated its day.
+    Doesn't commit; opening it twice at once breaks the packs' unique
     constraint."""
     if speed.is_speed(server):
         raise PackError("Speed mode has no Trading Post")
     if day < first_day(server):
         raise PackError("The Trading Post isn't open yet")
-    if pack_opened(session, seat, day):
-        raise PackError("Today's pack is already open")
-    cards = pool(open_worlds(session, server, day))
+    waiting = waiting_packs(session, server, seat, day)
+    if not waiting:
+        raise PackError("No pack to open")
+    pack_day = waiting[0]
+    cards = pool(open_worlds(session, server, pack_day))
     if not cards:
         raise PackError("No cards yet")
+    session.add(CardPack(seat_id=seat.id, day=pack_day))
     pack = [
         Card(
             seat_id=seat.id,
             character_id=drawn.character_id,
             week=drawn.week,
-            day=day,
+            day=pack_day,
             slot=slot,
         )
         for slot, drawn in enumerate(draw_pack(cards, randomness.rng()))

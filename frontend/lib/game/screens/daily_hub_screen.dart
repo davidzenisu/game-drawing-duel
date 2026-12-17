@@ -438,8 +438,8 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
                               icon: Icons.storefront_rounded,
                               title: 'Trading Post',
                               height: 112,
-                              // Today's pack.
-                              badge: post.packReady ? 1 : 0,
+                              // The packs waiting.
+                              badge: post.packs,
                               unavailable: Unavailable.tradingPost(_controller),
                               onTap: post.open && !_controller.sessionOver
                                   ? () => _open(TradingPostScreen(controller: _controller), Tutorial.tradingPost)

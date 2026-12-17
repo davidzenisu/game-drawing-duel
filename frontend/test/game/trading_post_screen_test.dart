@@ -148,6 +148,52 @@ void main() {
     }
   });
 
+  testWidgets('packs wait 5 days, the oldest opening first', (tester) async {
+    tester.view.physicalSize = const Size(500, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 25, drawing: true);
+    for (final key in Tutorial.values.map((t) => t.key)) {
+      await game.markTutorialSeen(key);
+    }
+    expect(game.tradingPost?.packs, 4, reason: 'days 22 to 25');
+    expect(game.tradingPost?.nextPackRateUpWeek, 7);
+
+    await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
+    await tester.pumpAndSettle();
+    expect(find.text('4 packs waiting'), findsOneWidget);
+    expect(find.byType(BoosterPack), findsNWidgets(4), reason: 'one for each');
+    await tester.tap(find.text('Open pack'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 packs waiting'), findsOneWidget);
+    expect(find.text('Open pack'), findsOneWidget, reason: 'the next one is ready');
+    expect((await game.tradingPostCards()).cards.map((c) => c.day).toSet(), {22}, reason: 'the oldest, dated its day');
+
+    for (var i = 0; i < 3; i++) {
+      await game.openCardPack();
+    }
+    await tester.pumpAndSettle();
+    expect(game.tradingPost?.packs, 0);
+    expect(find.text("Today's pack"), findsOneWidget);
+    expect(find.text('Opened. Come back tomorrow for the next one.'), findsOneWidget);
+    expect(game.openCardPack, throwsStateError);
+
+    while (game.day < 31) {
+      if (game.promptToDraw != null) await game.submitChallenger(doodle);
+      await game.advanceDay();
+    }
+    expect(game.tradingPost?.packs, TradingPost.packsKept, reason: "days 27 to 31: day 26's is gone");
+    await tester.pumpWidget(MaterialApp(home: DailyHubScreen(controller: game)));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Trading Post'), 200, scrollable: find.byType(Scrollable).first);
+    expect(tester.widget<HubTile>(find.widgetWithText(HubTile, 'Trading Post')).badge, TradingPost.packsKept);
+  });
+
   test("a pack's new cards: the first of a challenger you had none of", () {
     TradingCard card(String id, String hero) => TradingCard(
       id: id,
@@ -171,18 +217,12 @@ void main() {
     );
     final opened = [card('a', 'Sam'), card('b', 'Kim'), card('c', 'Kim'), card('d', 'Jo')];
     final cards = TradingPostCards(
-      status: const TradingPostStatus(opensOn: 22, open: true, packReady: false),
+      status: const TradingPostStatus(opensOn: 22, open: true),
       cards: [...opened, card('old', 'Jo')],
       opened: opened,
     );
     expect(cards.newlyOpened, {'a', 'b'}, reason: "Kim's second card isn't, and you had Jo's");
-    expect(
-      const TradingPostCards(
-        status: TradingPostStatus(opensOn: 22, open: true, packReady: false),
-        cards: [],
-      ).newlyOpened,
-      isEmpty,
-    );
+    expect(const TradingPostCards(status: TradingPostStatus(opensOn: 22, open: true), cards: []).newlyOpened, isEmpty);
   });
 
   test("a pack rates up the newest week: each card is one of its with 50% chance, else an older week's", () {

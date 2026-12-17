@@ -7,10 +7,16 @@ import 'themes.dart';
 
 /// The Trading Post (`docs/concept/trading-post.md`): a week's challengers
 /// become cards in the fourth week of their cycle, a week after their
-/// campaign world opened. Every day brings a pack of [packSize] cards.
+/// campaign world opened. Every day brings a pack of [packSize] cards,
+/// which waits [packsKept] days to be opened.
 abstract final class TradingPost {
   /// The cards in the daily pack.
   static const packSize = 5;
+
+  /// How many days a pack waits to be opened, the day it comes included:
+  /// the packs of the last 5 days you haven't opened. Like the server's
+  /// (`app.rules.CARD_PACKS_KEPT`).
+  static const packsKept = 5;
 
   /// A pack's rate up: each of its cards is one of the newest week's with
   /// this chance, else one of the older weeks' ([drawPack]).
@@ -146,29 +152,44 @@ ChallengerStars _starParts(int boostStars, int arenaStars) {
 
 /// The Trading Post today ([GameSession.tradingPost]).
 class TradingPostStatus {
-  const TradingPostStatus({required this.opensOn, required this.open, required this.packReady, this.rateUpWeek});
+  const TradingPostStatus({
+    required this.opensOn,
+    required this.open,
+    this.packs = 0,
+    this.rateUpWeek,
+    this.nextPackRateUpWeek,
+  });
 
   /// The day it opens (or opened): when the first week's cards come.
   final int opensOn;
   final bool open;
 
-  /// Today's pack is there to open.
-  final bool packReady;
+  /// The packs waiting to be opened: those of the last
+  /// [TradingPost.packsKept] days you haven't opened.
+  final int packs;
 
-  /// The week (its last day) a pack's rate up is for: the newest one whose
-  /// cards reached it ([TradingPost.drawPack]); null until it opens.
+  /// A pack is there to open.
+  bool get packReady => packs > 0;
+
+  /// The week (its last day) today's pack's rate up is for: the newest one
+  /// whose cards reached it ([TradingPost.drawPack]); null until it opens.
   final int? rateUpWeek;
+
+  /// The same for the next pack to open, the oldest waiting: its own
+  /// day's; null without one.
+  final int? nextPackRateUpWeek;
 
   @override
   bool operator ==(Object other) =>
       other is TradingPostStatus &&
       other.opensOn == opensOn &&
       other.open == open &&
-      other.packReady == packReady &&
-      other.rateUpWeek == rateUpWeek;
+      other.packs == packs &&
+      other.rateUpWeek == rateUpWeek &&
+      other.nextPackRateUpWeek == nextPackRateUpWeek;
 
   @override
-  int get hashCode => Object.hash(opensOn, open, packReady, rateUpWeek);
+  int get hashCode => Object.hash(opensOn, open, packs, rateUpWeek, nextPackRateUpWeek);
 }
 
 /// Your cards, the pack you just opened, and the calls to arms.

@@ -1,5 +1,5 @@
 """The Trading Post (`app.trading_post`): its status today, your cards,
-today's pack and the calls to arms (`app.armies`). For now only for accounts that manage servers, while it's
+the packs waiting for you and the calls to arms (`app.armies`). For now only for accounts that manage servers, while it's
 being tried out."""
 
 import uuid
@@ -51,11 +51,16 @@ def trading_post_status(
 ) -> TradingPostStatus:
     """The Trading Post today."""
     opens_on = trading_post.first_day(server)
+    waiting = trading_post.waiting_packs(session, server, seat, day)
     return TradingPostStatus(
         opens_on=opens_on,
         open=day >= opens_on,
-        pack_ready=trading_post.pack_ready(session, server, seat, day),
+        pack_ready=bool(waiting),
+        packs=len(waiting),
         rate_up_week=trading_post.rate_up_week(session, server, day),
+        next_pack_rate_up_week=(
+            trading_post.rate_up_week(session, server, waiting[0]) if waiting else None
+        ),
     )
 
 
@@ -188,7 +193,7 @@ def _response(
 def get_status(
     code: Code, player: CurrentPlayer, session: DbSession
 ) -> TradingPostStatus:
-    """Whether the Trading Post is open, and today's pack there to open:
+    """Whether the Trading Post is open, and the packs there to open:
     cheap, for the hub, without your cards."""
     server, seat = _game(session, code, player.id)
     return trading_post_status(session, server, seat, days.current_day(server))
@@ -198,7 +203,7 @@ def get_status(
 def get_trading_post(
     code: Code, player: CurrentPlayer, session: DbSession
 ) -> TradingPostResponse:
-    """Your cards, whether today's pack is there to open, and the calls to
+    """Your cards, the packs there to open, and the calls to
     arms."""
     server, seat = _game(session, code, player.id)
     return _response(session, server, seat, [])
@@ -208,7 +213,8 @@ def get_trading_post(
 def open_pack(
     code: Code, player: CurrentPlayer, session: DbSession
 ) -> TradingPostResponse:
-    """Opens today's pack of cards, once a day."""
+    """Opens the oldest pack of cards waiting for you: a pack comes every
+    day and waits a few days."""
     server, seat = _game(session, code, player.id)
     day = days.current_day(server)
     try:
@@ -219,7 +225,7 @@ def open_pack(
     except IntegrityError:
         session.rollback()
         raise HTTPException(
-            status.HTTP_409_CONFLICT, detail="Today's pack is already open"
+            status.HTTP_409_CONFLICT, detail="That pack is already open"
         ) from None
     return _response(session, server, seat, opened)
 

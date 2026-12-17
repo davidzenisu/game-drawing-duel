@@ -109,7 +109,17 @@ class TradingPostApiTests(ArenaTestCase):
     def test_closed_until_the_first_week_reaches_it(self) -> None:
         self.to_the_first_world()
         status = self.status()
-        self.assertEqual(status, {"opens_on": 22, "open": False, "pack_ready": False, "rate_up_week": None})
+        self.assertEqual(
+            status,
+            {
+                "opens_on": 22,
+                "open": False,
+                "pack_ready": False,
+                "packs": 0,
+                "rate_up_week": None,
+                "next_pack_rate_up_week": None,
+            },
+        )
         self.assertEqual(self.trading_post()["cards"], [])
         response = self.open_pack()
         self.assertEqual(response.status_code, 409)
@@ -118,7 +128,17 @@ class TradingPostApiTests(ArenaTestCase):
     def test_a_pack_of_the_week_s_challengers_a_day(self) -> None:
         self.to_the_first_world()
         self.go_to_day(22)
-        self.assertEqual(self.status(), {"opens_on": 22, "open": True, "pack_ready": True, "rate_up_week": 7})
+        self.assertEqual(
+            self.status(),
+            {
+                "opens_on": 22,
+                "open": True,
+                "pack_ready": True,
+                "packs": 1,
+                "rate_up_week": 7,
+                "next_pack_rate_up_week": 7,
+            },
+        )
 
         response = self.open_pack()
         self.assertEqual(response.status_code, 200, response.text)
@@ -127,6 +147,7 @@ class TradingPostApiTests(ArenaTestCase):
         self.assertEqual(len(opened), rules.CARD_PACK_SIZE)
         self.assertEqual(body["cards"], opened, "your only cards")
         self.assertFalse(body["status"]["pack_ready"])
+        self.assertEqual(body["status"]["packs"], 0)
 
         with self.session_factory() as session:
             world = session.scalar(select(CampaignWorld).where(CampaignWorld.week == 7))
@@ -164,13 +185,56 @@ class TradingPostApiTests(ArenaTestCase):
         self.assertEqual(len(cards), 2 * rules.CARD_PACK_SIZE)
         self.assertEqual([c["day"] for c in cards[: rules.CARD_PACK_SIZE]], [23] * rules.CARD_PACK_SIZE, "newest first")
 
-    def test_missed_days_don_t_pile_up(self) -> None:
+    def test_a_pack_waits_5_days_and_the_oldest_opens_first(self) -> None:
         self.to_the_first_world()
         self.go_to_day(25)
+        status = self.status()
+        self.assertEqual((status["packs"], status["pack_ready"]), (4, True), "days 22 to 25")
+        response = self.open_pack()
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual({c["day"] for c in body["opened"]}, {22}, "the oldest first, dated its own day")
+        self.assertEqual(body["status"]["packs"], 3)
+
+        self.go_to_day(28)
+        self.assertEqual(self.status()["packs"], 5, "days 24 to 28: day 23's pack is gone")
+        self.go_to_day(31)
+        self.assertEqual(self.status()["packs"], rules.CARD_PACKS_KEPT, "never more")
+        for _ in range(rules.CARD_PACKS_KEPT):
+            self.assertEqual(self.open_pack().status_code, 200)
+        self.assertEqual(self.status()["packs"], 0)
+        again = self.open_pack()
+        self.assertEqual(again.status_code, 409)
+        self.assertIn("No pack to open", again.json()["detail"])
+        with self.session_factory() as session:
+            days_opened = sorted({c.day for c in session.scalars(select(Card))})
+        self.assertEqual(days_opened, [22, 27, 28, 29, 30, 31])
+        self.assertEqual(self.status(ROBIN)["packs"], rules.CARD_PACKS_KEPT, "everyone has their own")
+
+    def test_a_pack_stays_opened_once_its_cards_are_used_up(self) -> None:
+        self.to_the_first_world()
+        self.go_to_day(22)
         self.assertEqual(self.open_pack().status_code, 200)
         with self.session_factory() as session:
-            self.assertEqual(len(session.scalars(select(Card)).all()), rules.CARD_PACK_SIZE)
+            for card in session.scalars(select(Card)):
+                session.delete(card)
+            session.commit()
+        self.assertEqual(self.status()["packs"], 0)
+        self.assertEqual(self.open_pack().status_code, 409)
 
+    def test_an_older_pack_keeps_its_own_day_s_rate_up(self) -> None:
+        self.to_the_first_world()
+        # Week 14's cards come on day 29; day 28's pack is still week 7's.
+        self.go_to_day(29)
+        status = self.status()
+        self.assertEqual((status["rate_up_week"], status["next_pack_rate_up_week"]), (14, 7))
+        with self.session_factory() as session:
+            weeks = {w.week for w in session.scalars(select(CampaignWorld))}
+        self.assertIn(14, weeks)
+        response = self.open_pack()
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual({c["day"] for c in response.json()["opened"]}, {25})
+        self.assertEqual({c["week"] for c in response.json()["opened"]}, {7}, "only week 7 had reached it")
 
 def _card(id: str, theme: str, stars: int, role: str = "enemy", subject: str = "s1", artist: str = "a1") -> armies.ArmyCard:
     return armies.ArmyCard(id=id, theme=theme, role=campaign.Role(role), stars=stars, subject=subject, artist=artist)
