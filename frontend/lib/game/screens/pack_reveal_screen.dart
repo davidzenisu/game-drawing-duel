@@ -44,10 +44,15 @@ enum _Stage { rip, buildUp, out, reveal, results }
 /// and bursts, gold ones out of a white flash, and it ends on an overview of
 /// the pack.
 class PackRevealScreen extends StatefulWidget {
-  const PackRevealScreen({super.key, required this.cards, required this.weekOf, this.week});
+  const PackRevealScreen({super.key, required this.cards, required this.weekOf, this.week, this.newCards = const {}});
 
   /// The pack's cards, in its order.
   final List<TradingCard> cards;
+
+  /// The ones you didn't have before ([TradingPostCards.newlyOpened]), by
+  /// [TradingCard.id]: they say so as they're revealed, and in the
+  /// overview.
+  final Set<String> newCards;
 
   /// A day's week number, for the cards' faces.
   final int Function(int day) weekOf;
@@ -315,6 +320,7 @@ class _PackRevealScreenState extends State<PackRevealScreen> with TickerProvider
                     face: CardFace.ofCard(spotlight, week: widget.weekOf(spotlight.week)),
                     glow: _glowOf(spotlight),
                     rarity: revealRarity(spotlight.rarity),
+                    isNew: widget.newCards.contains(spotlight.id),
                     // Cards shown again from the overview are face up already.
                     animate: revealing != null,
                     progress: revealing == null ? null : '${revealing + 1} / ${widget.cards.length}',
@@ -505,7 +511,14 @@ class _PackRevealScreenState extends State<PackRevealScreen> with TickerProvider
                       onTap: () => _inspect(card),
                       child: SizedBox(
                         width: width,
-                        child: CollectibleCardTile(face: CardFace.ofCard(card, week: widget.weekOf(card.week))),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            CollectibleCardTile(face: CardFace.ofCard(card, week: widget.weekOf(card.week))),
+                            if (widget.newCards.contains(card.id))
+                              const Positioned(top: -8, right: -6, child: NewCardBadge()),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -530,12 +543,16 @@ class _CardReveal extends StatefulWidget {
     required this.rarity,
     required this.animate,
     required this.onDone,
+    this.isNew = false,
     this.progress,
     this.onSkip,
   });
 
   final CardFace face;
   final Color glow;
+
+  /// A card you didn't have before the pack, which says so once revealed.
+  final bool isNew;
 
   /// How it sounds, like a pull of this rarity.
   final Rarity rarity;
@@ -645,26 +662,49 @@ class _CardRevealState extends State<_CardReveal> with TickerProviderStateMixin 
                 bottom: 56,
                 child: LayoutBuilder(
                   builder: (context, constraints) {
+                    // Room below for the chip of a new card.
+                    final chip = widget.isNew ? 52.0 : 0.0;
                     final width = min(
                       300.0,
-                      min(constraints.maxWidth * 0.78, constraints.maxHeight * CollectibleCard.aspectRatio),
+                      min(constraints.maxWidth * 0.78, (constraints.maxHeight - chip) * CollectibleCard.aspectRatio),
                     );
+                    final card = Transform(
+                      alignment: Alignment.center,
+                      transform: Matrix4.identity()
+                        ..setEntry(3, 2, 0.0012)
+                        ..rotateY(showFront ? angle - pi : angle)
+                        ..scaleByDouble(pop, pop, 1, 1),
+                      child: SizedBox(
+                        width: width,
+                        child: showFront
+                            ? TiltingCard(
+                                frame: widget.face.frame,
+                                child: CollectibleCard(face: widget.face),
+                              )
+                            : CollectibleCardBack(glow: widget.glow),
+                      ),
+                    );
+                    if (!widget.isNew) return Center(child: card);
+                    final frame = widget.face.frame;
                     return Center(
-                      child: Transform(
-                        alignment: Alignment.center,
-                        transform: Matrix4.identity()
-                          ..setEntry(3, 2, 0.0012)
-                          ..rotateY(showFront ? angle - pi : angle)
-                          ..scaleByDouble(pop, pop, 1, 1),
-                        child: SizedBox(
-                          width: width,
-                          child: showFront
-                              ? TiltingCard(
-                                  frame: widget.face.frame,
-                                  child: CollectibleCard(face: widget.face),
-                                )
-                              : CollectibleCardBack(glow: widget.glow),
-                        ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          card,
+                          const SizedBox(height: 12),
+                          Opacity(
+                            opacity: const Interval(0.5, 0.9).transform(burst),
+                            child: Chip(
+                              backgroundColor: frame.gem,
+                              side: BorderSide.none,
+                              avatar: Icon(Icons.fiber_new_rounded, color: frame.ink),
+                              label: Text(
+                                'New card!',
+                                style: TextStyle(color: frame.ink, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     );
                   },
@@ -712,6 +752,29 @@ class _CardRevealState extends State<_CardReveal> with TickerProviderStateMixin 
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// A "NEW" tag on a card you didn't have before the pack.
+class NewCardBadge extends StatelessWidget {
+  const NewCardBadge({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Red like the app's other badges.
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: colors.error,
+        borderRadius: BorderRadius.circular(8),
+        boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 4)],
+      ),
+      child: Text(
+        'NEW',
+        style: TextStyle(color: colors.onError, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.5),
       ),
     );
   }

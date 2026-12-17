@@ -194,6 +194,22 @@ class TradingPostCards {
 
   /// The hero your army just recruited; null otherwise.
   final CharacterCard? recruited;
+
+  /// The cards of [opened] (by [TradingCard.id]) you didn't have before
+  /// the pack: none of your other cards is of their challenger, nor an
+  /// earlier one of the pack.
+  Set<String> get newlyOpened {
+    final openedIds = {for (final card in opened) card.id};
+    final had = {
+      for (final card in cards)
+        if (!openedIds.contains(card.id)) card.card.id,
+    };
+    final seen = <String>{};
+    return {
+      for (final card in opened)
+        if (!had.contains(card.card.id) && seen.add(card.card.id)) card.id,
+    };
+  }
 }
 
 /// Raising an army (`docs/concept/trading-post.md`): the rules a crowned

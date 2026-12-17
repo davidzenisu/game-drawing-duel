@@ -70,6 +70,7 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
         transitionDuration: const Duration(milliseconds: 400),
         pageBuilder: (_, _, _) => PackRevealScreen(
           cards: cards.opened,
+          newCards: cards.newlyOpened,
           weekOf: c.weekOf,
           week: rateUpWeek == null ? null : c.weekOf(rateUpWeek),
         ),

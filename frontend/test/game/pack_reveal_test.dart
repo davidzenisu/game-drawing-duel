@@ -51,7 +51,12 @@ Future<void> _wait(WidgetTester tester, Duration time) async {
 }
 
 /// Opens the pack's reveal from a button, and tells whether it closed again.
-Future<ValueNotifier<bool>> _open(WidgetTester tester, {List<TradingCard>? cards, int? week = 3}) async {
+Future<ValueNotifier<bool>> _open(
+  WidgetTester tester, {
+  List<TradingCard>? cards,
+  int? week = 3,
+  Set<String> newCards = const {},
+}) async {
   tester.view.physicalSize = const Size(400, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -63,7 +68,12 @@ Future<ValueNotifier<bool>> _open(WidgetTester tester, {List<TradingCard>? cards
           onPressed: () async {
             await Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => PackRevealScreen(cards: cards ?? _pack, weekOf: (day) => (day / 7).ceil(), week: week),
+                builder: (_) => PackRevealScreen(
+                  cards: cards ?? _pack,
+                  weekOf: (day) => (day / 7).ceil(),
+                  week: week,
+                  newCards: newCards,
+                ),
               ),
             );
             closed.value = true;
@@ -180,7 +190,8 @@ void main() {
   testWidgets("you rip the pack open, its best card's light peeks out, the cards come out face down and each one "
       'is revealed, then the pack', (tester) async {
     final buzzes = _buzzes(tester);
-    final closed = await _open(tester);
+    // Kim's card is new to you.
+    final closed = await _open(tester, newCards: {'card 1'});
     expect((_thePack(tester).rip, _thePack(tester).leak), (0, 0));
 
     // It waits for the rip: taps don't skip it.
@@ -223,6 +234,7 @@ void main() {
     for (final (i, name) in _names.indexed) {
       expect(find.text('${i + 1} / ${_names.length}'), findsOneWidget);
       expect(find.widgetWithText(CollectibleCard, name), findsOneWidget);
+      expect(find.text('New card!'), name == 'Kim' ? findsOneWidget : findsNothing);
       expect(find.text('Tap to continue'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'fits a phone');
       await tester.tap(find.text('Tap to continue'));
@@ -233,6 +245,12 @@ void main() {
     // Then the pack, to see each card again.
     expect(find.text('Your pack'), findsOneWidget);
     expect(find.byType(CollectibleCardTile), findsNWidgets(TradingPost.packSize));
+    expect(find.byType(NewCardBadge), findsOneWidget);
+    expect(
+      find.ancestor(of: find.byType(NewCardBadge), matching: find.byKey(const ValueKey('card 1'))),
+      findsOneWidget,
+      reason: "on Kim's card",
+    );
     await tester.tap(find.widgetWithText(CollectibleCardTile, 'Robin'));
     await tester.pump();
     expect(find.widgetWithText(CollectibleCard, 'Robin'), findsOneWidget);
