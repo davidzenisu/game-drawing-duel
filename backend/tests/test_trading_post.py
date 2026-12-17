@@ -352,10 +352,11 @@ class ArmyApiTests(TradingPostApiTests):
             stars = crowned[uuid.UUID(call["hero"]["id"])]
             self.assertEqual(call["hero_stars"], stars)
             self.assertEqual(call["week"], 7)
-            # The first week's cards have only two themes here (a real
-            # server's first week four at most), so two cards.
-            self.assertEqual(call["size"], 2)
-            self.assertLessEqual(call["target"], armies.target(stars, [f.total for f in foes.values()], 2))
+            # One card per theme, and the first week's cards have few
+            # (how many depends on the weekday the server launched).
+            size = min(rules.ARMY_SIZES[stars], len({f.theme for f in foes.values()}))
+            self.assertEqual(call["size"], size)
+            self.assertLessEqual(call["target"], armies.target(stars, [f.total for f in foes.values()], size))
             self.assertFalse(call["answered"])
             for wanted in call["wanted"]:
                 id = wanted["character"]["id"]
