@@ -72,8 +72,20 @@ def _game(session: Session, code: str, player_id) -> tuple[Server, ServerSeat]:
     return server, seat
 
 
+def _album_cards(session: Session, server: Server) -> dict[uuid.UUID, album.Entry]:
+    """The album's cards, by challenger: what a card prints of it."""
+    return {
+        e.character.id: e
+        for e in album.entries(session, server, days.current_day(server))
+        if e.kind == album.Kind.CARD
+    }
+
+
 def _cards(
-    session: Session, server: Server, cards: list[Card]
+    session: Session,
+    server: Server,
+    cards: list[Card],
+    entries: dict[uuid.UUID, album.Entry],
 ) -> list[TradingCardResponse]:
     return [
         TradingCardResponse(
@@ -85,6 +97,10 @@ def _cards(
             stars=info.stars,
             rarity=info.rarity.value,
             theme=info.theme,
+            season=entries[info.character.id].season,
+            number=entries[info.character.id].number,
+            boost_stars=entries[info.character.id].boost_stars or 0,
+            arena_stars=entries[info.character.id].arena_stars or 0,
         )
         for info in trading_post.describe(session, server, cards)
     ]
@@ -157,10 +173,11 @@ def _response(
     recruited: CharacterResponse | None = None,
 ) -> TradingPostResponse:
     day = days.current_day(server)
+    entries = _album_cards(session, server)
     return TradingPostResponse(
         status=trading_post_status(session, server, seat, day),
-        cards=_cards(session, server, trading_post.cards_of(session, seat)),
-        opened=_cards(session, server, opened),
+        cards=_cards(session, server, trading_post.cards_of(session, seat), entries),
+        opened=_cards(session, server, opened, entries),
         calls=_calls(session, server, seat),
         recruited=recruited,
     )

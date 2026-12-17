@@ -16,9 +16,11 @@ import 'package:frontend/game/screens/trading_post_screen.dart';
 import 'package:frontend/game/tutorials.dart';
 import 'package:frontend/game/unavailable.dart';
 import 'package:frontend/game/widgets/hub_tile.dart';
+import 'package:frontend/game/widgets/collectible_card.dart';
 import 'package:frontend/game/widgets/trading_card_tile.dart';
 
 import 'package:frontend/mockup/mock_game_session.dart';
+import 'package:frontend/theme/palette.dart';
 
 import '../helpers.dart';
 
@@ -201,8 +203,8 @@ void main() {
     var blankShown = false;
     for (var i = 0; i < 60; i++) {
       blankShown |= find.text(blank.title).evaluate().isNotEmpty;
-      for (final tile in tester.widgetList<TradingCardTile>(find.byType(TradingCardTile))) {
-        if (seen.add(tile.card.id)) cards++;
+      for (final tile in tester.widgetList<CollectibleCardTile>(find.byType(CollectibleCardTile))) {
+        if (tile.face.tradeable && seen.add(tile.face.number)) cards++;
       }
       await tester.drag(scrollable, const Offset(0, -600));
       await tester.pump();
@@ -211,6 +213,84 @@ void main() {
     expect(blankShown, isTrue, reason: 'a blank shows its name');
     expect(tester.takeException(), isNull);
   });
+
+  test("a card carries its number in the album and its stars by where they come from", () async {
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    final opened = (await game.openCardPack()).opened;
+    final album = {
+      for (final e in await game.cardAlbum())
+        if (e.kind == AlbumKind.card && e.card != null) e.card!.id: e,
+    };
+    for (final card in opened) {
+      final entry = album[card.card.id]!;
+      expect(card.label, entry.label);
+      expect(card.starParts, entry.starParts);
+      expect(card.starParts.total, card.stars);
+    }
+  });
+
+  testWidgets("a card prints its name, type and theme, stars, number, artist and week, and tilts as you point", (
+    tester,
+  ) async {
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    final card = (await game.openCardPack()).opened.first;
+    final face = CardFace.ofCard(card, week: 1);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 380,
+            child: TiltingCard(
+              frame: face.frame,
+              child: CollectibleCard(face: face),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text(card.card.subject), findsOneWidget);
+    expect(find.text('${card.role.label} — ${card.theme.label}'), findsOneWidget);
+    expect(find.text('Tradeable'), findsOneWidget);
+    expect(find.text('${card.stars}'), findsOneWidget, reason: 'its total');
+    expect(find.byIcon(Icons.star_rounded), findsNWidgets(card.stars + 1), reason: 'each star, and the total');
+    expect(find.text(card.label), findsOneWidget);
+    expect(find.text(card.card.artist), findsOneWidget);
+    expect(find.byIcon(Icons.brush_rounded), findsOneWidget, reason: 'its artist, by a brush');
+    expect(find.text('Week 1'), findsOneWidget);
+
+    TiltingCardState state() => tester.state<TiltingCardState>(find.byType(TiltingCard));
+    final box = tester.getRect(find.byType(TiltingCard));
+    final gesture = await tester.startGesture(box.topRight + const Offset(-10, 10));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(state().active, isTrue);
+    expect(state().tilt.dx, greaterThan(0.8), reason: 'turned toward the right');
+    expect(state().tilt.dy, lessThan(-0.8), reason: 'and the top');
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect((state().active, state().tilt), (false, Offset.zero), reason: 'flat again once let go');
+    expect(tester.takeException(), isNull);
+  });
+
+  test(
+    "a crowned hero's or setup drawing's card has its rarity's frame, doesn't trade and shows its rarity's stars",
+    () async {
+      final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+      final starter = (await game.cardAlbum()).firstWhere((e) => e.kind == AlbumKind.starter && e.opens);
+      final face = CardFace.ofEntry(starter, starter.card!, week: 0);
+      expect(
+        (face.frame, face.tradeable, face.theme, face.week),
+        (CardFrame.ofRarity(starter.rarity!), false, 'Setup drawing', null),
+      );
+      expect(
+        [for (final r in Rarity.values) CardFrame.ofRarity(r)],
+        [CardFrame.basic, CardFrame.adventurer, CardFrame.hero, CardFrame.legend],
+        reason: 'grey, green, purple, yellow',
+      );
+      expect([for (final r in CardRarity.values) CardFrame.of(r).tradeable], everyElement(isTrue));
+      expect(face.stars, starter.rarity!.stars);
+      expect(face.starColors, everyElement(AppPalette.star));
+    },
+  );
 
   test("the album's cards you have carry their details, the others none", () async {
     final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
@@ -280,6 +360,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 / ${opens.length}'), findsOneWidget, reason: 'the ← key');
     expect(tester.takeException(), isNull);
+
+    expect(find.byType(TiltingCard), findsNothing, reason: "here it doesn't tilt: it would fight the scrolling");
+    await tester.tap(find.byType(CollectibleCard).hitTestable().first);
+    await tester.pumpAndSettle();
+    expect(find.byType(FullScreenCard), findsOneWidget);
+    expect(find.byType(TiltingCard), findsOneWidget, reason: 'alone, it tilts');
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(FullScreenCard), findsNothing);
   });
 
   test('a setup drawing shows only who drew it and its rarity', () async {
@@ -307,7 +396,7 @@ void main() {
     expect(find.text(starter.rarity!.label), findsOneWidget, reason: 'its rarity, Basic included');
     expect(find.text('Prompt by'), findsNothing);
     expect(find.text('Arena'), findsNothing);
-    expect(find.text('Not tradeable'), findsOneWidget);
+    expect(find.text('Not tradeable'), findsOneWidget, reason: 'printed on the card');
   });
 
   testWidgets('Jump to scrolls to a season, a week or a day; the scrubber drags through the album', (tester) async {

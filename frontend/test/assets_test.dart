@@ -2,13 +2,14 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Images and sounds are stored with Git LFS (see `.gitattributes`). A
+/// Images, sounds and fonts are stored with Git LFS (see `.gitattributes`). A
 /// checkout without Git LFS gets small text pointers in their place, which
 /// still build but don't play or show in the app.
 void main() {
-  test('the bundled images and sounds are real files, not Git LFS pointers', () {
+  test('the bundled images, sounds and fonts are real files, not Git LFS pointers', () {
     final files = [
       File('assets/logo.png'),
+      ...Directory('assets/fonts').listSync().whereType<File>().where((f) => f.path.endsWith('.ttf')),
       ...Directory('assets/sounds').listSync().whereType<File>(),
       ...Directory('web').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.png')),
     ];

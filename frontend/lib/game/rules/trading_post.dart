@@ -60,6 +60,10 @@ class TradingCard {
     required this.stars,
     required this.rarity,
     required this.theme,
+    required this.season,
+    required this.number,
+    this.boostStars = 0,
+    this.arenaStars = 0,
   });
 
   final String id;
@@ -76,6 +80,41 @@ class TradingCard {
 
   /// Its theme in its world, the one an army counts.
   final DailyTheme theme;
+
+  /// Its number in the album ([AlbumEntry.label]).
+  final int season;
+  final int number;
+
+  /// Its boost and Arena stars in its world, which colour its [stars].
+  final int boostStars;
+  final int arenaStars;
+
+  /// Its number in the album, like `#1-12`.
+  String get label => '#$season-$number';
+
+  /// The same card with its number in the album.
+  TradingCard numbered(int season, int number) => TradingCard(
+    id: id,
+    card: card,
+    week: week,
+    day: day,
+    role: role,
+    stars: stars,
+    rarity: rarity,
+    theme: theme,
+    season: season,
+    number: number,
+    boostStars: boostStars,
+    arenaStars: arenaStars,
+  );
+
+  /// Its [stars] by where they come from, as its fights showed them.
+  ChallengerStars get starParts => _starParts(boostStars, arenaStars);
+}
+
+ChallengerStars _starParts(int boostStars, int arenaStars) {
+  final boost = min(boostStars, Campaign.maxStars - Stars.challengerBase);
+  return ChallengerStars(boost: boost, arena: min(arenaStars, Campaign.maxStars - Stars.challengerBase - boost));
 }
 
 /// The Trading Post today ([GameSession.tradingPost]).
@@ -475,8 +514,7 @@ class AlbumEntry {
   ChallengerStars? get starParts {
     final (boostStars, arenaStars) = (this.boostStars, this.arenaStars);
     if (boostStars == null || arenaStars == null) return null;
-    final boost = min(boostStars, Campaign.maxStars - Stars.challengerBase);
-    return ChallengerStars(boost: boost, arena: min(arenaStars, Campaign.maxStars - Stars.challengerBase - boost));
+    return _starParts(boostStars, arenaStars);
   }
 
   /// Its number in the album, like `#1-12`.

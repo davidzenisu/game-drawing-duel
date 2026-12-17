@@ -28,3 +28,13 @@ flutter:
     - assets/logo.png
     - assets/sounds/
     - ../CHANGELOG.md
+  fonts:
+    # A serif for the collectible cards' text (SIL Open Font License,
+    # assets/fonts/OFL-CrimsonText.txt).
+    - family: CrimsonText
+      fonts:
+        - asset: assets/fonts/CrimsonText-Regular.ttf
+        - asset: assets/fonts/CrimsonText-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/CrimsonText-Bold.ttf
+          weight: 700
