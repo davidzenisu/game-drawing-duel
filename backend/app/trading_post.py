@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import arena, campaign, campaign_worlds, finale, randomness, rules, speed
-from app.models import CampaignWorld, Card, CardPack, Character, Server, ServerSeat
+from app.models import CampaignWorld, Card, Character, Server, ServerSeat
 
 # A week's cards come a week after its campaign world opens (the day after
 # its Arena's last day).
@@ -87,9 +87,8 @@ def waiting_packs(
     days = range(max(first, day - rules.CARD_PACKS_KEPT + 1), day + 1)
     opened = set(
         session.scalars(
-            select(CardPack.day).where(
-                CardPack.seat_id == seat.id, CardPack.day.in_(list(days))
-            )
+            # Its cards, used up in an army or not.
+            select(Card.day).where(Card.seat_id == seat.id, Card.day.in_(list(days)))
         )
     )
     return [d for d in days if d not in opened]
@@ -139,7 +138,7 @@ def open_pack(
     that had reached the Trading Post by then, the same one any number of
     times, with the newest of them rated up (`draw_pack`). Its cards are
     dated its day.
-    Doesn't commit; opening it twice at once breaks the packs' unique
+    Doesn't commit; opening it twice at once breaks the cards' unique
     constraint."""
     if speed.is_speed(server):
         raise PackError("Speed mode has no Trading Post")
@@ -152,7 +151,6 @@ def open_pack(
     cards = pool(open_worlds(session, server, pack_day))
     if not cards:
         raise PackError("No cards yet")
-    session.add(CardPack(seat_id=seat.id, day=pack_day))
     pack = [
         Card(
             seat_id=seat.id,
@@ -169,11 +167,11 @@ def open_pack(
 
 
 def cards_of(session: Session, seat: ServerSeat) -> list[Card]:
-    """Your cards, the latest pack's first."""
+    """Your cards, the latest pack's first: those not used up in an army."""
     return list(
         session.scalars(
             select(Card)
-            .where(Card.seat_id == seat.id)
+            .where(Card.seat_id == seat.id, Card.recruit_id.is_(None))
             .order_by(Card.day.desc(), Card.slot)
         )
     )

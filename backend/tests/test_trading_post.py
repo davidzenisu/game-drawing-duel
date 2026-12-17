@@ -24,6 +24,7 @@ from app.models import (
     Character,
     Player,
     Pull,
+    Recruit,
     Server,
     ServerSeat,
 )
@@ -215,10 +216,24 @@ class TradingPostApiTests(ArenaTestCase):
         self.to_the_first_world()
         self.go_to_day(22)
         self.assertEqual(self.open_pack().status_code, 200)
+        call = self.trading_post()["calls"][0]
+        # All of its cards sent in an army.
         with self.session_factory() as session:
+            row = session.get(CallToArms, uuid.UUID(call["id"]))
+            card = session.scalars(select(Card)).first()
+            recruit = Recruit(
+                seat_id=card.seat_id,
+                call_id=row.id,
+                character_id=row.character_id,
+                cards=[],
+                day=22,
+            )
+            session.add(recruit)
+            session.flush()
             for card in session.scalars(select(Card)):
-                session.delete(card)
+                card.recruit_id = recruit.id
             session.commit()
+        self.assertEqual(self.trading_post()["cards"], [], "used up")
         self.assertEqual(self.status()["packs"], 0)
         self.assertEqual(self.open_pack().status_code, 409)
 
@@ -423,8 +438,10 @@ class ArmyApiTests(TradingPostApiTests):
         """Gives `subject` a card of each of `character_ids`."""
         with self.session_factory() as session:
             seat = self.seat_of(session, subject)
+            # Each in a pack of its own, after those it has (used up or not).
+            first = (session.scalar(select(func.max(Card.day)).where(Card.seat_id == seat.id)) or 99) + 1
             cards = [
-                Card(seat_id=seat.id, character_id=uuid.UUID(id), week=week, day=100 + i, slot=0)
+                Card(seat_id=seat.id, character_id=uuid.UUID(id), week=week, day=first + i, slot=0)
                 for i, id in enumerate(character_ids)
             ]
             session.add_all(cards)
@@ -488,6 +505,12 @@ class ArmyApiTests(TradingPostApiTests):
         self.assertTrue(next(c for c in body["calls"] if c["id"] == call["id"])["answered"])
         with self.session_factory() as session:
             seat = self.seat_of(session, ADMIN)
+            recruit = session.scalar(select(Recruit).where(Recruit.seat_id == seat.id))
+            self.assertEqual(
+                {str(c.id) for c in session.scalars(select(Card).where(Card.recruit_id == recruit.id))},
+                set(cards),
+                "kept, sent in its army",
+            )
             self.assertEqual(pulls.copies(session, seat)[row.character_id], before + 1)
             self.assertEqual(
                 session.scalar(select(func.count()).select_from(Pull).where(Pull.seat_id == seat.id)),
@@ -500,6 +523,10 @@ class ArmyApiTests(TradingPostApiTests):
         self.assertEqual(response.status_code, 409, "once a call")
         self.assertIn("already answered", response.json()["detail"])
         self.assertEqual(len(self.trading_post()["cards"]), len(army), "kept")
+        other = next(c for c in self.trading_post()["calls"] if c["id"] != call["id"])
+        response = self.send(other["id"], cards)
+        self.assertEqual(response.status_code, 409, "used up in the first army")
+        self.assertIn("aren't all your cards", response.json()["detail"])
 
     def test_answering_is_only_for_accounts_that_manage_servers_for_now(self) -> None:
         response = self.client.post(

@@ -460,8 +460,13 @@ def send(
         raise ArmyError("You already answered this call")
     if len(set(card_ids)) != len(card_ids):
         raise ArmyError("A card can only be sent once")
+    # Yours, and not used up in an army already.
     owned = list(
-        session.scalars(select(Card).where(Card.id.in_(card_ids), Card.seat_id == seat.id))
+        session.scalars(
+            select(Card).where(
+                Card.id.in_(card_ids), Card.seat_id == seat.id, Card.recruit_id.is_(None)
+            )
+        )
     ) if card_ids else []
     if len(owned) != len(card_ids):
         raise ArmyError("Those aren't all your cards")
@@ -481,8 +486,10 @@ def send(
         cards=[str(c.character_id) for c in owned],
         day=day,
     )
-    for card in owned:
-        session.delete(card)
     session.add(recruit)
+    session.flush()
+    # Used up, but kept: their packs stay opened.
+    for card in owned:
+        card.recruit_id = recruit.id
     session.flush()
     return recruit

@@ -191,7 +191,11 @@ def owned(session: Session, seat: ServerSeat) -> tuple[Counter[uuid.UUID], dict[
     """Your cards by challenger, and your copies of each character (heroes
     and setup drawings)."""
     cards = Counter(
-        session.scalars(select(Card.character_id).where(Card.seat_id == seat.id))
+        session.scalars(
+            select(Card.character_id).where(
+                Card.seat_id == seat.id, Card.recruit_id.is_(None)
+            )
+        )
     )
     return cards, pulls.copies(session, seat)
 
