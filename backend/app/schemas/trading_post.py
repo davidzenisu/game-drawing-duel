@@ -14,6 +14,9 @@ class TradingPostStatus(BaseModel):
     open: bool
     # Today's pack is there to open.
     pack_ready: bool
+    # The week (its last day) a pack's rate up is for: the newest one whose
+    # cards reached it; none until it opens.
+    rate_up_week: int | None = None
 
 
 class TradingCardResponse(BaseModel):

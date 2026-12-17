@@ -35,14 +35,15 @@ A card shows its challenger's drawing over its nameplate, in a frame of its rari
 
 A week's cards reach the Trading Post a week after its campaign world opens: week X's on the Monday of week X + 3 (day 22 for the first week of a server launched on a Monday). Every week counts, the ones before the Trading Post came too.
 
-- **A pack a day**: once it's open, every player gets a free **pack** of **5 cards** a day for coming by: each a challenger drawn at random from every week that reached the Trading Post, any card any number of times. A day's pack is that day's only: a day you miss, its pack is gone.
+- **A pack a day**: once it's open, every player gets a free **pack** of **5 cards** a day for coming by: each a challenger drawn at random from the weeks that reached the Trading Post, any card any number of times. A day's pack is that day's only: a day you miss, its pack is gone.
+- **Rate up**: the newest week that reached it is rated up. Each card of a pack is, with **50%** chance, one of the newest week's cards, else one of the older weeks' (all equally likely), so a pack holds 0 to 5 of the newest week's, about 2.5 on average; while only one week reached it, every card is that week's.
 - Campaign fights don't drop cards for now.
 
 ## The app
 
-For now only accounts that manage servers see it. Except in speed mode, the hub has a **Trading Post** button below Campaign, greyed out until the first week's cards come ("The Trading Post opens on day 22, a week after the first campaign world, with its week's cards."), and with a badge while today's pack is there to open. The first time, an intro shows (replayable under **How to play**): *Every challenger a card*, *A pack a day*, *Common, silver and gold*.
+For now only accounts that manage servers see it. Except in speed mode, the hub has a **Trading Post** button below Campaign, greyed out until the first week's cards come ("The Trading Post opens on day 22, a week after the first campaign world, with its week's cards."), and with a badge while today's pack is there to open. The first time, an intro shows (replayable under **How to play**): *Every challenger a card*, *A pack a day* (with its rate up), *Common, silver and gold*.
 
-The Trading Post shows **today's pack**, with **Open pack** until it's opened (then "Opened. Come back tomorrow for the next one."). Opening it shows its 5 cards turning up one after another, below it. **Your cards** (with how many you have) opens the album (see below).
+The Trading Post shows **today's pack**, with which week is rated up ("Rate up: Week 3's cards · 50%"), and **Open pack** until it's opened (then "Opened. Come back tomorrow for the next one."). Opening it shows its 5 cards turning up one after another, below it. **Your cards** (with how many you have) opens the album (see below).
 
 ## The album
 

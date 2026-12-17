@@ -47,6 +47,26 @@ class CardRuleTests(SeededTestCase):
         # Week 7's Arena runs to day 14, its world opens on day 15.
         self.assertEqual(trading_post.opens_on(7), 22)
 
+    def test_a_pack_rates_up_the_newest_week(self) -> None:
+        def cards(week: int, n: int) -> list[trading_post.Drawn]:
+            return [trading_post.Drawn(week=week, character_id=uuid.uuid4()) for _ in range(n)]
+
+        newest, older = cards(21, 10), cards(7, 30) + cards(14, 30)
+        rng = random.Random(546)
+        packs = [trading_post.draw_pack(newest + older, rng) for _ in range(2000)]
+        self.assertTrue(all(len(p) == rules.CARD_PACK_SIZE for p in packs))
+        drawn = [c for p in packs for c in p]
+        share = sum(c.week == 21 for c in drawn) / len(drawn)
+        # 10,000 cards: half of them the newest week's, give or take 0.5%.
+        self.assertAlmostEqual(share, rules.CARD_RATE_UP, delta=0.02)
+        older_counts = [sum(c.week == w for c in drawn) for w in (7, 14)]
+        self.assertGreater(min(older_counts), 2000, "the older weeks share the rest")
+        per_pack = {sum(c.week == 21 for c in p) for p in packs}
+        self.assertEqual(per_pack, set(range(rules.CARD_PACK_SIZE + 1)), "each card on its own: 0 to 5 a pack")
+
+        only = trading_post.draw_pack(newest, rng)
+        self.assertTrue(all(c.week == 21 for c in only), "all of it while it's the only week")
+
 
 # For now the Trading Post is only for accounts that manage servers.
 MANAGER = ["read:api", "manage:servers"]
@@ -89,7 +109,7 @@ class TradingPostApiTests(ArenaTestCase):
     def test_closed_until_the_first_week_reaches_it(self) -> None:
         self.to_the_first_world()
         status = self.status()
-        self.assertEqual(status, {"opens_on": 22, "open": False, "pack_ready": False})
+        self.assertEqual(status, {"opens_on": 22, "open": False, "pack_ready": False, "rate_up_week": None})
         self.assertEqual(self.trading_post()["cards"], [])
         response = self.open_pack()
         self.assertEqual(response.status_code, 409)
@@ -98,7 +118,7 @@ class TradingPostApiTests(ArenaTestCase):
     def test_a_pack_of_the_week_s_challengers_a_day(self) -> None:
         self.to_the_first_world()
         self.go_to_day(22)
-        self.assertEqual(self.status(), {"opens_on": 22, "open": True, "pack_ready": True})
+        self.assertEqual(self.status(), {"opens_on": 22, "open": True, "pack_ready": True, "rate_up_week": 7})
 
         response = self.open_pack()
         self.assertEqual(response.status_code, 200, response.text)

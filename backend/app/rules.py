@@ -70,6 +70,10 @@ CARD_SILVER_STARS = 6
 CARD_GOLD_STARS = 10
 # The cards in the daily pack.
 CARD_PACK_SIZE = 5
+# A pack's rate up: each of its cards is one of the newest week's that
+# reached the Trading Post with this chance, else one of the older weeks'
+# (`app.trading_post.open_pack`).
+CARD_RATE_UP = 0.5
 
 
 # A crowned hero's call to arms (`app.armies`), by the stars it was crowned
