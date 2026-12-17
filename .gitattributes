@@ -20,9 +20,17 @@
 *.woff filter=lfs diff=lfs merge=lfs -text
 *.woff2 filter=lfs diff=lfs merge=lfs -text
 
-# The concept docs are published from an Obsidian vault: their images stay
-# plain files so the vault and GitHub's preview work without Git LFS.
-docs/** -filter -diff -merge
+# The concept docs are published from an Obsidian vault: their images and
+# other attachments stay plain files so the vault and GitHub's preview work
+# without Git LFS, and are never diffed or merged as text. The Markdown
+# itself is text like any other file (issue #548).
+docs/**/*.png -filter -diff -merge
+docs/**/*.jpg -filter -diff -merge
+docs/**/*.jpeg -filter -diff -merge
+docs/**/*.gif -filter -diff -merge
+docs/**/*.webp -filter -diff -merge
+docs/**/*.svg -filter -diff -merge
+docs/**/*.pdf -filter -diff -merge
 
 # Generated from the API's OpenAPI schema (frontend/tool/openapi/generate.sh):
 # collapsed in pull request diffs.
