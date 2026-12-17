@@ -4508,17 +4508,6 @@
       "TradingPostStatus": {
         "description": "The Trading Post (`app.trading_post`) today.",
         "properties": {
-          "next_pack_rate_up_week": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Pack Rate Up Week"
-          },
           "open": {
             "title": "Open",
             "type": "boolean"
@@ -4526,6 +4515,14 @@
           "opens_on": {
             "title": "Opens On",
             "type": "integer"
+          },
+          "pack_rate_up_weeks": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pack Rate Up Weeks",
+            "type": "array"
           },
           "pack_ready": {
             "title": "Pack Ready",

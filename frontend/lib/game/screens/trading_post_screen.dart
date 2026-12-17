@@ -123,7 +123,8 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                           for (var i = 0; i < packs; i++)
                                             BoosterPack(
                                               width: 34,
-                                              week: switch (c.tradingPost?.nextPackRateUpWeek) {
+                                              // Each in its own day's rate-up week's colours.
+                                              week: switch (c.tradingPost?.packRateUpWeek(i)) {
                                                 final week? => c.weekOf(week),
                                                 null => null,
                                               },

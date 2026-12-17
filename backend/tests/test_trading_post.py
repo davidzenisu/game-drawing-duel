@@ -117,7 +117,7 @@ class TradingPostApiTests(ArenaTestCase):
                 "pack_ready": False,
                 "packs": 0,
                 "rate_up_week": None,
-                "next_pack_rate_up_week": None,
+                "pack_rate_up_weeks": [],
             },
         )
         self.assertEqual(self.trading_post()["cards"], [])
@@ -136,7 +136,7 @@ class TradingPostApiTests(ArenaTestCase):
                 "pack_ready": True,
                 "packs": 1,
                 "rate_up_week": 7,
-                "next_pack_rate_up_week": 7,
+                "pack_rate_up_weeks": [7],
             },
         )
 
@@ -227,7 +227,9 @@ class TradingPostApiTests(ArenaTestCase):
         # Week 14's cards come on day 29; day 28's pack is still week 7's.
         self.go_to_day(29)
         status = self.status()
-        self.assertEqual((status["rate_up_week"], status["next_pack_rate_up_week"]), (14, 7))
+        self.assertEqual(status["rate_up_week"], 14)
+        # Days 25 to 29's packs, oldest first.
+        self.assertEqual(status["pack_rate_up_weeks"], [7, 7, 7, 7, 14])
         with self.session_factory() as session:
             weeks = {w.week for w in session.scalars(select(CampaignWorld))}
         self.assertIn(14, weeks)

@@ -188,6 +188,14 @@ void main() {
       await game.advanceDay();
     }
     expect(game.tradingPost?.packs, TradingPost.packsKept, reason: "days 27 to 31: day 26's is gone");
+    expect(game.tradingPost?.packRateUpWeeks, [7, 7, 14, 14, 14], reason: "week 2's cards came on day 29");
+    await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
+    await tester.pumpAndSettle();
+    expect(
+      [for (final pack in tester.widgetList<BoosterPack>(find.byType(BoosterPack))) pack.week],
+      [1, 1, 2, 2, 2],
+      reason: "each in its own day's rate-up week's colours",
+    );
     await tester.pumpWidget(MaterialApp(home: DailyHubScreen(controller: game)));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Trading Post'), 200, scrollable: find.byType(Scrollable).first);

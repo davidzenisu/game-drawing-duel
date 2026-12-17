@@ -1903,10 +1903,7 @@ class MockGameSession extends GameSession {
           open: _day >= _tradingPostOpensOn,
           packs: _waitingPacks.length,
           rateUpWeek: _rateUpWeekOn(_day),
-          nextPackRateUpWeek: switch (_waitingPacks.firstOrNull) {
-            final day? => _rateUpWeekOn(day),
-            null => null,
-          },
+          packRateUpWeeks: [for (final day in _waitingPacks) ?_rateUpWeekOn(day)],
         );
 
   TradingPostCards _tradingPostCards([List<TradingCard> opened = const [], CharacterCard? recruited]) {

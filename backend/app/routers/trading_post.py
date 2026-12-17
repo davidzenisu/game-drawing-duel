@@ -58,9 +58,13 @@ def trading_post_status(
         pack_ready=bool(waiting),
         packs=len(waiting),
         rate_up_week=trading_post.rate_up_week(session, server, day),
-        next_pack_rate_up_week=(
-            trading_post.rate_up_week(session, server, waiting[0]) if waiting else None
-        ),
+        # A pack waits only from a day the first week's cards reached it
+        # (`trading_post.first_pack_day`), so each has a rate up.
+        pack_rate_up_weeks=[
+            week
+            for pack_day in waiting
+            if (week := trading_post.rate_up_week(session, server, pack_day)) is not None
+        ],
     )
 
 

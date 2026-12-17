@@ -157,7 +157,7 @@ class TradingPostStatus {
     required this.open,
     this.packs = 0,
     this.rateUpWeek,
-    this.nextPackRateUpWeek,
+    this.packRateUpWeeks = const [],
   });
 
   /// The day it opens (or opened): when the first week's cards come.
@@ -175,9 +175,16 @@ class TradingPostStatus {
   /// whose cards reached it ([TradingPost.drawPack]); null until it opens.
   final int? rateUpWeek;
 
-  /// The same for the next pack to open, the oldest waiting: its own
-  /// day's; null without one.
-  final int? nextPackRateUpWeek;
+  /// The same for each pack waiting, oldest first: its own day's.
+  final List<int> packRateUpWeeks;
+
+  /// [packRateUpWeeks]' for the next pack to open, the oldest waiting; null
+  /// without one.
+  int? get nextPackRateUpWeek => packRateUpWeeks.firstOrNull;
+
+  /// [packRateUpWeeks]' for the pack waiting at [index], oldest first; null
+  /// if the server didn't tell.
+  int? packRateUpWeek(int index) => index < packRateUpWeeks.length ? packRateUpWeeks[index] : null;
 
   @override
   bool operator ==(Object other) =>
@@ -186,10 +193,11 @@ class TradingPostStatus {
       other.open == open &&
       other.packs == packs &&
       other.rateUpWeek == rateUpWeek &&
-      other.nextPackRateUpWeek == nextPackRateUpWeek;
+      other.packRateUpWeeks.length == packRateUpWeeks.length &&
+      [for (final (i, week) in packRateUpWeeks.indexed) other.packRateUpWeeks[i] == week].every((same) => same);
 
   @override
-  int get hashCode => Object.hash(opensOn, open, packs, rateUpWeek, nextPackRateUpWeek);
+  int get hashCode => Object.hash(opensOn, open, packs, rateUpWeek, Object.hashAll(packRateUpWeeks));
 }
 
 /// Your cards, the pack you just opened, and the calls to arms.

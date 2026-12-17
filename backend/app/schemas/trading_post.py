@@ -20,8 +20,9 @@ class TradingPostStatus(BaseModel):
     # The week (its last day) today's pack's rate up is for: the newest one
     # whose cards reached it; none until it opens.
     rate_up_week: int | None = None
-    # The same for the next pack to open, the oldest waiting: its own day's.
-    next_pack_rate_up_week: int | None = None
+    # The same for each pack waiting, oldest (the next to open) first: its own
+    # day's.
+    pack_rate_up_weeks: list[int] = []
 
 
 class TradingCardResponse(BaseModel):
