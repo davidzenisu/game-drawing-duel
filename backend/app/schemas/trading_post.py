@@ -2,6 +2,7 @@ import uuid
 
 from pydantic import BaseModel
 
+from app.schemas.arena import ArenaStanding
 from app.schemas.character import CharacterResponse
 
 
@@ -121,6 +122,26 @@ class AlbumEntryResponse(BaseModel):
     role: str | None = None
     stars: int | None = None
     rarity: str
+    # Its details, only once you have it. Who wrote its prompt, by roster
+    # position (`app.days.prompt_author`), `default_prompt` when a premade
+    # title stood in; null for a setup drawing.
+    prompt_author_position: int | None = None
+    default_prompt: bool = False
+    # A card's boost and Arena stars in its world (its own are
+    # `app.rules.CHALLENGER_STARS`), as its fights showed them.
+    boost_stars: int | None = None
+    arena_stars: int | None = None
+    # How a hero was crowned: "week" (a weekly hero) or "arena" (an Arena
+    # winner), with its place there.
+    crown: str | None = None
+    crown_place: int | None = None
+    # Its standing in its week's decided Arena: everyone's, and yours by
+    # your votes (null for your own drawing, which you never vote on); both
+    # null for a weekly hero (it isn't in the Arena) and a setup drawing.
+    arena: ArenaStanding | None = None
+    arena_mine: ArenaStanding | None = None
+    # Whether you drew it.
+    own: bool = False
 
 
 class AlbumResponse(BaseModel):

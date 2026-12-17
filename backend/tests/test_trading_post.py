@@ -11,6 +11,7 @@ from app import (
     armies,
     campaign,
     campaign_worlds,
+    days,
     finale,
     pulls,
     rules,
@@ -571,3 +572,67 @@ class AlbumApiTests(ArmyApiTests):
             if e["kind"] in ("starter", "hero"):
                 self.assertEqual(e["copies"], 0 if e["character"] is None else copies[uuid.UUID(e["character"]["id"])])
         self.assertTrue(any(e["kind"] == "starter" and e["character"] for e in entries))
+
+    def test_yours_show_their_details(self) -> None:
+        self.to_the_first_world()
+        self.go_to_day(22)
+        self.open_pack()
+        entries = self.album()
+        with self.session_factory() as session:
+            server = self.server(session)
+            seat = self.seat_of(session, ADMIN)
+            world = session.scalar(select(CampaignWorld).where(CampaignWorld.week == 7))
+            foes = campaign_worlds.foes_of(world)
+            everyone = {
+                str(s.challenger.id): (place, s) for place, s in enumerate(arena.ranking(session, server, 7), 1)
+            }
+            entries_ = arena.challengers(session, server, 7)
+            mine = {
+                str(s.challenger.id): (place, s)
+                for place, s in enumerate(arena.personal_standings(entries_, arena.votes_of(session, server, 7), seat), 1)
+            }
+            characters = {
+                str(c.id): c for c in session.scalars(select(Character).where(Character.server_id == server.id))
+            }
+            authors = days.prompt_authors(session, server, list(characters.values()))
+            module = {e.character.id: e for e in album.entries(session, server, 22)}
+        held = [e for e in entries if e["character"] is not None and e["kind"] == "card"]
+        self.assertTrue(held)
+        for e in held:
+            id = e["character"]["id"]
+            foe = foes[id]
+            self.assertEqual(
+                (e["boost_stars"], e["arena_stars"]), (foe.stars - rules.CHALLENGER_STARS, foe.arena_stars)
+            )
+            self.assertEqual(
+                (e["prompt_author_position"], e["default_prompt"]), authors[uuid.UUID(id)], "who wrote its prompt"
+            )
+            place, standing = everyone[id]
+            self.assertEqual(
+                (e["arena"]["place"], e["arena"]["matchups"], e["arena"]["qualified"]),
+                (place, standing.matchups, standing.qualified),
+            )
+            self.assertAlmostEqual(e["arena"]["rating"], standing.rating)
+            self.assertEqual(e["own"], characters[id].artist_seat_id == seat.id)
+            if e["own"]:
+                self.assertIsNone(e["arena_mine"], "you never vote on yours")
+            else:
+                self.assertEqual(e["arena_mine"]["place"], mine[id][0])
+            self.assertIsNone(e["crown"])
+        for e in entries:
+            if e["character"] is None:
+                self.assertIsNone(e["arena"], "a blank tells nothing more")
+                self.assertIsNone(e["prompt_author_position"])
+                self.assertIsNone(e["boost_stars"])
+        # Every crowned hero knows how it was crowned.
+        heroes = [e for e in module.values() if e.kind == album.Kind.HERO]
+        self.assertTrue(heroes)
+        with self.session_factory() as session:
+            server = self.server(session)
+            weekly = finale.heroes_of(session, server, 7)
+            winners = {h.character_id: h.place for h in arena.winners_of(session, server, 7)}
+        for e in heroes:
+            if e.character.id in weekly:
+                self.assertEqual((e.crown, e.crown_place), (album.Crown.WEEK, weekly[e.character.id].place or 1))
+            else:
+                self.assertEqual((e.crown, e.crown_place), (album.Crown.ARENA, winners[e.character.id]))

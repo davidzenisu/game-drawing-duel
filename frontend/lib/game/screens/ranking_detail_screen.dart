@@ -61,10 +61,10 @@ class RankingDetailScreen extends StatelessWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
-                  _Detail(icon: Icons.brush_rounded, label: 'Drawn by', value: card.artist),
-                  _Detail(icon: Icons.calendar_today_rounded, label: 'Drawn on', value: 'Day ${card.day}'),
-                  _Detail(icon: Icons.landscape_rounded, label: 'Theme', value: card.scenery.label),
-                  _Detail(
+                  DetailLine(icon: Icons.brush_rounded, label: 'Drawn by', value: card.artist),
+                  DetailLine(icon: Icons.calendar_today_rounded, label: 'Drawn on', value: 'Day ${card.day}'),
+                  DetailLine(icon: Icons.landscape_rounded, label: 'Theme', value: card.scenery.label),
+                  DetailLine(
                     icon: Icons.edit_note_rounded,
                     label: 'Prompt by',
                     value: author == null
@@ -73,7 +73,7 @@ class RankingDetailScreen extends StatelessWidget {
                         ? '${author.name} (default)'
                         : author.name,
                   ),
-                  _Detail(
+                  DetailLine(
                     icon: Icons.keyboard_double_arrow_up_rounded,
                     label: 'Boosted',
                     value: entry.boostStars == 0 ? 'not boosted' : '+${entry.boostStars} ★',
@@ -85,17 +85,17 @@ class RankingDetailScreen extends StatelessWidget {
                         ),
                     ],
                   ),
-                  _Detail(
+                  DetailLine(
                     icon: Icons.palette_rounded,
                     label: "${card.artist}'s challengers this week",
                     value: entry.artistBoostStars == 0 ? 'not boosted' : '+${entry.artistBoostStars} ★ boosted',
                   ),
-                  _Detail(
+                  DetailLine(
                     icon: Icons.sports_kabaddi_rounded,
                     label: 'Fight',
                     value: entry.foughtBy.isEmpty ? 'Not fought' : entry.foughtBy.map(_fight).join('\n'),
                   ),
-                  _Detail(
+                  DetailLine(
                     icon: Icons.percent_rounded,
                     label: 'Win rate',
                     value: switch (entry.winPercent) {
@@ -176,10 +176,10 @@ class ArenaDetailScreen extends StatelessWidget {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
-                  _Detail(icon: Icons.brush_rounded, label: 'Drawn by', value: card.artist),
-                  _Detail(icon: Icons.calendar_today_rounded, label: 'Drawn on', value: 'Day ${card.day}'),
-                  _Detail(icon: Icons.landscape_rounded, label: 'Theme', value: card.scenery.label),
-                  _Detail(
+                  DetailLine(icon: Icons.brush_rounded, label: 'Drawn by', value: card.artist),
+                  DetailLine(icon: Icons.calendar_today_rounded, label: 'Drawn on', value: 'Day ${card.day}'),
+                  DetailLine(icon: Icons.landscape_rounded, label: 'Theme', value: card.scenery.label),
+                  DetailLine(
                     icon: Icons.edit_note_rounded,
                     label: 'Prompt by',
                     value: author == null
@@ -189,18 +189,18 @@ class ArenaDetailScreen extends StatelessWidget {
                         : author.name,
                   ),
                   if (everyone != null) ...[
-                    _Detail(
+                    DetailLine(
                       icon: Icons.percent_rounded,
                       label: 'Beats an average drawing',
                       value: everyone.beatsAverageText,
                     ),
-                    _Detail(icon: Icons.leaderboard_rounded, label: 'Rating', value: everyone.ratingText),
-                    _Detail(
+                    DetailLine(icon: Icons.leaderboard_rounded, label: 'Rating', value: everyone.ratingText),
+                    DetailLine(
                       icon: Icons.how_to_vote_rounded,
                       label: 'Matchups',
                       value: everyone.matchups == 0 ? 'none' : 'Won ${everyone.record}',
                     ),
-                    _Detail(
+                    DetailLine(
                       icon: Icons.groups_rounded,
                       label: 'Opponents',
                       value: switch (everyone.opponentsPercent) {
@@ -209,12 +209,12 @@ class ArenaDetailScreen extends StatelessWidget {
                       },
                     ),
                   ] else
-                    const _Detail(
+                    const DetailLine(
                       icon: Icons.lock_outline_rounded,
                       label: "Everyone's ranking",
                       value: 'Secret until the Arena is decided on Monday',
                     ),
-                  _Detail(
+                  DetailLine(
                     icon: Icons.person_rounded,
                     label: 'Your votes',
                     value: switch (yours) {
@@ -243,8 +243,8 @@ class ArenaDetailScreen extends StatelessWidget {
 
 /// A line of the details: an icon, what it is, and its value, with more
 /// lines below if any.
-class _Detail extends StatelessWidget {
-  const _Detail({required this.icon, required this.label, required this.value, this.children = const []});
+class DetailLine extends StatelessWidget {
+  const DetailLine({super.key, required this.icon, required this.label, required this.value, this.children = const []});
 
   final IconData icon;
   final String label;

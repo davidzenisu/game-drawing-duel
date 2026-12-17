@@ -47,6 +47,14 @@ class Kind(StrEnum):
     STARTER = "starter"
 
 
+class Crown(StrEnum):
+    """How a hero was crowned: one of its week's heroes, or one of its
+    Arena's winners."""
+
+    WEEK = "week"
+    ARENA = "arena"
+
+
 @dataclass(frozen=True)
 class Entry:
     season: int
@@ -60,6 +68,14 @@ class Entry:
     # A card's role and stars in its world; None for the others.
     role: campaign.Role | None = None
     stars: int | None = None
+    # A card's boost and Arena stars in its world, as its fights showed
+    # them (`campaign.Foe`); None for the others.
+    boost_stars: int | None = None
+    arena_stars: int | None = None
+    # How a hero was crowned: as a weekly hero or by the Arena, with its
+    # place there; None for the others.
+    crown: Crown | None = None
+    crown_place: int | None = None
 
     @property
     def label(self) -> str:
@@ -96,16 +112,19 @@ def entries(session: Session, server: Server, day: int) -> list[Entry]:
     if not worlds:
         return result
     ids = [id for w in worlds for id in campaign_worlds.character_ids(w)]
-    crowns: dict[int, list[tuple[uuid.UUID, tuple]]] = {}
+    crowns: dict[int, list[tuple[uuid.UUID, tuple, Crown, int]]] = {}
     for w in worlds:
         # The weekly hero last, after the Arena's winners (3rd, 2nd, 1st).
-        heroes = [(id, (3, 0)) for id in finale.heroes_of(session, server, w.week)]
+        heroes = [
+            (id, (3, 0), Crown.WEEK, h.place or 1)
+            for id, h in finale.heroes_of(session, server, w.week).items()
+        ]
         winners = [
-            (h.character_id, (2, -(h.place or 0)))
+            (h.character_id, (2, -(h.place or 0)), Crown.ARENA, h.place or 0)
             for h in arena.winners_of(session, server, w.week)
         ]
         crowns[w.week] = winners + heroes
-    crowned = [id for cs in crowns.values() for id, _ in cs]
+    crowned = [id for cs in crowns.values() for id, *_ in cs]
     characters = {
         c.id: c
         for c in session.scalars(
@@ -140,10 +159,12 @@ def entries(session: Session, server: Server, day: int) -> list[Entry]:
                         week=w.week,
                         role=roles[id],
                         stars=foe.total,
+                        boost_stars=foe.stars - rules.CHALLENGER_STARS,
+                        arena_stars=foe.arena_stars,
                     ),
                 )
             )
-        for id, rank in crowns[w.week]:
+        for id, rank, crown, place in crowns[w.week]:
             c = characters[id]
             week.append(
                 (
@@ -155,6 +176,8 @@ def entries(session: Session, server: Server, day: int) -> list[Entry]:
                         character=c,
                         day=fought(c),
                         week=w.week,
+                        crown=crown,
+                        crown_place=place,
                     ),
                 )
             )
