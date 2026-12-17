@@ -9,6 +9,7 @@ import 'package:frontend/game/screens/pull_reveal_screen.dart';
 import 'package:frontend/game/sound.dart';
 import 'package:frontend/game/widgets/card_art.dart';
 import 'package:frontend/game/widgets/gacha_box.dart';
+import 'package:frontend/game/widgets/reveal_effects.dart';
 
 import '../helpers.dart';
 

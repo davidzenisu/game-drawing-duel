@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../platform/buzz.dart';
 import '../../theme/palette.dart';
@@ -14,6 +13,7 @@ import '../sound.dart';
 import '../widgets/card_art.dart';
 import '../widgets/gacha_box.dart';
 import '../widgets/key_controls.dart';
+import '../widgets/reveal_effects.dart';
 
 /// How long a card on its own builds up before it flips: the rarer, the
 /// longer.
@@ -25,34 +25,6 @@ Duration _boxBuildUpFor(Rarity rarity) => Duration(milliseconds: 500 + 350 * rar
 /// How long a pull takes to come out of its box, from the flaps opening
 /// to the box sinking away.
 const _pullOutTime = Duration(milliseconds: 1300);
-
-/// How long the phone buzzes as a box opens: the rarer the best pull
-/// inside, the longer and so the heavier.
-@visibleForTesting
-Duration openingBuzzFor(Rarity rarity) => Duration(milliseconds: const [150, 300, 500, 800][rarity.index]);
-
-/// How long a box takes to drop in and land, before its tape can be cut.
-const _landTime = Duration(milliseconds: 650);
-
-/// How far above its place a landing box is at [t] of its landing: it drops
-/// in and lands with two small bounces.
-double _dropAt(double t) => -560 * (1 - Curves.bounceOut.transform(t));
-
-/// Plays the landing thud as a landing box first touches down
-/// ([Curves.bounceOut]'s first bounce), not when skipped straight down.
-void _thudOnLanding(AnimationController land) {
-  var heard = false;
-  land.addListener(() {
-    if (heard || land.value < 1 / 2.75) return;
-    heard = true;
-    if (land.isAnimating) sound.boxLands();
-  });
-}
-
-/// The light peeking out of a cut [cut] that far: white, turning to the
-/// [rarest] pull's colour only towards the end.
-Color _peek(double cut, Color rarest) =>
-    Color.lerp(Colors.white, rarest, Curves.easeIn.transform(const Interval(0.75, 1).transform(cut)))!;
 
 /// What to do while the tape is still whole.
 const _cutHint = 'Swipe along the tape to cut it open';
@@ -100,91 +72,9 @@ GachaBox _box(
   },
 );
 
-/// Cutting a box's tape open by swiping along it, left to right: the phone
-/// buzzes as the cut starts and runs, the tape tears as loud as the finger
-/// is fast, and once it's through, it snaps free and [onCut].
-class _TapeCut {
-  _TapeCut(this.onCut);
-
-  final VoidCallback onCut;
-  double progress = 0;
-
-  /// The tearing, while the finger is on the tape.
-  SoundLoop? _tearing;
-
-  /// Whether a finger is on the tape.
-  bool cutting = false;
-
-  bool get done => progress >= 1;
-
-  /// How far a cut goes before it's through: the last bit cuts itself, so
-  /// a swipe that falls a little short still opens the box.
-  static const through = 0.9;
-
-  /// Cuts [dx] further along a tape [length] long on screen.
-  void drag(double dx, double length) {
-    if (done || dx <= 0) return;
-    final before = progress;
-    progress = min(1, progress + dx / length);
-    if (progress >= through) progress = 1;
-    if (before == 0) {
-      HapticFeedback.heavyImpact();
-    } else if ((progress * 8).floor() > (before * 8).floor()) {
-      HapticFeedback.vibrate();
-    }
-    // A full swipe across in about half a second tears at full volume.
-    (_tearing ??= sound.tapeTearing())?.volume = (dx / length / 0.03).clamp(0.3, 1.0);
-    if (done) {
-      cutting = false;
-      _silence();
-      sound.tapeCut();
-      onCut();
-    }
-  }
-
-  /// The finger left the tape.
-  void release() {
-    cutting = false;
-    _tearing?.volume = 0;
-  }
-
-  void _silence() {
-    _tearing?.stop();
-    _tearing = null;
-  }
-
-  /// Skips the cutting.
-  void skip() {
-    progress = 1;
-    _silence();
-  }
-
-  /// Cutting on its own, from the keyboard.
-  AnimationController? _auto;
-
-  /// Cuts the tape all the way through on its own, like a full swipe across
-  /// a tape [length] long (from the keyboard), calling [changed] as it goes.
-  void cutThrough(TickerProvider vsync, {required double Function() length, required VoidCallback changed}) {
-    if (done || _auto != null) return;
-    cutting = true;
-    _auto = AnimationController(vsync: vsync, duration: const Duration(milliseconds: 450), value: progress)
-      ..addListener(() {
-        final tape = length();
-        drag((_auto!.value - progress) * tape, tape);
-        changed();
-      })
-      ..forward();
-  }
-
-  void dispose() {
-    _auto?.dispose();
-    _silence();
-  }
-}
-
 /// The scissors on the tape: sliding along it to show what to do until the
 /// cut starts, then at the cut, fading out as it gets going.
-Widget _scissors(BoxCamera camera, _TapeCut cut, double hint) {
+Widget _scissors(BoxCamera camera, TapeCut cut, double hint) {
   final at = cut.progress > 0 ? cut.progress : Curves.easeInOut.transform(hint);
   return IgnorePointer(
     child: Transform.translate(
@@ -205,10 +95,6 @@ Widget _scissors(BoxCamera camera, _TapeCut cut, double hint) {
     ),
   );
 }
-
-/// How far a cut box shakes at [charge] of its build-up: harder the rarer
-/// the best card inside.
-double _boxShake(double charge, Rarity rarity) => sin(charge * pi * 18) * charge * (1 + rarity.index * 2.5);
 
 /// [camera] pushing in on a box as its build-up runs, [charge] from 0 to 1.
 BoxCamera _pushedIn(BoxCamera camera, double charge) =>
@@ -406,13 +292,13 @@ class _SingleReveal extends StatefulWidget {
 class _SingleRevealState extends State<_SingleReveal> with TickerProviderStateMixin {
   late final _rarity = widget.outcome.card.rarity;
   late final _boxed = widget.boxed && widget.buildUp;
-  late final _cut = _TapeCut(() {
+  late final _cut = TapeCut(() {
     if (!_skipped) sound.boxShakes(_rarity);
     _charge.forward();
   });
 
   /// The box dropping in and landing.
-  late final _land = AnimationController(vsync: this, duration: _landTime);
+  late final _land = AnimationController(vsync: this, duration: landTime);
 
   /// The camera swaying round the box, and the scissors' hint.
   late final _sway = AnimationController(vsync: this, duration: const Duration(seconds: 6));
@@ -456,7 +342,7 @@ class _SingleRevealState extends State<_SingleReveal> with TickerProviderStateMi
     });
     if (_boxed) {
       _sway.repeat();
-      _thudOnLanding(_land);
+      thudOnLanding(_land);
       _land.forward();
     } else {
       _land.value = 1;
@@ -567,7 +453,7 @@ class _SingleRevealState extends State<_SingleReveal> with TickerProviderStateMi
           // rarity's own towards its end; on its own, the card climbs
           // through the rarities' colours up to it.
           final color = _boxed
-              ? _peek(_cut.progress, rarity.color)
+              ? peekLight(_cut.progress, rarity.color)
               : _flip.value >= 0.5
               ? rarity.color
               : _climb(charge, rarity);
@@ -587,7 +473,7 @@ class _SingleRevealState extends State<_SingleReveal> with TickerProviderStateMi
               const Positioned.fill(child: ColoredBox(color: Colors.black)),
               Positioned.fill(
                 child: CustomPaint(
-                  painter: _GlowPainter(
+                  painter: RevealGlow(
                     color: color,
                     intensity: (_boxed ? rise : charge) * 0.5 + burst * 0.5,
                     burst: Curves.easeOut.transform(const Interval(0, 0.6).transform(burst)),
@@ -657,8 +543,8 @@ class _SingleRevealState extends State<_SingleReveal> with TickerProviderStateMi
     // It trembles while you cut, then shakes harder the rarer the card.
     final shake = pull > 0
         ? 0.0
-        : (_cut.cutting ? sin(sway * 2 * pi * 90) * (1 + 2 * cut) : 0) + _boxShake(charge, _rarity);
-    final pushedIn = _pushedIn(_swaying(sway, shift: Offset(0, 70 + _dropAt(_land.value)), shake: shake), charge);
+        : (_cut.cutting ? sin(sway * 2 * pi * 90) * (1 + 2 * cut) : 0) + buildUpShake(charge, _rarity);
+    final pushedIn = _pushedIn(_swaying(sway, shift: Offset(0, 70 + dropAt(_land.value)), shake: shake), charge);
     final camera = BoxCamera.lerp(
       pushedIn,
       pushedIn.copyWith(yaw: -0.12, pitch: 0.25, zoom: 1.2),
@@ -838,10 +724,10 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
   /// round while their backs light up.
   late final _carousel = AnimationController(vsync: this, duration: const Duration(milliseconds: 4400));
   late final _spin = AnimationController(vsync: this, duration: const Duration(seconds: 8))..repeat();
-  late final _cut = _TapeCut(_buildUp);
+  late final _cut = TapeCut(_buildUp);
 
   /// The box dropping in and landing.
-  late final _land = AnimationController(vsync: this, duration: _landTime);
+  late final _land = AnimationController(vsync: this, duration: landTime);
   var _stage = _Stage.cut;
 
   /// Once cut, the box shakes like a single pull's, for the rarest pull.
@@ -864,7 +750,7 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
     _charge.addStatusListener((status) {
       if (status == AnimationStatus.completed) _startCarousel();
     });
-    _thudOnLanding(_land);
+    thudOnLanding(_land);
     _land.forward();
   }
 
@@ -1052,9 +938,9 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
         // It trembles while you cut, then shakes like a single pull's until it opens.
         final shake =
             (_cut.cutting ? sin(_sway.value * 2 * pi * 90) * (1 + 2 * _cut.progress) : 0.0) +
-            (t == 0 ? _boxShake(_charge.value, _rarest) : 0.0);
+            (t == 0 ? buildUpShake(_charge.value, _rarest) : 0.0);
         final swaying = _pushedIn(
-          _swaying(_sway.value, zoom: fit, shift: Offset(0, 20 + _dropAt(_land.value)), shake: shake),
+          _swaying(_sway.value, zoom: fit, shift: Offset(0, 20 + dropAt(_land.value)), shake: shake),
           _charge.value,
         );
         final camera =
@@ -1080,7 +966,7 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
               cut: _cut.progress,
               open: open,
               leak: _cut.done ? 1 - glow * 0.5 : _cut.progress,
-              glow: _peek(_cut.progress, _rarest.color),
+              glow: peekLight(_cut.progress, _rarest.color),
             ),
           ),
         );
@@ -1214,53 +1100,4 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
       },
     );
   }
-}
-
-/// A soft glow in the rarity's colour behind a reveal, and the ring (and
-/// for rare ones the sparkles) it bursts into.
-class _GlowPainter extends CustomPainter {
-  _GlowPainter({required this.color, required this.intensity, required this.burst, required this.sparkle});
-
-  final Color color;
-  final double intensity;
-  final double burst;
-  final bool sparkle;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    canvas.drawCircle(
-      center,
-      size.shortestSide * (0.2 + 0.25 * intensity),
-      Paint()
-        ..color = color.withValues(alpha: 0.6 * intensity)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 60),
-    );
-    if (burst > 0 && burst < 1) {
-      canvas.drawCircle(
-        center,
-        size.shortestSide * 0.6 * burst,
-        Paint()
-          ..color = color.withValues(alpha: 1 - burst)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 10 * (1 - burst),
-      );
-      if (sparkle) {
-        final random = Random(7);
-        final dot = Paint()..color = Colors.white.withValues(alpha: 1 - burst);
-        for (var i = 0; i < 40; i++) {
-          final a = random.nextDouble() * 2 * pi;
-          final d = size.shortestSide * (0.15 + random.nextDouble() * 0.5) * burst;
-          canvas.drawCircle(center + Offset(cos(a), sin(a)) * d, 2 + random.nextDouble() * 3, dot);
-        }
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_GlowPainter oldDelegate) =>
-      oldDelegate.color != color ||
-      oldDelegate.intensity != intensity ||
-      oldDelegate.burst != burst ||
-      oldDelegate.sparkle != sparkle;
 }

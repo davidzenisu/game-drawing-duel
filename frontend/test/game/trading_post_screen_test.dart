@@ -12,9 +12,11 @@ import 'package:frontend/game/screens/cards_screen.dart';
 import 'package:frontend/game/screens/daily_hub_screen.dart';
 import 'package:frontend/game/screens/heroes_menu_screen.dart';
 import 'package:frontend/game/screens/how_to_play_screen.dart';
+import 'package:frontend/game/screens/pack_reveal_screen.dart';
 import 'package:frontend/game/screens/trading_post_screen.dart';
 import 'package:frontend/game/tutorials.dart';
 import 'package:frontend/game/unavailable.dart';
+import 'package:frontend/game/widgets/booster_pack.dart';
 import 'package:frontend/game/widgets/hub_tile.dart';
 import 'package:frontend/game/widgets/collectible_card.dart';
 import 'package:frontend/game/widgets/trading_card_tile.dart';
@@ -110,7 +112,20 @@ void main() {
     expect(find.text('None yet'), findsOneWidget);
     expect(find.text("Rate up: Week 1's cards · 50%"), findsOneWidget);
     await tester.tap(find.text('Open pack'));
+    // It's ripped open full screen, printed with its rate up's week.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(PackRevealScreen), findsOneWidget);
+    expect(tester.widget<BoosterPack>(find.byType(BoosterPack)).week, 1);
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+    expect(
+      find.descendant(of: find.byType(PackRevealScreen), matching: find.byType(CollectibleCardTile)),
+      findsNWidgets(TradingPost.packSize),
+    );
+    await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
+    expect(find.byType(PackRevealScreen), findsNothing);
     expect(find.byType(TradingCardTile), findsNWidgets(TradingPost.packSize));
     expect(find.text('Open pack'), findsNothing, reason: 'once a day');
     expect(find.text('${TradingPost.packSize} cards'), findsOneWidget);
