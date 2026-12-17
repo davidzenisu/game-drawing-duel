@@ -52,7 +52,7 @@ Below it, a **Heroes** button opens the heroes menu with the same big buttons:
 
 Except in speed mode, the hub also has a **Campaign** button below Heroes: past weeks' challengers as worlds of stages to clear (see [Campaign](./campaign.md)). For accounts that manage servers, while it's tried out, a **Trading Post** button follows below it: a week's challengers become cards a week after their world, with a free pack of cards every day and a badge while today's is there to open, and the calls to arms of the weeks' heroes, answered with an army of cards (see [Trading Post](./trading-post.md)).
 
-**Cards** lists your Trading Post cards, by week (see [Trading Post](./trading-post.md)).
+**Cards** is the card album: every Trading Post card, crowned hero and setup drawing, numbered by season, by day; yours with their drawing, the others as blanks (see [Trading Post](./trading-post.md#the-album)).
 
 **Challengers** lists the challengers you drew (for now only your own, not the ones you fought or boosted), each with its record in its decided fights.
 

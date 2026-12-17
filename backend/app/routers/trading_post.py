@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import (
+    album,
     armies,
     campaign,
     campaign_worlds,
@@ -24,6 +25,8 @@ from app.deps import Code, DbSession, running_game
 from app.models import Card, Character, Server, ServerSeat
 from app.responses import character_response
 from app.schemas import (
+    AlbumEntryResponse,
+    AlbumResponse,
     ArmyOrderResponse,
     ArmyRequest,
     CallToArmsResponse,
@@ -226,3 +229,38 @@ def send_army(
         ) from None
     hero = session.get(Character, recruit.character_id)
     return _response(session, server, seat, [], character_response(hero))
+
+
+@router.get("/{code}/trading-post/album", response_model=AlbumResponse)
+def get_album(code: Code, player: CurrentPlayer, session: DbSession) -> AlbumResponse:
+    """The card album: every card, crowned hero and setup drawing, each
+    numbered by season; the ones you have with their drawing, the others
+    only by name."""
+    server, seat = _game(session, code, player.id)
+    cards, copies = album.owned(session, seat)
+    result = []
+    for entry in album.entries(session, server, days.current_day(server)):
+        held = album.copies_of(entry, cards, copies)
+        c = entry.character
+        result.append(
+            AlbumEntryResponse(
+                season=entry.season,
+                number=entry.number,
+                kind=entry.kind.value,
+                day=entry.day,
+                week=entry.week,
+                subject_position=c.subject.position,
+                title=c.title,
+                theme=c.theme,
+                copies=held,
+                character=character_response(c) if held else None,
+                role=entry.role.value if entry.role else None,
+                stars=entry.stars,
+                rarity=(
+                    rules.card_tier(entry.stars).value
+                    if entry.stars is not None
+                    else rules.card_rarity(c.rarity)
+                ),
+            )
+        )
+    return AlbumResponse(entries=result)

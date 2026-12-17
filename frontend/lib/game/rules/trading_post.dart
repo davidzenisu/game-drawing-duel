@@ -359,3 +359,104 @@ List<String> armyProblems({
   for (final o in orders)
     if (!o.met(cards)) o.kind.key,
 ];
+
+/// What an album entry is: a card of the Trading Post, a crowned hero (a
+/// weekly hero or an Arena winner) or a setup drawing. Only cards trade.
+enum AlbumKind { card, hero, starter }
+
+/// An entry of the card album ([GameSession.cardAlbum]): every card of
+/// every week that reached the Trading Post, its crowned heroes and the
+/// setup drawings, each numbered by season (`#season-number`, season 0
+/// holding the setup drawings). The ones you don't have show only their
+/// number and name.
+class AlbumEntry {
+  const AlbumEntry({
+    required this.season,
+    required this.number,
+    required this.kind,
+    required this.day,
+    required this.week,
+    required this.title,
+    required this.copies,
+    this.subject,
+    this.theme,
+    this.card,
+    this.role,
+    this.stars,
+    this.cardRarity,
+    this.rarity,
+  });
+
+  final int season;
+  final int number;
+  final AlbumKind kind;
+
+  /// The day it was fought (whose theme it has), and the last day of its
+  /// week; 0 for a setup drawing.
+  final int day;
+  final int week;
+
+  final String title;
+
+  /// The player it depicts.
+  final String? subject;
+  final DailyTheme? theme;
+
+  /// Your cards of it, or your copies of a hero or setup drawing.
+  final int copies;
+
+  /// Its drawing, only when you have it.
+  final CharacterCard? card;
+
+  /// A card's role, stars and rarity in its world.
+  final CardRole? role;
+  final int? stars;
+  final CardRarity? cardRarity;
+
+  /// A hero's or setup drawing's rarity.
+  final Rarity? rarity;
+
+  bool get owned => copies > 0;
+
+  /// Its number in the album, like `#1-12`.
+  String get label => '#$season-$number';
+}
+
+/// A day of the album: season 0's setup drawings are one, day 0.
+class AlbumDay {
+  const AlbumDay({
+    required this.season,
+    required this.day,
+    required this.week,
+    required this.theme,
+    required this.entries,
+  });
+
+  final int season;
+  final int day;
+  final int week;
+  final DailyTheme? theme;
+
+  /// In the album's order, lowest-ranked first, the crowned heroes last.
+  final List<AlbumEntry> entries;
+
+  /// The album's [entries] by day, the newest first, or the oldest first
+  /// if not [newestFirst]; each day's own order stays.
+  static List<AlbumDay> group(List<AlbumEntry> entries, {bool newestFirst = true}) {
+    final days = <(int, int), List<AlbumEntry>>{};
+    for (final entry in entries) {
+      days.putIfAbsent((entry.season, entry.day), () => []).add(entry);
+    }
+    final result = [
+      for (final MapEntry(key: (season, day), value: of) in days.entries)
+        AlbumDay(
+          season: season,
+          day: day,
+          week: of.first.week,
+          theme: of.map((e) => e.theme).nonNulls.firstOrNull,
+          entries: List.unmodifiable(of),
+        ),
+    ]..sort((a, b) => a.season != b.season ? a.season.compareTo(b.season) : a.day.compareTo(b.day));
+    return newestFirst ? result.reversed.toList() : result;
+  }
+}

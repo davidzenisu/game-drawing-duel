@@ -67,6 +67,45 @@ mixin _TradingPost on _ApiSessionBase {
     return cards;
   }
 
+  @override
+  Future<List<AlbumEntry>> cardAlbum() async {
+    final server = this.server;
+    final album = _read(
+      'card album',
+      await _get('/servers/${server.code}/trading-post/album'),
+      api.AlbumResponse.fromJson,
+      api.AlbumResponse.requiredKeys,
+    );
+    return [
+      for (final entry in album.entries)
+        AlbumEntry(
+          season: entry.season,
+          number: entry.number,
+          kind: AlbumKind.values.byName(entry.kind),
+          day: entry.day,
+          week: entry.week,
+          title: entry.title,
+          subject: _seat(server, entry.subjectPosition).name,
+          theme: switch (entry.theme) {
+            final name? => _theme(name),
+            null => null,
+          },
+          copies: entry.copies,
+          card: switch (entry.character) {
+            final character? => await _card(server, character),
+            null => null,
+          },
+          role: switch (entry.role) {
+            final role? => CardRole.values.byName(role),
+            null => null,
+          },
+          stars: entry.stars,
+          cardRarity: entry.kind == 'card' ? CardRarity.values.byName(entry.rarity) : null,
+          rarity: entry.kind == 'card' ? null : Rarity.values.byName(entry.rarity),
+        ),
+    ];
+  }
+
   Future<TradingPostCards> _tradingPostCards(ServerSession server, api.TradingPostResponse response) async {
     _tradingPost = _tradingPostStatusOf(response.status);
     return TradingPostCards(

@@ -208,6 +208,9 @@ class FakeBackend {
   /// What sending an army answers, by server code; tests set it up.
   final Map<String, api.TradingPostResponse> tradingPostArmies = {};
 
+  /// The card album by server code; tests set it up.
+  final Map<String, api.AlbumResponse> albums = {};
+
   /// What sharing a hero and borrowing one for a stage answer, by server
   /// code; tests set them up.
   final Map<String, api.CampaignResponse> campaignShares = {};
@@ -785,6 +788,7 @@ class FakeBackend {
           );
         }
         if (request.method == 'GET' && path.length == 3) return _json(200, tradingPost[code]!);
+        if (request.method == 'GET' && path.last == 'album') return _json(200, albums[code]!);
         if (request.method == 'POST' && path.last == 'pack') return _json(200, tradingPostPacks[code]!);
         if (request.method == 'POST' && path.last == 'army') return _json(200, tradingPostArmies[code]!);
       }

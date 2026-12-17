@@ -5,8 +5,27 @@ from pathlib import Path
 
 from sqlalchemy import func, select
 
-from app import armies, campaign, campaign_worlds, pulls, rules, trading_post
-from app.models import CallToArms, CampaignWorld, Card, Player, Pull, Server, ServerSeat
+from app import (
+    album,
+    arena,
+    armies,
+    campaign,
+    campaign_worlds,
+    finale,
+    pulls,
+    rules,
+    trading_post,
+)
+from app.models import (
+    CallToArms,
+    CampaignWorld,
+    Card,
+    Character,
+    Player,
+    Pull,
+    Server,
+    ServerSeat,
+)
 from tests.helpers import SeededTestCase, bearer, make_token
 from tests.test_arena import ArenaTestCase
 from tests.test_fights import ADMIN, ROBIN
@@ -333,10 +352,11 @@ class ArmyApiTests(TradingPostApiTests):
             stars = crowned[uuid.UUID(call["hero"]["id"])]
             self.assertEqual(call["hero_stars"], stars)
             self.assertEqual(call["week"], 7)
-            # The first week's cards have only two themes here (a real
-            # server's first week four at most), so two cards.
-            self.assertEqual(call["size"], 2)
-            self.assertLessEqual(call["target"], armies.target(stars, [f.total for f in foes.values()], 2))
+            # One card per theme, and the first week's cards have few
+            # (how many depends on the weekday the server launched).
+            size = min(rules.ARMY_SIZES[stars], len({f.theme for f in foes.values()}))
+            self.assertEqual(call["size"], size)
+            self.assertLessEqual(call["target"], armies.target(stars, [f.total for f in foes.values()], size))
             self.assertFalse(call["answered"])
             for wanted in call["wanted"]:
                 id = wanted["character"]["id"]
@@ -442,3 +462,112 @@ class SharedArmyRulesTests(SeededTestCase):
                 for c in cards
             ]
             self.assertEqual(armies.problems(parsed, army), problems, call)
+
+
+class AlbumApiTests(ArmyApiTests):
+    """The card album, see `app/album.py`."""
+
+    def album(self, subject: str = ADMIN) -> list[dict]:
+        response = self.client.get(f"/servers/{self.code}/trading-post/album", headers=manager(subject))
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()["entries"]
+
+    def test_only_for_accounts_that_manage_servers_for_now(self) -> None:
+        response = self.client.get(f"/servers/{self.code}/trading-post/album", headers=bearer(make_token(ADMIN)))
+        self.assertEqual(response.status_code, 403)
+
+    def test_every_card_numbered_by_season(self) -> None:
+        self.to_the_first_world()
+        before = self.album()
+        self.assertTrue(before, "the setup drawings, before the Trading Post opens")
+        self.assertEqual({e["season"] for e in before}, {0})
+        self.assertEqual({e["kind"] for e in before}, {"starter"})
+
+        self.go_to_day(22)
+        entries = self.album()
+        starters = [e for e in entries if e["season"] == 0]
+        season = [e for e in entries if e["season"] == 1]
+        self.assertEqual(entries, starters + season, "season 0 first")
+        self.assertEqual([e["number"] for e in starters], list(range(1, len(starters) + 1)))
+        self.assertEqual([e["number"] for e in season], list(range(1, len(season) + 1)), "no gaps")
+
+        # Season 0: by artist, then rarity from basic to legend.
+        with self.session_factory() as session:
+            server = self.server(session)
+            setup = {
+                str(c.id): c
+                for c in session.scalars(
+                    select(Character).where(Character.server_id == server.id, Character.assignment_id.is_not(None))
+                )
+            }
+            positions = {s.id: s.position for s in session.scalars(select(ServerSeat).where(ServerSeat.server_id == server.id))}
+            crowned = armies.crowned(session, server, 7)
+            world = session.scalar(select(CampaignWorld).where(CampaignWorld.week == 7))
+            foes = campaign_worlds.foes_of(world)
+            winners = {h.character_id: h.place for h in arena.winners_of(session, server, 7)}
+            heroes = set(finale.heroes_of(session, server, 7))
+            order = [
+                (positions[c.artist_seat_id], list(rules.Rarity).index(rules.Rarity(c.rarity)))
+                for c in (e.character for e in album.entries(session, server, 22) if e.season == 0)
+            ]
+        self.assertEqual(len(starters), len(setup))
+        self.assertEqual(order, sorted(order), "by artist, then rarity")
+
+        # Season 1: week 7's cards and crowned heroes, day by day, each day
+        # the lowest-ranked first and its crowned heroes last.
+        self.assertEqual(len(season), len(foes) + len(crowned))
+        self.assertEqual(sum(e["kind"] == "hero" for e in season), len(crowned))
+        days_seen = [e["day"] for e in season]
+        self.assertEqual(days_seen, sorted(days_seen), "day by day, oldest first")
+
+        for e in season:
+            self.assertIsNone(e["character"], "a blank until you have it")
+            self.assertEqual(e["copies"], 0)
+            self.assertTrue(e["title"])
+            self.assertEqual(e["week"], 7)
+        for day in sorted(set(days_seen)):
+            of_day = [e for e in season if e["day"] == day]
+            kinds = [e["kind"] for e in of_day]
+            self.assertEqual(kinds, sorted(kinds, key=lambda k: k == "hero"), "the crowned heroes last")
+
+        # The ids aren't sent for blanks, so match the titles in order.
+        with self.session_factory() as session:
+            server = self.server(session)
+            expected = [
+                (e.season, e.number, e.kind.value, e.character.title) for e in album.entries(session, server, 22)
+            ]
+        self.assertEqual([(e["season"], e["number"], e["kind"], e["title"]) for e in entries], expected)
+        with self.session_factory() as session:
+            server = self.server(session)
+            ordered = [e for e in album.entries(session, server, 22) if e.season == 1]
+            ranks = []
+            for e in ordered:
+                id = e.character.id
+                if id in heroes:
+                    ranks.append((e.day, 3, 0))
+                elif id in winners:
+                    ranks.append((e.day, 2, -winners[id]))
+                else:
+                    rating = foes[str(id)].rating
+                    ranks.append((e.day, 0 if rating is None else 1, rating or 0))
+        self.assertEqual(ranks, sorted(ranks), "lowest-ranked first: unrated, by rating, winners 3rd to 1st, weekly hero")
+
+    def test_yours_show_with_their_drawing(self) -> None:
+        self.to_the_first_world()
+        self.go_to_day(22)
+        opened = self.open_pack().json()["opened"]
+        entries = self.album()
+        mine = {c["character"]["id"] for c in opened}
+        held = [e for e in entries if e["character"] is not None and e["kind"] == "card"]
+        self.assertEqual({e["character"]["id"] for e in held}, mine)
+        for e in held:
+            self.assertEqual(e["copies"], sum(c["character"]["id"] == e["character"]["id"] for c in opened))
+            self.assertIn(e["role"], ("boss", "enemy", "dud"))
+            self.assertEqual(e["rarity"], rules.card_tier(e["stars"]).value)
+        # Your setup drawings are yours.
+        with self.session_factory() as session:
+            copies = pulls.copies(session, self.seat_of(session, ADMIN))
+        for e in entries:
+            if e["kind"] in ("starter", "hero"):
+                self.assertEqual(e["copies"], 0 if e["character"] is None else copies[uuid.UUID(e["character"]["id"])])
+        self.assertTrue(any(e["kind"] == "starter" and e["character"] for e in entries))

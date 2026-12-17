@@ -6,7 +6,7 @@ repo:
 title: trading-post
 category: concept
 ---
-*Cards and their daily pack are built, for now only for accounts that manage servers (`manage:servers`), while they're tried out: the server answers no one else, and the app shows it to no one else. Raising an army is built too, for the same accounts.*
+*Cards and their daily pack are built, for now only for accounts that manage servers (`manage:servers`), while they're tried out: the server answers no one else, and the app shows it to no one else. Raising an army and the album are built too, for the same accounts.*
 
 The Trading Post is the fourth and last phase of a week's drawings. A week's challengers go through four weeks:
 
@@ -42,9 +42,20 @@ A week's cards reach the Trading Post a week after its campaign world opens: wee
 
 For now only accounts that manage servers see it. Except in speed mode, the hub has a **Trading Post** button below Campaign, greyed out until the first week's cards come ("The Trading Post opens on day 22, a week after the first campaign world, with its week's cards."), and with a badge while today's pack is there to open. The first time, an intro shows (replayable under **How to play**): *Every challenger a card*, *A pack a day*, *Common, silver and gold*.
 
-The Trading Post shows **today's pack**, with **Open pack** until it's opened (then "Opened. Come back tomorrow for the next one."). Opening it shows its 5 cards turning up one after another, below it. **Your cards** (with how many you have) opens your cards.
+The Trading Post shows **today's pack**, with **Open pack** until it's opened (then "Opened. Come back tomorrow for the next one."). Opening it shows its 5 cards turning up one after another, below it. **Your cards** (with how many you have) opens the album (see below).
 
-Your cards are also under **Heroes**, **Cards** (for the same accounts, greyed out until the Trading Post opens): by week, the newest first, each challenger once with how many of it you have ("×2"), the rarest and most stars first.
+## The album
+
+Under **Heroes**, **Cards** (for the same accounts, greyed out until the Trading Post opens) is the **album**: every card there is, not only yours. It holds every challenger of every week that reached the Trading Post, that week's crowned heroes (the weekly hero and the Arena's winners) and the setup drawings, each with a **number** of its own by season: `#season-number`, like `#1-12`. A **season** is six weeks (weeks 1 to 6 are season 1, see [Premise](./premise.md)); season 0 holds the setup drawings. Only cards that exist get a number, with no gaps, and a season's numbers never shift: a new week's cards come after them.
+
+- **Season 0**: the setup drawings, by artist (in the roster's order), then rarity from basic to legend.
+- **Every other season**: week by week and day by day, by the day each challenger was fought (two days after it was drawn, so it has that day's theme), and each day lowest-ranked first: the challengers without an Arena rating, then the rated ones from the lowest rating up, then the Arena's winners from 3rd to 1st, then the weekly hero last.
+
+The album shows them by day, the newest first, with a button to show the oldest first; each day's header says its season, week, day and theme ("Season 1 · Week 1 · Day 9 · Hot Sandy Beaches"), season 0's "Season 0 · Setup drawings", with how many of its cards you have ("3/12"). At the top, how many you collected of all and per season ("Collected 14 of 52 · Season 0: 8 of 20 · Season 1: 6 of 32"). Every entry shows its number:
+
+- a card you have shows as a card, with how many of it you have ("×2");
+- a crowned hero or setup drawing you own a copy of shows in a frame of its rarity's colour, with its rarity, "Hero" or "Setup drawing" and "Not tradeable": it's in the album, but not a card, so it doesn't trade or go in an army;
+- the others are **blanks**: only their number and name (title and who it portrays), no drawing.
 
 ## Raising an army
 
@@ -92,4 +103,3 @@ The hero comes as a copy: a new hero for the roster, or a duplicate that counts 
 - Filling an army for you from your cards.
 - Shiny cards for crowd favourites, and campaign fights dropping cards.
 - Royalties: a star to the player who drew a card whenever it marches in an army.
-- An album of every card collected, week by week.
