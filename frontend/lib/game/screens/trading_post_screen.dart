@@ -4,14 +4,15 @@ import '../game_session.dart';
 import '../rules/trading_post.dart';
 import '../widgets/game_action.dart';
 import '../widgets/session_builder.dart';
+import '../widgets/booster_pack.dart';
 import '../widgets/card_art.dart';
 import '../widgets/trading_card_tile.dart';
 import 'call_to_arms_screen.dart';
 import 'cards_screen.dart';
 import 'pack_reveal_screen.dart';
 
-/// The Trading Post (`docs/concept/trading-post.md`): today's free pack of
-/// cards, and the way to your cards.
+/// The Trading Post (`docs/concept/trading-post.md`): the free packs of
+/// cards waiting for you, and the way to your cards.
 class TradingPostScreen extends StatefulWidget {
   const TradingPostScreen({super.key, required this.controller});
 
@@ -19,6 +20,10 @@ class TradingPostScreen extends StatefulWidget {
 
   /// The pack's rate up: "Rate up: Week 3's cards · 50%".
   static String rateUpText(int week) => "Rate up: Week $week's cards · ${(TradingPost.rateUp * 100).round()}%";
+
+  /// The packs waiting: "Today's pack" while there's one at most, else
+  /// "3 packs waiting".
+  static String packsTitle(int packs) => packs > 1 ? '$packs packs waiting' : "Today's pack";
 
   @override
   State<TradingPostScreen> createState() => _TradingPostScreenState();
@@ -57,7 +62,8 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
   /// Opens today's pack, ripping it open full screen (`PackRevealScreen`).
   Future<void> _openPack() async {
     final c = widget.controller;
-    final rateUpWeek = c.tradingPost?.rateUpWeek;
+    // The oldest pack waiting opens, with its own day's rate up.
+    final rateUpWeek = c.tradingPost?.nextPackRateUpWeek ?? c.tradingPost?.rateUpWeek;
     TradingPostCards? opened;
     await runGameAction(context, () async => opened = await c.openCardPack());
     final cards = opened;
@@ -88,7 +94,8 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
       builder: (context) {
         final cards = _cards;
         final text = Theme.of(context).textTheme;
-        final packReady = c.tradingPost?.packReady ?? false;
+        final packs = c.tradingPost?.packs ?? 0;
+        final packReady = packs > 0;
         final rateUpWeek = c.tradingPost?.rateUpWeek;
         return Scaffold(
           appBar: AppBar(title: const Text('Trading Post')),
@@ -108,14 +115,32 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                 padding: const EdgeInsets.all(16),
                                 child: Column(
                                   children: [
-                                    const Icon(Icons.inventory_2_rounded, size: 48),
+                                    if (packReady)
+                                      // The packs waiting, side by side.
+                                      Wrap(
+                                        spacing: 6,
+                                        children: [
+                                          for (var i = 0; i < packs; i++)
+                                            BoosterPack(
+                                              width: 34,
+                                              // Each in its own day's rate-up week's colours.
+                                              week: switch (c.tradingPost?.packRateUpWeek(i)) {
+                                                final week? => c.weekOf(week),
+                                                null => null,
+                                              },
+                                            ),
+                                        ],
+                                      )
+                                    else
+                                      const Icon(Icons.inventory_2_rounded, size: 48),
                                     const SizedBox(height: 8),
-                                    Text("Today's pack", style: text.titleLarge),
+                                    Text(TradingPostScreen.packsTitle(packs), style: text.titleLarge),
                                     const SizedBox(height: 4),
                                     Text(
                                       packReady
                                           ? '${TradingPost.packSize} cards from the weeks that reached the '
-                                                'Trading Post, free every day.'
+                                                'Trading Post, free every day. A pack waits '
+                                                '${TradingPost.packsKept} days to be opened.'
                                           : 'Opened. Come back tomorrow for the next one.',
                                       textAlign: TextAlign.center,
                                     ),

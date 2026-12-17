@@ -70,6 +70,9 @@ CARD_SILVER_STARS = 6
 CARD_GOLD_STARS = 10
 # The cards in the daily pack.
 CARD_PACK_SIZE = 5
+# How many days a pack waits to be opened, the day it comes included: the
+# packs of the last 5 days you haven't opened (`app.trading_post`).
+CARD_PACKS_KEPT = 5
 # A pack's rate up: each of its cards is one of the newest week's that
 # reached the Trading Post with this chance, else one of the older weeks'
 # (`app.trading_post.open_pack`).

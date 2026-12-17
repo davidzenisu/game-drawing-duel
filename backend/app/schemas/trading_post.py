@@ -12,11 +12,17 @@ class TradingPostStatus(BaseModel):
     # The day it opens (or opened): when the first week's cards come.
     opens_on: int
     open: bool
-    # Today's pack is there to open.
+    # A pack is there to open (`packs` > 0).
     pack_ready: bool
-    # The week (its last day) a pack's rate up is for: the newest one whose
-    # cards reached it; none until it opens.
+    # The packs waiting to be opened: those of the last few days you haven't
+    # opened (`app.trading_post.waiting_packs`).
+    packs: int = 0
+    # The week (its last day) today's pack's rate up is for: the newest one
+    # whose cards reached it; none until it opens.
     rate_up_week: int | None = None
+    # The same for each pack waiting, oldest (the next to open) first: its own
+    # day's.
+    pack_rate_up_weeks: list[int] = []
 
 
 class TradingCardResponse(BaseModel):

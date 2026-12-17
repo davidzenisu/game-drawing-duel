@@ -8,20 +8,33 @@
 part of '../api.dart';
 
 class TradingPostStatus {
-  TradingPostStatus({required this.open, required this.opensOn, required this.packReady, this.rateUpWeek});
+  TradingPostStatus({
+    required this.open,
+    required this.opensOn,
+    this.packRateUpWeeks = const [],
+    required this.packReady,
+    this.packs = 0,
+    this.rateUpWeek,
+  });
 
   bool open;
 
   int opensOn;
 
+  List<int> packRateUpWeeks;
+
   bool packReady;
+
+  int packs;
 
   int? rateUpWeek;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     r'open': open,
     r'opens_on': opensOn,
+    r'pack_rate_up_weeks': packRateUpWeeks,
     r'pack_ready': packReady,
+    r'packs': packs,
     r'rate_up_week': rateUpWeek,
   };
 
@@ -36,7 +49,11 @@ class TradingPostStatus {
     return TradingPostStatus(
       open: mapValueOfType<bool>(json, r'open')!,
       opensOn: mapValueOfType<int>(json, r'opens_on')!,
+      packRateUpWeeks: json[r'pack_rate_up_weeks'] is Iterable
+          ? (json[r'pack_rate_up_weeks'] as Iterable).cast<int>().toList(growable: false)
+          : const [],
       packReady: mapValueOfType<bool>(json, r'pack_ready')!,
+      packs: mapValueOfType<int>(json, r'packs') ?? 0,
       rateUpWeek: mapValueOfType<int>(json, r'rate_up_week'),
     );
   }

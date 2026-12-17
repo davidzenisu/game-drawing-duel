@@ -24,6 +24,7 @@ from app.models import (
     Character,
     Player,
     Pull,
+    Recruit,
     Server,
     ServerSeat,
 )
@@ -109,7 +110,17 @@ class TradingPostApiTests(ArenaTestCase):
     def test_closed_until_the_first_week_reaches_it(self) -> None:
         self.to_the_first_world()
         status = self.status()
-        self.assertEqual(status, {"opens_on": 22, "open": False, "pack_ready": False, "rate_up_week": None})
+        self.assertEqual(
+            status,
+            {
+                "opens_on": 22,
+                "open": False,
+                "pack_ready": False,
+                "packs": 0,
+                "rate_up_week": None,
+                "pack_rate_up_weeks": [],
+            },
+        )
         self.assertEqual(self.trading_post()["cards"], [])
         response = self.open_pack()
         self.assertEqual(response.status_code, 409)
@@ -118,7 +129,17 @@ class TradingPostApiTests(ArenaTestCase):
     def test_a_pack_of_the_week_s_challengers_a_day(self) -> None:
         self.to_the_first_world()
         self.go_to_day(22)
-        self.assertEqual(self.status(), {"opens_on": 22, "open": True, "pack_ready": True, "rate_up_week": 7})
+        self.assertEqual(
+            self.status(),
+            {
+                "opens_on": 22,
+                "open": True,
+                "pack_ready": True,
+                "packs": 1,
+                "rate_up_week": 7,
+                "pack_rate_up_weeks": [7],
+            },
+        )
 
         response = self.open_pack()
         self.assertEqual(response.status_code, 200, response.text)
@@ -127,6 +148,7 @@ class TradingPostApiTests(ArenaTestCase):
         self.assertEqual(len(opened), rules.CARD_PACK_SIZE)
         self.assertEqual(body["cards"], opened, "your only cards")
         self.assertFalse(body["status"]["pack_ready"])
+        self.assertEqual(body["status"]["packs"], 0)
 
         with self.session_factory() as session:
             world = session.scalar(select(CampaignWorld).where(CampaignWorld.week == 7))
@@ -164,13 +186,72 @@ class TradingPostApiTests(ArenaTestCase):
         self.assertEqual(len(cards), 2 * rules.CARD_PACK_SIZE)
         self.assertEqual([c["day"] for c in cards[: rules.CARD_PACK_SIZE]], [23] * rules.CARD_PACK_SIZE, "newest first")
 
-    def test_missed_days_don_t_pile_up(self) -> None:
+    def test_a_pack_waits_5_days_and_the_oldest_opens_first(self) -> None:
         self.to_the_first_world()
         self.go_to_day(25)
-        self.assertEqual(self.open_pack().status_code, 200)
-        with self.session_factory() as session:
-            self.assertEqual(len(session.scalars(select(Card)).all()), rules.CARD_PACK_SIZE)
+        status = self.status()
+        self.assertEqual((status["packs"], status["pack_ready"]), (4, True), "days 22 to 25")
+        response = self.open_pack()
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual({c["day"] for c in body["opened"]}, {22}, "the oldest first, dated its own day")
+        self.assertEqual(body["status"]["packs"], 3)
 
+        self.go_to_day(28)
+        self.assertEqual(self.status()["packs"], 5, "days 24 to 28: day 23's pack is gone")
+        self.go_to_day(31)
+        self.assertEqual(self.status()["packs"], rules.CARD_PACKS_KEPT, "never more")
+        for _ in range(rules.CARD_PACKS_KEPT):
+            self.assertEqual(self.open_pack().status_code, 200)
+        self.assertEqual(self.status()["packs"], 0)
+        again = self.open_pack()
+        self.assertEqual(again.status_code, 409)
+        self.assertIn("No pack to open", again.json()["detail"])
+        with self.session_factory() as session:
+            days_opened = sorted({c.day for c in session.scalars(select(Card))})
+        self.assertEqual(days_opened, [22, 27, 28, 29, 30, 31])
+        self.assertEqual(self.status(ROBIN)["packs"], rules.CARD_PACKS_KEPT, "everyone has their own")
+
+    def test_a_pack_stays_opened_once_its_cards_are_used_up(self) -> None:
+        self.to_the_first_world()
+        self.go_to_day(22)
+        self.assertEqual(self.open_pack().status_code, 200)
+        call = self.trading_post()["calls"][0]
+        # All of its cards sent in an army.
+        with self.session_factory() as session:
+            row = session.get(CallToArms, uuid.UUID(call["id"]))
+            card = session.scalars(select(Card)).first()
+            recruit = Recruit(
+                seat_id=card.seat_id,
+                call_id=row.id,
+                character_id=row.character_id,
+                cards=[],
+                day=22,
+            )
+            session.add(recruit)
+            session.flush()
+            for card in session.scalars(select(Card)):
+                card.recruit_id = recruit.id
+            session.commit()
+        self.assertEqual(self.trading_post()["cards"], [], "used up")
+        self.assertEqual(self.status()["packs"], 0)
+        self.assertEqual(self.open_pack().status_code, 409)
+
+    def test_an_older_pack_keeps_its_own_day_s_rate_up(self) -> None:
+        self.to_the_first_world()
+        # Week 14's cards come on day 29; day 28's pack is still week 7's.
+        self.go_to_day(29)
+        status = self.status()
+        self.assertEqual(status["rate_up_week"], 14)
+        # Days 25 to 29's packs, oldest first.
+        self.assertEqual(status["pack_rate_up_weeks"], [7, 7, 7, 7, 14])
+        with self.session_factory() as session:
+            weeks = {w.week for w in session.scalars(select(CampaignWorld))}
+        self.assertIn(14, weeks)
+        response = self.open_pack()
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual({c["day"] for c in response.json()["opened"]}, {25})
+        self.assertEqual({c["week"] for c in response.json()["opened"]}, {7}, "only week 7 had reached it")
 
 def _card(id: str, theme: str, stars: int, role: str = "enemy", subject: str = "s1", artist: str = "a1") -> armies.ArmyCard:
     return armies.ArmyCard(id=id, theme=theme, role=campaign.Role(role), stars=stars, subject=subject, artist=artist)
@@ -357,8 +438,10 @@ class ArmyApiTests(TradingPostApiTests):
         """Gives `subject` a card of each of `character_ids`."""
         with self.session_factory() as session:
             seat = self.seat_of(session, subject)
+            # Each in a pack of its own, after those it has (used up or not).
+            first = (session.scalar(select(func.max(Card.day)).where(Card.seat_id == seat.id)) or 99) + 1
             cards = [
-                Card(seat_id=seat.id, character_id=uuid.UUID(id), week=week, day=100 + i, slot=0)
+                Card(seat_id=seat.id, character_id=uuid.UUID(id), week=week, day=first + i, slot=0)
                 for i, id in enumerate(character_ids)
             ]
             session.add_all(cards)
@@ -422,6 +505,12 @@ class ArmyApiTests(TradingPostApiTests):
         self.assertTrue(next(c for c in body["calls"] if c["id"] == call["id"])["answered"])
         with self.session_factory() as session:
             seat = self.seat_of(session, ADMIN)
+            recruit = session.scalar(select(Recruit).where(Recruit.seat_id == seat.id))
+            self.assertEqual(
+                {str(c.id) for c in session.scalars(select(Card).where(Card.recruit_id == recruit.id))},
+                set(cards),
+                "kept, sent in its army",
+            )
             self.assertEqual(pulls.copies(session, seat)[row.character_id], before + 1)
             self.assertEqual(
                 session.scalar(select(func.count()).select_from(Pull).where(Pull.seat_id == seat.id)),
@@ -434,6 +523,10 @@ class ArmyApiTests(TradingPostApiTests):
         self.assertEqual(response.status_code, 409, "once a call")
         self.assertIn("already answered", response.json()["detail"])
         self.assertEqual(len(self.trading_post()["cards"]), len(army), "kept")
+        other = next(c for c in self.trading_post()["calls"] if c["id"] != call["id"])
+        response = self.send(other["id"], cards)
+        self.assertEqual(response.status_code, 409, "used up in the first army")
+        self.assertIn("aren't all your cards", response.json()["detail"])
 
     def test_answering_is_only_for_accounts_that_manage_servers_for_now(self) -> None:
         response = self.client.post(

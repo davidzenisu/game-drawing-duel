@@ -18,10 +18,11 @@ from app.randomness import new_id
 
 class Card(Base):
     """A challenger's card a seat owns (`app.trading_post`): one of the
-    cards of the daily pack they opened on `day`, at its place in the pack
-    (`slot`), so a pack is opened once a day. `week` is the week of the
+    cards of the daily pack of `day` they opened, at its place in the pack
+    (`slot`), so each day's pack is opened once. `week` is the week of the
     challenger's campaign world, whose frozen stars give the card its
-    rarity."""
+    rarity. Once sent in an army (`recruit_id`), it's used up but stays,
+    so its pack stays opened."""
 
     __tablename__ = "card"
     __table_args__ = (UniqueConstraint("seat_id", "day", "slot"),)
@@ -35,10 +36,15 @@ class Card(Base):
     )
     # The last day of the challenger's week, its world's week.
     week: Mapped[int] = mapped_column(Integer, nullable=False)
-    # The day the pack was opened.
+    # The day whose pack it came in (opened then or a few days later).
     day: Mapped[int] = mapped_column(Integer, nullable=False)
     # Its place in that day's pack, from 0.
     slot: Mapped[int] = mapped_column(Integer, nullable=False)
+    # The army it was sent in (`app.armies`), using it up; none while it's
+    # yours to use.
+    recruit_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("recruit.id", ondelete="CASCADE"), nullable=True, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -80,8 +86,8 @@ class Recruit(Base):
     """A hero a seat recruited by answering its call to arms with an army
     (`app.armies`): a copy of it (`character_id`), like a pulled one, but
     not a pull, so not counted for pity. Each seat answers a call once. The
-    army's cards are used up; `cards` keeps their character ids, and `day`
-    the day it was sent."""
+    army's cards are used up (`Card.recruit_id`); `cards` keeps their
+    character ids, and `day` the day it was sent."""
 
     __tablename__ = "recruit"
     __table_args__ = (UniqueConstraint("seat_id", "call_id"),)

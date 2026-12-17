@@ -1428,7 +1428,9 @@ void main() {
           opensOn: 22,
           open: true,
           packReady: true,
+          packs: 3,
           rateUpWeek: 7,
+          packRateUpWeeks: [7, 7, 7],
         );
         admin = await signedUpAgain('alex');
         await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
@@ -1440,7 +1442,10 @@ void main() {
 
         backend.serverManagers.add('alex');
         admin = await signedUpAgain('alex');
-        expect(admin.tradingPost, const TradingPostStatus(opensOn: 22, open: true, packReady: true, rateUpWeek: 7));
+        expect(
+          admin.tradingPost,
+          const TradingPostStatus(opensOn: 22, open: true, packs: 3, rateUpWeek: 7, packRateUpWeeks: [7, 7, 7]),
+        );
 
         final [a, b, ...] = [for (final d in backend.drawings.values) d.character];
         api.TradingCardResponse card(

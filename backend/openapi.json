@@ -4516,9 +4516,22 @@
             "title": "Opens On",
             "type": "integer"
           },
+          "pack_rate_up_weeks": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Pack Rate Up Weeks",
+            "type": "array"
+          },
           "pack_ready": {
             "title": "Pack Ready",
             "type": "boolean"
+          },
+          "packs": {
+            "default": 0,
+            "title": "Packs",
+            "type": "integer"
           },
           "rate_up_week": {
             "anyOf": [
@@ -9143,7 +9156,7 @@
     },
     "/servers/{code}/trading-post": {
       "get": {
-        "description": "Your cards, whether today's pack is there to open, and the calls to\narms.",
+        "description": "Your cards, the packs there to open, and the calls to\narms.",
         "operationId": "get_trading_post_servers__code__trading_post_get",
         "parameters": [
           {
@@ -9310,7 +9323,7 @@
     },
     "/servers/{code}/trading-post/pack": {
       "post": {
-        "description": "Opens today's pack of cards, once a day.",
+        "description": "Opens the oldest pack of cards waiting for you: a pack comes every\nday and waits a few days.",
         "operationId": "open_pack_servers__code__trading_post_pack_post",
         "parameters": [
           {
@@ -9359,7 +9372,7 @@
     },
     "/servers/{code}/trading-post/status": {
       "get": {
-        "description": "Whether the Trading Post is open, and today's pack there to open:\ncheap, for the hub, without your cards.",
+        "description": "Whether the Trading Post is open, and the packs there to open:\ncheap, for the hub, without your cards.",
         "operationId": "get_status_servers__code__trading_post_status_get",
         "parameters": [
           {

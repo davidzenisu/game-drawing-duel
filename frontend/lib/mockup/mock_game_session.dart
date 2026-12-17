@@ -407,6 +407,7 @@ class MockGameSession extends GameSession {
     _campaignWorlds.clear();
     _campaignProgress.clear();
     _tradingCards.clear();
+    _openedPacks.clear();
     _worldRanks.clear();
     _worldArenas.clear();
     _worldCrowns.clear();
@@ -1812,6 +1813,9 @@ class MockGameSession extends GameSession {
   /// Your cards, the latest pack's first.
   final List<TradingCard> _tradingCards = [];
 
+  /// The days whose packs you opened, used up in an army or not.
+  final Set<int> _openedPacks = {};
+
   /// The day a week's cards reach the Trading Post: a week after its world.
   static int _cardsOn(int week) => week + 7 + TradingPost.opensAfterArena;
 
@@ -1828,9 +1832,24 @@ class MockGameSession extends GameSession {
   @visibleForTesting
   List<TradingCard> get cardPool => _cardPool();
 
-  List<TradingCard> _cardPool() => [
+  List<TradingCard> _cardPool([int? day]) => [
     for (final world in _campaignWorlds.values)
-      if (_cardsOn(world.week) <= _day) ..._worldCards(world),
+      if (_cardsOn(world.week) <= (day ?? _day)) ..._worldCards(world),
+  ];
+
+  /// The newest week whose cards reached the Trading Post by [day]: the one
+  /// its pack's rate up is for.
+  int? _rateUpWeekOn(int day) => [
+    for (final world in _campaignWorlds.values)
+      if (_cardsOn(world.week) <= day) world.week,
+  ].fold<int?>(null, (newest, week) => newest == null ? week : max(newest, week));
+
+  /// The days whose packs wait for you, oldest first: those of the last
+  /// [TradingPost.packsKept] days, today included, you haven't opened,
+  /// from the first one with cards on. Like the server's.
+  List<int> get _waitingPacks => [
+    for (var day = max(_tradingPostOpensOn, _day - TradingPost.packsKept + 1); day <= _day; day++)
+      if (!_openedPacks.contains(day) && _cardPool(day).isNotEmpty) day,
   ];
 
   List<TradingCard> _worldCards(CampaignWorld world) {
@@ -1882,11 +1901,9 @@ class MockGameSession extends GameSession {
       : TradingPostStatus(
           opensOn: _tradingPostOpensOn,
           open: _day >= _tradingPostOpensOn,
-          packReady: _day >= _tradingPostOpensOn && _cardPool().isNotEmpty && !_tradingCards.any((c) => c.day == _day),
-          rateUpWeek: [
-            for (final world in _campaignWorlds.values)
-              if (_cardsOn(world.week) <= _day) world.week,
-          ].fold<int?>(null, (newest, week) => newest == null ? week : max(newest, week)),
+          packs: _waitingPacks.length,
+          rateUpWeek: _rateUpWeekOn(_day),
+          packRateUpWeeks: [for (final day in _waitingPacks) ?_rateUpWeekOn(day)],
         );
 
   TradingPostCards _tradingPostCards([List<TradingCard> opened = const [], CharacterCard? recruited]) {
@@ -2215,17 +2232,20 @@ class MockGameSession extends GameSession {
 
   @override
   Future<TradingPostCards> openCardPack() async {
-    if (!(tradingPost?.packReady ?? false)) throw StateError('No pack to open today.');
-    final pool = _cardPool();
-    final rng = Random(_day * 7919 + _tradingCards.length);
+    if (tradingPost == null) throw StateError('No Trading Post here.');
+    // The oldest pack waiting, as it was its own day.
+    final day = _waitingPacks.firstOrNull ?? (throw StateError('No pack to open.'));
+    final pool = _cardPool(day);
+    final rng = Random(day * 7919 + _tradingCards.length);
+    _openedPacks.add(day);
     final opened = [
       for (final (slot, card) in TradingPost.drawPack(pool, (c) => c.week, rng).indexed)
         switch (card) {
           final card => TradingCard(
-            id: 'card-$_day-$slot',
+            id: 'card-$day-$slot',
             card: card.card,
             week: card.week,
-            day: _day,
+            day: day,
             role: card.role,
             stars: card.stars,
             rarity: card.rarity,

@@ -341,10 +341,10 @@ enum Tutorial {
         icon: Icons.inventory_2_rounded,
         title: 'A pack a day',
         text:
-            'Come by every day to open a free pack of ${TradingPost.packSize} cards, drawn from every week that '
+            'Every day brings a free pack of ${TradingPost.packSize} cards, drawn from every week that '
             'reached the Trading Post, with a rate up: each card has a ${(TradingPost.rateUp * 100).round()}% '
-            "chance to be from the newest week. A day you miss, its pack is gone. Find your cards under Heroes, "
-            'Cards.',
+            'chance to be from the newest week. A pack waits ${TradingPost.packsKept} days for you, so you can '
+            'skip a few days without losing any. Find your cards under Heroes, Cards.',
       ),
       TutorialPage(
         icon: Icons.workspace_premium_rounded,
