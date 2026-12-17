@@ -62,11 +62,12 @@ The album shows them by day, the newest first, with a button to show the oldest 
 **Tapping** one you have opens its **details** (blanks don't open): its number and what it is ("#1-12 · Gold card · Boss", "Arena winner, 1st (Legend)", "Weekly hero (Hero)"), its drawing (tap it for full screen) and nameplate, a card's stars colored as in its campaign fights, and:
 
 - who drew it, the day it was drawn and fought, its season and week, its theme and who wrote its prompt;
-- a card's rarity and its stars in its world by where they come from ("11 ★: 3 drawn, 6 boost, 2 Arena"); a hero's rarity;
-- its Arena, like the Arena's details: its place ("Place 5 in the Arena", "Arena winner (Legend)", "Not ranked: 3 of 5 matchups", or "Not in the Arena: a weekly hero"), how often it would beat an average drawing, its rating, its matchups, how often its opponents won, and its place by your votes;
+- its **Rarity** as a trading card: Common, Silver or Gold, or **Unavailable** for a hero or setup drawing, which doesn't trade;
+- its **Type**: a card's role in its world (Dud, Enemy or Boss), a hero's or setup drawing's rarity (Basic, Adventurer, Hero or Legend);
+- its place in its week's **Arena**, always out of how many ("Place 5 of 14", "Arena winner (Legend) · 1 of 14", "Not ranked · 12 of 14 (3 of 5 matchups)", or "Not in the Arena: a weekly hero"), and its place by **your votes**, out of how many ("4 of 12", "Not voted on", or "Your drawing");
 - how many you have, and "Not tradeable" for a hero or setup drawing.
 
-A setup drawing shows only who drew it and its rarity. The arrows at the top, swiping and the ← → keys step to the one before or after, through the ones you have, in the album's order ("3 / 14").
+A setup drawing shows only who drew it, its Rarity and its Type. The arrows at the top, swiping and the ← → keys step to the one before or after, through the ones you have, in the album's order ("3 / 14").
 
 ## Raising an army
 

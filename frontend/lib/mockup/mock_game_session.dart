@@ -1982,6 +1982,8 @@ class MockGameSession extends GameSession {
             arenaStars: held > 0 ? parts[card.card.id]?.$2 : null,
             arena: held > 0 ? arena[card.card.id] : null,
             arenaMine: held > 0 ? mine[card.card.id] : null,
+            arenaTotal: held > 0 && arena.containsKey(card.card.id) ? arena.length : null,
+            arenaMineTotal: held > 0 && mine.containsKey(card.card.id) ? mine.length : null,
             own: held > 0 && card.card.artist == you.name,
           ),
         ));
@@ -2012,6 +2014,8 @@ class MockGameSession extends GameSession {
             crownPlace: copies(id) > 0 ? crowns[id]?.$2 : null,
             arena: copies(id) > 0 ? arena[id] : null,
             arenaMine: copies(id) > 0 ? mine[id] : null,
+            arenaTotal: copies(id) > 0 && arena.containsKey(id) ? arena.length : null,
+            arenaMineTotal: copies(id) > 0 && mine.containsKey(id) ? mine.length : null,
             own: copies(id) > 0 && hero.artist == you.name,
           ),
         ));

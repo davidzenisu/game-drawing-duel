@@ -613,6 +613,8 @@ class AlbumApiTests(ArmyApiTests):
                 (place, standing.matchups, standing.qualified),
             )
             self.assertAlmostEqual(e["arena"]["rating"], standing.rating)
+            self.assertEqual(e["arena_total"], len(everyone), "its place of how many")
+            self.assertEqual(e["arena_mine_total"], None if e["own"] else len(mine))
             self.assertEqual(e["own"], characters[id].artist_seat_id == seat.id)
             if e["own"]:
                 self.assertIsNone(e["arena_mine"], "you never vote on yours")
@@ -622,6 +624,7 @@ class AlbumApiTests(ArmyApiTests):
         for e in entries:
             if e["character"] is None:
                 self.assertIsNone(e["arena"], "a blank tells nothing more")
+                self.assertIsNone(e["arena_total"])
                 self.assertIsNone(e["prompt_author_position"])
                 self.assertIsNone(e["boost_stars"])
         # Every crowned hero knows how it was crowned.
