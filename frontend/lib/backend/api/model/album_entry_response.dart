@@ -11,7 +11,9 @@ class AlbumEntryResponse {
   AlbumEntryResponse({
     this.arena,
     this.arenaMine,
+    this.arenaMineTotal,
     this.arenaStars,
+    this.arenaTotal,
     this.boostStars,
     this.character,
     required this.copies,
@@ -37,7 +39,11 @@ class AlbumEntryResponse {
 
   ArenaStanding? arenaMine;
 
+  int? arenaMineTotal;
+
   int? arenaStars;
+
+  int? arenaTotal;
 
   int? boostStars;
 
@@ -80,7 +86,9 @@ class AlbumEntryResponse {
   Map<String, dynamic> toJson() => <String, dynamic>{
     r'arena': arena,
     r'arena_mine': arenaMine,
+    r'arena_mine_total': arenaMineTotal,
     r'arena_stars': arenaStars,
+    r'arena_total': arenaTotal,
     r'boost_stars': boostStars,
     r'character': character,
     r'copies': copies,
@@ -113,7 +121,9 @@ class AlbumEntryResponse {
     return AlbumEntryResponse(
       arena: ArenaStanding.fromJson(json[r'arena']),
       arenaMine: ArenaStanding.fromJson(json[r'arena_mine']),
+      arenaMineTotal: mapValueOfType<int>(json, r'arena_mine_total'),
       arenaStars: mapValueOfType<int>(json, r'arena_stars'),
+      arenaTotal: mapValueOfType<int>(json, r'arena_total'),
       boostStars: mapValueOfType<int>(json, r'boost_stars'),
       character: CharacterResponse.fromJson(json[r'character']),
       copies: mapValueOfType<int>(json, r'copies')!,

@@ -401,6 +401,8 @@ class AlbumEntry {
     this.crownPlace,
     this.arena,
     this.arenaMine,
+    this.arenaTotal,
+    this.arenaMineTotal,
     this.own = false,
   });
 
@@ -454,6 +456,11 @@ class AlbumEntry {
   final ArenaStanding? arena;
   final ArenaStanding? arenaMine;
 
+  /// How many challengers each of those rankings holds, for "5 of 14";
+  /// null with its standing.
+  final int? arenaTotal;
+  final int? arenaMineTotal;
+
   /// Whether you drew it.
   final bool own;
 
@@ -499,6 +506,8 @@ class AlbumEntry {
     crownPlace: crownPlace,
     arena: arena,
     arenaMine: arenaMine,
+    arenaTotal: arenaTotal,
+    arenaMineTotal: arenaMineTotal,
     own: own,
   );
 }

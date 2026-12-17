@@ -278,6 +278,8 @@ def get_album(code: Code, player: CurrentPlayer, session: DbSession) -> AlbumRes
                 "crown_place": entry.crown_place,
                 "arena": everyone.get(c.id),
                 "arena_mine": mine.get(c.id),
+                "arena_total": len(everyone) if c.id in everyone else None,
+                "arena_mine_total": len(mine) if c.id in mine else None,
                 "own": c.artist_seat_id == seat.id,
             }
         elif n:

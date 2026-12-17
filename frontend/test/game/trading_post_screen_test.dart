@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/game/rules/models.dart';
+import 'package:frontend/game/rules/daily_loop.dart';
 import 'package:frontend/game/rules/trading_post.dart';
 import 'package:frontend/game/screens/album_detail_screen.dart';
 import 'package:frontend/game/screens/call_to_arms_screen.dart';
@@ -256,8 +258,12 @@ void main() {
     expect(find.textContaining('${first.label} · '), findsWidgets);
     expect(find.text('1 / ${opens.length}'), findsOneWidget);
     if (first.kind == AlbumKind.card) {
-      expect(find.text(AlbumDetails.starsText(first.starParts!)), findsOneWidget);
-      expect(find.text('Beats an average drawing'), findsOneWidget);
+      expect(find.text(first.cardRarity!.label), findsOneWidget, reason: 'its rarity');
+      expect(find.text(first.role!.label), findsOneWidget, reason: 'its type');
+      expect(find.text(AlbumDetails.arenaText(first)), findsOneWidget);
+    }
+    for (final gone in ['Stars in its world', 'Beats an average drawing', 'Rating', 'Matchups', 'Opponents']) {
+      expect(find.text(gone), findsNothing, reason: gone);
     }
     expect(tester.takeException(), isNull);
 
@@ -296,6 +302,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Drawn by'), findsOneWidget);
     expect(find.text('Rarity'), findsOneWidget);
+    expect(find.text('Unavailable'), findsOneWidget, reason: "it doesn't trade");
+    expect(find.text('Type'), findsOneWidget);
+    expect(find.text(starter.rarity!.label), findsOneWidget, reason: 'its rarity, Basic included');
     expect(find.text('Prompt by'), findsNothing);
     expect(find.text('Arena'), findsNothing);
     expect(find.text('Not tradeable'), findsOneWidget);
@@ -379,6 +388,76 @@ void main() {
     expect(tester.getCenter(thumb).dy, moreOrLessEquals(start.dy + half, epsilon: 2), reason: 'under the finger');
     await gesture.up();
     await tester.pumpAndSettle();
+  });
+
+  test('a card\'s details: rarity and type, and its places always out of how many', () {
+    const card = CharacterCard(
+      id: 'c',
+      subject: 'Sam',
+      title: 'Pirate Toad',
+      rarity: Rarity.basic,
+      prompt: '',
+      artist: 'Kim',
+      sketch: Sketch.empty,
+    );
+    AlbumEntry entry({
+      AlbumKind kind = AlbumKind.card,
+      ArenaStanding? arena,
+      ArenaStanding? mine,
+      AlbumCrown? crown,
+      Rarity? rarity,
+    }) => AlbumEntry(
+      season: 1,
+      number: 14,
+      kind: kind,
+      day: 9,
+      week: 7,
+      title: card.title,
+      copies: 1,
+      card: card,
+      role: kind == AlbumKind.card ? CardRole.enemy : null,
+      cardRarity: kind == AlbumKind.card ? CardRarity.silver : null,
+      rarity: rarity,
+      crown: crown,
+      arena: arena,
+      arenaMine: mine,
+      arenaTotal: arena == null ? null : 14,
+      arenaMineTotal: mine == null ? null : 12,
+    );
+    const ranked = ArenaStanding(place: 5, score: 4, matchups: 6);
+    const unranked = ArenaStanding(place: 12, score: 1, matchups: 3, qualified: false);
+
+    final silver = entry(arena: ranked, mine: const ArenaStanding(place: 4, score: 2, matchups: 3));
+    expect((AlbumDetails.rarityText(silver), AlbumDetails.typeText(silver)), ('Silver', 'Enemy'));
+    expect(AlbumDetails.arenaText(silver), 'Place 5 of 14');
+    expect(AlbumDetails.yourVotesText(silver), '4 of 12');
+    expect(
+      AlbumDetails.arenaText(entry(arena: unranked)),
+      'Not ranked · 12 of 14 (3 of ${Arena.minMatchups} matchups)',
+    );
+    expect(AlbumDetails.yourVotesText(entry(arena: ranked)), 'Your drawing');
+    expect(
+      AlbumDetails.yourVotesText(
+        entry(arena: ranked, mine: const ArenaStanding(place: 9, score: 0, matchups: 0, qualified: false)),
+      ),
+      'Not voted on',
+    );
+
+    final winner = entry(
+      kind: AlbumKind.hero,
+      crown: AlbumCrown.arena,
+      rarity: Rarity.legend,
+      arena: const ArenaStanding(place: 1, score: 7, matchups: 8),
+    );
+    expect((AlbumDetails.rarityText(winner), AlbumDetails.typeText(winner)), ('Unavailable', 'Legend'));
+    expect(AlbumDetails.arenaText(winner), 'Arena winner (Legend) · 1 of 14');
+    final weekly = entry(kind: AlbumKind.hero, crown: AlbumCrown.week, rarity: Rarity.hero);
+    expect(
+      (AlbumDetails.typeText(weekly), AlbumDetails.arenaText(weekly)),
+      ('Hero', 'Not in the Arena: a weekly hero'),
+    );
+    final starter = entry(kind: AlbumKind.starter, rarity: Rarity.basic);
+    expect((AlbumDetails.rarityText(starter), AlbumDetails.typeText(starter)), ('Unavailable', 'Basic'));
   });
 
   test("every call to arms can be answered with the Trading Post's cards", () async {

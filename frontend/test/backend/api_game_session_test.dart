@@ -1561,6 +1561,8 @@ void main() {
               crownPlace: 1,
               arena: api.ArenaStanding(place: 1, rating: 3.27, score: 6.5, matchups: 8, opponents: 0.58),
               arenaMine: api.ArenaStanding(place: 2, rating: 2, score: 1, matchups: 2, qualified: true),
+              arenaTotal: 14,
+              arenaMineTotal: 12,
             ),
             api.AlbumEntryResponse(
               season: 1,
@@ -1614,6 +1616,7 @@ void main() {
         );
         expect((hero.arena?.place, hero.arena?.ratingText, hero.arena?.opponentsPercent), (1, '3.27', 58));
         expect((hero.arenaMine?.place, hero.arenaMine?.matchups), (2, 2));
+        expect((hero.arenaTotal, hero.arenaMineTotal), (14, 12));
         expect(owned.starParts, const ChallengerStars(boost: 6, arena: 2), reason: '3 drawn, 6 boost, 2 Arena');
       },
     );

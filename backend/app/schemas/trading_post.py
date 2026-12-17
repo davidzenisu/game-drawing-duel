@@ -140,6 +140,10 @@ class AlbumEntryResponse(BaseModel):
     # null for a weekly hero (it isn't in the Arena) and a setup drawing.
     arena: ArenaStanding | None = None
     arena_mine: ArenaStanding | None = None
+    # How many challengers each of those rankings holds, for "5 of 14";
+    # null with its standing.
+    arena_total: int | None = None
+    arena_mine_total: int | None = None
     # Whether you drew it.
     own: bool = False
 

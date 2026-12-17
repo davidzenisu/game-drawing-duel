@@ -234,6 +234,17 @@
               }
             ]
           },
+          "arena_mine_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arena Mine Total"
+          },
           "arena_stars": {
             "anyOf": [
               {
@@ -244,6 +255,17 @@
               }
             ],
             "title": "Arena Stars"
+          },
+          "arena_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arena Total"
           },
           "boost_stars": {
             "anyOf": [

@@ -114,9 +114,49 @@ class AlbumDetails extends StatelessWidget {
     _ => '${place}th',
   };
 
-  /// Its stars by where they come from: "11 ★: 3 drawn, 6 boost, 2 Arena".
-  static String starsText(ChallengerStars parts) =>
-      '${parts.total} ★: ${parts.own} drawn, ${parts.boost} boost, ${parts.arena} Arena';
+  /// How rare it is as a trading card: a card's "Common", "Silver" or
+  /// "Gold"; "Unavailable" for a crowned hero or setup drawing, which
+  /// doesn't trade.
+  static String rarityText(AlbumEntry entry) => switch (entry.kind) {
+    AlbumKind.card => (entry.cardRarity ?? CardRarity.common).label,
+    _ => 'Unavailable',
+  };
+
+  /// What it is: a card's role in its world ("Dud", "Enemy", "Boss"), a
+  /// hero's or setup drawing's rarity ("Basic" to "Legend").
+  static String typeText(AlbumEntry entry) => switch (entry.kind) {
+    AlbumKind.card => (entry.role ?? CardRole.enemy).label,
+    _ => (entry.rarity ?? entry.card?.rarity)?.label ?? '',
+  };
+
+  /// "5 of 14", or just "5" without the total.
+  static String _of(int place, int? total) => total == null ? '$place' : '$place of $total';
+
+  /// Its place in its week's Arena, always out of how many: "Place 5 of
+  /// 14", "Arena winner (Legend) · 1 of 14", "Not ranked · 12 of 14 (3 of
+  /// 5 matchups)", or "Not in the Arena: a weekly hero".
+  static String arenaText(AlbumEntry entry) {
+    final everyone = entry.arena;
+    return switch ((entry.crown, everyone)) {
+      (AlbumCrown.week, _) => 'Not in the Arena: a weekly hero',
+      (AlbumCrown.arena, final everyone?) =>
+        'Arena winner (${entry.rarity?.label}) · ${_of(everyone.place, entry.arenaTotal)}',
+      (AlbumCrown.arena, null) => 'Arena winner (${entry.rarity?.label})',
+      (_, final everyone?) when everyone.qualified => 'Place ${_of(everyone.place, entry.arenaTotal)}',
+      (_, final everyone?) =>
+        'Not ranked · ${_of(everyone.place, entry.arenaTotal)} '
+            '(${everyone.matchups} of ${Arena.minMatchups} matchups)',
+      (_, null) => 'Not in the Arena',
+    };
+  }
+
+  /// Its place by your votes, out of how many: "4 of 12"; "Not voted on",
+  /// or "Your drawing", which you never vote on.
+  static String yourVotesText(AlbumEntry entry) => switch (entry.arenaMine) {
+    null => 'Your drawing',
+    final yours when yours.qualified => _of(yours.place, entry.arenaMineTotal),
+    _ => 'Not voted on',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -124,8 +164,6 @@ class AlbumDetails extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final starter = entry.kind == AlbumKind.starter;
     final parts = entry.starParts;
-    final everyone = entry.arena;
-    final yours = entry.arenaMine;
     final color = switch (entry.kind) {
       AlbumKind.card => null,
       _ => entry.rarity?.color,
@@ -164,9 +202,7 @@ class AlbumDetails extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 DetailLine(icon: Icons.brush_rounded, label: 'Drawn by', value: entry.own ? 'You' : card.artist),
-                if (starter)
-                  DetailLine(icon: Icons.star_rounded, label: 'Rarity', value: (entry.rarity ?? card.rarity).label)
-                else ...[
+                if (!starter) ...[
                   DetailLine(
                     icon: Icons.calendar_today_rounded,
                     label: 'Drawn on',
@@ -187,64 +223,13 @@ class AlbumDetails extends StatelessWidget {
                       final author => author,
                     },
                   ),
-                  if (parts != null) ...[
-                    DetailLine(
-                      icon: Icons.style_rounded,
-                      label: 'Rarity',
-                      value: entry.cardRarity?.label ?? CardRarity.ofStars(parts.total).label,
-                    ),
-                    DetailLine(icon: Icons.star_rounded, label: 'Stars in its world', value: starsText(parts)),
-                  ] else
-                    DetailLine(icon: Icons.star_rounded, label: 'Rarity', value: (entry.rarity ?? card.rarity).label),
-                  DetailLine(
-                    icon: Icons.emoji_events_rounded,
-                    label: 'Arena',
-                    value: switch ((entry.crown, everyone)) {
-                      (AlbumCrown.week, _) => 'Not in the Arena: a weekly hero',
-                      (AlbumCrown.arena, _) => 'Arena winner (${entry.rarity?.label})',
-                      (_, final everyone?) when everyone.qualified => 'Place ${everyone.place} in the Arena',
-                      (_, final everyone?) => 'Not ranked: ${everyone.matchups} of ${Arena.minMatchups} matchups',
-                      (_, null) => 'Not in the Arena',
-                    },
-                  ),
-                  if (everyone != null) ...[
-                    DetailLine(
-                      icon: Icons.percent_rounded,
-                      label: 'Beats an average drawing',
-                      value: everyone.beatsAverageText,
-                    ),
-                    DetailLine(icon: Icons.leaderboard_rounded, label: 'Rating', value: everyone.ratingText),
-                    DetailLine(
-                      icon: Icons.how_to_vote_rounded,
-                      label: 'Matchups',
-                      value: everyone.matchups == 0 ? 'none' : 'Won ${everyone.record}',
-                    ),
-                    DetailLine(
-                      icon: Icons.groups_rounded,
-                      label: 'Opponents',
-                      value: switch (everyone.opponentsPercent) {
-                        final percent? => 'won $percent%',
-                        null => 'none',
-                      },
-                    ),
-                    DetailLine(
-                      icon: Icons.person_rounded,
-                      label: 'Your votes',
-                      value: switch (yours) {
-                        null => 'Your drawing',
-                        final yours when yours.qualified =>
-                          '#${yours.place} · beats an average drawing ${yours.beatsAverageText}',
-                        _ => 'Not voted on',
-                      },
-                      children: [
-                        if (yours != null && yours.qualified)
-                          Text(
-                            'Rating ${yours.ratingText} · you picked it ${yours.record} times',
-                            style: textTheme.bodyMedium,
-                          ),
-                      ],
-                    ),
-                  ],
+                ],
+                DetailLine(icon: Icons.style_rounded, label: 'Rarity', value: rarityText(entry)),
+                DetailLine(icon: Icons.category_rounded, label: 'Type', value: typeText(entry)),
+                if (!starter) ...[
+                  DetailLine(icon: Icons.emoji_events_rounded, label: 'Arena', value: arenaText(entry)),
+                  if (entry.arena != null)
+                    DetailLine(icon: Icons.person_rounded, label: 'Your votes', value: yourVotesText(entry)),
                 ],
                 DetailLine(
                   icon: Icons.collections_bookmark_rounded,

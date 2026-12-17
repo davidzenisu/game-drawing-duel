@@ -116,6 +116,8 @@ mixin _TradingPost on _ApiSessionBase {
           crownPlace: entry.crownPlace,
           arena: _albumStanding(entry.arena),
           arenaMine: _albumStanding(entry.arenaMine),
+          arenaTotal: entry.arenaTotal,
+          arenaMineTotal: entry.arenaMineTotal,
           own: entry.own,
         ),
     ];
