@@ -1855,6 +1855,7 @@ class MockGameSession extends GameSession {
         roles[dud.card.id] = CardRole.dud;
       }
     }
+    final parts = _worldStarParts(world);
     return [
       for (final id in cards.keys)
         TradingCard(
@@ -1866,6 +1867,11 @@ class MockGameSession extends GameSession {
           stars: stars[id]!,
           rarity: CardRarity.ofStars(stars[id]!),
           theme: cards[id]!.scenery,
+          // Numbered by the album ([_numbered]).
+          season: 0,
+          number: 0,
+          boostStars: parts[id]?.$1 ?? 0,
+          arenaStars: parts[id]?.$2 ?? 0,
         ),
     ];
   }
@@ -1883,14 +1889,23 @@ class MockGameSession extends GameSession {
           ].fold<int?>(null, (newest, week) => newest == null ? week : max(newest, week)),
         );
 
-  TradingPostCards _tradingPostCards([List<TradingCard> opened = const [], CharacterCard? recruited]) =>
-      TradingPostCards(
-        status: tradingPost!,
-        cards: List.unmodifiable(_tradingCards),
-        opened: opened,
-        calls: _callsToArms(),
-        recruited: recruited,
-      );
+  TradingPostCards _tradingPostCards([List<TradingCard> opened = const [], CharacterCard? recruited]) {
+    final numbers = _album().$2;
+    List<TradingCard> numbered(List<TradingCard> cards) => [
+      for (final c in cards)
+        switch (numbers[c.card.id]) {
+          (final season, final number) => c.numbered(season, number),
+          null => c,
+        },
+    ];
+    return TradingPostCards(
+      status: tradingPost!,
+      cards: List.unmodifiable(numbered(_tradingCards)),
+      opened: numbered(opened),
+      calls: _callsToArms(),
+      recruited: recruited,
+    );
+  }
 
   /// The heroes each world's week crowned, by character id, with the stars
   /// they were crowned with.
@@ -1926,6 +1941,12 @@ class MockGameSession extends GameSession {
   @override
   Future<List<AlbumEntry>> cardAlbum() async {
     if (server.isSpeed || !canManageServers) throw UnsupportedError('This game has no Trading Post.');
+    return _album().$1;
+  }
+
+  /// The album, and its cards' numbers (season and number) by challenger.
+  (List<AlbumEntry>, Map<String, (int, int)>) _album() {
+    final cardNumbers = <String, (int, int)>{};
     final positions = {for (final (i, p) in server.players.indexed) p.name: i};
     final setup =
         {
@@ -1964,7 +1985,7 @@ class MockGameSession extends GameSession {
       final arena = {for (final c in _worldArenas[week]?.challengers ?? const <ArenaRanked>[]) c.card.id: c};
       final mine = {for (final c in _myArena(week)) c.card.id: c};
       final crowns = _worldCrowns[week] ?? const {};
-      final entries = <(int, (int, double), int, AlbumEntry)>[];
+      final entries = <(int, (int, double), int, AlbumEntry, String?)>[];
       for (final card in _worldCards(_campaignWorlds[week]!)) {
         final held = _tradingCards.where((c) => c.card.id == card.card.id).length;
         final day = card.card.day + 2;
@@ -1996,6 +2017,7 @@ class MockGameSession extends GameSession {
             arenaMineTotal: held > 0 && mine.containsKey(card.card.id) ? mine.length : null,
             own: held > 0 && card.card.artist == you.name,
           ),
+          card.card.id,
         ));
       }
       for (final id in (_worldHeroes[week] ?? const <String, int>{}).keys) {
@@ -2028,6 +2050,7 @@ class MockGameSession extends GameSession {
             arenaMineTotal: copies(id) > 0 && mine.containsKey(id) ? mine.length : null,
             own: copies(id) > 0 && hero.artist == you.name,
           ),
+          null,
         ));
       }
       entries.sort(
@@ -2039,11 +2062,13 @@ class MockGameSession extends GameSession {
             ? a.$2.$2.compareTo(b.$2.$2)
             : a.$3.compareTo(b.$3),
       );
-      for (final (_, _, _, e) in entries) {
-        album.add(e.withNumber(numbers[season] = (numbers[season] ?? 0) + 1));
+      for (final (_, _, _, e, id) in entries) {
+        final number = numbers[season] = (numbers[season] ?? 0) + 1;
+        album.add(e.withNumber(number));
+        if (id != null) cardNumbers[id] = (season, number);
       }
     }
-    return album;
+    return (album, cardNumbers);
   }
 
   /// The calls to arms drawn so far, by hero, frozen once drawn; and the
@@ -2164,10 +2189,12 @@ class MockGameSession extends GameSession {
   Future<TradingPostCards> sendArmy(CallToArms call, List<TradingCard> army) async {
     if (tradingPost == null) throw StateError('No Trading Post here.');
     if (_answered.contains(call.id)) throw StateError('You already answered this call.');
-    if (!army.every(_tradingCards.contains)) throw StateError("Those aren't all your cards.");
+    // By id: the cards it hands out carry their album number.
+    final ids = {for (final c in army) c.id};
+    if (!ids.every((id) => _tradingCards.any((c) => c.id == id))) throw StateError("Those aren't all your cards.");
     final unmet = call.problems([for (final c in army) ArmyCard.of(c)]);
     if (unmet.isNotEmpty) throw StateError("The army doesn't meet the call: ${unmet.join(', ')}");
-    _tradingCards.removeWhere(army.contains);
+    _tradingCards.removeWhere((c) => ids.contains(c.id));
     _answered.add(call.id);
     final hero = _pool.where((c) => c.id == call.hero.id).firstOrNull ?? call.hero;
     final owned = _owned[hero.id];
@@ -2203,6 +2230,10 @@ class MockGameSession extends GameSession {
             stars: card.stars,
             rarity: card.rarity,
             theme: card.theme,
+            season: 0,
+            number: 0,
+            boostStars: card.boostStars,
+            arenaStars: card.arenaStars,
           ),
         },
     ];

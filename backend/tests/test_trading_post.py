@@ -132,6 +132,12 @@ class TradingPostApiTests(ArenaTestCase):
             world = session.scalar(select(CampaignWorld).where(CampaignWorld.week == 7))
             roles = campaign.roles(world.data)
             foes = campaign_worlds.foes_of(world)
+            server = session.get(Server, world.server_id)
+            numbers = {
+                str(e.character.id): (e.season, e.number)
+                for e in album.entries(session, server, 22)
+                if e.kind == album.Kind.CARD
+            }
         for card in opened:
             id = card["character"]["id"]
             self.assertIn(id, foes, "a challenger of the world, never a crowned one")
@@ -141,6 +147,9 @@ class TradingPostApiTests(ArenaTestCase):
             self.assertEqual(card["stars"], foes[id].total)
             self.assertEqual(card["rarity"], rules.card_tier(foes[id].total).value)
             self.assertEqual(card["character"]["rarity"], "hero", "shown as a challenger")
+            self.assertEqual((card["season"], card["number"]), numbers[id], "its number in the album")
+            self.assertEqual(card["boost_stars"], foes[id].stars - rules.CHALLENGER_STARS)
+            self.assertEqual(card["arena_stars"], foes[id].arena_stars)
 
         again = self.open_pack()
         self.assertEqual(again.status_code, 409, "once a day")

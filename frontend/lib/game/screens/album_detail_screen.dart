@@ -1,11 +1,12 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../rules/daily_loop.dart';
 import '../rules/trading_post.dart';
-import '../widgets/card_art.dart';
-import '../widgets/sketch_canvas.dart';
-import 'ranking_detail_screen.dart';
+import '../widgets/collectible_card.dart';
+import 'ranking_detail_screen.dart' show DetailLine;
 
 /// The album's entries you have, one at a time, starting at [initial]:
 /// each with all its details ([AlbumDetails]). The arrows, swiping and the
@@ -79,9 +80,9 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
   }
 }
 
-/// An album entry you have, with all its details: its number and kind, its
-/// drawing (tap it for full screen), its nameplate, with a card's stars
-/// colored by where they come from, and its details: like the Arena's
+/// An album entry you have, with all its details: the card in full (tap
+/// it to see it alone and tilt it, [FullScreenCard]), its number and
+/// kind, and its details: like the Arena's
 /// (who drew it, when, its theme, who wrote its prompt, its standing in its
 /// week's Arena, everyone's and by your votes) and the campaign's (its
 /// rarity, its stars). A setup drawing shows only who drew it and its
@@ -163,7 +164,7 @@ class AlbumDetails extends StatelessWidget {
     final card = entry.card!;
     final textTheme = Theme.of(context).textTheme;
     final starter = entry.kind == AlbumKind.starter;
-    final parts = entry.starParts;
+    final face = CardFace.ofEntry(entry, card, week: weekOf(entry.week));
     final color = switch (entry.kind) {
       AlbumKind.card => null,
       _ => entry.rarity?.color,
@@ -177,22 +178,20 @@ class AlbumDetails extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                GestureDetector(
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => FullScreenDrawing(card: card)),
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 380),
+                    child: GestureDetector(
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => FullScreenCard(face: face)),
+                      ),
+                      child: Semantics(
+                        button: true,
+                        label: 'Show the card full screen',
+                        child: CollectibleCard(face: face),
+                      ),
+                    ),
                   ),
-                  child: Semantics(
-                    button: true,
-                    label: 'Show the drawing full screen',
-                    child: CardboardCard(child: SketchView(card.sketch)),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Nameplate(
-                  name: card.subject,
-                  title: card.title,
-                  rarity: parts == null ? entry.rarity ?? card.rarity : null,
-                  enemyStars: parts,
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -236,13 +235,52 @@ class AlbumDetails extends StatelessWidget {
                   label: 'Yours',
                   value: entry.copies == 1 ? '1 copy' : '${entry.copies} copies',
                 ),
-                if (entry.kind != AlbumKind.card)
-                  Text('Not tradeable', style: textTheme.labelMedium, textAlign: TextAlign.center),
               ],
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A card alone, as large as it fits: pointing at it, or dragging a finger
+/// across it, tilts it ([TiltingCard]). Nothing scrolls here, so the drag
+/// is the card's alone.
+class FullScreenCard extends StatelessWidget {
+  const FullScreenCard({super.key, required this.face});
+
+  final CardFace face;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text('${face.number} · ${face.card.subject}', overflow: TextOverflow.ellipsis),
+      ),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            const margin = 24.0;
+            final width = min(
+              constraints.maxWidth - 2 * margin,
+              (constraints.maxHeight - 2 * margin) * CollectibleCard.aspectRatio,
+            );
+            return Center(
+              child: SizedBox(
+                width: max(0, width),
+                child: TiltingCard(
+                  frame: face.frame,
+                  child: CollectibleCard(face: face),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }

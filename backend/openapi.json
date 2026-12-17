@@ -4393,6 +4393,14 @@
       "TradingCardResponse": {
         "description": "A card you own: a challenger as its campaign world froze it.",
         "properties": {
+          "arena_stars": {
+            "title": "Arena Stars",
+            "type": "integer"
+          },
+          "boost_stars": {
+            "title": "Boost Stars",
+            "type": "integer"
+          },
           "character": {
             "$ref": "#/components/schemas/CharacterResponse"
           },
@@ -4405,6 +4413,10 @@
             "title": "Id",
             "type": "string"
           },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
           "rarity": {
             "title": "Rarity",
             "type": "string"
@@ -4412,6 +4424,10 @@
           "role": {
             "title": "Role",
             "type": "string"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
           },
           "stars": {
             "title": "Stars",
@@ -4434,7 +4450,11 @@
           "role",
           "stars",
           "rarity",
-          "theme"
+          "theme",
+          "season",
+          "number",
+          "boost_stars",
+          "arena_stars"
         ],
         "title": "TradingCardResponse",
         "type": "object"

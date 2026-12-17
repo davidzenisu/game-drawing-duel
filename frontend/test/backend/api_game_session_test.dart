@@ -1458,6 +1458,10 @@ void main() {
           stars: stars,
           rarity: rarity,
           theme: 'forest',
+          season: 2,
+          number: stars,
+          boostStars: stars - 3,
+          arenaStars: 0,
         );
         backend.tradingPost['123456'] = api.TradingPostResponse(
           status: api.TradingPostStatus(opensOn: 22, open: true, packReady: true),
@@ -1480,6 +1484,7 @@ void main() {
           (boss.card.id, boss.role, boss.stars, boss.rarity, boss.week),
           (a.id, CardRole.boss, 11, CardRarity.gold, 7),
         );
+        expect((boss.label, boss.starParts), ('#2-11', const ChallengerStars(boost: 8)));
         expect((dud.role, dud.rarity), (CardRole.dud, CardRarity.common));
         expect(admin.tradingPost!.packReady, isFalse, reason: 'the hub knows too');
 
