@@ -9,11 +9,20 @@ part of '../api.dart';
 
 class AlbumEntryResponse {
   AlbumEntryResponse({
+    this.arena,
+    this.arenaMine,
+    this.arenaStars,
+    this.boostStars,
     this.character,
     required this.copies,
+    this.crown,
+    this.crownPlace,
     required this.day,
+    this.defaultPrompt = false,
     required this.kind,
     required this.number,
+    this.own = false,
+    this.promptAuthorPosition,
     required this.rarity,
     this.role,
     required this.season,
@@ -24,15 +33,33 @@ class AlbumEntryResponse {
     required this.week,
   });
 
+  ArenaStanding? arena;
+
+  ArenaStanding? arenaMine;
+
+  int? arenaStars;
+
+  int? boostStars;
+
   CharacterResponse? character;
 
   int copies;
 
+  String? crown;
+
+  int? crownPlace;
+
   int day;
+
+  bool defaultPrompt;
 
   String kind;
 
   int number;
+
+  bool own;
+
+  int? promptAuthorPosition;
 
   String rarity;
 
@@ -51,11 +78,20 @@ class AlbumEntryResponse {
   int week;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
+    r'arena': arena,
+    r'arena_mine': arenaMine,
+    r'arena_stars': arenaStars,
+    r'boost_stars': boostStars,
     r'character': character,
     r'copies': copies,
+    r'crown': crown,
+    r'crown_place': crownPlace,
     r'day': day,
+    r'default_prompt': defaultPrompt,
     r'kind': kind,
     r'number': number,
+    r'own': own,
+    r'prompt_author_position': promptAuthorPosition,
     r'rarity': rarity,
     r'role': role,
     r'season': season,
@@ -75,11 +111,20 @@ class AlbumEntryResponse {
     }
     final json = value.cast<String, dynamic>();
     return AlbumEntryResponse(
+      arena: ArenaStanding.fromJson(json[r'arena']),
+      arenaMine: ArenaStanding.fromJson(json[r'arena_mine']),
+      arenaStars: mapValueOfType<int>(json, r'arena_stars'),
+      boostStars: mapValueOfType<int>(json, r'boost_stars'),
       character: CharacterResponse.fromJson(json[r'character']),
       copies: mapValueOfType<int>(json, r'copies')!,
+      crown: mapValueOfType<String>(json, r'crown'),
+      crownPlace: mapValueOfType<int>(json, r'crown_place'),
       day: mapValueOfType<int>(json, r'day')!,
+      defaultPrompt: mapValueOfType<bool>(json, r'default_prompt') ?? false,
       kind: mapValueOfType<String>(json, r'kind')!,
       number: mapValueOfType<int>(json, r'number')!,
+      own: mapValueOfType<bool>(json, r'own') ?? false,
+      promptAuthorPosition: mapValueOfType<int>(json, r'prompt_author_position'),
       rarity: mapValueOfType<String>(json, r'rarity')!,
       role: mapValueOfType<String>(json, r'role'),
       season: mapValueOfType<int>(json, r'season')!,

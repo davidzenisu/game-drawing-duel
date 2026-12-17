@@ -214,6 +214,48 @@
       "AlbumEntryResponse": {
         "description": "An entry of the card album (`app.album`): a card, a crowned hero or\na setup drawing, with its number by season (`#season-number`).",
         "properties": {
+          "arena": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArenaStanding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "arena_mine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArenaStanding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "arena_stars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arena Stars"
+          },
+          "boost_stars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boost Stars"
+          },
           "character": {
             "anyOf": [
               {
@@ -228,9 +270,36 @@
             "title": "Copies",
             "type": "integer"
           },
+          "crown": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crown"
+          },
+          "crown_place": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crown Place"
+          },
           "day": {
             "title": "Day",
             "type": "integer"
+          },
+          "default_prompt": {
+            "default": false,
+            "title": "Default Prompt",
+            "type": "boolean"
           },
           "kind": {
             "title": "Kind",
@@ -239,6 +308,22 @@
           "number": {
             "title": "Number",
             "type": "integer"
+          },
+          "own": {
+            "default": false,
+            "title": "Own",
+            "type": "boolean"
+          },
+          "prompt_author_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Author Position"
           },
           "rarity": {
             "title": "Rarity",
@@ -9049,7 +9134,7 @@
     },
     "/servers/{code}/trading-post/album": {
       "get": {
-        "description": "The card album: every card, crowned hero and setup drawing, each\nnumbered by season; the ones you have with their drawing, the others\nonly by name.",
+        "description": "The card album: every card, crowned hero and setup drawing, each\nnumbered by season; the ones you have with their drawing and details\n(its prompt's author, its stars, its crown, its Arena standing), the\nothers only by name.",
         "operationId": "get_album_servers__code__trading_post_album_get",
         "parameters": [
           {

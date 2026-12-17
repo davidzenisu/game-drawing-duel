@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app import (
     album,
+    arena,
     armies,
     campaign,
     campaign_worlds,
@@ -27,6 +28,7 @@ from app.responses import character_response
 from app.schemas import (
     AlbumEntryResponse,
     AlbumResponse,
+    ArenaStanding,
     ArmyOrderResponse,
     ArmyRequest,
     CallToArmsResponse,
@@ -234,14 +236,52 @@ def send_army(
 @router.get("/{code}/trading-post/album", response_model=AlbumResponse)
 def get_album(code: Code, player: CurrentPlayer, session: DbSession) -> AlbumResponse:
     """The card album: every card, crowned hero and setup drawing, each
-    numbered by season; the ones you have with their drawing, the others
-    only by name."""
+    numbered by season; the ones you have with their drawing and details
+    (its prompt's author, its stars, its crown, its Arena standing), the
+    others only by name."""
     server, seat = _game(session, code, player.id)
     cards, copies = album.owned(session, seat)
+    entries = [
+        (entry, album.copies_of(entry, cards, copies))
+        for entry in album.entries(session, server, days.current_day(server))
+    ]
+    held = [e.character for e, n in entries if n and e.kind != album.Kind.STARTER]
+    authors = days.prompt_authors(session, server, held)
+    # Each week's decided Arena, everyone's ranking and yours, by challenger.
+    arenas: dict[int, tuple[dict, dict]] = {}
+
+    def standings(week: int) -> tuple[dict, dict]:
+        if week not in arenas:
+            entries_ = arena.challengers(session, server, week)
+            votes = arena.votes_of(session, server, week)
+            everyone = arena.ranking(session, server, week, entries=entries_, votes=votes)
+            mine = arena.personal_standings(entries_, votes, seat)
+            arenas[week] = tuple(
+                {s.challenger.id: _standing(place, s) for place, s in enumerate(ranked, 1)}
+                for ranked in (everyone, mine)
+            )
+        return arenas[week]
+
     result = []
-    for entry in album.entries(session, server, days.current_day(server)):
-        held = album.copies_of(entry, cards, copies)
+    for entry, n in entries:
         c = entry.character
+        details: dict = {}
+        if n and entry.kind != album.Kind.STARTER:
+            author, premade = authors.get(c.id, (None, True))
+            everyone, mine = standings(entry.week)
+            details = {
+                "prompt_author_position": author,
+                "default_prompt": premade,
+                "boost_stars": entry.boost_stars,
+                "arena_stars": entry.arena_stars,
+                "crown": entry.crown.value if entry.crown else None,
+                "crown_place": entry.crown_place,
+                "arena": everyone.get(c.id),
+                "arena_mine": mine.get(c.id),
+                "own": c.artist_seat_id == seat.id,
+            }
+        elif n:
+            details = {"own": c.artist_seat_id == seat.id}
         result.append(
             AlbumEntryResponse(
                 season=entry.season,
@@ -252,8 +292,8 @@ def get_album(code: Code, player: CurrentPlayer, session: DbSession) -> AlbumRes
                 subject_position=c.subject.position,
                 title=c.title,
                 theme=c.theme,
-                copies=held,
-                character=character_response(c) if held else None,
+                copies=n,
+                character=character_response(c) if n else None,
                 role=entry.role.value if entry.role else None,
                 stars=entry.stars,
                 rarity=(
@@ -261,6 +301,18 @@ def get_album(code: Code, player: CurrentPlayer, session: DbSession) -> AlbumRes
                     if entry.stars is not None
                     else rules.card_rarity(c.rarity)
                 ),
+                **details,
             )
         )
     return AlbumResponse(entries=result)
+
+
+def _standing(place: int, s: arena.Standing) -> ArenaStanding:
+    return ArenaStanding(
+        place=place,
+        rating=s.rating,
+        score=s.score,
+        matchups=s.matchups,
+        opponents=s.opponents,
+        qualified=s.qualified,
+    )
