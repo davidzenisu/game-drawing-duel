@@ -824,6 +824,12 @@ abstract class GameSession extends ChangeNotifier {
   Future<void> startOnDayFifteen(String firstName) =>
       throw UnsupportedError('Only the mockup simulates the first weeks.');
 
+  /// Mockup only, like [startOnDayFifteen] a week on: the game starts on
+  /// day 22, the Monday of week 4, with the Trading Post open with week 1's
+  /// cards, and weeks 1 and 2's campaign worlds.
+  Future<void> startOnDayTwentyTwo(String firstName) =>
+      throw UnsupportedError('Only the mockup simulates the first weeks.');
+
   /// Creates a server with a prepopulated roster; the creator is the admin,
   /// named [yourName] there (by default [accountName]). A [speed] server is
   /// a one-off session on timers, see [SpeedMode]. Test sessions ([isTest])
