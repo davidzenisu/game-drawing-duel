@@ -145,6 +145,20 @@ void main() {
     expect(worlds.single.stages, hasLength(4), reason: "week 1's fights are on days 4 to 7");
   });
 
+  test('starting on day 22, the Trading Post is open with week 1\'s cards', () async {
+    final game = MockGameSession(seed: 1);
+    await game.startOnDayTwentyTwo('Pat');
+    expect(game.day, 22);
+    expect(game.weekOf(game.day), 4);
+    expect((await game.campaignWorlds()).map((w) => w.number), [2, 1]);
+    expect(game.tradingPost?.open, isTrue);
+    expect(game.tradingPost?.packReady, isTrue, reason: "today's pack to open");
+    final cards = await game.tradingPostCards();
+    expect(cards.cards, isEmpty);
+    expect(cards.calls, isNotEmpty, reason: "week 1's heroes call");
+    expect((await game.cardAlbum()).where((e) => e.season == 1), isNotEmpty);
+  });
+
   test('speed mode has no campaign', () async {
     final game = await launchedGame(speed: true, day: 3);
     expect(game.hasCampaign, isFalse);

@@ -94,6 +94,28 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('the mockup can start on day 22, with the Trading Post open', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = MockGameSession(seed: 1);
+    await tester.pumpWidget(GameApp(session: controller, splash: false));
+
+    await tester.enterText(find.byType(TextField), 'Pat');
+    await tester.pump();
+    await tester.tap(find.text('Start on day 22'));
+    await tester.pumpAndSettle();
+    if (find.text("Let's go").evaluate().isNotEmpty) {
+      await tester.tap(find.text("Let's go"));
+      await tester.pumpAndSettle();
+    }
+    expect(controller.phase, GamePhase.daily);
+    expect(controller.day, 22);
+    expect(controller.tradingPost?.open, isTrue);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('joins a server by code and only offers free seats', (tester) async {
     tester.view.physicalSize = const Size(1200, 2000);
     tester.view.devicePixelRatio = 1;

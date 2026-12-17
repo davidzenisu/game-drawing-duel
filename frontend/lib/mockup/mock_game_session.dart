@@ -214,6 +214,12 @@ class MockGameSession extends GameSession {
   @override
   Future<void> startOnDayFifteen(String firstName) => _startOn(15, firstName);
 
+  /// Like [startOnDayFifteen], a week on: the Monday of the fourth week, the
+  /// second Arena decided, weeks 1 and 2's campaign worlds open, and the
+  /// Trading Post open with week 1's cards and today's pack to open.
+  @override
+  Future<void> startOnDayTwentyTwo(String firstName) => _startOn(22, firstName);
+
   /// Signs up, creates a regular server with five friends and plays it to
   /// [target], a Monday ([target] - 1 a multiple of 7).
   Future<void> _startOn(int target, String firstName) async {

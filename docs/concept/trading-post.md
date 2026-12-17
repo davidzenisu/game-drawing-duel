@@ -6,7 +6,7 @@ repo:
 title: trading-post
 category: concept
 ---
-*Cards and their daily pack are built, for now only for accounts that manage servers (`manage:servers`), while they're tried out: the server answers no one else, and the app shows it to no one else. Raising an army and the album are built too, for the same accounts.*
+*Cards and their daily pack are built, for now only for accounts that manage servers (`manage:servers`), while they're tried out: the server answers no one else, and the app shows it to no one else. Raising an army and the album are built too, for the same accounts.* The mockup's **Start on day 22**, on the sign-up screen, starts with it open.
 
 The Trading Post is the fourth and last phase of a week's drawings. A week's challengers go through four weeks:
 
