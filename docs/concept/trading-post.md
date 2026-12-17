@@ -29,7 +29,15 @@ Every challenger of a campaign world is a card, crowned ones left out (they're h
 | Silver | 6 to 9 ★ | silver |
 | Gold | 10 ★ and up | gold, glowing |
 
-A card shows its challenger's drawing over its nameplate, in a frame of its rarity's color, with its rarity, role and stars ("Gold · Boss · 11 ★"), and its week and artist.
+A card looks like a **collectible card** (a mockup on [issue #544](https://github.com/davidzenisu/game-drawing-duel/issues/544)), in a frame by its rarity: grey for common, brushed silver, gold foil; a crowned hero or setup drawing has a violet one. It prints, from the top:
+
+- its **name** and title, with a rarity gem (hollow for a hero or setup drawing, which doesn't trade);
+- its **drawing**, on its white cardboard;
+- its **type** and **theme** ("Boss — Hot Sandy Beaches"; a hero's or setup drawing's rarity, "Legend — Misty Jungle", "Basic — Setup drawing"), and "Tradeable" or "Not tradeable";
+- its **stars**, colored as in its campaign fights (the ones every challenger is drawn with, its boost stars, its Arena stars; a hero's or setup drawing's are its rarity's, plain), with their total in a stat box;
+- along the bottom, its album **number** (`#1-12`), its artist ("Illus. Sam") and its week (season 0's "Season 0").
+
+In grids (today's pack, the album, raising an army) a card shows **reduced**: its frame, name, drawing, number and total stars, with how many of it you have ("×2").
 
 ## Getting cards
 
@@ -51,21 +59,21 @@ Under **Heroes**, **Cards** (for the same accounts, greyed out until the Trading
 - **Season 0**: the setup drawings, by artist (in the roster's order), then rarity from basic to legend.
 - **Every other season**: week by week and day by day, by the day each challenger was fought (two days after it was drawn, so it has that day's theme), and each day lowest-ranked first: the challengers without an Arena rating, then the rated ones from the lowest rating up, then the Arena's winners from 3rd to 1st, then the weekly hero last.
 
-The album shows them by day, the newest first, with a button to show the oldest first; each day's header says its season, week, day and theme ("Season 1 · Week 1 · Day 9 · Hot Sandy Beaches"), season 0's "Season 0 · Setup drawings", with how many of its cards you have ("3/12"). At the top, how many you collected of all and per season ("Collected 14 of 52 · Season 0: 8 of 20 · Season 1: 6 of 32"). Every entry shows its number:
+The album shows them by day, the newest first, with a button to show the oldest first; each day's header says its season, week, day and theme ("Season 1 · Week 1 · Day 9 · Hot Sandy Beaches"), season 0's "Season 0 · Setup drawings", with how many of its cards you have ("3/12"). At the top, how many you collected of all and per season ("Collected 14 of 52 · Season 0: 8 of 20 · Season 1: 6 of 32"). Every entry shows its number, printed on the card:
 
-- a card you have shows as a card, with how many of it you have ("×2");
-- a crowned hero or setup drawing you own a copy of shows in a frame of its rarity's colour, with its rarity, "Hero" or "Setup drawing" and "Not tradeable": it's in the album, but not a card, so it doesn't trade or go in an army;
+- a card you have shows as a reduced card, with how many of it you have ("×2");
+- a crowned hero or setup drawing you own a copy of shows as one too, in the violet frame: it's in the album, but not a card, so it doesn't trade or go in an army;
 - the others are **blanks**: only their number and name (title and who it portrays), no drawing.
 
 **Jump to** (the button beside the sort) opens a sheet to get anywhere quickly: the seasons as a row of buttons, the chosen season's weeks as chips, and the chosen week's days, each with its number and theme ("Day 16 · Misty Jungle"). A day, or **Go to week 3** (the week's first day in the album's order), scrolls the album to it; nothing is filtered out. Season 0 has a single **Setup drawings**. Along the right edge, a thumb drags through the whole album like a photo timeline, with a bubble saying where you are ("Season 1 · Week 3 · Day 16 · Misty Jungle").
 
-**Tapping** one you have opens its **details** (blanks don't open): its number and what it is ("#1-12 · Gold card · Boss", "Arena winner, 1st (Legend)", "Weekly hero (Hero)"), its drawing (tap it for full screen) and nameplate, a card's stars colored as in its campaign fights, and:
+**Tapping** one you have opens its **details** (blanks don't open): the card in full, which **tilts** as you point at it: hovering it with a mouse or dragging a finger across it turns it a little in 3D, the side you point at giving way, while it catches a light, and silver, gold and violet cards a foil sheen; it eases back flat when you let go (tap it for the drawing full screen). Below it, its number and what it is ("#1-12 · Gold card · Boss", "Arena winner, 1st (Legend)", "Weekly hero (Hero)"), and:
 
 - who drew it, the day it was drawn and fought, its season and week, its theme and who wrote its prompt;
 - its **Rarity** as a trading card: Common, Silver or Gold, or **Unavailable** for a hero or setup drawing, which doesn't trade;
 - its **Type**: a card's role in its world (Dud, Enemy or Boss), a hero's or setup drawing's rarity (Basic, Adventurer, Hero or Legend);
 - its place in its week's **Arena**, always out of how many ("Place 5 of 14", "Arena winner (Legend) · 1 of 14", "Not ranked · 12 of 14 (3 of 5 matchups)", or "Not in the Arena: a weekly hero"), and its place by **your votes**, out of how many ("4 of 12", "Not voted on", or "Your drawing");
-- how many you have, and "Not tradeable" for a hero or setup drawing.
+- how many you have.
 
 A setup drawing shows only who drew it, its Rarity and its Type. The arrows at the top, swiping and the ← → keys step to the one before or after, through the ones you have, in the album's order ("3 / 14").
 

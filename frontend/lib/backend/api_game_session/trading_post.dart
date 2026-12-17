@@ -174,6 +174,10 @@ mixin _TradingPost on _ApiSessionBase {
     stars: card.stars,
     rarity: CardRarity.values.byName(card.rarity),
     theme: _theme(card.theme),
+    season: card.season,
+    number: card.number,
+    boostStars: card.boostStars,
+    arenaStars: card.arenaStars,
   );
 }
 

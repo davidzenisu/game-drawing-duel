@@ -9,15 +9,23 @@ part of '../api.dart';
 
 class TradingCardResponse {
   TradingCardResponse({
+    required this.arenaStars,
+    required this.boostStars,
     required this.character,
     required this.day,
     required this.id,
+    required this.number,
     required this.rarity,
     required this.role,
+    required this.season,
     required this.stars,
     required this.theme,
     required this.week,
   });
+
+  int arenaStars;
+
+  int boostStars;
 
   CharacterResponse character;
 
@@ -25,9 +33,13 @@ class TradingCardResponse {
 
   String id;
 
+  int number;
+
   String rarity;
 
   String role;
+
+  int season;
 
   int stars;
 
@@ -36,11 +48,15 @@ class TradingCardResponse {
   int week;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
+    r'arena_stars': arenaStars,
+    r'boost_stars': boostStars,
     r'character': character,
     r'day': day,
     r'id': id,
+    r'number': number,
     r'rarity': rarity,
     r'role': role,
+    r'season': season,
     r'stars': stars,
     r'theme': theme,
     r'week': week,
@@ -55,11 +71,15 @@ class TradingCardResponse {
     }
     final json = value.cast<String, dynamic>();
     return TradingCardResponse(
+      arenaStars: mapValueOfType<int>(json, r'arena_stars')!,
+      boostStars: mapValueOfType<int>(json, r'boost_stars')!,
       character: CharacterResponse.fromJson(json[r'character'])!,
       day: mapValueOfType<int>(json, r'day')!,
       id: mapValueOfType<String>(json, r'id')!,
+      number: mapValueOfType<int>(json, r'number')!,
       rarity: mapValueOfType<String>(json, r'rarity')!,
       role: mapValueOfType<String>(json, r'role')!,
+      season: mapValueOfType<int>(json, r'season')!,
       stars: mapValueOfType<int>(json, r'stars')!,
       theme: mapValueOfType<String>(json, r'theme')!,
       week: mapValueOfType<int>(json, r'week')!,
@@ -72,5 +92,18 @@ class TradingCardResponse {
   ].toList(growable: growable);
 
   /// The keys a JSON object must have.
-  static const requiredKeys = <String>{'character', 'day', 'id', 'rarity', 'role', 'stars', 'theme', 'week'};
+  static const requiredKeys = <String>{
+    'arena_stars',
+    'boost_stars',
+    'character',
+    'day',
+    'id',
+    'number',
+    'rarity',
+    'role',
+    'season',
+    'stars',
+    'theme',
+    'week',
+  };
 }

@@ -3,8 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../rules/daily_loop.dart';
 import '../rules/trading_post.dart';
-import '../widgets/card_art.dart';
-import '../widgets/sketch_canvas.dart';
+import '../widgets/collectible_card.dart';
 import 'ranking_detail_screen.dart';
 
 /// The album's entries you have, one at a time, starting at [initial]:
@@ -79,9 +78,9 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
   }
 }
 
-/// An album entry you have, with all its details: its number and kind, its
-/// drawing (tap it for full screen), its nameplate, with a card's stars
-/// colored by where they come from, and its details: like the Arena's
+/// An album entry you have, with all its details: the card in full, which
+/// tilts as you point at it (tap it for the drawing full screen), its
+/// number and kind, and its details: like the Arena's
 /// (who drew it, when, its theme, who wrote its prompt, its standing in its
 /// week's Arena, everyone's and by your votes) and the campaign's (its
 /// rarity, its stars). A setup drawing shows only who drew it and its
@@ -163,7 +162,7 @@ class AlbumDetails extends StatelessWidget {
     final card = entry.card!;
     final textTheme = Theme.of(context).textTheme;
     final starter = entry.kind == AlbumKind.starter;
-    final parts = entry.starParts;
+    final face = CardFace.ofEntry(entry, card, week: weekOf(entry.week));
     final color = switch (entry.kind) {
       AlbumKind.card => null,
       _ => entry.rarity?.color,
@@ -177,22 +176,23 @@ class AlbumDetails extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                GestureDetector(
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => FullScreenDrawing(card: card)),
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 380),
+                    child: GestureDetector(
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => FullScreenDrawing(card: card)),
+                      ),
+                      child: Semantics(
+                        button: true,
+                        label: 'Show the drawing full screen',
+                        child: TiltingCard(
+                          frame: face.frame,
+                          child: CollectibleCard(face: face),
+                        ),
+                      ),
+                    ),
                   ),
-                  child: Semantics(
-                    button: true,
-                    label: 'Show the drawing full screen',
-                    child: CardboardCard(child: SketchView(card.sketch)),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Nameplate(
-                  name: card.subject,
-                  title: card.title,
-                  rarity: parts == null ? entry.rarity ?? card.rarity : null,
-                  enemyStars: parts,
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -236,8 +236,6 @@ class AlbumDetails extends StatelessWidget {
                   label: 'Yours',
                   value: entry.copies == 1 ? '1 copy' : '${entry.copies} copies',
                 ),
-                if (entry.kind != AlbumKind.card)
-                  Text('Not tradeable', style: textTheme.labelMedium, textAlign: TextAlign.center),
               ],
             ),
           ),

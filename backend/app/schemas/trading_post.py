@@ -32,6 +32,14 @@ class TradingCardResponse(BaseModel):
     rarity: str
     # Its theme in its world, the one an army counts.
     theme: str
+    # Its number in the album (`app.album`): its season and its number in
+    # it, printed on the card as `#season-number`.
+    season: int
+    number: int
+    # Its boost and Arena stars in its world, as its fights showed them:
+    # the card colours its stars by them.
+    boost_stars: int
+    arena_stars: int
 
 
 class WantedCardResponse(BaseModel):

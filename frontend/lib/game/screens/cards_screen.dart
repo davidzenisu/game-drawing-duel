@@ -3,11 +3,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../game_session.dart';
-import '../rules/models.dart';
 import '../rules/trading_post.dart';
-import '../widgets/card_art.dart';
 import '../widgets/game_action.dart';
-import '../widgets/trading_card_tile.dart';
+import '../widgets/collectible_card.dart';
 import 'album_detail_screen.dart';
 
 /// The card album (`docs/concept/trading-post.md`): every card of every
@@ -37,7 +35,7 @@ class _CardsScreenState extends State<CardsScreen> {
   // without building it: the summary line, each day's header, the grid.
   static const _summaryHeight = 16.0 + 24;
   static const _headerHeight = 16.0 + 32 + 8;
-  static const _tileExtent = 384.0;
+  static const _tileExtent = 240.0;
   static const _maxTileWidth = 170.0;
   static const _spacing = 12.0;
   static const _padding = 16.0;
@@ -241,8 +239,7 @@ class _CardsScreenState extends State<CardsScreen> {
                               sliver: SliverGrid.builder(
                                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                                   maxCrossAxisExtent: _maxTileWidth,
-                                  // Room for the number, titles on two lines
-                                  // and the card's label.
+                                  // Room for a card at its widest.
                                   mainAxisExtent: _tileExtent,
                                   crossAxisSpacing: _spacing,
                                   mainAxisSpacing: _spacing,
@@ -504,8 +501,8 @@ class _TimelineScrubberState extends State<TimelineScrubber> {
   }
 }
 
-/// An album entry: its number, then the card if you have it, a crowned
-/// hero or setup drawing in its rarity's frame, or a blank with its name.
+/// An album entry: the card, crowned hero or setup drawing if you have
+/// it, as a reduced collectible card, or a blank with its number and name.
 class AlbumTile extends StatelessWidget {
   const AlbumTile({super.key, required this.entry, required this.week, this.onTap});
 
@@ -519,39 +516,15 @@ class AlbumTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final card = entry.card;
-    final tile = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          entry.label,
-          style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700),
-          textAlign: TextAlign.center,
+    final tile = switch (entry.card) {
+      null => _Blank(entry: entry),
+      final card => Center(
+        child: CollectibleCardTile(
+          face: CardFace.ofEntry(entry, card, week: week),
+          copies: entry.copies,
         ),
-        const SizedBox(height: 4),
-        Expanded(
-          child: switch ((entry.kind, card)) {
-            (_, null) => _Blank(entry: entry),
-            (AlbumKind.card, final card?) => TradingCardTile(
-              card: TradingCard(
-                id: card.id,
-                card: card,
-                week: entry.week,
-                day: entry.day,
-                role: entry.role ?? CardRole.enemy,
-                stars: entry.stars ?? 0,
-                rarity: entry.cardRarity ?? CardRarity.common,
-                theme: entry.theme ?? card.scenery,
-              ),
-              week: week,
-              copies: entry.copies,
-            ),
-            (_, final card?) => _Crowned(entry: entry, card: card),
-          },
-        ),
-      ],
-    );
+      ),
+    };
     return switch (onTap) {
       null => tile,
       final onTap => Semantics(
@@ -599,58 +572,6 @@ class _Blank extends StatelessWidget {
                 style: theme.textTheme.labelSmall?.copyWith(color: faint),
                 textAlign: TextAlign.center,
               ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A crowned hero or setup drawing you have: not a card, it doesn't trade.
-class _Crowned extends StatelessWidget {
-  const _Crowned({required this.entry, required this.card});
-
-  final AlbumEntry entry;
-  final CharacterCard card;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final rarity = entry.rarity ?? card.rarity;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: rarity.color, width: 3),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Standee(card: card, width: 110),
-                if (entry.copies > 1)
-                  Positioned(
-                    right: -4,
-                    top: -4,
-                    child: Chip(
-                      label: Text('×${entry.copies}'),
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Nameplate(name: card.subject, title: card.title, compact: true),
-            const SizedBox(height: 4),
-            Text(
-              '${rarity.label} · ${entry.kind == AlbumKind.hero ? 'Hero' : 'Setup drawing'}',
-              style: text.labelMedium?.copyWith(fontWeight: FontWeight.w700),
-              textAlign: TextAlign.center,
-            ),
-            Text('Not tradeable · by ${card.artist}', style: text.labelSmall, textAlign: TextAlign.center),
           ],
         ),
       ),
