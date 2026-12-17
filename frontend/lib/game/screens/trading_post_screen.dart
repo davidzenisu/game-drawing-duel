@@ -62,8 +62,8 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
     await runGameAction(context, () async => opened = await c.openCardPack());
     final cards = opened;
     if (!mounted || cards == null) return;
-    setState(() => _cards = cards);
-    if (cards.opened.isEmpty) return;
+    if (cards.opened.isEmpty) return setState(() => _cards = cards);
+    // They show here only once it's been ripped open, not as it fades in.
     await Navigator.of(context).push(
       PageRouteBuilder<void>(
         opaque: false,
@@ -77,6 +77,7 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
         transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
       ),
     );
+    if (mounted) setState(() => _cards = cards);
   }
 
   @override

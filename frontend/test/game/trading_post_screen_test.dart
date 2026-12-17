@@ -117,6 +117,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(PackRevealScreen), findsOneWidget);
+    expect(
+      find.byType(TradingCardTile),
+      findsNothing,
+      reason: "the cards don't show behind it before it's ripped open",
+    );
     expect(tester.widget<BoosterPack>(find.byType(BoosterPack)).week, 1);
     await tester.tap(find.text('Skip'));
     await tester.pump();
