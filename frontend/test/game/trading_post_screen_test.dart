@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/models.dart';
 import 'package:frontend/game/rules/daily_loop.dart';
+import 'package:frontend/game/rules/themes.dart';
 import 'package:frontend/game/rules/trading_post.dart';
 import 'package:frontend/game/screens/album_detail_screen.dart';
 import 'package:frontend/game/screens/call_to_arms_screen.dart';
@@ -12,9 +13,11 @@ import 'package:frontend/game/screens/cards_screen.dart';
 import 'package:frontend/game/screens/daily_hub_screen.dart';
 import 'package:frontend/game/screens/heroes_menu_screen.dart';
 import 'package:frontend/game/screens/how_to_play_screen.dart';
+import 'package:frontend/game/screens/pack_reveal_screen.dart';
 import 'package:frontend/game/screens/trading_post_screen.dart';
 import 'package:frontend/game/tutorials.dart';
 import 'package:frontend/game/unavailable.dart';
+import 'package:frontend/game/widgets/booster_pack.dart';
 import 'package:frontend/game/widgets/hub_tile.dart';
 import 'package:frontend/game/widgets/collectible_card.dart';
 import 'package:frontend/game/widgets/trading_card_tile.dart';
@@ -110,7 +113,28 @@ void main() {
     expect(find.text('None yet'), findsOneWidget);
     expect(find.text("Rate up: Week 1's cards · 50%"), findsOneWidget);
     await tester.tap(find.text('Open pack'));
+    // It's ripped open full screen, printed with its rate up's week.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(PackRevealScreen), findsOneWidget);
+    expect(
+      find.byType(TradingCardTile),
+      findsNothing,
+      reason: "the cards don't show behind it before it's ripped open",
+    );
+    expect(tester.widget<BoosterPack>(find.byType(BoosterPack)).week, 1);
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+    expect(
+      find.descendant(of: find.byType(PackRevealScreen), matching: find.byType(CollectibleCardTile)),
+      findsNWidgets(TradingPost.packSize),
+    );
+    // Your first pack: each challenger's first card is new.
+    final opened = tester.widget<PackRevealScreen>(find.byType(PackRevealScreen)).cards;
+    expect(find.byType(NewCardBadge), findsNWidgets({for (final card in opened) card.card.id}.length));
+    await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
+    expect(find.byType(PackRevealScreen), findsNothing);
     expect(find.byType(TradingCardTile), findsNWidgets(TradingPost.packSize));
     expect(find.text('Open pack'), findsNothing, reason: 'once a day');
     expect(find.text('${TradingPost.packSize} cards'), findsOneWidget);
@@ -122,6 +146,43 @@ void main() {
       expect(card.week, 7, reason: "week 1's challengers, the only ones that reached it");
       expect(card.rarity, CardRarity.ofStars(card.stars));
     }
+  });
+
+  test("a pack's new cards: the first of a challenger you had none of", () {
+    TradingCard card(String id, String hero) => TradingCard(
+      id: id,
+      card: CharacterCard(
+        id: hero,
+        subject: hero,
+        title: 'Title',
+        rarity: Rarity.basic,
+        prompt: 'Prompt',
+        artist: 'Alex',
+        sketch: doodle,
+      ),
+      week: 7,
+      day: 22,
+      role: CardRole.enemy,
+      stars: 3,
+      rarity: CardRarity.common,
+      theme: DailyTheme.values.first,
+      season: 1,
+      number: 1,
+    );
+    final opened = [card('a', 'Sam'), card('b', 'Kim'), card('c', 'Kim'), card('d', 'Jo')];
+    final cards = TradingPostCards(
+      status: const TradingPostStatus(opensOn: 22, open: true, packReady: false),
+      cards: [...opened, card('old', 'Jo')],
+      opened: opened,
+    );
+    expect(cards.newlyOpened, {'a', 'b'}, reason: "Kim's second card isn't, and you had Jo's");
+    expect(
+      const TradingPostCards(
+        status: TradingPostStatus(opensOn: 22, open: true, packReady: false),
+        cards: [],
+      ).newlyOpened,
+      isEmpty,
+    );
   });
 
   test("a pack rates up the newest week: each card is one of its with 50% chance, else an older week's", () {

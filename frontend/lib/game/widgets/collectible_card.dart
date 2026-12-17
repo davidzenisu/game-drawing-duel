@@ -363,6 +363,79 @@ class CollectibleCard extends StatelessWidget {
   }
 }
 
+/// A collectible card face down, the same for every card: only its [glow]
+/// (a frame's colour, as a pack opens) tells anything about it.
+class CollectibleCardBack extends StatelessWidget {
+  const CollectibleCardBack({super.key, this.glow});
+
+  final Color? glow;
+
+  @override
+  Widget build(BuildContext context) {
+    final glow = this.glow;
+    return AspectRatio(
+      aspectRatio: CollectibleCard.aspectRatio,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final s = constraints.maxWidth / 380;
+          return Container(
+            padding: EdgeInsets.all(18 * s),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18 * s),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF2B2F4A), Color(0xFF151827), Color(0xFF262A44)],
+              ),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 24 * s, offset: Offset(0, 10 * s)),
+                if (glow != null) BoxShadow(color: glow, blurRadius: 70 * s, spreadRadius: 10 * s),
+              ],
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10 * s),
+                border: Border.all(color: _backGold, width: 4 * s),
+                gradient: const RadialGradient(colors: [Color(0xFF3A3F66), Color(0xFF1B1E33)]),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 170 * s,
+                    height: 170 * s,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: _backGold, width: 4 * s),
+                    ),
+                    child: Icon(Icons.brush_rounded, size: 100 * s, color: _backGold),
+                  ),
+                  SizedBox(height: 28 * s),
+                  // On two lines, centred.
+                  Text(
+                    'DRAWING\nDUEL',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: CollectibleCard.font,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 40 * s,
+                      height: 1.1,
+                      letterSpacing: 4 * s,
+                      color: _backGold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+const _backGold = Color(0xFFD9B45A);
+
 /// A collectible card in a grid: its frame, name, drawing, number and
 /// total stars, with how many of it you have ([copies], from 2 on).
 class CollectibleCardTile extends StatelessWidget {

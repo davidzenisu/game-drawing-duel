@@ -8,6 +8,7 @@ import '../widgets/card_art.dart';
 import '../widgets/trading_card_tile.dart';
 import 'call_to_arms_screen.dart';
 import 'cards_screen.dart';
+import 'pack_reveal_screen.dart';
 
 /// The Trading Post (`docs/concept/trading-post.md`): today's free pack of
 /// cards, and the way to your cards.
@@ -53,11 +54,30 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
     setState(() => _cards = sent);
   }
 
+  /// Opens today's pack, ripping it open full screen (`PackRevealScreen`).
   Future<void> _openPack() async {
+    final c = widget.controller;
+    final rateUpWeek = c.tradingPost?.rateUpWeek;
     TradingPostCards? opened;
-    await runGameAction(context, () async => opened = await widget.controller.openCardPack());
-    if (!mounted || opened == null) return;
-    setState(() => _cards = opened);
+    await runGameAction(context, () async => opened = await c.openCardPack());
+    final cards = opened;
+    if (!mounted || cards == null) return;
+    if (cards.opened.isEmpty) return setState(() => _cards = cards);
+    // They show here only once it's been ripped open, not as it fades in.
+    await Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        opaque: false,
+        transitionDuration: const Duration(milliseconds: 400),
+        pageBuilder: (_, _, _) => PackRevealScreen(
+          cards: cards.opened,
+          newCards: cards.newlyOpened,
+          weekOf: c.weekOf,
+          week: rateUpWeek == null ? null : c.weekOf(rateUpWeek),
+        ),
+        transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
+      ),
+    );
+    if (mounted) setState(() => _cards = cards);
   }
 
   @override
@@ -191,7 +211,7 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
   }
 }
 
-/// The cards of the pack just opened, turning up one after another.
+/// The cards of the pack just opened, once it's been ripped open.
 class _Opened extends StatelessWidget {
   const _Opened({required this.cards, required this.weekOf});
 
@@ -205,20 +225,11 @@ class _Opened extends StatelessWidget {
       spacing: 12,
       runSpacing: 12,
       children: [
-        for (final (i, card) in cards.indexed)
-          TweenAnimationBuilder<double>(
+        for (final card in cards)
+          SizedBox(
             key: ValueKey(card.id),
-            tween: Tween(begin: 0, end: 1),
-            duration: Duration(milliseconds: 300 + 200 * i),
-            curve: Interval(i / (cards.length + 1), 1, curve: Curves.easeOutBack),
-            builder: (context, t, child) => Opacity(
-              opacity: t.clamp(0, 1),
-              child: Transform.scale(scale: 0.6 + 0.4 * t, child: child),
-            ),
-            child: SizedBox(
-              width: 150,
-              child: TradingCardTile(card: card, week: weekOf(card.week)),
-            ),
+            width: 150,
+            child: TradingCardTile(card: card, week: weekOf(card.week)),
           ),
       ],
     );
