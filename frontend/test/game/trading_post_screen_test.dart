@@ -103,9 +103,12 @@ void main() {
     expect(game.tradingPost?.open, isTrue);
     expect(game.tradingPost?.packReady, isTrue);
 
+    expect(game.tradingPost?.rateUpWeek, 7, reason: 'week 1, the newest (and only) one');
+
     await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
     await tester.pumpAndSettle();
     expect(find.text('None yet'), findsOneWidget);
+    expect(find.text("Rate up: Week 1's cards · 50%"), findsOneWidget);
     await tester.tap(find.text('Open pack'));
     await tester.pumpAndSettle();
     expect(find.byType(TradingCardTile), findsNWidgets(TradingPost.packSize));
@@ -119,6 +122,33 @@ void main() {
       expect(card.week, 7, reason: "week 1's challengers, the only ones that reached it");
       expect(card.rarity, CardRarity.ofStars(card.stars));
     }
+  });
+
+  test("a pack rates up the newest week: each card is one of its with 50% chance, else an older week's", () {
+    final cards = [
+      for (final week in [7, 14, 21]) ...List.generate(20, (i) => (week, i)),
+    ];
+    final rng = Random(546);
+    final packs = [for (var i = 0; i < 2000; i++) TradingPost.drawPack(cards, (c) => c.$1, rng)];
+    expect(packs.every((p) => p.length == TradingPost.packSize), isTrue);
+    final drawn = packs.expand((p) => p).toList();
+    expect(drawn.where((c) => c.$1 == 21).length / drawn.length, closeTo(TradingPost.rateUp, 0.02));
+    expect(drawn.where((c) => c.$1 == 7).length, greaterThan(2000), reason: 'the older weeks share the rest');
+    expect(drawn.where((c) => c.$1 == 14).length, greaterThan(2000));
+    expect(
+      {for (final p in packs) p.where((c) => c.$1 == 21).length},
+      {0, 1, 2, 3, 4, 5},
+      reason: 'each card on its own: 0 to 5 a pack',
+    );
+    final only = TradingPost.drawPack(
+      [
+        for (final c in cards)
+          if (c.$1 == 7) c,
+      ],
+      (c) => c.$1,
+      rng,
+    );
+    expect(only.every((c) => c.$1 == 7), isTrue, reason: "all of it while it's the only week");
   });
 
   test('the album numbers every card, crowned hero and setup drawing by season', () async {

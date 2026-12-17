@@ -55,6 +55,7 @@ def trading_post_status(
         opens_on=opens_on,
         open=day >= opens_on,
         pack_ready=trading_post.pack_ready(session, server, seat, day),
+        rate_up_week=trading_post.rate_up_week(session, server, day),
     )
 
 

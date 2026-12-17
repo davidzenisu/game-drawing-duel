@@ -186,7 +186,12 @@ api.TradingPostResponse _tradingPostResponse(Object? json) =>
 
 TradingPostStatus? _tradingPostStatusOf(api.TradingPostStatus? status) => switch (status) {
   null => null,
-  final status => TradingPostStatus(opensOn: status.opensOn, open: status.open, packReady: status.packReady),
+  final status => TradingPostStatus(
+    opensOn: status.opensOn,
+    open: status.open,
+    packReady: status.packReady,
+    rateUpWeek: status.rateUpWeek,
+  ),
 };
 
 ArenaStanding? _albumStanding(api.ArenaStanding? standing) => switch (standing) {

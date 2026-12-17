@@ -16,6 +16,9 @@ class TradingPostScreen extends StatefulWidget {
 
   final GameSession controller;
 
+  /// The pack's rate up: "Rate up: Week 3's cards · 50%".
+  static String rateUpText(int week) => "Rate up: Week $week's cards · ${(TradingPost.rateUp * 100).round()}%";
+
   @override
   State<TradingPostScreen> createState() => _TradingPostScreenState();
 }
@@ -66,6 +69,7 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
         final cards = _cards;
         final text = Theme.of(context).textTheme;
         final packReady = c.tradingPost?.packReady ?? false;
+        final rateUpWeek = c.tradingPost?.rateUpWeek;
         return Scaffold(
           appBar: AppBar(title: const Text('Trading Post')),
           body: _loading && cards == null
@@ -95,6 +99,13 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                           : 'Opened. Come back tomorrow for the next one.',
                                       textAlign: TextAlign.center,
                                     ),
+                                    if (rateUpWeek != null) ...[
+                                      const SizedBox(height: 8),
+                                      Chip(
+                                        avatar: const Icon(Icons.trending_up_rounded),
+                                        label: Text(TradingPostScreen.rateUpText(c.weekOf(rateUpWeek))),
+                                      ),
+                                    ],
                                     if (packReady) ...[
                                       const SizedBox(height: 12),
                                       BusyButton(

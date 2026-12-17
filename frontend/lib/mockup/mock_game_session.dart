@@ -1883,6 +1883,10 @@ class MockGameSession extends GameSession {
           opensOn: _tradingPostOpensOn,
           open: _day >= _tradingPostOpensOn,
           packReady: _day >= _tradingPostOpensOn && _cardPool().isNotEmpty && !_tradingCards.any((c) => c.day == _day),
+          rateUpWeek: [
+            for (final world in _campaignWorlds.values)
+              if (_cardsOn(world.week) <= _day) world.week,
+          ].fold<int?>(null, (newest, week) => newest == null ? week : max(newest, week)),
         );
 
   TradingPostCards _tradingPostCards([List<TradingCard> opened = const [], CharacterCard? recruited]) {
@@ -2215,8 +2219,8 @@ class MockGameSession extends GameSession {
     final pool = _cardPool();
     final rng = Random(_day * 7919 + _tradingCards.length);
     final opened = [
-      for (var slot = 0; slot < TradingPost.packSize; slot++)
-        switch (pool[rng.nextInt(pool.length)]) {
+      for (final (slot, card) in TradingPost.drawPack(pool, (c) => c.week, rng).indexed)
+        switch (card) {
           final card => TradingCard(
             id: 'card-$_day-$slot',
             card: card.card,

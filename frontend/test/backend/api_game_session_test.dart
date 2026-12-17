@@ -1424,7 +1424,12 @@ void main() {
     test(
       'the Trading Post, for accounts that manage servers: its status with the day, your cards and a pack',
       () async {
-        backend.tradingPostStatus['123456'] = api.TradingPostStatus(opensOn: 22, open: true, packReady: true);
+        backend.tradingPostStatus['123456'] = api.TradingPostStatus(
+          opensOn: 22,
+          open: true,
+          packReady: true,
+          rateUpWeek: 7,
+        );
         admin = await signedUpAgain('alex');
         await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
         await admin.startSetup();
@@ -1435,7 +1440,7 @@ void main() {
 
         backend.serverManagers.add('alex');
         admin = await signedUpAgain('alex');
-        expect(admin.tradingPost, const TradingPostStatus(opensOn: 22, open: true, packReady: true));
+        expect(admin.tradingPost, const TradingPostStatus(opensOn: 22, open: true, packReady: true, rateUpWeek: 7));
 
         final [a, b, ...] = [for (final d in backend.drawings.values) d.character];
         api.TradingCardResponse card(

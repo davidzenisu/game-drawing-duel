@@ -8,7 +8,7 @@
 part of '../api.dart';
 
 class TradingPostStatus {
-  TradingPostStatus({required this.open, required this.opensOn, required this.packReady});
+  TradingPostStatus({required this.open, required this.opensOn, required this.packReady, this.rateUpWeek});
 
   bool open;
 
@@ -16,7 +16,14 @@ class TradingPostStatus {
 
   bool packReady;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{r'open': open, r'opens_on': opensOn, r'pack_ready': packReady};
+  int? rateUpWeek;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'open': open,
+    r'opens_on': opensOn,
+    r'pack_ready': packReady,
+    r'rate_up_week': rateUpWeek,
+  };
 
   /// Returns a new [TradingPostStatus] read from [value] if it's a [Map], null
   /// otherwise.
@@ -30,6 +37,7 @@ class TradingPostStatus {
       open: mapValueOfType<bool>(json, r'open')!,
       opensOn: mapValueOfType<int>(json, r'opens_on')!,
       packReady: mapValueOfType<bool>(json, r'pack_ready')!,
+      rateUpWeek: mapValueOfType<int>(json, r'rate_up_week'),
     );
   }
 

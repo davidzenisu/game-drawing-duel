@@ -4519,6 +4519,17 @@
           "pack_ready": {
             "title": "Pack Ready",
             "type": "boolean"
+          },
+          "rate_up_week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Up Week"
           }
         },
         "required": [

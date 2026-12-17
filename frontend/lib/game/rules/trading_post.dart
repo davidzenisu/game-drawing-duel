@@ -12,6 +12,33 @@ abstract final class TradingPost {
   /// The cards in the daily pack.
   static const packSize = 5;
 
+  /// A pack's rate up: each of its cards is one of the newest week's with
+  /// this chance, else one of the older weeks' ([drawPack]).
+  static const rateUp = 0.5;
+
+  /// A pack's [packSize] cards out of [cards], the same one any number of
+  /// times: each, with [rateUp] chance, one of the newest week's (by
+  /// [weekOf]), else one of the older weeks'; all the newest week's while
+  /// it's the only one. Like the server's (`app.trading_post.draw_pack`).
+  static List<T> drawPack<T>(List<T> cards, int Function(T card) weekOf, Random rng) {
+    final newest = cards.map(weekOf).reduce(max);
+    final ratedUp = [
+      for (final c in cards)
+        if (weekOf(c) == newest) c,
+    ];
+    final older = [
+      for (final c in cards)
+        if (weekOf(c) != newest) c,
+    ];
+    return [
+      for (var i = 0; i < packSize; i++)
+        if (older.isEmpty || rng.nextDouble() < rateUp)
+          ratedUp[rng.nextInt(ratedUp.length)]
+        else
+          older[rng.nextInt(older.length)],
+    ];
+  }
+
   /// A card is silver from this many stars, gold from the second; common
   /// below.
   static const silverStars = 6;
@@ -119,7 +146,7 @@ ChallengerStars _starParts(int boostStars, int arenaStars) {
 
 /// The Trading Post today ([GameSession.tradingPost]).
 class TradingPostStatus {
-  const TradingPostStatus({required this.opensOn, required this.open, required this.packReady});
+  const TradingPostStatus({required this.opensOn, required this.open, required this.packReady, this.rateUpWeek});
 
   /// The day it opens (or opened): when the first week's cards come.
   final int opensOn;
@@ -128,12 +155,20 @@ class TradingPostStatus {
   /// Today's pack is there to open.
   final bool packReady;
 
-  @override
-  bool operator ==(Object other) =>
-      other is TradingPostStatus && other.opensOn == opensOn && other.open == open && other.packReady == packReady;
+  /// The week (its last day) a pack's rate up is for: the newest one whose
+  /// cards reached it ([TradingPost.drawPack]); null until it opens.
+  final int? rateUpWeek;
 
   @override
-  int get hashCode => Object.hash(opensOn, open, packReady);
+  bool operator ==(Object other) =>
+      other is TradingPostStatus &&
+      other.opensOn == opensOn &&
+      other.open == open &&
+      other.packReady == packReady &&
+      other.rateUpWeek == rateUpWeek;
+
+  @override
+  int get hashCode => Object.hash(opensOn, open, packReady, rateUpWeek);
 }
 
 /// Your cards, the pack you just opened, and the calls to arms.
