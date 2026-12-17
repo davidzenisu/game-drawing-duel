@@ -411,24 +411,17 @@ class CollectibleCardBack extends StatelessWidget {
                     child: Icon(Icons.brush_rounded, size: 100 * s, color: _backGold),
                   ),
                   SizedBox(height: 28 * s),
-                  // On one line, centred, shrinking to fit.
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16 * s),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        'DRAWING DUEL',
-                        maxLines: 1,
-                        softWrap: false,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: CollectibleCard.font,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 36 * s,
-                          letterSpacing: 3 * s,
-                          color: _backGold,
-                        ),
-                      ),
+                  // On two lines, centred.
+                  Text(
+                    'DRAWING\nDUEL',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: CollectibleCard.font,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 40 * s,
+                      height: 1.1,
+                      letterSpacing: 4 * s,
+                      color: _backGold,
                     ),
                   ),
                 ],
