@@ -72,6 +72,7 @@ mixin _Today on _ApiSessionBase {
     oneMore: fight.oneMore,
     held: fight.held,
     forfeited: fight.forfeited,
+    storedVictoryStars: fight.outcome.victoryStars,
   );
 
   @override

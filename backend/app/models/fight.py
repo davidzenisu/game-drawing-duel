@@ -71,6 +71,10 @@ class Fight(Base):
     challenger_extra_stars: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+    # The stars the fight pays its winner (`app.rules.victory_stars`): the
+    # owner after a win, the challenger's artist after a loss. Null for
+    # fights decided before victory stars, which pay the challenger's stars.
+    victory_stars: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

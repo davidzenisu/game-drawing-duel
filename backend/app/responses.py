@@ -191,6 +191,7 @@ def fight_response(session: Session, server: Server, fight: Fight) -> FightRespo
             fighter_extra_stars=result.fighter_extra_stars,
             challenger_extra_stars=result.challenger_extra_stars,
             fighters_win=result.fighters_win,
+            victory_stars=result.victory_stars,
         ),
     )
 

@@ -1,9 +1,10 @@
+import uuid
 from unittest.mock import patch
 
 from sqlalchemy import select
 
 from app import randomness, rules
-from app.models import Player, Server, ServerSeat, StarGrant
+from app.models import Fight, Player, Server, ServerSeat, StarGrant
 from tests.helpers import bearer, make_token
 from tests.test_drawing_uploads import SKETCH
 from tests.test_fights import PLAYERS, SAM, FightTestCase
@@ -54,10 +55,13 @@ class ChallengerStarTests(FightTestCase):
         self.next_day()
         challenger = self.today()["fight"]["challenger"]
         artist = PLAYERS[challenger["artist_position"]]
-        with patch.object(rules, "team_stars", lambda team: 0):
+        with patch.object(rules, "team_stars", lambda team: 2):
             fight = self.pick(self.team(1)).json()["fight"]["yours"]
         self.assertFalse(fight["outcome"]["fighters_win"])
-        won = fight["outcome"]["challenger_stars"]
+        # 2 stars against the challenger's 6: it won by 4.
+        self.assertEqual(fight["outcome"]["challenger_stars"], 6)
+        won = fight["outcome"]["victory_stars"]
+        self.assertEqual(won, 4)
 
         def entry(subject: str) -> dict:
             return next(
@@ -83,6 +87,41 @@ class ChallengerStarTests(FightTestCase):
         self.collect(challenger["id"], artist)
         self.assertEqual(self.stars(artist), before + won, "once")
         self.assertEqual(self.collect(challenger["id"], ADMIN).status_code, 404)
+
+    def stars_to_collect(self, challenger: dict) -> int:
+        artist = PLAYERS[challenger["artist_position"]]
+        return next(
+            c for c in self.challengers(artist) if c["character"]["id"] == challenger["id"]
+        )["stars_to_collect"]
+
+    def test_a_challenger_gets_at_most_five_stars_and_none_for_a_tie(self) -> None:
+        self.next_day()
+        challenger = self.today()["fight"]["challenger"]
+        with patch.object(rules, "team_stars", lambda team: 0):
+            fight = self.pick(self.team(1)).json()["fight"]["yours"]
+        self.assertEqual(fight["outcome"]["victory_stars"], 5, "won by 6")
+        tied = self.today(SAM)["fight"]["challenger"]
+        stars = 3 + self.boost_stars(tied["id"])
+        with patch.object(rules, "team_stars", lambda team: stars):
+            fight = self.pick(self.team(1, SAM), SAM).json()["fight"]["yours"]
+        self.assertFalse(fight["outcome"]["fighters_win"], "ties go to the challenger")
+        self.assertEqual(fight["outcome"]["victory_stars"], 0)
+        self.next_day()
+        self.assertEqual(self.stars_to_collect(challenger), 5)
+        self.assertEqual(self.stars_to_collect(tied), 0, "a tie pays nothing")
+
+    def test_fights_from_before_victory_stars_pay_the_challengers_stars(self) -> None:
+        self.next_day()
+        challenger = self.today()["fight"]["challenger"]
+        with patch.object(rules, "team_stars", lambda team: 2):
+            fight = self.pick(self.team(1)).json()["fight"]["yours"]
+        with self.session_factory() as session:
+            session.get(Fight, uuid.UUID(fight["id"])).victory_stars = None
+            session.commit()
+        self.next_day()
+        self.assertEqual(self.stars_to_collect(challenger), 6, "not the 4 it won by")
+        [result] = [r for r in self.today()["results"] if r["id"] == fight["id"]]
+        self.assertEqual(result["outcome"]["victory_stars"], 6)
 
     def test_a_beaten_challenger_has_no_stars_to_collect(self) -> None:
         self.next_day()

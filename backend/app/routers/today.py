@@ -463,7 +463,7 @@ def pick_fighters(
     challenger, boosted yesterday, each portraying a different player, none
     of them the challenger's. The stars decide right away: a win earns
     a pull (`fight:day-N`), or in speed mode one per challenger star
-    (`fight:day-N:1`, …), and the challenger's stars as stars (`app.stars`).
+    (`fight:day-N:1`, …), and its victory stars (`rules.victory_stars`).
     Once a day, with characters that don't rest after a fight
     (`rules.REST_DAYS`). Outside speed mode, a win's rewards are held while
     One more is offered (`fights.hold_win`)."""
@@ -784,8 +784,8 @@ def _challengers(
 def collect_challenger_stars(
     code: Code, challenger_id: uuid.UUID, player: CurrentPlayer, session: DbSession
 ) -> ChallengersCollected:
-    """Collects the stars your challenger won in its fights: its stars in
-    each, once that fight's day is over. Returns the challengers you
+    """Collects the stars your challenger won in its fights: each one's
+    victory stars, once that fight's day is over. Returns the challengers you
     encountered, and your pulls and stars. Collecting again changes
     nothing."""
     server, seat = running_game(session, code, player.id)

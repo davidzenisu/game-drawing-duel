@@ -184,6 +184,10 @@ class FakeBackend {
       challengerExtraStars: challengerExtraStars,
       fightersWin:
           !surrendered.contains(fight.id) && fighterStars + fighterExtraStars > challengerStars + challengerExtraStars,
+      victoryStars: Stars.victory(
+        surrendered.contains(fight.id) ? 0 : fighterStars + fighterExtraStars,
+        challengerStars + challengerExtraStars,
+      ),
     );
   }
 

@@ -80,6 +80,11 @@ class OutcomeResponse(BaseModel):
     challenger_extra_stars: int
     # Ties go to the challenger. False for a `forfeited` win too.
     fighters_win: bool
+    # The stars the fight pays its winner, the owner or the challenger's
+    # artist: the difference between both sides with their extra stars, at
+    # most 5 (`rules.victory_stars`); none for a tie. Fights decided before
+    # victory stars pay the challenger's stars.
+    victory_stars: int
 
 
 class FightResponse(BaseModel):

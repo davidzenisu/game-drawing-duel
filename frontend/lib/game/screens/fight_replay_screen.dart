@@ -139,7 +139,7 @@ class FightOutcome extends StatefulWidget {
 
   final FightSetup fight;
 
-  /// The pulls a win earned you, shown with the challenger's stars; null
+  /// The pulls a win earned you, shown with its victory stars; null
   /// shows no reward.
   final int? rewardPulls;
 
@@ -370,11 +370,11 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
 /// What a win earned, or with One more, all of today's wins.
 String _rewards(int pulls, FightSetup fight, GameSession? controller) {
   String earned(int pulls, int stars) => '+$pulls pull${pulls == 1 ? '' : 's'} · +$stars victory ★';
-  if (controller == null || fight.oneMore == 0 && !fight.held) return earned(pulls, fight.challengerStars);
+  if (controller == null || fight.oneMore == 0 && !fight.held) return earned(pulls, fight.victoryStars);
   final wins = [?controller.yourFight, ...controller.oneMoreFights].where((f) => f.fightersWin).toList();
   final total = earned(
     wins.fold(0, (sum, f) => sum + controller.pullsForWin(f)),
-    wins.fold(0, (sum, f) => sum + f.challengerStars),
+    wins.fold(0, (sum, f) => sum + f.victoryStars),
   );
   final count = wins.length == 1 ? "today's win" : "today's ${wins.length} wins";
   return fight.held ? '$total held for $count' : '$total for $count';

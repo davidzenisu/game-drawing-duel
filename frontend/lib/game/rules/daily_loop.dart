@@ -153,6 +153,16 @@ abstract final class Stars {
     int fighterExtraStars = 0,
     int challengerExtraStars = 0,
   }) => fighterStars + fighterExtraStars > ofChallenger(boostStars) + challengerExtraStars;
+
+  /// The most victory stars a fight pays.
+  static const victoryMax = 5;
+
+  /// The stars a fight pays its winner, its owner or the challenger's
+  /// artist: the difference between both sides' stars as they decided the
+  /// fight, extra stars included, at most [victoryMax]. A tie, which the
+  /// challenger wins, pays none; a fight given up pays the challenger's stars
+  /// (the fighters have none).
+  static int victory(int fighterTotal, int challengerTotal) => min(victoryMax, (fighterTotal - challengerTotal).abs());
 }
 
 /// After each week, a player's characters get extra stars this week against
@@ -207,8 +217,8 @@ const challengerDrawTime = Duration(seconds: 90);
 /// Free daily hurries: what one takes away when it hits, and when the
 /// hurries a player receives hit. Every one counts.
 /// Stars, the currency players collect: writing a challenger title and
-/// drawing a challenger earn these, and a won fight the challenger's stars
-/// ([FightSetup.challengerStars]). Checked against `shared/rules.json`.
+/// drawing a challenger earn these, and a fight its winner its victory stars
+/// ([FightSetup.victoryStars]). Checked against `shared/rules.json`.
 abstract final class StarRewards {
   static const prompt = 3;
   static const challenger = 3;
@@ -375,6 +385,7 @@ class FightSetup {
     this.oneMore = 0,
     this.held = false,
     this.forfeited = false,
+    this.storedVictoryStars,
   }) : assert(surrendered ? fighters.isEmpty : fighters.isNotEmpty && fighters.length <= maxFighters);
 
   static const maxFighters = 4;
@@ -465,13 +476,20 @@ class FightSetup {
   /// The fighters' [WinRates] extra stars, all together.
   int get fighterExtraStars => fighters.fold(0, (sum, f) => sum + f.extraStars);
 
-  /// The challenger's own and boost stars, without its extra stars: what a
-  /// win pays in stars.
+  /// The challenger's own and boost stars, without its extra stars.
   int get challengerStars => Stars.ofChallenger(boostStars);
 
   /// Both sides' stars in the fight, extra stars included.
   int get fighterTotal => fighterStars + fighterExtraStars + fighterAbilityStars;
   int get challengerTotal => challengerStars + arenaStars + companionStars + challengerExtraStars + bossAbilityStars;
+
+  /// The victory stars the API stored with the fight: the challenger's stars
+  /// for fights decided before victory stars. Null works them out.
+  final int? storedVictoryStars;
+
+  /// The stars the fight pays its winner ([Stars.victory]): its owner after
+  /// a win, the challenger's artist after a loss.
+  int get victoryStars => storedVictoryStars ?? Stars.victory(surrendered ? 0 : fighterTotal, challengerTotal);
 
   /// A copy with other [held] and [forfeited].
   FightSetup withChain({bool held = false, bool forfeited = false}) => FightSetup(
@@ -492,6 +510,7 @@ class FightSetup {
     oneMore: oneMore,
     held: held,
     forfeited: forfeited,
+    storedVictoryStars: storedVictoryStars,
   );
 
   /// Ties go to the challenger, and so does a fight given up.
@@ -539,7 +558,7 @@ class ChallengerRecord {
   /// Decided fights it won.
   final int wins;
 
-  /// For its artist: the challenger's stars in every decided fight it won,
+  /// For its artist: the victory stars of every decided fight it won,
   /// to collect ([GameSession.collectChallengerStars]), and the ones
   /// collected already.
   final int starsToCollect;

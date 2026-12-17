@@ -9,6 +9,17 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.85.0] - 2026-12-17
+
+### Changed
+- **Victory stars** now reward how clearly a fight was won: the winner gets
+  the difference between both sides' stars, win rate stars included, up to
+  5 ★. Beat a 6 ★ challenger with 7 ★ and you get 1 ★, with 10 ★ you get
+  4 ★. The same goes the other way: a challenger that wins gives its artist
+  the stars it won by, up to 5 ★, and none for a tie. A fight given up gives
+  the artist the challenger's stars, up to 5 ★. Also in speed mode. Fights
+  from before keep paying what they did.
+
 ## [0.84.0] - 2026-12-16
 
 ### Added

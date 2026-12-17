@@ -453,14 +453,13 @@ def win_reason(day: int, fight: Fight) -> str:
 
 
 def reward(session: Session, server: Server, seat: ServerSeat, fight: Fight) -> None:
-    """Grants a won fight's pulls and the challenger's stars."""
+    """Grants a won fight's pulls and its victory stars (none after a win
+    by the fewest stars it takes)."""
     session.add_all(
         PullGrant(seat_id=seat.id, reason=reason)
         for reason in win_rewards(server, fight.day, fight)
     )
-    session.add(
-        stars.grant(seat.id, win_reason(fight.day, fight), fight.challenger_stars)
-    )
+    session.add(stars.grant(seat.id, win_reason(fight.day, fight), victory_stars(fight)))
 
 
 def hold_win(session: Session, server: Server, seat: ServerSeat, fight: Fight) -> None:
@@ -528,6 +527,8 @@ def new_fight(
     fighter_stars = rules.team_stars([Rarity(c.rarity) for c in fighters])
     boosted = boost_stars(session, challenger.id)
     extra = win_rates.for_fight(session, seat, day, challenger, fighters)
+    fighter_total = fighter_stars + sum(extra.fighters)
+    challenger_total = rules.challenger_stars(boosted) + extra.challenger
     fight = Fight(
         owner_seat_id=seat.id,
         day=day,
@@ -544,6 +545,7 @@ def new_fight(
             fighter_extra_stars=sum(extra.fighters),
             challenger_extra_stars=extra.challenger,
         ),
+        victory_stars=rules.victory_stars(fighter_total, challenger_total),
     )
     fight.fighters = [
         Fighter(
@@ -577,9 +579,18 @@ def surrender(
         fighter_stars=0,
         challenger_stars=rules.challenger_stars(boosted),
         fighters_win=False,
+        victory_stars=rules.victory_stars(0, rules.challenger_stars(boosted)),
     )
     session.add(fight)
     return fight
+
+
+def victory_stars(fight: Fight) -> int:
+    """The stars a decided fight pays its winner (`rules.victory_stars`);
+    the challenger's stars for fights decided before victory stars."""
+    if fight.victory_stars is not None:
+        return fight.victory_stars
+    return fight.challenger_stars
 
 
 def unwinnable(fight: Fight) -> bool:
@@ -729,6 +740,9 @@ class Outcome:
     # Both sides' win rate extra stars.
     fighter_extra_stars: int = 0
     challenger_extra_stars: int = 0
+    # The stars it pays its winner: the challenger's stars for fights
+    # decided before victory stars (`victory_stars`).
+    victory_stars: int = 0
 
 
 def outcome(session: Session, fight: Fight) -> Outcome:
@@ -743,6 +757,7 @@ def outcome(session: Session, fight: Fight) -> Outcome:
             fight.fighters_win,
             sum(f.extra_stars for f in fight.fighters),
             fight.challenger_extra_stars,
+            victory_stars(fight),
         )
     team = [Rarity(f.character.rarity) for f in fight.fighters]
     fighter_stars = rules.team_stars(team)
@@ -752,6 +767,7 @@ def outcome(session: Session, fight: Fight) -> Outcome:
         boosted,
         rules.challenger_stars(boosted),
         rules.fighters_win(fighter_stars, boosted),
+        victory_stars=rules.challenger_stars(boosted),
     )
 
 
@@ -804,7 +820,7 @@ class ChallengerRecord:
     # Decided fights against it, and how many it won.
     fights: int
     wins: int
-    # The decided fights it won, with the challenger's stars in each.
+    # The decided fights it won, with the stars each paid (`victory_stars`).
     won: tuple[tuple[Fight, int], ...] = ()
 
 
@@ -842,7 +858,7 @@ def encountered_challengers(
             .options(selectinload(Fight.fighters), selectinload(Fight.challenger))
         ).all()
         won = tuple(
-            (f, result.challenger_stars)
+            (f, result.victory_stars)
             for f in decided
             if not (result := outcome(session, f)).fighters_win
         )
