@@ -152,6 +152,7 @@ class TradingPostApiTests(ArenaTestCase):
                 "packs": 0,
                 "rate_up_week": None,
                 "pack_rate_up_weeks": [],
+                "trade_offers": 0,
             },
         )
         self.assertEqual(self.trading_post()["cards"], [])
@@ -171,6 +172,7 @@ class TradingPostApiTests(ArenaTestCase):
                 "packs": 1,
                 "rate_up_week": 7,
                 "pack_rate_up_weeks": [7],
+                "trade_offers": 0,
             },
         )
 
@@ -573,6 +575,7 @@ class ArmyApiTests(TradingPostApiTests):
             cards = [
                 Card(
                     seat_id=seat.id,
+                    owner_id=seat.id,
                     character_id=uuid.UUID(id),
                     week=week,
                     day=first + i,

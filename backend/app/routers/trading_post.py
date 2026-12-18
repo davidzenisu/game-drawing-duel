@@ -1,7 +1,8 @@
 """The Trading Post (`app.trading_post`): its status today, your cards,
-the packs waiting for you and the calls to arms (`app.armies`). The calls to
-arms are for now only for accounts that manage servers, while they're tried
-out (`armies_open`)."""
+the packs waiting for you, the calls to arms (`app.armies`) and trades with
+other players (`app.trades`). The calls to arms and trades are for now only
+for accounts that manage servers, while they're tried out
+(`armies_open`)."""
 
 import uuid
 from typing import Annotated
@@ -21,6 +22,7 @@ from app import (
     finale,
     rules,
     speed,
+    trades,
     trading_post,
 )
 from app.auth import ADMIN_PERMISSION, CurrentPlayer, TokenClaims, require_server_admin
@@ -35,6 +37,10 @@ from app.schemas import (
     ArmyRequest,
     CallToArmsResponse,
     CharacterResponse,
+    TradeRequest,
+    TradeResponse,
+    TraderResponse,
+    TradesResponse,
     TradingCardResponse,
     TradingPostResponse,
     TradingPostStatus,
@@ -45,8 +51,9 @@ router = APIRouter(prefix="/servers", tags=["trading-post"])
 
 
 def armies_open(claims: TokenClaims) -> bool:
-    """Whether you may answer the calls to arms: for now only accounts with
-    the admin permission, while it's tried out; the others see none."""
+    """Whether you may answer the calls to arms and trade with other
+    players: for now only accounts with the admin permission, while they're
+    tried out; the others see neither."""
     return ADMIN_PERMISSION in claims["permissions"]
 
 
@@ -54,9 +61,14 @@ ArmiesOpen = Annotated[bool, Depends(armies_open)]
 
 
 def trading_post_status(
-    session: Session, server: Server, seat: ServerSeat, day: int
+    session: Session,
+    server: Server,
+    seat: ServerSeat,
+    day: int,
+    armies_open: bool = False,
 ) -> TradingPostStatus:
-    """The Trading Post today."""
+    """The Trading Post today, with the trade offers waiting for you if
+    you may trade (`armies_open`)."""
     opens_on = trading_post.first_day(server)
     waiting = trading_post.waiting_packs(session, server, seat, day)
     return TradingPostStatus(
@@ -73,6 +85,7 @@ def trading_post_status(
             if (week := trading_post.rate_up_week(session, server, pack_day))
             is not None
         ],
+        trade_offers=trades.incoming(session, seat, day) if armies_open else 0,
     )
 
 
@@ -198,7 +211,7 @@ def _response(
     day = days.current_day(server)
     entries = _album_cards(session, server)
     return TradingPostResponse(
-        status=trading_post_status(session, server, seat, day),
+        status=trading_post_status(session, server, seat, day, armies_open),
         cards=_cards(session, server, trading_post.cards_of(session, seat), entries),
         opened=_cards(session, server, opened, entries),
         calls=_calls(session, server, seat) if armies_open else [],
@@ -208,12 +221,13 @@ def _response(
 
 @router.get("/{code}/trading-post/status", response_model=TradingPostStatus)
 def get_status(
-    code: Code, player: CurrentPlayer, session: DbSession
+    code: Code, player: CurrentPlayer, session: DbSession, armies: ArmiesOpen
 ) -> TradingPostStatus:
-    """Whether the Trading Post is open, and the packs there to open:
-    cheap, for the hub, without your cards."""
+    """Whether the Trading Post is open, the packs there to open and the
+    trade offers waiting for your answer (for now only for accounts that
+    manage servers): cheap, for the hub, without your cards."""
     server, seat = _game(session, code, player.id)
-    return trading_post_status(session, server, seat, days.current_day(server))
+    return trading_post_status(session, server, seat, days.current_day(server), armies)
 
 
 @router.get("/{code}/trading-post", response_model=TradingPostResponse)
@@ -277,6 +291,147 @@ def send_army(
         ) from None
     hero = session.get(Character, recruit.character_id)
     return _response(session, server, seat, [], True, character_response(hero))
+
+
+def _trades(session: Session, server: Server, seat: ServerSeat) -> TradesResponse:
+    day = days.current_day(server)
+    rows = trades.of(session, seat, day)
+    partners = trades.partners(session, server, seat)
+    held = trades.cards_of(session, [seat, *partners])
+    in_trades = [session.get(Card, c.card_id) for row in rows for c in row.cards]
+    entries = _album_cards(session, server)
+    every = [c for cs in held.values() for c in cs] + [c for c in in_trades if c]
+    unique = list({c.id: c for c in every}.values())
+    described = {r.id: r for r in _cards(session, server, unique, entries)}
+    positions = {s.id: s.position for s in server.seats}
+
+    def cards(ids: list[uuid.UUID]) -> list[TradingCardResponse]:
+        return [described[id] for id in ids if id in described]
+
+    return TradesResponse(
+        trades_left=trades.trades_left(session, seat, day),
+        trades=[
+            TradeResponse(
+                id=row.id,
+                sender_position=positions[row.sender_id],
+                receiver_position=positions[row.receiver_id],
+                offered=cards([c.card_id for c in row.cards if not c.asked]),
+                asked=cards([c.card_id for c in row.cards if c.asked]),
+                status=row.status,
+                day=row.day,
+                expires_on=trades.expires_on(row),
+                answered_day=row.answered_day,
+            )
+            for row in rows
+        ],
+        cards=cards([c.id for c in held[seat.id]]),
+        traders=[
+            TraderResponse(position=s.position, cards=cards([c.id for c in held[s.id]]))
+            for s in partners
+        ],
+    )
+
+
+def _trade_game(session: Session, code: str, player_id) -> tuple[Server, ServerSeat]:
+    """`_game`, with the offers nobody answered in time expired."""
+    server, seat = _game(session, code, player_id)
+    trades.expire(session, server, days.current_day(server))
+    session.commit()
+    return server, seat
+
+
+def _trade_action(session: Session, action) -> None:
+    try:
+        action()
+        session.commit()
+    except trades.TradeError as error:
+        session.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(error)) from error
+
+
+@router.get(
+    "/{code}/trading-post/trades",
+    response_model=TradesResponse,
+    # For now only for accounts that manage servers, see `armies_open`.
+    dependencies=[Depends(require_server_admin)],
+)
+def get_trades(code: Code, player: CurrentPlayer, session: DbSession) -> TradesResponse:
+    """Your trades with other players: the open offers you made or got, and
+    those answered in the last few days; your cards and those of everyone
+    you can trade with."""
+    server, seat = _trade_game(session, code, player.id)
+    return _trades(session, server, seat)
+
+
+@router.post(
+    "/{code}/trading-post/trades",
+    response_model=TradesResponse,
+    dependencies=[Depends(require_server_admin)],
+)
+def offer_trade(
+    code: Code, body: TradeRequest, player: CurrentPlayer, session: DbSession
+) -> TradesResponse:
+    """Offers another player a trade: your cards for theirs, either side
+    empty (a gift, or a request). A few trades a day at most."""
+    server, seat = _trade_game(session, code, player.id)
+    day = days.current_day(server)
+    _trade_action(
+        session,
+        lambda: trades.offer(
+            session,
+            server,
+            seat,
+            body.receiver_position,
+            body.offered,
+            body.asked,
+            day,
+        ),
+    )
+    return _trades(session, server, seat)
+
+
+def _answer(code: str, trade_id: uuid.UUID, player_id, session: Session, answer):
+    server, seat = _trade_game(session, code, player_id)
+    day = days.current_day(server)
+    _trade_action(session, lambda: answer(session, server, seat, trade_id, day))
+    return _trades(session, server, seat)
+
+
+@router.post(
+    "/{code}/trading-post/trades/{trade_id}/accept",
+    response_model=TradesResponse,
+    dependencies=[Depends(require_server_admin)],
+)
+def accept_trade(
+    code: Code, trade_id: uuid.UUID, player: CurrentPlayer, session: DbSession
+) -> TradesResponse:
+    """Accepts a trade offered to you: its cards change hands at once, if
+    you both still have them. Counts as one of your trades of the day."""
+    return _answer(code, trade_id, player.id, session, trades.accept)
+
+
+@router.post(
+    "/{code}/trading-post/trades/{trade_id}/decline",
+    response_model=TradesResponse,
+    dependencies=[Depends(require_server_admin)],
+)
+def decline_trade(
+    code: Code, trade_id: uuid.UUID, player: CurrentPlayer, session: DbSession
+) -> TradesResponse:
+    """Declines a trade offered to you."""
+    return _answer(code, trade_id, player.id, session, trades.decline)
+
+
+@router.post(
+    "/{code}/trading-post/trades/{trade_id}/withdraw",
+    response_model=TradesResponse,
+    dependencies=[Depends(require_server_admin)],
+)
+def withdraw_trade(
+    code: Code, trade_id: uuid.UUID, player: CurrentPlayer, session: DbSession
+) -> TradesResponse:
+    """Takes back a trade you offered, while it's unanswered."""
+    return _answer(code, trade_id, player.id, session, trades.withdraw)
 
 
 @router.get("/{code}/trading-post/album", response_model=AlbumResponse)

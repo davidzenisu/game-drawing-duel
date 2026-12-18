@@ -292,6 +292,9 @@ ServerSummary _summary(api.ServerResponse server) => ServerSummary(
 
 String _seatId(int position) => 'seat-$position';
 
+/// The roster position of [player], from its id ([_seatId]).
+int _positionOf(Player player) => int.parse(player.id.substring('seat-'.length));
+
 int _seatPosition(Player seat) => int.parse(seat.id.substring('seat-'.length));
 
 /// Every seat becomes a player; yours is marked with `isYou`.

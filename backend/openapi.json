@@ -4495,6 +4495,165 @@
         "title": "TodayResponse",
         "type": "object"
       },
+      "TradeRequest": {
+        "description": "A trade offer: your cards you give, and theirs you ask for, by card\nid.",
+        "properties": {
+          "asked": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Asked",
+            "type": "array"
+          },
+          "offered": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Offered",
+            "type": "array"
+          },
+          "receiver_position": {
+            "title": "Receiver Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "receiver_position"
+        ],
+        "title": "TradeRequest",
+        "type": "object"
+      },
+      "TradeResponse": {
+        "description": "A trade between two players (`app.trades`): the cards its sender\ngives and those it asks for in return, either side empty.",
+        "properties": {
+          "answered_day": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered Day"
+          },
+          "asked": {
+            "items": {
+              "$ref": "#/components/schemas/TradingCardResponse"
+            },
+            "title": "Asked",
+            "type": "array"
+          },
+          "day": {
+            "title": "Day",
+            "type": "integer"
+          },
+          "expires_on": {
+            "title": "Expires On",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "offered": {
+            "items": {
+              "$ref": "#/components/schemas/TradingCardResponse"
+            },
+            "title": "Offered",
+            "type": "array"
+          },
+          "receiver_position": {
+            "title": "Receiver Position",
+            "type": "integer"
+          },
+          "sender_position": {
+            "title": "Sender Position",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sender_position",
+          "receiver_position",
+          "offered",
+          "asked",
+          "status",
+          "day",
+          "expires_on"
+        ],
+        "title": "TradeResponse",
+        "type": "object"
+      },
+      "TraderResponse": {
+        "description": "A player you can trade with, and the cards they have.",
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/TradingCardResponse"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "position",
+          "cards"
+        ],
+        "title": "TraderResponse",
+        "type": "object"
+      },
+      "TradesResponse": {
+        "description": "Your trades with other players (`app.trades`).",
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/TradingCardResponse"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "traders": {
+            "items": {
+              "$ref": "#/components/schemas/TraderResponse"
+            },
+            "title": "Traders",
+            "type": "array"
+          },
+          "trades": {
+            "items": {
+              "$ref": "#/components/schemas/TradeResponse"
+            },
+            "title": "Trades",
+            "type": "array"
+          },
+          "trades_left": {
+            "title": "Trades Left",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "trades_left",
+          "trades",
+          "cards",
+          "traders"
+        ],
+        "title": "TradesResponse",
+        "type": "object"
+      },
       "TradingCardResponse": {
         "description": "A card you own: a challenger as its campaign world froze it.",
         "properties": {
@@ -4648,6 +4807,11 @@
               }
             ],
             "title": "Rate Up Week"
+          },
+          "trade_offers": {
+            "default": 0,
+            "title": "Trade Offers",
+            "type": "integer"
           }
         },
         "required": [
@@ -9728,7 +9892,7 @@
     },
     "/servers/{code}/trading-post/status": {
       "get": {
-        "description": "Whether the Trading Post is open, and the packs there to open:\ncheap, for the hub, without your cards.",
+        "description": "Whether the Trading Post is open, the packs there to open and the\ntrade offers waiting for your answer (for now only for accounts that\nmanage servers): cheap, for the hub, without your cards.",
         "operationId": "get_status_servers__code__trading_post_status_get",
         "parameters": [
           {
@@ -9770,6 +9934,289 @@
           }
         ],
         "summary": "Get Status",
+        "tags": [
+          "trading-post"
+        ]
+      }
+    },
+    "/servers/{code}/trading-post/trades": {
+      "get": {
+        "description": "Your trades with other players: the open offers you made or got, and\nthose answered in the last few days; your cards and those of everyone\nyou can trade with.",
+        "operationId": "get_trades_servers__code__trading_post_trades_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Trades",
+        "tags": [
+          "trading-post"
+        ]
+      },
+      "post": {
+        "description": "Offers another player a trade: your cards for theirs, either side\nempty (a gift, or a request). A few trades a day at most.",
+        "operationId": "offer_trade_servers__code__trading_post_trades_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TradeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Offer Trade",
+        "tags": [
+          "trading-post"
+        ]
+      }
+    },
+    "/servers/{code}/trading-post/trades/{trade_id}/accept": {
+      "post": {
+        "description": "Accepts a trade offered to you: its cards change hands at once, if\nyou both still have them. Counts as one of your trades of the day.",
+        "operationId": "accept_trade_servers__code__trading_post_trades__trade_id__accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "trade_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trade Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Accept Trade",
+        "tags": [
+          "trading-post"
+        ]
+      }
+    },
+    "/servers/{code}/trading-post/trades/{trade_id}/decline": {
+      "post": {
+        "description": "Declines a trade offered to you.",
+        "operationId": "decline_trade_servers__code__trading_post_trades__trade_id__decline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "trade_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trade Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decline Trade",
+        "tags": [
+          "trading-post"
+        ]
+      }
+    },
+    "/servers/{code}/trading-post/trades/{trade_id}/withdraw": {
+      "post": {
+        "description": "Takes back a trade you offered, while it's unanswered.",
+        "operationId": "withdraw_trade_servers__code__trading_post_trades__trade_id__withdraw_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "trade_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trade Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Withdraw Trade",
         "tags": [
           "trading-post"
         ]

@@ -23,6 +23,9 @@ class TradingPostStatus(BaseModel):
     # The same for each pack waiting, oldest (the next to open) first: its own
     # day's.
     pack_rate_up_weeks: list[int] = []
+    # The trade offers other players made you that wait for your answer
+    # (`app.trades`); for now only for accounts that manage servers.
+    trade_offers: int = 0
 
 
 class TradingCardResponse(BaseModel):
@@ -105,6 +108,55 @@ class TradingPostResponse(BaseModel):
     calls: list[CallToArmsResponse] = []
     # The hero your army just recruited; None otherwise.
     recruited: CharacterResponse | None = None
+
+
+class TradeResponse(BaseModel):
+    """A trade between two players (`app.trades`): the cards its sender
+    gives and those it asks for in return, either side empty."""
+
+    id: uuid.UUID
+    # Its sender and receiver, by roster position; one of them is you.
+    sender_position: int
+    receiver_position: int
+    offered: list[TradingCardResponse]
+    asked: list[TradingCardResponse]
+    # "open", "accepted", "declined", "withdrawn", "expired" or "cancelled"
+    # (one of its cards went elsewhere).
+    status: str
+    # The day it was sent, the day an open one expires, and the day it was
+    # answered.
+    day: int
+    expires_on: int
+    answered_day: int | None = None
+
+
+class TraderResponse(BaseModel):
+    """A player you can trade with, and the cards they have."""
+
+    position: int
+    cards: list[TradingCardResponse]
+
+
+class TradesResponse(BaseModel):
+    """Your trades with other players (`app.trades`)."""
+
+    # The trades you may still take part in today.
+    trades_left: int
+    # Your open offers, made or received, and those answered in the last
+    # few days, newest first.
+    trades: list[TradeResponse]
+    # Your cards, and those of each player you can trade with.
+    cards: list[TradingCardResponse]
+    traders: list[TraderResponse]
+
+
+class TradeRequest(BaseModel):
+    """A trade offer: your cards you give, and theirs you ask for, by card
+    id."""
+
+    receiver_position: int
+    offered: list[uuid.UUID] = []
+    asked: list[uuid.UUID] = []
 
 
 class ArmyRequest(BaseModel):

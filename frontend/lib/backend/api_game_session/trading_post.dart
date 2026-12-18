@@ -1,7 +1,7 @@
 part of '../api_game_session.dart';
 
-/// The Trading Post. Its calls to arms are for now only for accounts that
-/// manage servers, while they're tried out, like the API.
+/// The Trading Post. Its calls to arms and trades are for now only for
+/// accounts that manage servers, while they're tried out, like the API.
 mixin _TradingPost on _ApiSessionBase {
   @override
   TradingPostStatus? get tradingPost => _tradingPost;
@@ -128,6 +128,76 @@ mixin _TradingPost on _ApiSessionBase {
     ];
   }
 
+  @override
+  Future<TradeBoard> trades() async =>
+      _tradeBoard(server, await _get('/servers/${server.code}/trading-post/trades'));
+
+  @override
+  Future<TradeBoard> offerTrade(
+    Trader trader, {
+    required List<TradingCard> offered,
+    required List<TradingCard> asked,
+  }) async => _tradeBoard(
+    server,
+    await _post(
+      '/servers/${server.code}/trading-post/trades',
+      api.TradeRequest(
+        receiverPosition: _positionOf(trader.player),
+        offered: [for (final card in offered) card.id],
+        asked: [for (final card in asked) card.id],
+      ).toJson(),
+    ),
+  );
+
+  @override
+  Future<TradeBoard> answerTrade(Trade trade, TradeAnswer answer) async => _tradeBoard(
+    server,
+    await _post('/servers/${server.code}/trading-post/trades/${trade.id}/${answer.name}'),
+  );
+
+  /// Your trades, with the offers waiting for you counted for the
+  /// notification board.
+  Future<TradeBoard> _tradeBoard(ServerSession server, Object? json) async {
+    final response = _read(
+      'trades',
+      json,
+      api.TradesResponse.fromJson,
+      api.TradesResponse.requiredKeys,
+    );
+    final you = _positionOf(server.players.firstWhere((p) => p.isYou));
+    Future<List<TradingCard>> cards(List<api.TradingCardResponse> cards) async => [
+      for (final card in cards) await _tradingCard(server, card),
+    ];
+    final board = TradeBoard(
+      tradesLeft: response.tradesLeft,
+      trades: [
+        for (final trade in response.trades)
+          Trade(
+            id: trade.id,
+            incoming: trade.receiverPosition == you,
+            partner: _seat(
+              server,
+              trade.receiverPosition == you ? trade.senderPosition : trade.receiverPosition,
+            ),
+            offered: await cards(trade.offered),
+            asked: await cards(trade.asked),
+            status: TradeStatus.values.byName(trade.status),
+            day: trade.day,
+            expiresOn: trade.expiresOn,
+            answeredDay: trade.answeredDay,
+          ),
+      ],
+      cards: await cards(response.cards),
+      traders: [
+        for (final trader in response.traders)
+          Trader(player: _seat(server, trader.position), cards: await cards(trader.cards)),
+      ],
+    );
+    _tradingPost = _tradingPost?.withTradeOffers(board.offersForYou.length);
+    notifyListeners();
+    return board;
+  }
+
   Future<TradingPostCards> _tradingPostCards(
     ServerSession server,
     api.TradingPostResponse response,
@@ -207,6 +277,7 @@ TradingPostStatus? _tradingPostStatusOf(api.TradingPostStatus? status) => switch
     packs: status.packReady ? (status.packs > 0 ? status.packs : 1) : 0,
     rateUpWeek: status.rateUpWeek,
     packRateUpWeeks: status.packRateUpWeeks,
+    tradeOffers: status.tradeOffers,
   ),
 };
 

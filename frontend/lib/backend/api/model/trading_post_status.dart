@@ -15,6 +15,7 @@ class TradingPostStatus {
     required this.packReady,
     this.packs = 0,
     this.rateUpWeek,
+    this.tradeOffers = 0,
   });
 
   bool open;
@@ -29,6 +30,8 @@ class TradingPostStatus {
 
   int? rateUpWeek;
 
+  int tradeOffers;
+
   Map<String, dynamic> toJson() => <String, dynamic>{
     r'open': open,
     r'opens_on': opensOn,
@@ -36,6 +39,7 @@ class TradingPostStatus {
     r'pack_ready': packReady,
     r'packs': packs,
     r'rate_up_week': rateUpWeek,
+    r'trade_offers': tradeOffers,
   };
 
   /// Returns a new [TradingPostStatus] read from [value] if it's a [Map], null
@@ -55,6 +59,7 @@ class TradingPostStatus {
       packReady: mapValueOfType<bool>(json, r'pack_ready')!,
       packs: mapValueOfType<int>(json, r'packs') ?? 0,
       rateUpWeek: mapValueOfType<int>(json, r'rate_up_week'),
+      tradeOffers: mapValueOfType<int>(json, r'trade_offers') ?? 0,
     );
   }
 

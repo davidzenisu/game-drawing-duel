@@ -205,7 +205,7 @@ def owned(
     cards = Counter(
         session.scalars(
             select(Card.character_id).where(
-                Card.seat_id == seat.id, Card.recruit_id.is_(None)
+                Card.owner_id == seat.id, Card.recruit_id.is_(None)
             )
         )
     )
