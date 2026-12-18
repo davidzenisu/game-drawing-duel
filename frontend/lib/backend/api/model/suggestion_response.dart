@@ -10,6 +10,7 @@ part of '../api.dart';
 class SuggestionResponse {
   SuggestionResponse({
     required this.author,
+    required this.comments,
     required this.createdAt,
     required this.description,
     required this.id,
@@ -23,6 +24,8 @@ class SuggestionResponse {
   });
 
   String author;
+
+  int comments;
 
   DateTime createdAt;
 
@@ -46,6 +49,7 @@ class SuggestionResponse {
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     r'author': author,
+    r'comments': comments,
     r'created_at': createdAt.toUtc().toIso8601String(),
     r'description': description,
     r'id': id,
@@ -68,6 +72,7 @@ class SuggestionResponse {
     final json = value.cast<String, dynamic>();
     return SuggestionResponse(
       author: mapValueOfType<String>(json, r'author')!,
+      comments: mapValueOfType<int>(json, r'comments')!,
       createdAt: mapDateTime(json, r'created_at')!,
       description: mapValueOfType<String>(json, r'description')!,
       id: mapValueOfType<String>(json, r'id')!,
@@ -89,6 +94,7 @@ class SuggestionResponse {
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{
     'author',
+    'comments',
     'created_at',
     'description',
     'id',

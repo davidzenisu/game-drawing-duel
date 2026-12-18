@@ -9,6 +9,15 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.89.0] - 2026-12-18
+
+### Added
+- **Comments on ideas and bug reports**: open a suggestion on the
+  **Ideas & bugs** board to read what others added and comment yourself,
+  up to 500 characters. The board shows how many comments each one has.
+  Open, in progress and in review suggestions take comments; rejected and
+  done ones keep theirs. Remove your own comments any time.
+
 ## [0.88.0] - 2026-12-18
 
 ### Added

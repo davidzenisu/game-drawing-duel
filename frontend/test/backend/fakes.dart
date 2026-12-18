@@ -333,6 +333,24 @@ class FakeBackend {
   /// The suggestions' statuses by id: open unless set.
   final Map<String, String> suggestionStatuses = {};
 
+  /// The suggestions' comments by suggestion id, oldest first, each with
+  /// its author's seat.
+  final Map<String, List<({String id, int author, String text})>> suggestionComments = {};
+
+  api.SuggestionCommentResponse _commentJson(
+    String code,
+    int yours,
+    bool admin,
+    ({String id, int author, String text}) c,
+  ) => api.SuggestionCommentResponse(
+    id: c.id,
+    author: servers[code]!.seats[c.author]['name'] as String,
+    text: c.text,
+    createdAt: DateTime.utc(2026, 11, 14, 10),
+    yours: c.author == yours,
+    removable: c.author == yours || admin,
+  );
+
   api.SuggestionResponse _suggestionJson(
     String code,
     int yours,
@@ -347,6 +365,7 @@ class FakeBackend {
     author: servers[code]!.seats[s.author]['name'] as String,
     createdAt: DateTime.utc(2026, 11, 13, 10),
     votes: s.voters.length,
+    comments: suggestionComments[s.id]?.length ?? 0,
     voted: s.voters.contains(yours),
     yours: s.author == yours,
     removable: s.author == yours || admin,
@@ -965,6 +984,33 @@ class FakeBackend {
             positions: [yours],
           ));
           return _json(200, _suggestionJson(code, yours, serverManagers.contains(token), suggestion));
+        }
+        if (path.length >= 5 && path[4] == 'comments') {
+          final suggestion = board.where((s) => s.id == path[3]).firstOrNull;
+          if (suggestion == null) return _json(404, {'detail': 'No such suggestion'});
+          final admin = serverManagers.contains(token);
+          final comments = suggestionComments.putIfAbsent(suggestion.id, () => []);
+          if (request.method == 'GET' && path.length == 5) {
+            return _json(200, [for (final c in comments) _commentJson(code, yours, admin, c)]);
+          }
+          if (request.method == 'POST' && path.length == 5) {
+            final status = suggestionStatuses[suggestion.id] ?? 'open';
+            if (status == 'rejected' || status == 'done') {
+              return _json(409, {'detail': 'This suggestion takes no more comments'});
+            }
+            final comment = (id: 'comment-${comments.length + 1}', author: yours, text: body!['text'] as String);
+            comments.add(comment);
+            return _json(201, _commentJson(code, yours, admin, comment));
+          }
+          if (request.method == 'DELETE' && path.length == 6) {
+            final comment = comments.where((c) => c.id == path[5]).firstOrNull;
+            if (comment == null) return _json(404, {'detail': 'No such comment'});
+            if (comment.author != yours && !admin) {
+              return _json(403, {'detail': 'Only its author or a server admin can remove a comment'});
+            }
+            comments.remove(comment);
+            return http.Response('', 204);
+          }
         }
         if (path.length == 5 && path[4] == 'vote') {
           final suggestion = board.where((s) => s.id == path[3]).firstOrNull;

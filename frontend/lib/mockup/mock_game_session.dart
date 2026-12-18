@@ -535,7 +535,7 @@ class MockGameSession extends GameSession {
 
   /// The feedback boards, by server code, kept for the whole session. A
   /// board starts with two of your friends' suggestions, one you can
-  /// upvote, one they upvoted already.
+  /// upvote, one they upvoted already and commented on.
   final Map<String, List<_MockSuggestion>> _boards = {};
 
   List<_MockSuggestion> get _board => _boards.putIfAbsent(server.code, () {
@@ -553,6 +553,14 @@ class MockGameSession extends GameSession {
         author: friends.first,
         createdAt: now.subtract(const Duration(days: 2)),
         voters: {friends.last},
+        comments: [
+          _MockComment(
+            id: '${server.code}-comment-1',
+            author: friends.last,
+            text: 'Yes please! Maybe the colors could stay the same, just on a dark background.',
+            createdAt: now.subtract(const Duration(days: 1)),
+          ),
+        ],
       ),
       _MockSuggestion(
         id: '${server.code}-suggestion-2',
@@ -578,7 +586,49 @@ class MockGameSession extends GameSession {
     // Like a server admin's, see [canManageServers].
     removable: s.author == _yourName || canManageServers,
     status: s.status,
+    comments: s.comments.length,
   );
+
+  SuggestionComment _comment(_MockComment c) => SuggestionComment(
+    id: c.id,
+    author: c.author,
+    text: c.text,
+    createdAt: c.createdAt,
+    yours: c.author == _yourName,
+    // Like a server admin's, see [canManageServers].
+    removable: c.author == _yourName || canManageServers,
+  );
+
+  /// The comments made in this session, numbered for their ids.
+  int _commentsMade = 0;
+
+  @override
+  Future<List<SuggestionComment>> suggestionComments(Suggestion suggestion) async => [
+    for (final c in _board.firstWhere((s) => s.id == suggestion.id).comments) _comment(c),
+  ];
+
+  @override
+  Future<SuggestionComment> commentOn(Suggestion suggestion, String text) async {
+    final s = _board.firstWhere((s) => s.id == suggestion.id);
+    if (text.trim().isEmpty) throw ArgumentError('A comment needs some text.');
+    if (!s.status.active) throw StateError('This suggestion takes no more comments.');
+    final comment = _MockComment(
+      id: '${s.id}-comment-${++_commentsMade}',
+      author: _yourName,
+      text: text.trim(),
+      createdAt: DateTime.now(),
+    );
+    s.comments.add(comment);
+    return _comment(comment);
+  }
+
+  @override
+  Future<void> removeComment(Suggestion suggestion, SuggestionComment comment) async {
+    final s = _board.firstWhere((s) => s.id == suggestion.id);
+    final c = s.comments.firstWhere((c) => c.id == comment.id);
+    if (!_comment(c).removable) throw ArgumentError('Only its author or a server admin can remove it.');
+    s.comments.remove(c);
+  }
 
   /// Your name on the board: one per server, like the friends'.
   String get _yourName => server.players.firstWhere((p) => p.isYou).name;
@@ -3042,7 +3092,9 @@ class _MockSuggestion {
     required this.author,
     required this.createdAt,
     Set<String>? voters,
-  }) : voters = voters ?? {};
+    List<_MockComment>? comments,
+  }) : voters = voters ?? {},
+       comments = comments ?? [];
 
   final String id;
   final SuggestionKind kind;
@@ -3054,5 +3106,17 @@ class _MockSuggestion {
   /// Who upvoted it, by name.
   final Set<String> voters;
 
+  /// Its comments, oldest first.
+  final List<_MockComment> comments;
+
   SuggestionStatus status = SuggestionStatus.open;
+}
+
+class _MockComment {
+  _MockComment({required this.id, required this.author, required this.text, required this.createdAt});
+
+  final String id;
+  final String author;
+  final String text;
+  final DateTime createdAt;
 }

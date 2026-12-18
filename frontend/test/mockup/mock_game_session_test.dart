@@ -777,6 +777,25 @@ void main() {
     expect((await game.suggestions()).map((s) => s.title), isNot(contains('Oops')));
   });
 
+  test("a friend commented on their upvoted suggestion; you comment, and remove any like a server admin", () async {
+    final game = await launchedGame();
+    final board = await game.suggestions();
+    expect(board.map((s) => s.comments), [1, 0]);
+    final sample = (await game.suggestionComments(board.first)).single;
+    expect((sample.yours, sample.removable), (false, true));
+
+    final mine = await game.commentOn(board.last, ' Happens to me too. ');
+    expect((mine.text, mine.author, mine.yours), ('Happens to me too.', game.you.name, true));
+    await expectLater(game.commentOn(board.last, ' '), throwsArgumentError);
+    expect((await game.suggestions()).map((s) => s.comments), [1, 1]);
+    await game.removeComment(board.first, sample);
+    expect(await game.suggestionComments(board.first), isEmpty);
+
+    await game.setSuggestionStatus(board.last, SuggestionStatus.rejected);
+    await expectLater(game.commentOn(board.last, 'Why?'), throwsStateError, reason: 'rejected');
+    expect(await game.suggestionComments(board.last), hasLength(1), reason: 'they stay');
+  });
+
   test('in the mockup you set statuses like a server admin, and confirm your own fixed for a pull', () async {
     final game = await launchedGame();
     final board = await game.suggestions();

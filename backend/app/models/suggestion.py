@@ -48,6 +48,11 @@ class Suggestion(Base):
     votes: Mapped[list[SuggestionVote]] = relationship(
         back_populates="suggestion", cascade="all, delete-orphan"
     )
+    comments: Mapped[list[SuggestionComment]] = relationship(
+        back_populates="suggestion",
+        cascade="all, delete-orphan",
+        order_by="SuggestionComment.created_at",
+    )
 
 
 class SuggestionVote(Base):
@@ -71,3 +76,27 @@ class SuggestionVote(Base):
     )
 
     suggestion: Mapped[Suggestion] = relationship(back_populates="votes")
+
+
+class SuggestionComment(Base):
+    """A player's comment on a suggestion, to add to it: plain text, never
+    edited, removed by its author or a server admin."""
+
+    __tablename__ = "suggestion_comment"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    suggestion_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("suggestion.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    author_seat_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    text: Mapped[str] = mapped_column(String(500), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+        server_default=func.now(),
+    )
+
+    suggestion: Mapped[Suggestion] = relationship(back_populates="comments")

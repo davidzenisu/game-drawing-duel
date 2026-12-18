@@ -180,3 +180,91 @@ class SuggestionTests(ServerTestCase):
                 for d in session.query(GiftDelivery).all()
             ]
         self.assertEqual(seats, ["Alex"], "only to its author")
+
+    def comment(self, suggestion_id: str, text: str, subject: str = SAM, code=None):
+        return self.client.post(
+            f"/servers/{code or self.code}/suggestions/{suggestion_id}/comments",
+            json={"text": text},
+            headers=bearer(make_token(subject)),
+        )
+
+    def comments(self, suggestion_id: str, subject: str = ADMIN, code=None):
+        return self.client.get(
+            f"/servers/{code or self.code}/suggestions/{suggestion_id}/comments",
+            headers=bearer(make_token(subject)),
+        )
+
+    def uncomment(self, suggestion_id: str, comment_id: str, subject: str, permissions=None):
+        return self.client.delete(
+            f"/servers/{self.code}/suggestions/{suggestion_id}/comments/{comment_id}",
+            headers=bearer(make_token(subject, permissions=permissions)),
+        )
+
+    def test_players_comment_on_suggestions_oldest_first(self) -> None:
+        idea = self.suggest().json()
+        self.assertEqual(idea["comments"], 0)
+        posted = self.comment(idea["id"], "  Same here, on my phone.  ")
+        self.assertEqual(posted.status_code, 201, posted.text)
+        self.assertEqual(
+            {k: posted.json()[k] for k in ("author", "text", "yours", "removable")},
+            {"author": "Sam", "text": "Same here, on my phone.", "yours": True, "removable": True},
+        )
+        self.comment(idea["id"], "Only at night, though.", ADMIN)
+        listed = self.comments(idea["id"]).json()
+        self.assertEqual(
+            [(c["author"], c["text"], c["yours"]) for c in listed],
+            [("Sam", "Same here, on my phone.", False), ("Alex", "Only at night, though.", True)],
+        )
+        self.assertEqual(self.board(SAM).json()[0]["comments"], 2)
+
+    def test_a_comment_holds_1_to_500_characters(self) -> None:
+        idea = self.suggest().json()
+        self.assertEqual(self.comment(idea["id"], " ").status_code, 422)
+        self.assertEqual(self.comment(idea["id"], "x" * 501).status_code, 422)
+        self.assertEqual(self.comment(idea["id"], "x" * 500).status_code, 201)
+
+    def test_only_the_servers_players_comment_and_read_comments(self) -> None:
+        idea = self.suggest().json()
+        self.comment(idea["id"], "Yes please")
+        self.assertEqual(self.comments(idea["id"], KIM).status_code, 403)
+        self.assertEqual(self.comment(idea["id"], "Me too", KIM).status_code, 403)
+        theirs = self.suggest(KIM, self.other).json()
+        self.assertEqual(self.comments(theirs["id"]).status_code, 404, "another server's")
+        self.assertEqual(self.comment(theirs["id"], "Hi", ADMIN).status_code, 404)
+
+    def test_rejected_and_done_suggestions_take_no_new_comments(self) -> None:
+        idea = self.suggest().json()
+        for value in ("in_progress", "in_review", "open"):
+            self.set_status(idea["id"], value)
+            self.assertEqual(self.comment(idea["id"], value).status_code, 201, value)
+        self.set_status(idea["id"], "rejected")
+        self.assertEqual(self.comment(idea["id"], "But why?").status_code, 409)
+        self.set_status(idea["id"], "in_review")
+        self.confirm_fixed(idea["id"])
+        self.assertEqual(self.comment(idea["id"], "Thanks!").status_code, 409)
+        self.assertEqual(len(self.comments(idea["id"]).json()), 3, "they stay")
+
+    def test_authors_remove_their_comments_and_server_admins_any(self) -> None:
+        idea = self.suggest().json()
+        mine = self.comment(idea["id"], "Mine").json()
+        theirs = self.comment(idea["id"], "Alex's", ADMIN).json()
+        self.assertEqual(
+            {c["text"]: c["removable"] for c in self.comments(idea["id"], SAM).json()},
+            {"Mine": True, "Alex's": False},
+        )
+        self.assertEqual(self.uncomment(idea["id"], theirs["id"], SAM).status_code, 403)
+        self.assertEqual(self.uncomment(idea["id"], mine["id"], SAM).status_code, 204)
+        self.assertEqual([c["text"] for c in self.comments(idea["id"]).json()], ["Alex's"])
+        admin = ["read:api", "manage:servers"]
+        self.assertEqual(self.uncomment(idea["id"], theirs["id"], SAM, admin).status_code, 204)
+        self.assertEqual(self.comments(idea["id"]).json(), [])
+        self.assertEqual(self.uncomment(idea["id"], theirs["id"], ADMIN).status_code, 404)
+
+    def test_removing_a_suggestion_removes_its_comments(self) -> None:
+        from app.models import SuggestionComment
+
+        idea = self.suggest().json()
+        self.comment(idea["id"], "Yes please")
+        self.assertEqual(self.remove(idea["id"], ADMIN).status_code, 204)
+        with self.session_factory() as session:
+            self.assertEqual(session.query(SuggestionComment).count(), 0)

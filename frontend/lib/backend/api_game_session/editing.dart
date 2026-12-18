@@ -131,6 +131,32 @@ mixin _Editing on _ApiSessionBase {
   );
 
   @override
+  Future<List<SuggestionComment>> suggestionComments(Suggestion suggestion) async => [
+    for (final comment in _readList(
+      'comment',
+      await _get('/servers/${server.code}/suggestions/${suggestion.id}/comments'),
+      api.SuggestionCommentResponse.fromJson,
+      api.SuggestionCommentResponse.requiredKeys,
+    ))
+      _comment(comment),
+  ];
+
+  @override
+  Future<SuggestionComment> commentOn(Suggestion suggestion, String text) async => _comment(
+    _read(
+      'comment',
+      await _post('/servers/${server.code}/suggestions/${suggestion.id}/comments', {'text': text.trim()}),
+      api.SuggestionCommentResponse.fromJson,
+      api.SuggestionCommentResponse.requiredKeys,
+    ),
+  );
+
+  @override
+  Future<void> removeComment(Suggestion suggestion, SuggestionComment comment) async {
+    await _delete('/servers/${server.code}/suggestions/${suggestion.id}/comments/${comment.id}');
+  }
+
+  @override
   Future<Suggestion> confirmFixed(Suggestion suggestion) async {
     final code = server.code;
     final confirmed = _parseSuggestion(await _post('/servers/$code/suggestions/${suggestion.id}/fixed'));
@@ -239,6 +265,16 @@ Suggestion _suggestion(api.SuggestionResponse suggestion) => Suggestion(
   voted: suggestion.voted,
   yours: suggestion.yours,
   removable: suggestion.removable,
+  comments: suggestion.comments,
+);
+
+SuggestionComment _comment(api.SuggestionCommentResponse comment) => SuggestionComment(
+  id: comment.id,
+  author: comment.author,
+  text: comment.text,
+  createdAt: comment.createdAt,
+  yours: comment.yours,
+  removable: comment.removable,
 );
 
 Suggestion _parseSuggestion(Object? json) =>
