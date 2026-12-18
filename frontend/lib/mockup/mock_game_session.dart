@@ -1896,7 +1896,7 @@ class MockGameSession extends GameSession {
   }
 
   @override
-  TradingPostStatus? get tradingPost => server.isSpeed || !canManageServers
+  TradingPostStatus? get tradingPost => server.isSpeed
       ? null
       : TradingPostStatus(
           opensOn: _tradingPostOpensOn,
@@ -1919,7 +1919,8 @@ class MockGameSession extends GameSession {
       status: tradingPost!,
       cards: List.unmodifiable(numbered(_tradingCards)),
       opened: numbered(opened),
-      calls: _callsToArms(),
+      // Like online, only for those who may answer them.
+      calls: canRaiseArmies ? _callsToArms() : [],
       recruited: recruited,
     );
   }
@@ -1957,7 +1958,7 @@ class MockGameSession extends GameSession {
   /// Like online, see `backend/app/album.py`.
   @override
   Future<List<AlbumEntry>> cardAlbum() async {
-    if (server.isSpeed || !canManageServers) throw UnsupportedError('This game has no Trading Post.');
+    if (server.isSpeed) throw UnsupportedError('This game has no Trading Post.');
     return _album().$1;
   }
 
@@ -2205,6 +2206,7 @@ class MockGameSession extends GameSession {
   @override
   Future<TradingPostCards> sendArmy(CallToArms call, List<TradingCard> army) async {
     if (tradingPost == null) throw StateError('No Trading Post here.');
+    if (!canRaiseArmies) throw StateError('Calls to arms are coming soon.');
     if (_answered.contains(call.id)) throw StateError('You already answered this call.');
     // By id: the cards it hands out carry their album number.
     final ids = {for (final c in army) c.id};

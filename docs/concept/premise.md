@@ -48,9 +48,9 @@ Below it, a **Heroes** button opens the heroes menu with the same big buttons:
 | Win rates | Fight replay (past days' fights) |
 | Week ranking | |
 
-(**Cards** shows only for accounts that manage servers, while the Trading Post is tried out; without it, the buttons after it move up.)
+(**Cards** shows except in speed mode, which has no Trading Post; without it, the buttons after it move up.)
 
-Except in speed mode, the hub also has a **Campaign** button below Heroes: past weeks' challengers as worlds of stages to clear (see [Campaign](./campaign.md)). For accounts that manage servers, while it's tried out, a **Trading Post** button follows below it: a week's challengers become cards a week after their world, with a free pack of cards every day, waiting 5 days to be opened, and a badge counting the packs waiting, and the calls to arms of the weeks' heroes, answered with an army of cards (see [Trading Post](./trading-post.md)).
+Except in speed mode, the hub also has a **Campaign** button below Heroes: past weeks' challengers as worlds of stages to clear (see [Campaign](./campaign.md)). A **Trading Post** button follows below it: a week's challengers become cards a week after their world, with a free pack of cards every day, waiting 5 days to be opened, and a badge counting the packs waiting, and the calls to arms of the weeks' heroes, answered with an army of cards, coming soon for everyone but accounts that manage servers (see [Trading Post](./trading-post.md)).
 
 **Cards** is the card album: every Trading Post card, crowned hero and setup drawing, numbered by season, by day; yours with their drawing, the others as blanks (see [Trading Post](./trading-post.md#the-album)).
 

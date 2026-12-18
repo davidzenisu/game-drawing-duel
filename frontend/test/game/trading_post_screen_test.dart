@@ -12,7 +12,6 @@ import 'package:frontend/game/screens/call_to_arms_screen.dart';
 import 'package:frontend/game/screens/cards_screen.dart';
 import 'package:frontend/game/screens/daily_hub_screen.dart';
 import 'package:frontend/game/screens/heroes_menu_screen.dart';
-import 'package:frontend/game/screens/how_to_play_screen.dart';
 import 'package:frontend/game/screens/pack_reveal_screen.dart';
 import 'package:frontend/game/screens/trading_post_screen.dart';
 import 'package:frontend/game/tutorials.dart';
@@ -42,7 +41,9 @@ void main() {
     expect(Unavailable.tradingPost(game), 'Speed mode has no Trading Post.');
   });
 
-  testWidgets('accounts that don\'t manage servers see no Trading Post, nor its intro, for now', (tester) async {
+  testWidgets('accounts that don\'t manage servers get the Trading Post, its calls to arms coming soon', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -50,26 +51,44 @@ void main() {
     for (final key in Tutorial.values.map((t) => t.key)) {
       await game.markTutorialSeen(key);
     }
-    expect(game.tradingPost, isNull);
+    expect(game.tradingPost?.packReady, isTrue);
+    expect(game.canRaiseArmies, isFalse);
     await tester.pumpWidget(MaterialApp(home: DailyHubScreen(controller: game)));
     await tester.pumpAndSettle();
-    expect(find.text('Trading Post'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Trading Post'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Trading Post'), findsOneWidget);
     tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.help_outline_rounded)).onPressed!();
     await tester.pumpAndSettle();
-    expect(find.byType(HowToPlayScreen), findsOneWidget);
-    expect(find.text(Tutorial.tradingPost.title), findsNothing);
-    expect(find.text(Tutorial.campaign.title), findsOneWidget);
+    expect(find.text(Tutorial.tradingPost.title), findsOneWidget, reason: 'its intro too');
+
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        home: TradingPostScreen(controller: game),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Open pack'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text(TradingPostScreen.comingSoon),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Calls to arms'), findsOneWidget);
+    expect(find.text(TradingPostScreen.comingSoon), findsOneWidget, reason: 'in place of the calls');
+    expect(find.text('No calls yet'), findsNothing);
+    final cards = await game.tradingPostCards();
+    expect(cards.calls, isEmpty);
   });
 
-  testWidgets('nor Cards under Heroes', (tester) async {
+  testWidgets('and Cards under Heroes', (tester) async {
     tester.view.physicalSize = const Size(400, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final game = await launchedGame(create: _NoAdmin.new, day: 22);
     await tester.pumpWidget(MaterialApp(home: HeroesMenuScreen(controller: game)));
     await tester.pump();
-    expect(find.text('Cards'), findsNothing);
-    expect(find.text('Rewards'), findsOneWidget);
+    expect(find.text('Cards'), findsOneWidget);
   });
 
   testWidgets('the hub shows the Trading Post below Campaign, closed until day 22', (tester) async {

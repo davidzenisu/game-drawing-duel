@@ -74,8 +74,7 @@ class HeroesMenuScreen extends StatelessWidget {
                             badge: c.challengersToCollect,
                             onTap: () => open(ChallengersScreen(controller: c)),
                           ),
-                          // For accounts that manage servers, while the
-                          // Trading Post is tried out.
+                          // Not in speed mode, which has no Trading Post.
                           if (c.tradingPost case final post?)
                             HubTile(
                               icon: Icons.style_rounded,

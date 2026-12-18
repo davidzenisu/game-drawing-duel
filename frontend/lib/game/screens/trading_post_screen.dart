@@ -21,6 +21,10 @@ class TradingPostScreen extends StatefulWidget {
   /// The pack's rate up: "Rate up: Week 3's cards · 50%".
   static String rateUpText(int week) => "Rate up: Week $week's cards · ${(TradingPost.rateUp * 100).round()}%";
 
+  /// The sign in place of the calls to arms for those who can't answer
+  /// them yet ([GameSession.canRaiseArmies]).
+  static const comingSoon = 'Coming soon';
+
   /// The packs waiting: "Today's pack" while there's one at most, else
   /// "3 packs waiting".
   static String packsTitle(int packs) => packs > 1 ? '$packs packs waiting' : "Today's pack";
@@ -192,7 +196,19 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                               style: text.bodySmall,
                             ),
                             const SizedBox(height: 8),
-                            if (cards == null || cards.calls.isEmpty)
+                            if (!c.canRaiseArmies)
+                              // For now only for accounts that manage servers.
+                              Card(
+                                child: ListTile(
+                                  leading: const Icon(Icons.construction_rounded),
+                                  title: const Text(TradingPostScreen.comingSoon),
+                                  subtitle: const Text(
+                                    "Soon the heroes you missed in the summons send calls to arms: raise an army "
+                                    'of your cards to win them over. Keep collecting!',
+                                  ),
+                                ),
+                              )
+                            else if (cards == null || cards.calls.isEmpty)
                               const Card(
                                 child: ListTile(
                                   leading: Icon(Icons.flag_outlined),

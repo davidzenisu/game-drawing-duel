@@ -6,7 +6,7 @@ repo:
 title: trading-post
 category: concept
 ---
-*Cards and their daily pack are built, for now only for accounts that manage servers (`manage:servers`), while they're tried out: the server answers no one else, and the app shows it to no one else. Raising an army and the album are built too, for the same accounts.* The mockup's **Start on day 22**, on the sign-up screen, starts with it open.
+*Cards, their daily pack and the album are built, for every player. Raising an army is built too, for now only for accounts that manage servers (`manage:servers`), while it's tried out: the server lists the calls to arms and takes armies from no one else, and the app shows everyone else a **Coming soon** sign in their place.* The mockup's **Start on day 22**, on the sign-up screen, starts with it open.
 
 The Trading Post is the fourth and last phase of a week's drawings. A week's challengers go through four weeks:
 
@@ -49,7 +49,7 @@ A week's cards reach the Trading Post a week after its campaign world opens: wee
 
 ## The app
 
-For now only accounts that manage servers see it. Except in speed mode, the hub has a **Trading Post** button below Campaign, greyed out until the first week's cards come ("The Trading Post opens on day 22, a week after the first campaign world, with its week's cards."), and with a badge counting the packs waiting to be opened. The first time, an intro shows (replayable under **How to play**): *Every challenger a card*, *A pack a day* (with its rate up), *Common, silver and gold*.
+Except in speed mode, the hub has a **Trading Post** button below Campaign, greyed out until the first week's cards come ("The Trading Post opens on day 22, a week after the first campaign world, with its week's cards."), and with a badge counting the packs waiting to be opened. The first time, an intro shows (replayable under **How to play**): *Every challenger a card*, *A pack a day* (with its rate up), *Common, silver and gold*.
 
 The Trading Post shows **today's pack**, or **"3 packs waiting"** with more than one, the waiting packs side by side as small booster packs, oldest first, each in the colour of its own day's rated up week, with which week is rated up today ("Rate up: Week 3's cards · 50%"), and **Open pack** while one is waiting (once none is, "Opened. Come back tomorrow for the next one."). Opening it rips the pack open full screen, much like a summon's 10-pull (see [Gacha Rates](./gacha-rates.md)), and its 5 cards then show below it. **Your cards** (with how many you have) opens the album (see below).
 
@@ -105,7 +105,7 @@ The other cards can be any you own, from any week. The wanted cards bring few st
 
 **Every call can be answered.** Before a call is frozen, the server looks through the cards of every week that reached the Trading Post by then for an army that meets it. If none does, it draws the wanted cards and orders again, then tries fewer orders, then fewer wanted cards, and if not even the strongest army reaches the target (a small week of evenly boosted challengers), the target becomes the most stars one can reach. Whether you own those cards is up to your packs.
 
-At the Trading Post, below your cards, **Calls to arms** lists every call, the newest week's first: the hero's drawing, who it portrays and its title, its stars and week, and what it asks for ("6 cards, 40 ★, 2 orders"), or "Answered". Tapping one opens it:
+At the Trading Post, below your cards, **Calls to arms** lists every call, the newest week's first: the hero's drawing, who it portrays and its title, its stars and week, and what it asks for ("6 cards, 40 ★, 2 orders"), or "Answered". Tapping one opens it: For now only accounts that manage servers see the calls: everyone else finds a **Coming soon** sign in their place ("Soon the heroes you missed in the summons send calls to arms: raise an army of your cards to win them over. Keep collecting!").
 
 - the hero's card, with its stars, the week that crowned it, and how many cards its army takes;
 - **Your army**: a slot for each card it asks for, the wanted ones first, shown as silhouettes with their names and themes until you add them, then the others, the first empty one marked with a crown ("Boss") while no boss leads the army; tapping a filled slot takes its card out;
@@ -114,7 +114,7 @@ At the Trading Post, below your cards, **Calls to arms** lists every call, the n
 - **Send the army**, only once every rule is met;
 - **Your cards** by theme, each character once with its copies, the strongest first: tapping one puts it in the army, in place of the one of its theme.
 
-**Send the army** asks first ("Send the army?", its cards are used up and the hero joins you, once per call), then the hero greets you ("Pirate Toad joins you!") and the call shows as answered. The Trading Post's intro has a page on raising an army.
+**Send the army** asks first ("Send the army?", its cards are used up and the hero joins you, once per call), then the hero greets you ("Pirate Toad joins you!") and the call shows as answered. The Trading Post's intro has a page on raising an army, marked as coming soon ("Raise an army (coming soon)").
 
 The hero comes as a copy: a new hero for the roster, or a duplicate that counts for its upgrades, like a summoned one. Raising an army is not a pull, though: it doesn't count towards the summons' pity (see [Gacha Rates](./gacha-rates.md)), and the summons don't change what an army costs. Each player answers a call **once**.
 

@@ -660,9 +660,13 @@ abstract class GameSession extends ChangeNotifier {
   static const _noCampaign = 'This game has no campaign.';
 
   /// The Trading Post today (`docs/concept/trading-post.md`), loaded with
-  /// the day; null in speed mode, which has none, and for now for accounts
-  /// that don't manage servers ([canManageServers]), while it's tried out.
+  /// the day; null in speed mode, which has none.
   TradingPostStatus? get tradingPost => null;
+
+  /// Whether you may answer the Trading Post's calls to arms: for now only
+  /// accounts that manage servers ([canManageServers]), while they're tried
+  /// out; the others see a sign that they're coming soon.
+  bool get canRaiseArmies => canManageServers;
 
   /// Loads your cards from the Trading Post.
   Future<TradingPostCards> tradingPostCards() => Future.error(UnsupportedError(_noTradingPost));
