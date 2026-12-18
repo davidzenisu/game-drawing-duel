@@ -69,7 +69,7 @@ class CardRuleTests(SeededTestCase):
         self.assertTrue(all(c.week == 21 for c in only), "all of it while it's the only week")
 
 
-# For now the Trading Post is only for accounts that manage servers.
+# For now the calls to arms are only for accounts that manage servers.
 MANAGER = ["read:api", "manage:servers"]
 
 
@@ -99,12 +99,21 @@ class TradingPostApiTests(ArenaTestCase):
         self.vote_all_week()
         self.next_day()
 
-    def test_only_for_accounts_that_manage_servers_for_now(self) -> None:
-        for path in ("trading-post", "trading-post/status"):
-            response = self.client.get(f"/servers/{self.code}/{path}", headers=bearer(make_token(ADMIN)))
-            self.assertEqual(response.status_code, 403, path)
-        response = self.client.post(f"/servers/{self.code}/trading-post/pack", headers=bearer(make_token(ADMIN)))
-        self.assertEqual(response.status_code, 403)
+    def test_for_everyone_but_the_calls_to_arms_for_now(self) -> None:
+        self.to_the_first_world()
+        self.go_to_day(22)
+        player = bearer(make_token(ADMIN))
+        response = self.client.get(f"/servers/{self.code}/trading-post/status", headers=player)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["packs"], 1)
+        response = self.client.post(f"/servers/{self.code}/trading-post/pack", headers=player)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(len(response.json()["opened"]), rules.CARD_PACK_SIZE)
+        self.assertEqual(response.json()["calls"], [], "not for other accounts yet")
+        response = self.client.get(f"/servers/{self.code}/trading-post", headers=player)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["calls"], [])
+        self.assertNotEqual(self.trading_post()["calls"], [], "for accounts that manage servers")
         self.assertNotIn("trading_post", self.today(), "the day doesn't tell")
 
     def test_closed_until_the_first_week_reaches_it(self) -> None:
@@ -595,9 +604,9 @@ class AlbumApiTests(ArmyApiTests):
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()["entries"]
 
-    def test_only_for_accounts_that_manage_servers_for_now(self) -> None:
+    def test_for_everyone(self) -> None:
         response = self.client.get(f"/servers/{self.code}/trading-post/album", headers=bearer(make_token(ADMIN)))
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 200, response.text)
 
     def test_every_card_numbered_by_season(self) -> None:
         self.to_the_first_world()

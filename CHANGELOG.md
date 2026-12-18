@@ -9,6 +9,27 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.86.0] - 2026-12-18
+
+### Added
+- **The Trading Post** opens for everyone (not in speed mode): a week after
+  a week's campaign world, its challengers become **cards** you can
+  collect. The hub's **Trading Post** button opens on day 22, with a badge
+  counting the packs waiting for you.
+  - **A pack a day**: every day brings a free pack of 5 cards, drawn from
+    every week that reached the Trading Post, the newest week's rated up.
+    A pack waits 5 days for you, so you can skip a few days without losing
+    any.
+  - **Rip it open**: swipe along the booster pack's seam to rip it open,
+    then watch your cards flip one by one. Cards you didn't have yet are
+    marked **New card!**
+  - **Common, silver and gold**: a card's rarity comes from its
+    challenger's stars in its world.
+  - **Your cards** and the **album**, under Heroes, Cards: every card,
+    crowned hero and setup drawing, numbered by season.
+  - **Calls to arms**: raising an army of cards to win over the heroes you
+    missed in the summons is **coming soon**.
+
 ## [0.85.0] - 2026-12-17
 
 ### Changed

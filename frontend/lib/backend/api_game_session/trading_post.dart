@@ -1,15 +1,15 @@
 part of '../api_game_session.dart';
 
-/// The Trading Post: for now only for accounts that manage servers, while
-/// it's tried out, like the API.
+/// The Trading Post. Its calls to arms are for now only for accounts that
+/// manage servers, while they're tried out, like the API.
 mixin _TradingPost on _ApiSessionBase {
   @override
   TradingPostStatus? get tradingPost => _tradingPost;
 
-  /// With the day, for the hub; none in speed mode, or for other accounts.
+  /// With the day, for the hub; none in speed mode.
   @override
   Future<void> _loadTradingPostStatus(ServerSession server) async {
-    _tradingPost = canManageServers && !server.isSpeed
+    _tradingPost = !server.isSpeed
         ? _tradingPostStatusOf(
             _read(
               'Trading Post status',

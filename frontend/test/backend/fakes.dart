@@ -783,7 +783,10 @@ class FakeBackend {
         if (request.method == 'PUT' && path.last == 'support') return _json(200, campaignSupports[code]!);
       }
       if (path.length >= 3 && path[2] == 'trading-post') {
-        if (!serverManagers.contains(token)) return _json(403, {'detail': 'Missing permission manage:servers'});
+        // Calls to arms are for now only for accounts that manage servers.
+        if (path.last == 'army' && !serverManagers.contains(token)) {
+          return _json(403, {'detail': 'Missing permission manage:servers'});
+        }
         if (request.method == 'GET' && path.last == 'status') {
           // Closed until the first week's cards come, unless a test opens it.
           return _json(
