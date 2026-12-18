@@ -1,0 +1,267 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/game/game_session.dart';
+import 'package:frontend/game/rules/trading_post.dart';
+import 'package:frontend/game/screens/call_to_arms_screen.dart';
+import 'package:frontend/game/screens/cards_screen.dart';
+import 'package:frontend/game/screens/trade_offer_screen.dart';
+import 'package:frontend/game/screens/trades_screen.dart';
+import 'package:frontend/game/screens/trading_post_screen.dart';
+import 'package:frontend/game/tutorials.dart';
+import 'package:frontend/game/widgets/notification_board.dart';
+import 'package:frontend/mockup/mock_game_session.dart';
+
+import '../helpers.dart';
+
+/// A game on day 22, the Trading Post's first, with today's pack opened.
+Future<MockGameSession> _tradingGame({
+  MockGameSession Function()? create,
+  bool drawing = false,
+}) async {
+  final game = await launchedGame(
+    create: create,
+    launchDate: firstMonday,
+    day: 22,
+    drawing: drawing,
+  );
+  for (final key in Tutorial.values.map((t) => t.key)) {
+    await game.markTutorialSeen(key);
+  }
+  await game.openCardPack();
+  return game;
+}
+
+void main() {
+  test('in the mockup, your friends put up trades and accept yours', () async {
+    final game = await _tradingGame();
+    expect(game.canTrade, isTrue);
+    var board = await game.trades();
+    expect(board.tradesLeft, TradingPost.tradesPerDay);
+    expect(board.cards, hasLength(TradingPost.packSize));
+    final theirs = [...board.forYou, ...board.others];
+    expect(theirs, hasLength(2), reason: 'a couple of friends put one up a day');
+    for (final t in theirs) {
+      expect(t.mine, isFalse);
+      expect(t.wanted.kind, AlbumKind.card);
+      expect(t.wanted.id, isNot(t.offered.card.id));
+      expect(t.canAccept, board.cards.any((c) => c.card.id == t.wanted.id));
+    }
+    expect(game.tradingPost!.tradeOffers, board.forYou.length);
+
+    // Your trade: a card you have for one you don't.
+    final album = await game.cardAlbum();
+    final given = board.cards.first;
+    final wanted = album.firstWhere((e) => e.kind == AlbumKind.card && e.id != given.card.id);
+    board = await game.offerTrade(given, wanted);
+    final mine = board.yours.single;
+    expect((mine.offered.id, mine.wanted.id), (given.id, wanted.id));
+    expect(board.upForTrade, {given.id});
+    expect(board.tradesLeft, TradingPost.tradesPerDay - 1);
+    await expectLater(
+      game.offerTrade(
+        given,
+        album.firstWhere((e) => e.kind == AlbumKind.card && e.id != wanted.id),
+      ),
+      throwsStateError,
+      reason: 'up in another trade',
+    );
+    await expectLater(
+      game.offerTrade(board.cards.last, album.firstWhere((e) => e.kind != AlbumKind.card)),
+      throwsStateError,
+      reason: 'only cards trade',
+    );
+
+    // Accepting a friend's, when you have the card they want.
+    final acceptable = board.forYou.firstOrNull;
+    if (acceptable != null) {
+      board = await game.answerTrade(acceptable, TradeAnswer.accept);
+      expect(board.cards.map((c) => c.id), contains(acceptable.offered.id));
+      final done = board.lately.firstWhere((t) => t.id == acceptable.id);
+      expect((done.status, done.receiver?.name), (TradeStatus.accepted, game.you.name));
+    }
+
+    // A friend who has the card you want accepts yours once you look again.
+    board = await game.trades();
+    final yours = board.trades.firstWhere((t) => t.id == mine.id);
+    if (yours.status == TradeStatus.accepted) {
+      expect(board.cards.map((c) => c.id), isNot(contains(given.id)));
+      expect(board.cards.map((c) => c.card.id), contains(wanted.id));
+    } else {
+      expect(yours.status, TradeStatus.open, reason: 'nobody has it yet');
+    }
+
+    // A day stands for the 24 hours a trade stays open.
+    await game.advanceDay();
+    board = await game.trades();
+    expect(board.tradesLeft, TradingPost.tradesPerDay);
+    if (yours.isOpen) {
+      expect(board.trades.firstWhere((t) => t.id == mine.id).status, TradeStatus.expired);
+    }
+  });
+
+  testWidgets('a new trade: the card you want from the album, then yours to give', (tester) async {
+    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await _tradingGame();
+
+    await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Trades'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Trades'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TradesScreen), findsOneWidget);
+    expect(find.text(TradesScreen.tradesLeftText(TradingPost.tradesPerDay)), findsOneWidget);
+    expect(find.byType(TradeTile), findsNWidgets(2), reason: "your friends' trades");
+
+    await tester.tap(find.text('New trade'));
+    await tester.pumpAndSettle();
+    expect(find.text(CardsScreen.pickTitle), findsOneWidget);
+    final board = await game.trades();
+    final album = await game.cardAlbum();
+    final wanted = album.firstWhere((e) => e.kind == AlbumKind.card && !e.owned);
+    final tile = find.byKey(ValueKey('album-${wanted.id}'));
+    await tester.scrollUntilVisible(tile, 200, scrollable: find.byType(Scrollable).first);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TradeOfferScreen), findsOneWidget);
+    expect(find.text('Pick a card below'), findsOneWidget);
+    FilledButton put() => tester.widget<FilledButton>(find.byType(FilledButton).last);
+    expect(put().onPressed, isNull, reason: 'nothing picked yet');
+    final given = board.cards.first;
+    await tester.tap(find.byKey(ValueKey('yours-${given.id}')));
+    await tester.pump();
+    expect(find.text('Pick a card below'), findsNothing);
+    await tester.tap(find.text('Put up trade'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TradeOfferScreen), findsNothing);
+    expect(find.byType(CardsScreen), findsNothing);
+    expect(find.text('Your trades (1)'), findsOneWidget);
+    expect(find.text(TradesScreen.tradesLeftText(TradingPost.tradesPerDay - 1)), findsOneWidget);
+    await tester.tap(find.text('Withdraw'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your trades (1)'), findsNothing);
+    expect(find.text(TradeStatus.withdrawn.label), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('accepting a trade you have the card for', (tester) async {
+    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // A day whose friends' trades want a card you have.
+    final game = await _tradingGame();
+    var board = await game.trades();
+    while (board.forYou.isEmpty) {
+      await game.advanceDay();
+      if (game.tradingPost!.packReady) await game.openCardPack();
+      board = await game.trades();
+    }
+    final trade = board.forYou.first;
+    await tester.pumpWidget(MaterialApp(home: TradesScreen(controller: game)));
+    await tester.pumpAndSettle();
+    expect(find.text('You can accept (${board.forYou.length})'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(ValueKey('trade-${trade.id}')),
+        matching: find.widgetWithText(FilledButton, 'Accept'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('You accepted it'), findsOneWidget);
+    expect((await game.trades()).cards.map((c) => c.id), contains(trade.offered.id));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the notification board leads to the trades you can accept', (tester) async {
+    final game = await _tradingGame();
+    var board = await game.trades();
+    while (board.forYou.isEmpty) {
+      await game.advanceDay();
+      board = await game.trades();
+    }
+    final count = board.forYou.length;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(actions: [NotificationBoardButton(session: game)]),
+        ),
+      ),
+    );
+    expect(
+      find.byTooltip('Notifications (${game.gifts.length + count} new)'),
+      findsOneWidget,
+      reason: 'the trades count',
+    );
+    await tester.tap(find.byType(NotificationBoardButton));
+    await tester.pumpAndSettle();
+    final title = count == 1 ? 'A trade you can accept' : '$count trades you can accept';
+    await tester.tap(find.text(title));
+    await tester.pumpAndSettle();
+    expect(find.byType(TradesScreen), findsOneWidget);
+  });
+
+  testWidgets('accounts that don\'t manage servers can\'t trade yet', (tester) async {
+    tester.view.physicalSize = const Size(400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await _tradingGame(create: _NoAdmin.new);
+    expect(game.canTrade, isFalse);
+    expect(game.tradingPost!.tradeOffers, 0);
+    await expectLater(game.trades(), throwsStateError);
+    await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text(TradingPostScreen.comingSoon),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Trades'), findsNothing);
+  });
+
+  testWidgets('a call to arms puts up a trade for a wanted card you miss', (tester) async {
+    tester.view.physicalSize = const Size(500, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await _tradingGame(drawing: true);
+    final post = await game.tradingPostCards();
+    final call = post.calls.firstWhere(
+      (c) => c.wanted.any((w) => !post.cards.any((card) => card.card.id == w.card.id)),
+    );
+    final missing = call.wanted.firstWhere(
+      (w) => !post.cards.any((card) => card.card.id == w.card.id),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CallToArmsScreen(controller: game, call: call, cards: post.cards),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final trade = find.text('Missing ${missing.card.title}? Put up a trade for it');
+    await tester.ensureVisible(trade);
+    await tester.tap(trade);
+    await tester.pumpAndSettle();
+    expect(find.byType(TradeOfferScreen), findsOneWidget);
+    await tester.tap(find.byKey(ValueKey('yours-${post.cards.first.id}')));
+    await tester.pump();
+    await tester.tap(find.text('Put up trade'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CallToArmsScreen), findsOneWidget);
+    expect((await game.trades()).yours.single.wanted.id, missing.card.id);
+    expect(tester.takeException(), isNull);
+  });
+}
+
+class _NoAdmin extends MockGameSession {
+  _NoAdmin() : super(seed: 1, launchDate: firstMonday);
+
+  @override
+  bool get canManageServers => false;
+}

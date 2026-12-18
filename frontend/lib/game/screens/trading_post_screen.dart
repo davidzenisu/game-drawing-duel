@@ -10,9 +10,11 @@ import '../widgets/trading_card_tile.dart';
 import 'call_to_arms_screen.dart';
 import 'cards_screen.dart';
 import 'pack_reveal_screen.dart';
+import 'trades_screen.dart';
 
 /// The Trading Post (`docs/concept/trading-post.md`): the free packs of
-/// cards waiting for you, and the way to your cards.
+/// cards waiting for you, and the way to your cards, to trades with other
+/// players and to the calls to arms.
 class TradingPostScreen extends StatefulWidget {
   const TradingPostScreen({super.key, required this.controller});
 
@@ -22,9 +24,16 @@ class TradingPostScreen extends StatefulWidget {
   static String rateUpText(int week) =>
       "Rate up: Week $week's cards · ${(TradingPost.rateUp * 100).round()}%";
 
-  /// The sign in place of the calls to arms for those who can't answer
-  /// them yet ([GameSession.canRaiseArmies]).
+  /// The sign in place of the calls to arms and trades for those who
+  /// can't use them yet ([GameSession.canRaiseArmies]).
   static const comingSoon = 'Coming soon';
+
+  /// The trades tile's subtitle: the trades you can accept.
+  static String tradesText(int offers) => switch (offers) {
+    0 => 'Trade cards with the other players, one for one',
+    1 => '1 trade you can accept',
+    final n => '$n trades you can accept',
+  };
 
   /// The packs waiting: "Today's pack" while there's one at most, else
   /// "3 packs waiting".
@@ -52,6 +61,14 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
       _cards = cards ?? _cards;
       _loading = false;
     });
+  }
+
+  Future<void> _trades() async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => TradesScreen(controller: widget.controller)));
+    // Your cards changed with the trades you made.
+    if (mounted) await _load();
   }
 
   Future<void> _answer(CallToArms call, List<TradingCard> cards) async {
@@ -198,6 +215,24 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                 ),
                               ),
                             ),
+                            if (c.canTrade) ...[
+                              const SizedBox(height: 8),
+                              Card(
+                                child: ListTile(
+                                  leading: Badge(
+                                    isLabelVisible: (c.tradingPost?.tradeOffers ?? 0) > 0,
+                                    label: Text('${c.tradingPost?.tradeOffers ?? 0}'),
+                                    child: const Icon(Icons.swap_horiz_rounded),
+                                  ),
+                                  title: const Text('Trades'),
+                                  subtitle: Text(
+                                    TradingPostScreen.tradesText(c.tradingPost?.tradeOffers ?? 0),
+                                  ),
+                                  trailing: const Icon(Icons.chevron_right_rounded),
+                                  onTap: _trades,
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 16),
                             Text('Calls to arms', style: text.titleMedium),
                             Text(
@@ -213,7 +248,8 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                   title: const Text(TradingPostScreen.comingSoon),
                                   subtitle: const Text(
                                     "Soon the heroes you missed in the summons send calls to arms: raise an army "
-                                    'of your cards to win them over. Keep collecting!',
+                                    'of your cards to win them over, and trade cards with the other players. '
+                                    'Keep collecting!',
                                   ),
                                 ),
                               )

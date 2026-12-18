@@ -6,7 +6,7 @@ repo:
 title: trading-post
 category: concept
 ---
-*Cards, their daily pack and the album are built, for every player. Raising an army is built too, for now only for accounts that manage servers (`manage:servers`), while it's tried out: the server lists the calls to arms and takes armies from no one else, and the app shows everyone else a **Coming soon** sign in their place.* The mockup's **Start on day 22**, on the sign-up screen, starts with it open.
+*Cards, their daily pack and the album are built, for every player. Raising an army and trading cards with other players are built too, for now only for accounts that manage servers (`manage:servers`), while they're tried out: the server lists the calls to arms and trades to no one else and takes armies and trades from no one else, and the app shows everyone else a **Coming soon** sign in their place.* The mockup's **Start on day 22**, on the sign-up screen, starts with it open.
 
 The Trading Post is the fourth and last phase of a week's drawings. A week's challengers go through four weeks:
 
@@ -43,7 +43,7 @@ In grids (today's pack, the album, raising an army) a card shows **reduced**: it
 
 A week's cards reach the Trading Post a week after its campaign world opens: week X's on the Monday of week X + 3 (day 22 for the first week of a server launched on a Monday). Every week counts, the ones before the Trading Post came too.
 
-- **A pack a day**: once it's open, every day brings every player a free **pack** of **3 cards** (5 until version 0.87.0; packs opened before keep theirs): each a challenger drawn at random from the weeks that reached the Trading Post, any card any number of times. A pack **waits 5 days** to be opened, the day it comes included: the packs of the last 5 days you haven't opened are there for you, so you can skip up to four days and lose none, and a pack older than that is gone. A player who joins the server later finds the last 5 days' packs waiting too (never from before it opened). **Open pack** opens the oldest waiting one first, as it was its own day: its cards are dated that day, drawn from the weeks that had reached the Trading Post by then, with that day's rate up. A pack stays opened once its cards are used up in an army.
+- **A pack a day**: once it's open, every day brings every player a free **pack** of **3 cards** (5 until version 0.87.0; packs opened before keep theirs): each a challenger drawn at random from the weeks that reached the Trading Post, any card any number of times. A pack **waits 5 days** to be opened, the day it comes included: the packs of the last 5 days you haven't opened are there for you, so you can skip up to four days and lose none, and a pack older than that is gone. A player who joins the server later finds the last 5 days' packs waiting too (never from before it opened). **Open pack** opens the oldest waiting one first, as it was its own day: its cards are dated that day, drawn from the weeks that had reached the Trading Post by then, with that day's rate up. A pack stays opened once its cards are used up in an army or traded away.
 - **Rate up**: the newest week that reached it is rated up. Each card of a pack is, with **50%** chance, one of the newest week's cards, else one of the older weeks' (all equally likely), so a pack holds 0 to 5 of the newest week's, about 2.5 on average; while only one week reached it, every card is that week's.
 - Campaign fights don't drop cards for now.
 
@@ -115,14 +115,32 @@ At the Trading Post, below your cards, **Calls to arms** lists every call, the n
 - **Send the army**, only once every rule is met;
 - **Your cards of week 3**, the hero's week, by theme ("No cards of week 3 yet: they come in the Trading Post's packs." when you have none), each character once with its copies, the strongest first: tapping one puts it in the army, in place of the one of its theme.
 
+For each wanted card you don't have, **Missing Pirate Toad? Put up a trade for it** below the rules opens a new trade for that card (see below); your cards load again when you come back.
+
 **Send the army** asks first ("Send the army?", its cards are used up and the hero joins you, once per call), then the hero greets you ("Pirate Toad joins you!") and the call shows as answered. The Trading Post's intro has a page on raising an army, marked as coming soon ("Raise an army (coming soon)").
 
 The hero comes as a copy: a new hero for the roster, or a duplicate that counts for its upgrades, like a summoned one. Raising an army is not a pull, though: it doesn't count towards the summons' pity (see [Gacha Rates](./gacha-rates.md)), and the summons don't change what an army costs. Each player answers a call **once**.
 
+## Trading cards
+
+Players trade cards with each other, for the cards they miss in a call to arms, **one card for one**. A player picks a card they want in the album, then one of their own to give for it, and **puts up the trade**: it joins the server's **open trades**, which every player of the server sees. Any other player who has a copy of the wanted card can **accept** it: the two cards change hands at once, the accepter giving their newest unused copy. Any card you have and haven't used up in an army trades, your last copy of a challenger too; the wanted card is any card of the Trading Post's open worlds, but not the one you give. A trade stays open **24 hours**, then **expires**; its sender can **withdraw** it before that. A card is up in one of your open trades at a time, and a copy up in one of your trades isn't the one you give when accepting another; once it goes into an army, the trade holding it is **cancelled**.
+
+Each player takes part in up to **3 trades a day**, so packs keep their pull: a trade counts the day it's put up, for its sender (accepted or not, withdrawn too), and the day it's accepted, for the player accepting it. A traded card keeps its pack: it counts as opened for whoever opened it, never for whoever got it.
+
+In the app, the Trading Post has **Trades** below your cards, with a badge and "2 trades you can accept" while open trades want a card you have; the notification board shows them too ("A trade you can accept", leading to them) and counts them in its badge. **Trades** shows how many trades are left today ("2 of 3 trades left today") and "One card for one. A trade stays open 24 hours.", then the trades as tiles in a grid that fills the screen's width, each with its player, when it expires ("Expires in 23 h"), the card it **Gives** and the one it **Wants** side by side:
+
+- **You can accept**: other players' trades wanting a card you have, with **Accept**;
+- **Your trades**: your open ones, with **Withdraw**;
+- **Open trades**: other players' trades wanting a card you don't have ("You don't have this card");
+- **Lately**: the trades you took part in over the last 3 days, with how they ended (accepted, withdrawn, expired, or "Cancelled: its card went into an army").
+
+**New trade** (greyed out with no trades left today) opens the album, titled **Pick the card you want**, where only cards can be tapped; tapping one opens **Give a card for it**: **You give** and **You want** side by side (beside your cards on wide screens), your cards below in a grid (those up in another trade of yours greyed out, "Up for trade"), tapped to pick, and **Put up trade**. It then shows your trades again.
+
+The Trading Post's intro has a page on trading, marked as coming soon ("Trade cards (coming soon)"). In the mockup, your friends open their packs every day like you and two of them put up a trade a day, often for a card you have; they accept your open trades once you look at your trades again, when one of them has the card you want, and a day stands for the 24 hours, so open trades of an earlier day expire.
+
 ## Open ideas
 
 - How often packs come, and how many cards are in one.
-- Trading cards with other players, one for one (later).
 - The star targets' factors, the orders' counts and the star bands of the rarities, to be tuned once players have cards.
 - Filling an army for you from your cards.
 - Shiny cards for crowd favourites, and campaign fights dropping cards.

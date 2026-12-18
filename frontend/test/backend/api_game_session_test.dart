@@ -1849,6 +1849,80 @@ void main() {
           reason: 'the hero joins you',
         );
 
+        // Trades: positions become players, the wanted card an album
+        // entry, and the trades you can accept count for the notification
+        // board.
+        final robin = admin.server.players.firstWhere((p) => p.name == 'Robin');
+        final robinPosition = int.parse(robin.id.substring('seat-'.length));
+        final wanted = api.AlbumEntryResponse(
+          season: 1,
+          number: 4,
+          id: b.id,
+          kind: 'card',
+          day: 9,
+          week: 7,
+          subjectPosition: b.subjectPosition,
+          title: b.title,
+          copies: 0,
+          role: 'dud',
+          stars: 3,
+          rarity: 'common',
+        );
+        final expires = DateTime.utc(2026, 10, 27, 9);
+        backend.trades['123456'] = api.TradesResponse(
+          tradesLeft: 2,
+          trades: [
+            api.TradeResponse(
+              id: 'trade-1',
+              senderPosition: robinPosition,
+              mine: false,
+              offered: opened.first,
+              wanted: wanted,
+              status: 'open',
+              expiresAt: expires,
+              canAccept: true,
+            ),
+            api.TradeResponse(
+              id: 'trade-2',
+              senderPosition: robinPosition,
+              mine: false,
+              offered: opened.last,
+              wanted: wanted,
+              status: 'accepted',
+              expiresAt: expires,
+              receiverPosition: robinPosition,
+              received: opened.first,
+              answeredDay: 22,
+            ),
+          ],
+          cards: [opened.last],
+        );
+        final board = await admin.trades();
+        expect(backend.requests.last.url.path, '/servers/123456/trading-post/trades');
+        expect(board.tradesLeft, 2);
+        final [open, accepted] = board.trades;
+        expect((open.owner.name, open.mine, open.status), ('Robin', false, TradeStatus.open));
+        expect((open.offered.id, open.wanted.id, open.wanted.owned), ('c1', b.id, false));
+        expect(open.wanted.label, '#1-4');
+        expect((open.expiresAt, open.canAccept), (expires, true));
+        expect((accepted.receiver?.name, accepted.received?.id), ('Robin', 'c1'));
+        expect(accepted.answeredDay, 22);
+        expect(board.forYou, [open]);
+        expect(board.lately, [accepted]);
+        expect(board.cards.single.id, 'c2');
+        expect(admin.tradingPost!.tradeOffers, 1, reason: 'for the notification board');
+
+        await admin.offerTrade(board.cards.single, open.wanted);
+        final put = backend.requests.last;
+        expect((put.method, put.url.path), ('POST', '/servers/123456/trading-post/trades'));
+        expect(jsonDecode(put.body), {'card_id': 'c2', 'wanted_id': b.id});
+        await admin.answerTrade(open, TradeAnswer.accept);
+        final accept = backend.requests.last;
+        expect(
+          (accept.method, accept.url.path),
+          ('POST', '/servers/123456/trading-post/trades/trade-1/accept'),
+        );
+
         // The album: your cards with their drawing, the others only by
         // number and name.
         backend.albums['123456'] = api.AlbumResponse(
