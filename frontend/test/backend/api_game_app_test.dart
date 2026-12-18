@@ -77,7 +77,11 @@ void main() {
     expect(find.text('123456'), findsOneWidget);
     expect(find.text('Players 1/5'), findsOneWidget);
     expect(backend.servers['123456']!.seats.first['name'], 'Pat');
-    expect(backend.players.values.single['first_name'], 'Trish', reason: 'the account keeps its name');
+    expect(
+      backend.players.values.single['first_name'],
+      'Trish',
+      reason: 'the account keeps its name',
+    );
 
     await tester.tap(find.byTooltip('Account'));
     await tester.pumpAndSettle();
@@ -124,7 +128,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      (find.text('Day 1').evaluate().length, find.text('Season 1 · Week 1 · Enchanted Forest').evaluate().length),
+      (
+        find.text('Day 1').evaluate().length,
+        find.text('Season 1 · Week 1 · Enchanted Forest').evaluate().length,
+      ),
       (1, 1),
     );
     expect(find.text('Nobody ended the day yet'), findsOneWidget);
@@ -140,7 +147,10 @@ void main() {
     // Alone, ending the day starts the next one.
     expect(session.day, 2);
     expect(
-      (find.text('Day 2').evaluate().length, find.text('Season 1 · Week 1 · Hot Sandy Beaches').evaluate().length),
+      (
+        find.text('Day 2').evaluate().length,
+        find.text('Season 1 · Week 1 · Hot Sandy Beaches').evaluate().length,
+      ),
       (1, 1),
     );
 
@@ -153,7 +163,9 @@ void main() {
       retryDelay: Duration.zero,
     );
 
-    testWidgets('a rejected token shows on the sign-in screen, which offers to sign out', (tester) async {
+    testWidgets('a rejected token shows on the sign-in screen, which offers to sign out', (
+      tester,
+    ) async {
       final auth = FakeAuthClient(profile: const AuthProfile(givenName: 'Pat'));
       final backend = FakeBackend()..rejectAll = (status: 401, detail: 'Invalid access token');
       final session = sessionFor(auth, backend);
@@ -200,7 +212,8 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final auth = FakeAuthClient(profile: const AuthProfile(givenName: 'Sam'));
-      final backend = FakeBackend()..players['test-token'] = {'id': 'player-uuid-3', 'first_name': 'Sam'};
+      final backend = FakeBackend()
+        ..players['test-token'] = {'id': 'player-uuid-3', 'first_name': 'Sam'};
       final session = sessionFor(auth, backend);
       await tester.pumpWidget(GameApp(session: session, splash: false));
       await tester.runAsync(session.start);

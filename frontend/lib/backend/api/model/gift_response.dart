@@ -8,7 +8,13 @@
 part of '../api.dart';
 
 class GiftResponse {
-  GiftResponse({required this.id, required this.message, required this.pulls, required this.sentAt, this.stars = 0});
+  GiftResponse({
+    required this.id,
+    required this.message,
+    required this.pulls,
+    required this.sentAt,
+    this.stars = 0,
+  });
 
   String id;
 

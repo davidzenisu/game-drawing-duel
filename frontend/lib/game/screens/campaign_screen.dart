@@ -25,7 +25,12 @@ Color medalColor(int stars) => switch (stars) {
 
 /// A medal's icon: filled in its color once [earned], else a dim outline in
 /// [unearned], so an earned silver can't pass for one still to win.
-Icon medalIcon(CampaignMedal medal, {required bool earned, required Color unearned, double? size}) => Icon(
+Icon medalIcon(
+  CampaignMedal medal, {
+  required bool earned,
+  required Color unearned,
+  double? size,
+}) => Icon(
   earned ? Icons.military_tech_rounded : Icons.military_tech_outlined,
   size: size,
   color: earned ? medalColor(medal.stars) : unearned,
@@ -71,7 +76,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
       body: FutureBuilder(
         future: _worlds,
         builder: (context, snapshot) {
-          if (snapshot.hasError) return Center(child: Text("The campaign didn't load: ${snapshot.error}"));
+          if (snapshot.hasError) {
+            return Center(child: Text("The campaign didn't load: ${snapshot.error}"));
+          }
           final worlds = snapshot.data;
           if (worlds == null) return const Center(child: CircularProgressIndicator());
           final text = Theme.of(context).textTheme;
@@ -101,7 +108,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
                             ),
                           ),
                         ),
-                      for (final world in worlds) _WorldCard(world: world, onTap: () => _open(world)),
+                      for (final world in worlds)
+                        _WorldCard(world: world, onTap: () => _open(world)),
                     ],
                   ),
                 ),
@@ -178,14 +186,19 @@ class SharedHeroCard extends StatelessWidget {
                   ),
                 )
               else
-                const Padding(padding: EdgeInsets.only(right: 12), child: Icon(Icons.handshake_rounded, size: 32)),
+                const Padding(
+                  padding: EdgeInsets.only(right: 12),
+                  child: Icon(Icons.handshake_rounded, size: 32),
+                ),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Your shared hero', style: text.titleSmall),
                     Text(
-                      shared == null ? 'None shared yet.' : '${shared.card.subject}, ${shared.card.title}',
+                      shared == null
+                          ? 'None shared yet.'
+                          : '${shared.card.subject}, ${shared.card.title}',
                       style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     Text(
@@ -248,7 +261,10 @@ class _WorldCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(world.subtitle, style: text.labelSmall),
-                        Text(world.title, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                        Text(
+                          world.title,
+                          style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                        ),
                         Text(
                           '${world.stagesCleared} of ${world.stages.length} stages cleared · '
                           '${world.medalsEarned} of ${world.stages.length * CampaignMedal.values.length} medals',
@@ -320,7 +336,9 @@ class _WorldScreenState extends State<WorldScreen> {
                   Text(
                     world.title,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -348,7 +366,12 @@ class _WorldScreenState extends State<WorldScreen> {
 }
 
 class _StageCard extends StatelessWidget {
-  const _StageCard({required this.stage, required this.progress, required this.open, required this.onTap});
+  const _StageCard({
+    required this.stage,
+    required this.progress,
+    required this.open,
+    required this.onTap,
+  });
 
   final CampaignStage stage;
   final StageProgress progress;
@@ -378,12 +401,18 @@ class _StageCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(stage.subtitle, style: text.labelSmall?.copyWith(color: Colors.white70)),
+                        Text(
+                          stage.subtitle,
+                          style: text.labelSmall?.copyWith(color: Colors.white70),
+                        ),
                         Text(
                           stage.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: text.titleMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+                          style: text.titleMedium?.copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -483,7 +512,13 @@ class HeroGrid extends StatelessWidget {
             opacity: blocked(owned) ? 0.4 : 1,
             child: Column(
               children: [
-                Standee(card: owned.card, width: 90, effects: owned.shown, element: owned.element, still: true),
+                Standee(
+                  card: owned.card,
+                  width: 90,
+                  effects: owned.shown,
+                  element: owned.element,
+                  still: true,
+                ),
                 const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -491,7 +526,10 @@ class HeroGrid extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       StarRow(rarity: owned.card.rarity, size: 12),
-                      if (change != 0) ...[const SizedBox(width: 4), StarChangeBadge(change: change)],
+                      if (change != 0) ...[
+                        const SizedBox(width: 4),
+                        StarChangeBadge(change: change),
+                      ],
                     ],
                   ),
                 ),
@@ -588,7 +626,12 @@ class MedalRow extends StatelessWidget {
 /// they bring, its medals, and the theme's other challengers to look at.
 /// Pops with the world after it.
 class StageScreen extends StatefulWidget {
-  const StageScreen({super.key, required this.controller, required this.world, required this.stage});
+  const StageScreen({
+    super.key,
+    required this.controller,
+    required this.world,
+    required this.stage,
+  });
 
   final GameSession controller;
   final CampaignWorld world;
@@ -607,7 +650,8 @@ class _StageScreenState extends State<StageScreen> {
   Future<void> _fight() async {
     final result = await Navigator.of(context).push(
       MaterialPageRoute<CampaignFightResult>(
-        builder: (_) => CampaignFightScreen(controller: widget.controller, world: _world, stage: _stage),
+        builder: (_) =>
+            CampaignFightScreen(controller: widget.controller, world: _world, stage: _stage),
       ),
     );
     if (result == null || !mounted) return;
@@ -616,7 +660,11 @@ class _StageScreenState extends State<StageScreen> {
   }
 
   Future<void> _retry() async {
-    final world = await runGameQuery(context, () => widget.controller.campaignRetry(_world, _stage), sends: true);
+    final world = await runGameQuery(
+      context,
+      () => widget.controller.campaignRetry(_world, _stage),
+      sends: true,
+    );
     if (world != null && mounted) setState(() => _world = world);
   }
 
@@ -694,7 +742,8 @@ class _StageScreenState extends State<StageScreen> {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (result.pulls > 0) Text('+${result.pulls} pull${result.pulls == 1 ? '' : 's'} for the first clear'),
+          if (result.pulls > 0)
+            Text('+${result.pulls} pull${result.pulls == 1 ? '' : 's'} for the first clear'),
           for (final medal in result.medals)
             ListTile(
               dense: true,
@@ -743,7 +792,10 @@ class _StageScreenState extends State<StageScreen> {
                     const SizedBox(height: 12),
                     Text(
                       stage.subtitle,
-                      style: text.labelMedium?.copyWith(color: Colors.white, shadows: const [Shadow(blurRadius: 6)]),
+                      style: text.labelMedium?.copyWith(
+                        color: Colors.white,
+                        shadows: const [Shadow(blurRadius: 6)],
+                      ),
                     ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -767,7 +819,9 @@ class _StageScreenState extends State<StageScreen> {
                               foe: foe,
                               boss: i == stage.fights.length - 1,
                               state: i < progress.attempt.length
-                                  ? (progress.attempt[i].fightersWin ? _FoeState.won : _FoeState.lost)
+                                  ? (progress.attempt[i].fightersWin
+                                        ? _FoeState.won
+                                        : _FoeState.lost)
                                   : i == next
                                   ? _FoeState.next
                                   : _FoeState.waiting,
@@ -827,7 +881,10 @@ class _StageScreenState extends State<StageScreen> {
                       ],
                       if (progress.support != null || progress.canPickSupport) ...[
                         const SizedBox(height: 16),
-                        _SupportCard(support: progress.support, onPick: progress.canPickSupport ? _pickSupport : null),
+                        _SupportCard(
+                          support: progress.support,
+                          onPick: progress.canPickSupport ? _pickSupport : null,
+                        ),
                       ],
                       if (stage.ability case final ability?) ...[
                         const SizedBox(height: 16),
@@ -850,7 +907,9 @@ class _StageScreenState extends State<StageScreen> {
                           leading: medalIcon(
                             medal,
                             earned: progress.medals.contains(medal),
-                            unearned: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24),
+                            unearned: Theme.of(
+                              context,
+                            ).colorScheme.onSurface.withValues(alpha: 0.24),
                             size: 32,
                           ),
                           title: Text(medal.name(stage)),
@@ -882,9 +941,11 @@ class _StageScreenState extends State<StageScreen> {
                             for (final entry in stage.gallery)
                               InkWell(
                                 borderRadius: BorderRadius.circular(12),
-                                onTap: () => Navigator.of(
-                                  context,
-                                ).push(MaterialPageRoute<void>(builder: (_) => RankingDetailScreen(entry: entry))),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => RankingDetailScreen(entry: entry),
+                                  ),
+                                ),
                                 child: SizedBox(
                                   width: 96,
                                   child: Column(
@@ -930,8 +991,12 @@ class _SupportCard extends StatelessWidget {
     final hero = support?.hero;
     return Card(
       child: ListTile(
-        leading: hero == null ? const Icon(Icons.handshake_rounded, size: 32) : _SmallStandee(hero: hero),
-        title: Text(support == null ? 'Supporting hero: none' : "Supporting hero: ${support!.owner.name}'s"),
+        leading: hero == null
+            ? const Icon(Icons.handshake_rounded, size: 32)
+            : _SmallStandee(hero: hero),
+        title: Text(
+          support == null ? 'Supporting hero: none' : "Supporting hero: ${support!.owner.name}'s",
+        ),
         subtitle: Text(
           hero == null
               ? "Borrow a hero another player shares for this attempt, before its first fight."
@@ -957,7 +1022,13 @@ class _SmallStandee extends StatelessWidget {
     width: 40,
     height: 48,
     child: FittedBox(
-      child: Standee(card: hero.card, width: 40, effects: hero.shown, element: hero.element, still: true),
+      child: Standee(
+        card: hero.card,
+        width: 40,
+        effects: hero.shown,
+        element: hero.element,
+        still: true,
+      ),
     ),
   );
 }
@@ -993,7 +1064,10 @@ class _FoeTile extends StatelessWidget {
         children: [
           Text(
             boss ? 'BOSS' : '',
-            style: text.labelSmall?.copyWith(color: AppPalette.rarityLegend, fontWeight: FontWeight.w900),
+            style: text.labelSmall?.copyWith(
+              color: AppPalette.rarityLegend,
+              fontWeight: FontWeight.w900,
+            ),
           ),
           Expanded(
             child: FittedBox(
@@ -1036,7 +1110,12 @@ class _FoeTile extends StatelessWidget {
 /// it's a puzzle; win rates are the world's, frozen. Pops with what the
 /// fight did, after it played out.
 class CampaignFightScreen extends StatefulWidget {
-  const CampaignFightScreen({super.key, required this.controller, required this.world, required this.stage});
+  const CampaignFightScreen({
+    super.key,
+    required this.controller,
+    required this.world,
+    required this.stage,
+  });
 
   final GameSession controller;
   final CampaignWorld world;
@@ -1061,7 +1140,8 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
   CampaignFight get _foe => widget.stage.fights[_index];
 
   /// The boss's ability, in the boss fight.
-  CampaignAbility? get _ability => _index == widget.stage.fights.length - 1 ? widget.stage.ability : null;
+  CampaignAbility? get _ability =>
+      _index == widget.stage.fights.length - 1 ? widget.stage.ability : null;
 
   /// The heroes a team takes at most here.
   int get _maxFighters => FightSetup.maxFighters;
@@ -1086,7 +1166,10 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
     final rates = widget.world.winRates;
     final mine = owned.card.subject;
     final subjects = [for (final f in _foe.foes) f.card.subject];
-    final winRates = subjects.fold(0, (sum, s) => sum + rates.extraStars(mine, s) - rates.extraStars(s, mine));
+    final winRates = subjects.fold(
+      0,
+      (sum, s) => sum + rates.extraStars(mine, s) - rates.extraStars(s, mine),
+    );
     final theirs = subjects.fold(0, (sum, s) => sum + rates.extraStars(s, mine));
     return (_ability == CampaignAbility.shield ? -theirs : winRates) +
         (_ability?.heroStars(owned.card, theirs: theirs) ?? 0);
@@ -1108,17 +1191,22 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
     if (_foe.foes.any((f) => f.card.subject == subject)) {
       return (
         label: '$subject is a challenger',
-        reason: "$subject is a challenger of this fight: your heroes can't portray the challengers' players.",
+        reason:
+            "$subject is a challenger of this fight: your heroes can't portray the challengers' players.",
       );
     }
     if (_picked.any((o) => o.card.subject == subject)) {
       return (
         label: '$subject is in your team',
-        reason: 'Your team already has a hero portraying $subject: pick heroes of different players.',
+        reason:
+            'Your team already has a hero portraying $subject: pick heroes of different players.',
       );
     }
     if (_picked.length >= _maxFighters) {
-      return (label: 'Team full', reason: 'Your team has $_maxFighters heroes already: take one out first.');
+      return (
+        label: 'Team full',
+        reason: 'Your team has $_maxFighters heroes already: take one out first.',
+      );
     }
     return null;
   }
@@ -1129,7 +1217,11 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text(reason), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 3)),
+        SnackBar(
+          content: Text(reason),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+        ),
       );
   }
 
@@ -1178,7 +1270,9 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
                             starChange: _starChange,
                             label: (owned) =>
                                 _blocked(owned)?.label ??
-                                (identical(owned, _borrowed) ? "${_progress.support!.owner.name}'s hero" : null),
+                                (identical(owned, _borrowed)
+                                    ? "${_progress.support!.owner.name}'s hero"
+                                    : null),
                             onTap: (context, owned) => switch (_blocked(owned)) {
                               final blocked? => _explain(context, blocked.reason),
                               null => toggle(owned),
@@ -1187,7 +1281,10 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
                         ),
                         Padding(
                           padding: const EdgeInsets.all(16),
-                          child: FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done')),
+                          child: FilledButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: const Text('Done'),
+                          ),
                         ),
                       ],
                     ),
@@ -1204,9 +1301,15 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
 
   Future<void> _lockIn() async {
     final c = widget.controller;
-    final result = await runGameQuery(context, () => c.campaignFight(widget.world, widget.stage, _picked), sends: true);
+    final result = await runGameQuery(
+      context,
+      () => c.campaignFight(widget.world, widget.stage, _picked),
+      sends: true,
+    );
     if (result == null || !mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FightReplayScreen(fight: result.fight)));
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => FightReplayScreen(fight: result.fight)));
     if (mounted) Navigator.of(context).pop(result);
   }
 
@@ -1220,7 +1323,9 @@ class _CampaignFightScreenState extends State<CampaignFightScreen> {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
-        title: Text(number == stage.fights.length ? 'The boss' : 'Fight $number of ${stage.fights.length}'),
+        title: Text(
+          number == stage.fights.length ? 'The boss' : 'Fight $number of ${stage.fights.length}',
+        ),
       ),
       body: Column(
         children: [

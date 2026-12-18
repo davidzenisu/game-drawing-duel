@@ -558,9 +558,7 @@ def fight_one_more(
     fighters = _fighters(session, server, seat, day, challenger, body)
     chain = fights.chain_of(session, seat, day)
     if not fights.one_more_accepted(chain):
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, detail="Accept One more first"
-        )
+        raise HTTPException(status.HTTP_409_CONFLICT, detail="Accept One more first")
     chain[-1].chain_status = fights.HELD
     fight = fights.new_fight(
         session, seat, day, challenger, fighters, one_more=len(chain)

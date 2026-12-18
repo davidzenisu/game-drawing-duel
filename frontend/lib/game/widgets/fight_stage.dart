@@ -79,7 +79,10 @@ class FightStage extends StatelessWidget {
           final slots = showEmptySlots ? FightSetup.maxFighters : fighters.length;
           final slotSpace = (width - 16) / FightSetup.maxFighters;
           const plateHeight = 76.0;
-          final fighterWidth = min(slotSpace * 0.78, (bottomHeight - plateHeight - 24) / _standeeHeight);
+          final fighterWidth = min(
+            slotSpace * 0.78,
+            (bottomHeight - plateHeight - 24) / _standeeHeight,
+          );
 
           final challengerStandee = Standee(card: challenger, width: challengerWidth);
           return Column(
@@ -93,7 +96,10 @@ class FightStage extends StatelessWidget {
                     children: [
                       Expanded(
                         flex: 12,
-                        child: Center(child: wrapChallenger?.call(context, challengerStandee) ?? challengerStandee),
+                        child: Center(
+                          child:
+                              wrapChallenger?.call(context, challengerStandee) ?? challengerStandee,
+                        ),
                       ),
                       Expanded(
                         flex: 8,
@@ -101,7 +107,10 @@ class FightStage extends StatelessWidget {
                           padding: const EdgeInsets.only(right: 16),
                           child: Align(
                             alignment: const Alignment(0, -0.35),
-                            child: SizedBox(width: double.infinity, child: _nameplate(context, width, topHeight)),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: _nameplate(context, width, topHeight),
+                            ),
                           ),
                         ),
                       ),
@@ -164,8 +173,13 @@ class FightStage extends StatelessWidget {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: () {
-                          final standee = Standee(card: card, width: min(columnWidth * 0.85, width * 0.42));
-                          return i == 0 ? wrapChallenger?.call(context, standee) ?? standee : standee;
+                          final standee = Standee(
+                            card: card,
+                            width: min(columnWidth * 0.85, width * 0.42),
+                          );
+                          return i == 0
+                              ? wrapChallenger?.call(context, standee) ?? standee
+                              : standee;
                         }(),
                       ),
                     ),
@@ -181,7 +195,9 @@ class FightStage extends StatelessWidget {
                           compact: compact,
                           enemyStars: i < stars.length ? stars[i] : null,
                         );
-                        return i == 0 ? wrapNameplate?.call(context, FightBeat.challenger, plate) ?? plate : plate;
+                        return i == 0
+                            ? wrapNameplate?.call(context, FightBeat.challenger, plate) ?? plate
+                            : plate;
                       }(),
                     ),
                   ],
@@ -211,7 +227,12 @@ class FightStage extends StatelessWidget {
 
   Widget _fighter(BuildContext context, int index, double width) {
     final fighter = fighters[index];
-    final standee = Standee(card: fighter.card, width: width, effects: fighter.effects, element: fighter.element);
+    final standee = Standee(
+      card: fighter.card,
+      width: width,
+      effects: fighter.effects,
+      element: fighter.element,
+    );
     var wrapped = wrapFighter?.call(context, index, standee) ?? standee;
     final change = starChanges != null && index < starChanges!.length ? starChanges![index] : 0;
     if (change != 0) {

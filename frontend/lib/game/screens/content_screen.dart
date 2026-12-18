@@ -101,13 +101,20 @@ class _ContentScreenState extends State<ContentScreen> {
             ].join('\n'),
           ),
         ),
-        actions: [FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK'))],
+        actions: [
+          FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK')),
+        ],
       ),
     );
   }
 
   /// "Added 3: Volcano Lair 2, Frozen Peaks 1." and what was there already.
-  static String _uploaded<K>(Iterable<K> added, String Function(K) label, int skipped, String when) {
+  static String _uploaded<K>(
+    Iterable<K> added,
+    String Function(K) label,
+    int skipped,
+    String when,
+  ) {
     final counts = <String, int>{};
     for (final key in added) {
       counts.update(label(key), (n) => n + 1, ifAbsent: () => 1);
@@ -127,7 +134,11 @@ class _ContentScreenState extends State<ContentScreen> {
     final read = ContentCsv.hints(csv);
     if (read.isRejected) return _showRejected(read.problems);
     setState(() => _busy = true);
-    final result = await runGameQuery(context, () => widget.controller.addContentBatch(read.drafts), sends: true);
+    final result = await runGameQuery(
+      context,
+      () => widget.controller.addContentBatch(read.drafts),
+      sends: true,
+    );
     if (!mounted) return;
     setState(() => _busy = false);
     if (result == null) return;
@@ -148,7 +159,11 @@ class _ContentScreenState extends State<ContentScreen> {
     final read = ContentCsv.setupHints(csv);
     if (read.isRejected) return _showRejected(read.problems);
     setState(() => _busy = true);
-    final result = await runGameQuery(context, () => widget.controller.addSetupHintsBatch(read.drafts), sends: true);
+    final result = await runGameQuery(
+      context,
+      () => widget.controller.addSetupHintsBatch(read.drafts),
+      sends: true,
+    );
     if (!mounted) return;
     setState(() => _busy = false);
     if (result == null) return;
@@ -165,7 +180,12 @@ class _ContentScreenState extends State<ContentScreen> {
 
   /// The upload button with the file's format: its [header] and the keys
   /// of its first column.
-  Widget _upload(BuildContext context, List<String> header, Iterable<String> keys, Future<void> Function() upload) {
+  Widget _upload(
+    BuildContext context,
+    List<String> header,
+    Iterable<String> keys,
+    Future<void> Function() upload,
+  ) {
     return Card.outlined(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -210,7 +230,11 @@ class _ContentScreenState extends State<ContentScreen> {
   Future<void> _add() async {
     final draft = HintDraft(text: _description.text.trim(), premadeTitle: _title.text.trim());
     setState(() => _busy = true);
-    final result = await runGameQuery(context, () => widget.controller.addContent(_theme, [draft]), sends: true);
+    final result = await runGameQuery(
+      context,
+      () => widget.controller.addContent(_theme, [draft]),
+      sends: true,
+    );
     if (!mounted) return;
     setState(() => _busy = false);
     if (result == null) return;
@@ -237,7 +261,11 @@ class _ContentScreenState extends State<ContentScreen> {
   Future<void> _addSetup() async {
     final text = _starter.text.trim();
     setState(() => _busy = true);
-    final result = await runGameQuery(context, () => widget.controller.addSetupHints(_prompt, [text]), sends: true);
+    final result = await runGameQuery(
+      context,
+      () => widget.controller.addSetupHints(_prompt, [text]),
+      sends: true,
+    );
     if (!mounted) return;
     setState(() => _busy = false);
     if (result == null) return;
@@ -260,12 +288,17 @@ class _ContentScreenState extends State<ContentScreen> {
         content: Text('"${entry.text}"\n\nSetups started from now on won\'t get it anymore.'),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Retire')),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Retire'),
+          ),
         ],
       ),
     );
     if (sure != true || !mounted) return;
-    if (await runGameAction(context, () => widget.controller.retireSetupHint(entry))) await _loadSetup();
+    if (await runGameAction(context, () => widget.controller.retireSetupHint(entry))) {
+      await _loadSetup();
+    }
   }
 
   void _switchTo(_Kind kind) {
@@ -279,10 +312,15 @@ class _ContentScreenState extends State<ContentScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Retire this prompt?'),
-        content: Text('"${entry.text}" · ${entry.premadeTitle}\n\nIt is still used for the rest of today.'),
+        content: Text(
+          '"${entry.text}" · ${entry.premadeTitle}\n\nIt is still used for the rest of today.',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Retire')),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Retire'),
+          ),
         ],
       ),
     );
@@ -304,8 +342,16 @@ class _ContentScreenState extends State<ContentScreen> {
             children: [
               SegmentedButton<_Kind>(
                 segments: const [
-                  ButtonSegment(value: _Kind.daily, label: Text('Daily prompts'), icon: Icon(Icons.today_rounded)),
-                  ButtonSegment(value: _Kind.setup, label: Text('Setup'), icon: Icon(Icons.draw_rounded)),
+                  ButtonSegment(
+                    value: _Kind.daily,
+                    label: Text('Daily prompts'),
+                    icon: Icon(Icons.today_rounded),
+                  ),
+                  ButtonSegment(
+                    value: _Kind.setup,
+                    label: Text('Setup'),
+                    icon: Icon(Icons.draw_rounded),
+                  ),
                 ],
                 selected: {_kind},
                 onSelectionChanged: (selection) => _switchTo(selection.single),
@@ -365,7 +411,9 @@ class _ContentScreenState extends State<ContentScreen> {
                 ),
                 if (_pickCsv != null) ...[
                   const SizedBox(height: 8),
-                  _upload(context, ContentCsv.hintsHeader, [for (final t in DailyTheme.values) t.name], _uploadHints),
+                  _upload(context, ContentCsv.hintsHeader, [
+                    for (final t in DailyTheme.values) t.name,
+                  ], _uploadHints),
                 ],
                 const SizedBox(height: 16),
                 if (entries == null)
@@ -441,7 +489,9 @@ class _ContentScreenState extends State<ContentScreen> {
       ),
       if (_pickCsv != null) ...[
         const SizedBox(height: 8),
-        _upload(context, ContentCsv.setupHeader, [for (final p in SetupPrompt.values) p.name], _uploadSetup),
+        _upload(context, ContentCsv.setupHeader, [
+          for (final p in SetupPrompt.values) p.name,
+        ], _uploadSetup),
       ],
       const SizedBox(height: 16),
       if (entries == null)
@@ -451,7 +501,10 @@ class _ContentScreenState extends State<ContentScreen> {
       else if (entries.isEmpty)
         Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('No starter prompts for this type yet: it shows "${_prompt.hint}"', textAlign: TextAlign.center),
+          child: Text(
+            'No starter prompts for this type yet: it shows "${_prompt.hint}"',
+            textAlign: TextAlign.center,
+          ),
         )
       else ...[
         Text('${entries.length} in use', style: textTheme.titleSmall),

@@ -427,7 +427,9 @@ def fight(
     # The attempt's supporting hero fights as one of yours.
     borrowed = current.support["hero"] if current.support else None
     owned = fights.owned_characters(
-        session, seat, [i for i in dict.fromkeys(body.fighter_ids) if str(i) != borrowed]
+        session,
+        seat,
+        [i for i in dict.fromkeys(body.fighter_ids) if str(i) != borrowed],
     )
     if owned is None:
         raise HTTPException(status.HTTP_409_CONFLICT, detail="Pick characters you own")
@@ -441,9 +443,7 @@ def fight(
     foes = campaign_worlds.foes_of(world)
     upcoming = stage.fights[len(current.attempt) :][:1]
     challengers = {foes[id].subject for fight in upcoming for id in fight}
-    if problem := campaign.problem(
-        stage, current.attempt, used, heroes, challengers
-    ):
+    if problem := campaign.problem(stage, current.attempt, used, heroes, challengers):
         raise HTTPException(status.HTTP_409_CONFLICT, detail=problem)
     index = len(current.attempt)
     rates = campaign_worlds.rates_of(world)

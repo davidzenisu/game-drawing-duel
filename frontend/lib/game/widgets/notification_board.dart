@@ -26,7 +26,9 @@ class NotificationBoardButton extends StatelessWidget {
       icon: Badge(
         isLabelVisible: waiting > 0,
         label: Text('$waiting'),
-        child: Icon(waiting > 0 ? Icons.notifications_active_rounded : Icons.notifications_none_rounded),
+        child: Icon(
+          waiting > 0 ? Icons.notifications_active_rounded : Icons.notifications_none_rounded,
+        ),
       ),
     );
   }
@@ -77,7 +79,10 @@ class NotificationBoard extends StatelessWidget {
                 if (gifts.isEmpty)
                   const Padding(
                     padding: EdgeInsets.fromLTRB(20, 8, 20, 32),
-                    child: Text('Nothing new. Gifts and news show up here.', textAlign: TextAlign.center),
+                    child: Text(
+                      'Nothing new. Gifts and news show up here.',
+                      textAlign: TextAlign.center,
+                    ),
                   )
                 else
                   Flexible(
@@ -114,7 +119,9 @@ class _GiftCard extends StatelessWidget {
         child: Row(
           children: [
             CircleAvatar(
-              backgroundColor: gift.justMessage ? Theme.of(context).colorScheme.primary : AppPalette.ticket,
+              backgroundColor: gift.justMessage
+                  ? Theme.of(context).colorScheme.primary
+                  : AppPalette.ticket,
               foregroundColor: Colors.white,
               child: Icon(gift.justMessage ? Icons.mail_rounded : Icons.card_giftcard_rounded),
             ),
@@ -128,7 +135,10 @@ class _GiftCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       PullsReceived.label(pulls: gift.pulls, stars: gift.stars),
-                      style: textTheme.labelLarge?.copyWith(color: AppPalette.ticket, fontWeight: FontWeight.w800),
+                      style: textTheme.labelLarge?.copyWith(
+                        color: AppPalette.ticket,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ],
                 ],

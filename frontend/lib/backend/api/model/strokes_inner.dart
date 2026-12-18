@@ -51,7 +51,9 @@ class StrokesInner {
       contours: json[r'contours'] is List
           ? (json[r'contours'] as List)
                 .map(
-                  (e) => e == null ? const <num>[] : (e as List).map((value) => value as num).toList(growable: false),
+                  (e) => e == null
+                      ? const <num>[]
+                      : (e as List).map((value) => value as num).toList(growable: false),
                 )
                 .toList()
           : const [],
@@ -89,8 +91,9 @@ class StrokesInnerTypeEnum {
     _ => null,
   };
 
-  static List<StrokesInnerTypeEnum> listFromJson(dynamic json, {bool growable = false}) => <StrokesInnerTypeEnum>[
-    if (json is List)
-      for (final row in json) ?StrokesInnerTypeEnum.fromJson(row),
-  ].toList(growable: growable);
+  static List<StrokesInnerTypeEnum> listFromJson(dynamic json, {bool growable = false}) =>
+      <StrokesInnerTypeEnum>[
+        if (json is List)
+          for (final row in json) ?StrokesInnerTypeEnum.fromJson(row),
+      ].toList(growable: growable);
 }

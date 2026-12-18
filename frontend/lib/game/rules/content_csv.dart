@@ -35,7 +35,10 @@ abstract final class ContentCsv {
         problem('the premade title is longer than ${CharacterCard.maxTitleLength} characters');
       }
       if (daily == null || text.isEmpty) return null;
-      return (ThemedHintDraft(theme: daily, text: text, premadeTitle: premadeTitle), '$theme ${text.toLowerCase()}');
+      return (
+        ThemedHintDraft(theme: daily, text: text, premadeTitle: premadeTitle),
+        '$theme ${text.toLowerCase()}',
+      );
     });
   }
 
@@ -45,7 +48,9 @@ abstract final class ContentCsv {
     return _read(csv, setupHeader, (fields, problem) {
       final [prompt, text] = fields;
       final type = prompts[prompt];
-      if (type == null) problem('unknown prompt type "$prompt", use one of ${prompts.keys.join(', ')}');
+      if (type == null) {
+        problem('unknown prompt type "$prompt", use one of ${prompts.keys.join(', ')}');
+      }
       if (text.isEmpty) problem('the text is empty');
       if (type == null || text.isEmpty) return null;
       return (SetupHintDraft(prompt: type, text: text), '$prompt ${text.toLowerCase()}');
@@ -66,7 +71,9 @@ abstract final class ContentCsv {
     final (headerLine, headerText) = lines.first;
     final found = _fields(headerText);
     if (found == null || found.join(',').toLowerCase() != header.join(',')) {
-      return CsvResult.rejected(['Line $headerLine: the first line must be the header "${header.join(',')}".']);
+      return CsvResult.rejected([
+        'Line $headerLine: the first line must be the header "${header.join(',')}".',
+      ]);
     }
     final rows = lines.skip(1).toList();
     if (rows.isEmpty) return CsvResult.rejected(['The file has no rows under its header.']);
@@ -82,7 +89,9 @@ abstract final class ContentCsv {
         continue;
       }
       if (fields.length != header.length) {
-        problems.add('Line $line: ${fields.length} fields instead of ${header.length} (${header.join(',')}).');
+        problems.add(
+          'Line $line: ${fields.length} fields instead of ${header.length} (${header.join(',')}).',
+        );
         continue;
       }
       final rowProblems = <String>[];
@@ -107,7 +116,8 @@ abstract final class ContentCsv {
     final text = csv.startsWith('﻿') ? csv.substring(1) : csv;
     return [
       for (final (i, line) in text.split('\n').indexed)
-        if (line.trim().isNotEmpty) (i + 1, line.endsWith('\r') ? line.substring(0, line.length - 1) : line),
+        if (line.trim().isNotEmpty)
+          (i + 1, line.endsWith('\r') ? line.substring(0, line.length - 1) : line),
     ];
   }
 

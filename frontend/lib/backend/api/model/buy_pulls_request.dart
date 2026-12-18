@@ -25,10 +25,11 @@ class BuyPullsRequest {
     return BuyPullsRequest(count: mapValueOfType<int>(json, r'count') ?? 1);
   }
 
-  static List<BuyPullsRequest> listFromJson(dynamic json, {bool growable = false}) => <BuyPullsRequest>[
-    if (json is List)
-      for (final row in json) ?BuyPullsRequest.fromJson(row),
-  ].toList(growable: growable);
+  static List<BuyPullsRequest> listFromJson(dynamic json, {bool growable = false}) =>
+      <BuyPullsRequest>[
+        if (json is List)
+          for (final row in json) ?BuyPullsRequest.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{};

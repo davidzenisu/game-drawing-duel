@@ -9,14 +9,22 @@ void main() {
   test('the bundled images, sounds and fonts are real files, not Git LFS pointers', () {
     final files = [
       File('assets/logo.png'),
-      ...Directory('assets/fonts').listSync().whereType<File>().where((f) => f.path.endsWith('.ttf')),
+      ...Directory(
+        'assets/fonts',
+      ).listSync().whereType<File>().where((f) => f.path.endsWith('.ttf')),
       ...Directory('assets/sounds').listSync().whereType<File>(),
-      ...Directory('web').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.png')),
+      ...Directory(
+        'web',
+      ).listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.png')),
     ];
     expect(files.length, greaterThan(3));
     for (final file in files) {
       final start = String.fromCharCodes(file.readAsBytesSync().take(40));
-      expect(start, isNot(startsWith('version https://git-lfs')), reason: '${file.path} is a Git LFS pointer');
+      expect(
+        start,
+        isNot(startsWith('version https://git-lfs')),
+        reason: '${file.path} is a Git LFS pointer',
+      );
     }
   });
 }

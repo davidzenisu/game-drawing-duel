@@ -8,7 +8,12 @@
 part of '../api.dart';
 
 class PlacedPlayer {
-  PlacedPlayer({required this.place, required this.playerPosition, required this.trophies, required this.value});
+  PlacedPlayer({
+    required this.place,
+    required this.playerPosition,
+    required this.trophies,
+    required this.value,
+  });
 
   int? place;
 

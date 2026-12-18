@@ -39,8 +39,11 @@ class _TutorialDialogState extends State<TutorialDialog> {
     super.dispose();
   }
 
-  void _goTo(int page) =>
-      _pages.animateToPage(page, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+  void _goTo(int page) => _pages.animateToPage(
+    page,
+    duration: const Duration(milliseconds: 300),
+    curve: Curves.easeOut,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +86,10 @@ class _TutorialDialogState extends State<TutorialDialog> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(widget.tutorial.title, style: text.labelLarge?.copyWith(color: colors.primary)),
+                Text(
+                  widget.tutorial.title,
+                  style: text.labelLarge?.copyWith(color: colors.primary),
+                ),
                 Flexible(
                   // On wide screens, big arrows either side.
                   child: arrows

@@ -11,7 +11,13 @@ typedef BoxPoint = ({double x, double y, double z});
 /// down on it by [pitch], tilted by [roll], [zoom]ed in and the picture
 /// [shift]ed, all in perspective.
 class BoxCamera {
-  const BoxCamera({this.yaw = -0.5, this.pitch = 0.6, this.roll = 0, this.zoom = 1, this.shift = Offset.zero});
+  const BoxCamera({
+    this.yaw = -0.5,
+    this.pitch = 0.6,
+    this.roll = 0,
+    this.zoom = 1,
+    this.shift = Offset.zero,
+  });
 
   final double yaw;
   final double pitch;
@@ -61,13 +67,14 @@ class BoxCamera {
     shift: Offset.lerp(a.shift, b.shift, t)!,
   );
 
-  BoxCamera copyWith({double? yaw, double? pitch, double? roll, double? zoom, Offset? shift}) => BoxCamera(
-    yaw: yaw ?? this.yaw,
-    pitch: pitch ?? this.pitch,
-    roll: roll ?? this.roll,
-    zoom: zoom ?? this.zoom,
-    shift: shift ?? this.shift,
-  );
+  BoxCamera copyWith({double? yaw, double? pitch, double? roll, double? zoom, Offset? shift}) =>
+      BoxCamera(
+        yaw: yaw ?? this.yaw,
+        pitch: pitch ?? this.pitch,
+        roll: roll ?? this.roll,
+        zoom: zoom ?? this.zoom,
+        shift: shift ?? this.shift,
+      );
 }
 
 /// The two halves of a [GachaBox], so cards can be drawn coming out of it:
@@ -105,7 +112,8 @@ class GachaBox extends StatelessWidget {
 
   /// Where a point [below] the top of its opening, in its middle, shows:
   /// where cards come out.
-  static Offset inside(BoxCamera camera, {double below = 0}) => camera.project((x: 0, y: -height / 2 + below, z: 0));
+  static Offset inside(BoxCamera camera, {double below = 0}) =>
+      camera.project((x: 0, y: -height / 2 + below, z: 0));
 
   /// Where the tape is cut up to, for a [cut] from 0 (its left end) to 1.
   static Offset cutAt(BoxCamera camera, double cut) =>
@@ -206,8 +214,10 @@ class _BoxPainter extends CustomPainter {
 
   /// The top flaps (front and back, meeting under the tape) open first,
   /// the side ones after; each turns up and over, past upright.
-  double get _topTurn => Curves.easeOutBack.transform(const Interval(0, 0.65).transform(open)) * pi * 0.82;
-  double get _sideTurn => Curves.easeOutBack.transform(const Interval(0.3, 1).transform(open)) * (pi / 2 + 0.5);
+  double get _topTurn =>
+      Curves.easeOutBack.transform(const Interval(0, 0.65).transform(open)) * pi * 0.82;
+  double get _sideTurn =>
+      Curves.easeOutBack.transform(const Interval(0.3, 1).transform(open)) * (pi / 2 + 0.5);
 
   late Offset _center;
 
@@ -218,22 +228,42 @@ class _BoxPainter extends CustomPainter {
   /// The walls, facing out.
   static const _walls = [
     _Face(
-      [(x: -_w, y: -_h, z: -_d), (x: _w, y: -_h, z: -_d), (x: _w, y: _h, z: -_d), (x: -_w, y: _h, z: -_d)],
+      [
+        (x: -_w, y: -_h, z: -_d),
+        (x: _w, y: -_h, z: -_d),
+        (x: _w, y: _h, z: -_d),
+        (x: -_w, y: _h, z: -_d),
+      ],
       (x: 0.0, y: 0.0, z: -1.0),
       name: 'front',
     ),
     _Face(
-      [(x: _w, y: -_h, z: _d), (x: -_w, y: -_h, z: _d), (x: -_w, y: _h, z: _d), (x: _w, y: _h, z: _d)],
+      [
+        (x: _w, y: -_h, z: _d),
+        (x: -_w, y: -_h, z: _d),
+        (x: -_w, y: _h, z: _d),
+        (x: _w, y: _h, z: _d),
+      ],
       (x: 0.0, y: 0.0, z: 1.0),
       name: 'back',
     ),
     _Face(
-      [(x: -_w, y: -_h, z: _d), (x: -_w, y: -_h, z: -_d), (x: -_w, y: _h, z: -_d), (x: -_w, y: _h, z: _d)],
+      [
+        (x: -_w, y: -_h, z: _d),
+        (x: -_w, y: -_h, z: -_d),
+        (x: -_w, y: _h, z: -_d),
+        (x: -_w, y: _h, z: _d),
+      ],
       (x: -1.0, y: 0.0, z: 0.0),
       name: 'left',
     ),
     _Face(
-      [(x: _w, y: -_h, z: -_d), (x: _w, y: -_h, z: _d), (x: _w, y: _h, z: _d), (x: _w, y: _h, z: -_d)],
+      [
+        (x: _w, y: -_h, z: -_d),
+        (x: _w, y: -_h, z: _d),
+        (x: _w, y: _h, z: _d),
+        (x: _w, y: _h, z: -_d),
+      ],
       (x: 1.0, y: 0.0, z: 0.0),
       name: 'right',
     ),
@@ -252,7 +282,12 @@ class _BoxPainter extends CustomPainter {
 
   void _paintBack(Canvas canvas) {
     // Its shadow on the floor, cast away from the light.
-    final floor = [(x: -_w, y: _h, z: -_d), (x: _w, y: _h, z: -_d), (x: _w, y: _h, z: _d), (x: -_w, y: _h, z: _d)];
+    final floor = [
+      (x: -_w, y: _h, z: -_d),
+      (x: _w, y: _h, z: -_d),
+      (x: _w, y: _h, z: _d),
+      (x: -_w, y: _h, z: _d),
+    ];
     canvas.drawPath(
       _path([for (final c in floor) _add(c, (x: c.x * 0.15 + 18, y: 0, z: c.z * 0.15 + 22))]),
       Paint()
@@ -336,7 +371,12 @@ class _BoxPainter extends CustomPainter {
     if (cut >= 1) {
       // Light leaks round the flaps too.
       seam.addPath(
-        _path([(x: -_w, y: -_h, z: -_d), (x: _w, y: -_h, z: -_d), (x: _w, y: -_h, z: _d), (x: -_w, y: -_h, z: _d)]),
+        _path([
+          (x: -_w, y: -_h, z: -_d),
+          (x: _w, y: -_h, z: -_d),
+          (x: _w, y: -_h, z: _d),
+          (x: -_w, y: -_h, z: _d),
+        ]),
         Offset.zero,
       );
     }
@@ -396,7 +436,11 @@ class _BoxPainter extends CustomPainter {
         ..shader = ui.Gradient.linear(
           at - reach,
           at + reach,
-          [glow.withValues(alpha: 0), Colors.white.withValues(alpha: 0.9), glow.withValues(alpha: 0)],
+          [
+            glow.withValues(alpha: 0),
+            Colors.white.withValues(alpha: 0.9),
+            glow.withValues(alpha: 0),
+          ],
           const [0, 0.5, 1],
         );
       canvas.drawLine(at - reach, at + reach, ray);
@@ -406,17 +450,23 @@ class _BoxPainter extends CustomPainter {
   /// Light pouring up out of the open box.
   void _paintBeam(Canvas canvas) {
     final strength = leak * Curves.easeOut.transform(min(1, open * 2));
-    final rim = [(x: -_w, y: -_h, z: -_d), (x: _w, y: -_h, z: -_d), (x: _w, y: -_h, z: _d), (x: -_w, y: -_h, z: _d)];
+    final rim = [
+      (x: -_w, y: -_h, z: -_d),
+      (x: _w, y: -_h, z: -_d),
+      (x: _w, y: -_h, z: _d),
+      (x: -_w, y: -_h, z: _d),
+    ];
     final rise = 260.0 * strength;
     final top = [for (final c in rim) (x: c.x * 1.5, y: c.y - rise, z: c.z * 1.5)];
     final bottomAt = _p((x: 0, y: -_h, z: 0));
     final topAt = _p((x: 0, y: -_h - rise, z: 0));
     final beam = Paint()
       ..blendMode = BlendMode.screen
-      ..shader = ui.Gradient.linear(bottomAt, topAt == bottomAt ? bottomAt + const Offset(0, -1) : topAt, [
-        glow.withValues(alpha: 0.85 * strength),
-        glow.withValues(alpha: 0),
-      ])
+      ..shader = ui.Gradient.linear(
+        bottomAt,
+        topAt == bottomAt ? bottomAt + const Offset(0, -1) : topAt,
+        [glow.withValues(alpha: 0.85 * strength), glow.withValues(alpha: 0)],
+      )
       ..maskFilter = MaskFilter.blur(BlurStyle.normal, 10 * camera.zoom);
     // Each side of the beam, from the rim up and out.
     for (var i = 0; i < 4; i++) {
@@ -505,7 +555,24 @@ class _BoxPainter extends CustomPainter {
     canvas.save();
     canvas.clipPath(_path(face.corners));
     canvas.transform(
-      Matrix4(across.dx, across.dy, 0, 0, down.dx, down.dy, 0, 0, 0, 0, 1, 0, pa.dx, pa.dy, 0, 1).storage,
+      Matrix4(
+        across.dx,
+        across.dy,
+        0,
+        0,
+        down.dx,
+        down.dy,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        pa.dx,
+        pa.dy,
+        0,
+        1,
+      ).storage,
     );
     draw(canvas, size);
     canvas.restore();
@@ -524,7 +591,11 @@ class _BoxPainter extends CustomPainter {
     canvas.save();
     canvas.translate(size.width / 2, size.height * 0.56);
     canvas.rotate(-0.07);
-    final badge = Rect.fromCenter(center: Offset.zero, width: text.width + 24, height: text.height + 36);
+    final badge = Rect.fromCenter(
+      center: Offset.zero,
+      width: text.width + 24,
+      height: text.height + 36,
+    );
     canvas.drawRRect(
       RRect.fromRectAndRadius(badge, const Radius.circular(6)),
       Paint()
@@ -564,7 +635,11 @@ class _BoxPainter extends CustomPainter {
   void _sideDetails(Canvas canvas, Size size) {
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(size.width / 2, size.height * 0.28), width: size.width * 0.38, height: 13),
+        Rect.fromCenter(
+          center: Offset(size.width / 2, size.height * 0.28),
+          width: size.width * 0.38,
+          height: 13,
+        ),
         const Radius.circular(7),
       ),
       Paint()..color = _insideDark,
@@ -597,12 +672,20 @@ class _BoxPainter extends CustomPainter {
     final path = _path(corners);
     canvas.drawPath(
       path,
-      Paint()..color = showsOutside ? _lit(_kraft, _kraftDark, outside) : _lit(_inside, _insideDark, _neg(outside)),
+      Paint()
+        ..color = showsOutside
+            ? _lit(_kraft, _kraftDark, outside)
+            : _lit(_inside, _insideDark, _neg(outside)),
     );
     if (taped && showsOutside) {
       canvas.drawPath(
         _path([at(a, length - _tape), at(b, length - _tape), at(b, length), at(a, length)]),
-        Paint()..color = Color.lerp(tape, Colors.white, 0.15 * max(0, _dot(outside, _light)))!.withValues(alpha: 0.95),
+        Paint()
+          ..color = Color.lerp(
+            tape,
+            Colors.white,
+            0.15 * max(0, _dot(outside, _light)),
+          )!.withValues(alpha: 0.95),
       );
     }
     canvas.drawPath(

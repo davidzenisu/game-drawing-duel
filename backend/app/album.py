@@ -94,8 +94,16 @@ def _setup(session: Session, server: Server) -> list[Character]:
     prompts = list(rules.SetupPrompt)
 
     def order(c: Character) -> tuple:
-        rarity = rarities.index(rules.Rarity(c.rarity)) if c.rarity in set(rules.Rarity) else 0
-        prompt = prompts.index(rules.SetupPrompt(c.prompt)) if c.prompt in set(rules.SetupPrompt) else 0
+        rarity = (
+            rarities.index(rules.Rarity(c.rarity))
+            if c.rarity in set(rules.Rarity)
+            else 0
+        )
+        prompt = (
+            prompts.index(rules.SetupPrompt(c.prompt))
+            if c.prompt in set(rules.SetupPrompt)
+            else 0
+        )
         return (c.artist.position, rarity, prompt, str(c.id))
 
     return sorted(drawings, key=order)
@@ -108,7 +116,9 @@ def entries(session: Session, server: Server, day: int) -> list[Entry]:
         Entry(season=0, number=n, kind=Kind.STARTER, character=c, day=0, week=0)
         for n, c in enumerate(_setup(session, server), 1)
     ]
-    worlds = sorted(trading_post.open_worlds(session, server, day), key=lambda w: w.week)
+    worlds = sorted(
+        trading_post.open_worlds(session, server, day), key=lambda w: w.week
+    )
     if not worlds:
         return result
     ids = [id for w in worlds for id in campaign_worlds.character_ids(w)]
@@ -187,7 +197,9 @@ def entries(session: Session, server: Server, day: int) -> list[Entry]:
     return result
 
 
-def owned(session: Session, seat: ServerSeat) -> tuple[Counter[uuid.UUID], dict[uuid.UUID, int]]:
+def owned(
+    session: Session, seat: ServerSeat
+) -> tuple[Counter[uuid.UUID], dict[uuid.UUID, int]]:
     """Your cards by challenger, and your copies of each character (heroes
     and setup drawings)."""
     cards = Counter(
@@ -200,7 +212,9 @@ def owned(session: Session, seat: ServerSeat) -> tuple[Counter[uuid.UUID], dict[
     return cards, pulls.copies(session, seat)
 
 
-def copies_of(entry: Entry, cards: Counter[uuid.UUID], copies: dict[uuid.UUID, int]) -> int:
+def copies_of(
+    entry: Entry, cards: Counter[uuid.UUID], copies: dict[uuid.UUID, int]
+) -> int:
     """How many of `entry` you have: its cards, or your copies of a hero or
     setup drawing."""
     if entry.kind == Kind.CARD:

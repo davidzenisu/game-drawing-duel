@@ -13,11 +13,15 @@ from tests.test_shuffle import HandoutTestCase, unavoidable_clashes
 class OwnStandinTests(HandoutTestCase):
     def drawn(self, server: Server, prompt_day: int) -> dict[str, days.PromptToDraw]:
         return {
-            drawer.name: days.prompt_to_draw(self.session, server, prompt_day + 1, drawer)
+            drawer.name: days.prompt_to_draw(
+                self.session, server, prompt_day + 1, drawer
+            )
             for drawer in days.active_seats(server)
         }
 
-    def test_skippers_draw_their_own_premade_prompt_and_writers_each_others(self) -> None:
+    def test_skippers_draw_their_own_premade_prompt_and_writers_each_others(
+        self,
+    ) -> None:
         rng = random.Random(384)
         for players in range(3, 11):
             server = self.server(players)
@@ -26,7 +30,10 @@ class OwnStandinTests(HandoutTestCase):
                 self.write(
                     server,
                     day,
-                    {a: rng.choice([s for s in range(players) if s != a]) for a in writers},
+                    {
+                        a: rng.choice([s for s in range(players) if s != a])
+                        for a in writers
+                    },
                 )
                 drawn = self.drawn(server, day)
                 names = [s.name for s in days.active_seats(server)]
@@ -42,7 +49,9 @@ class OwnStandinTests(HandoutTestCase):
                     else:
                         self.assertTrue(prompt.premade, "their own premade one")
                         self.assertEqual(prompt.author.name, drawer)
-                        self.assertNotEqual(prompt.subject.name, drawer, "not of themselves")
+                        self.assertNotEqual(
+                            prompt.subject.name, drawer, "not of themselves"
+                        )
                 authors = sorted(p.author.name for p in drawn.values())
                 self.assertEqual(authors, sorted(drawn), "every prompt drawn once")
                 if writer_names:
@@ -52,7 +61,9 @@ class OwnStandinTests(HandoutTestCase):
                         if d in writer_names
                     }
                     clashes = [
-                        d for d, p in drawn.items() if d in writer_names and d == p.subject.name
+                        d
+                        for d, p in drawn.items()
+                        if d in writer_names and d == p.subject.name
                     ]
                     self.assertEqual(len(clashes), unavoidable_clashes(subjects))
 
@@ -69,7 +80,9 @@ class OwnStandinTests(HandoutTestCase):
         self.assertEqual(drawn["Alex"].author.name, "Sam")
         self.assertEqual(drawn["Sam"].author.name, "Alex")
 
-    def test_a_lone_prompt_goes_to_a_skipper_who_hands_theirs_to_its_author(self) -> None:
+    def test_a_lone_prompt_goes_to_a_skipper_who_hands_theirs_to_its_author(
+        self,
+    ) -> None:
         swaps = set()
         for _ in range(6):
             server = self.server(5)
@@ -78,12 +91,16 @@ class OwnStandinTests(HandoutTestCase):
             (swap,) = [d for d, p in drawn.items() if p.author.name == "Alex"]
             self.assertNotEqual(swap, "Alex")
             self.assertFalse(drawn[swap].premade)
-            self.assertEqual(drawn["Alex"].author.name, swap, "the skipper's premade one")
+            self.assertEqual(
+                drawn["Alex"].author.name, swap, "the skipper's premade one"
+            )
             self.assertTrue(drawn["Alex"].premade)
             for drawer, prompt in drawn.items():
                 if drawer not in ("Alex", swap):
                     self.assertEqual(prompt.author.name, drawer)
-            self.assertEqual(drawn, self.drawn(server, 1), "the same every time it's asked")
+            self.assertEqual(
+                drawn, self.drawn(server, 1), "the same every time it's asked"
+            )
             swaps.add(swap)
         self.assertGreater(len(swaps), 1, "a skipper picked by chance")
 

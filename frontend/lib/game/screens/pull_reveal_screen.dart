@@ -97,8 +97,11 @@ Widget _scissors(BoxCamera camera, TapeCut cut, double hint) {
 }
 
 /// [camera] pushing in on a box as its build-up runs, [charge] from 0 to 1.
-BoxCamera _pushedIn(BoxCamera camera, double charge) =>
-    BoxCamera.lerp(camera, camera.copyWith(yaw: -0.3, zoom: camera.zoom * 1.12), Curves.easeInOut.transform(charge));
+BoxCamera _pushedIn(BoxCamera camera, double charge) => BoxCamera.lerp(
+  camera,
+  camera.copyWith(yaw: -0.3, zoom: camera.zoom * 1.12),
+  Curves.easeInOut.transform(charge),
+);
 
 /// The camera on a box, swaying gently round it as [sway] runs from 0 to
 /// 1, and shaking by [shake].
@@ -170,13 +173,14 @@ class _PullRevealScreenState extends State<PullRevealScreen> {
 
   bool get _single => widget.outcomes.length == 1;
 
-  void _reveal(PullOutcome outcome, String progress, VoidCallback next, VoidCallback skip) => setState(() {
-    _spotlight = outcome;
-    _spotlightKey = GlobalKey();
-    _progress = progress;
-    _next = next;
-    _skip = skip;
-  });
+  void _reveal(PullOutcome outcome, String progress, VoidCallback next, VoidCallback skip) =>
+      setState(() {
+        _spotlight = outcome;
+        _spotlightKey = GlobalKey();
+        _progress = progress;
+        _next = next;
+        _skip = skip;
+      });
 
   /// Shows a card again from the overview.
   void _inspect(PullOutcome outcome) => setState(() {
@@ -308,7 +312,10 @@ class _SingleRevealState extends State<_SingleReveal> with TickerProviderStateMi
   );
   late final _pull = AnimationController(vsync: this, duration: _pullOutTime);
   late final _flip = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
-  late final _burst = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+  late final _burst = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
 
   /// How long the tape shows, to cut it as far as the finger goes.
   double _tapeLength = GachaBox.width;
@@ -437,7 +444,9 @@ class _SingleRevealState extends State<_SingleReveal> with TickerProviderStateMi
       behavior: HitTestBehavior.opaque,
       onTap: _tap,
       // The tape can be cut once the box has landed.
-      onHorizontalDragStart: _cut.done ? null : (_) => setState(() => _cut.cutting = _land.isCompleted),
+      onHorizontalDragStart: _cut.done
+          ? null
+          : (_) => setState(() => _cut.cutting = _land.isCompleted),
       onHorizontalDragUpdate: _cut.done
           ? null
           : (details) {
@@ -481,7 +490,11 @@ class _SingleRevealState extends State<_SingleReveal> with TickerProviderStateMi
                   ),
                 ),
               ),
-              Positioned.fill(child: _pull.isCompleted ? Center(child: _card(context, color)) : _outOfTheBox(color)),
+              Positioned.fill(
+                child: _pull.isCompleted
+                    ? Center(child: _card(context, color))
+                    : _outOfTheBox(color),
+              ),
               if (flash > 0)
                 Positioned.fill(
                   child: IgnorePointer(
@@ -543,8 +556,12 @@ class _SingleRevealState extends State<_SingleReveal> with TickerProviderStateMi
     // It trembles while you cut, then shakes harder the rarer the card.
     final shake = pull > 0
         ? 0.0
-        : (_cut.cutting ? sin(sway * 2 * pi * 90) * (1 + 2 * cut) : 0) + buildUpShake(charge, _rarity);
-    final pushedIn = _pushedIn(_swaying(sway, shift: Offset(0, 70 + dropAt(_land.value)), shake: shake), charge);
+        : (_cut.cutting ? sin(sway * 2 * pi * 90) * (1 + 2 * cut) : 0) +
+              buildUpShake(charge, _rarity);
+    final pushedIn = _pushedIn(
+      _swaying(sway, shift: Offset(0, 70 + dropAt(_land.value)), shake: shake),
+      charge,
+    );
     final camera = BoxCamera.lerp(
       pushedIn,
       pushedIn.copyWith(yaw: -0.12, pitch: 0.25, zoom: 1.2),
@@ -596,7 +613,9 @@ class _SingleRevealState extends State<_SingleReveal> with TickerProviderStateMi
   Widget _card(BuildContext context, Color glow) {
     final charge = _charge.value;
     // On its own, the card shakes harder the further the build-up climbs.
-    final shake = !_boxed && _flip.value == 0 ? sin(charge * pi * 18) * charge * (1 + _rarity.index * 2.5) : 0.0;
+    final shake = !_boxed && _flip.value == 0
+        ? sin(charge * pi * 18) * charge * (1 + _rarity.index * 2.5)
+        : 0.0;
     final grow = _boxed ? 0.0 : 0.06 * charge * (1 - _flip.value);
     final angle = Curves.easeInOut.transform(_flip.value) * pi;
     final showFront = angle > pi / 2;
@@ -607,7 +626,9 @@ class _SingleRevealState extends State<_SingleReveal> with TickerProviderStateMi
         ..translateByDouble(shake, 0, 0, 1)
         ..rotateY(showFront ? angle - pi : angle)
         ..scaleByDouble(1 + grow, 1 + grow, 1, 1),
-      child: showFront ? _front(context) : CardBack(width: 200, glow: glow.withValues(alpha: _boxed ? 1 : charge)),
+      child: showFront
+          ? _front(context)
+          : CardBack(width: 200, glow: glow.withValues(alpha: _boxed ? 1 : charge)),
     );
   }
 
@@ -637,7 +658,11 @@ class _SingleRevealState extends State<_SingleReveal> with TickerProviderStateMi
                 Chip(
                   backgroundColor: outcome.isNew ? card.rarity.color : null,
                   avatar: Icon(outcome.isNew ? Icons.fiber_new_rounded : Icons.upgrade_rounded),
-                  label: Text(outcome.isNew ? 'New character!' : 'Duplicate · +1 upgrade point (×${outcome.copies})'),
+                  label: Text(
+                    outcome.isNew
+                        ? 'New character!'
+                        : 'Duplicate · +1 upgrade point (×${outcome.copies})',
+                  ),
                 ),
                 if (!outcome.isNew && (widget.owned?.hasUnspentPoints ?? false))
                   const Chip(
@@ -670,7 +695,11 @@ class _PoppingStars extends StatelessWidget {
       children: [
         for (var i = 0; i < count; i++)
           Transform.scale(
-            scale: Interval(i / count * 0.7, i / count * 0.7 + 0.3, curve: Curves.easeOutBack).transform(progress),
+            scale: Interval(
+              i / count * 0.7,
+              i / count * 0.7 + 0.3,
+              curve: Curves.easeOutBack,
+            ).transform(progress),
             child: Icon(
               Icons.star_rounded,
               size: 36,
@@ -707,7 +736,8 @@ class _MultiPull extends StatefulWidget {
   final Map<String, OwnedCard> owned;
 
   /// Reveals one card, then calls `next`; `skip` skips the rest.
-  final void Function(PullOutcome outcome, String progress, VoidCallback next, VoidCallback skip) onReveal;
+  final void Function(PullOutcome outcome, String progress, VoidCallback next, VoidCallback skip)
+  onReveal;
   final ValueChanged<PullOutcome> onInspect;
   final VoidCallback onDone;
 
@@ -718,12 +748,17 @@ class _MultiPull extends StatefulWidget {
 class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
   /// The camera swaying round the box while you cut, and the scissors'
   /// hint.
-  late final _sway = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
+  late final _sway = AnimationController(vsync: this, duration: const Duration(seconds: 6))
+    ..repeat();
 
   /// The box opens, the cards come out of it, spread out and turn once
   /// round while their backs light up.
-  late final _carousel = AnimationController(vsync: this, duration: const Duration(milliseconds: 4400));
-  late final _spin = AnimationController(vsync: this, duration: const Duration(seconds: 8))..repeat();
+  late final _carousel = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 4400),
+  );
+  late final _spin = AnimationController(vsync: this, duration: const Duration(seconds: 8))
+    ..repeat();
   late final _cut = TapeCut(_buildUp);
 
   /// The box dropping in and landing.
@@ -735,7 +770,9 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
   Timer? _pause;
 
   /// The rarest of the pulls, whose light peeks out of the cut.
-  late final Rarity _rarest = widget.outcomes.map((o) => o.card.rarity).reduce((a, b) => a.index >= b.index ? a : b);
+  late final Rarity _rarest = widget.outcomes
+      .map((o) => o.card.rarity)
+      .reduce((a, b) => a.index >= b.index ? a : b);
 
   /// How long the tape shows, to cut it as far as the finger goes.
   double _tapeLength = GachaBox.width;
@@ -745,7 +782,9 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
     super.initState();
     _carousel.addStatusListener((status) {
       // A moment to take in the colours before the reveals.
-      if (status == AnimationStatus.completed) _pause = Timer(const Duration(milliseconds: 900), _startReveals);
+      if (status == AnimationStatus.completed) {
+        _pause = Timer(const Duration(milliseconds: 900), _startReveals);
+      }
     });
     _charge.addStatusListener((status) {
       if (status == AnimationStatus.completed) _startCarousel();
@@ -794,7 +833,12 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
     if (!mounted || _stage != _Stage.reveal) return;
     final outcomes = widget.outcomes;
     if (index >= outcomes.length) return _toResults();
-    widget.onReveal(outcomes[index], '${index + 1} / ${outcomes.length}', () => _reveal(index + 1), _toResults);
+    widget.onReveal(
+      outcomes[index],
+      '${index + 1} / ${outcomes.length}',
+      () => _reveal(index + 1),
+      _toResults,
+    );
   }
 
   void _toResults() {
@@ -813,7 +857,9 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
   void advance() {
     switch (_stage) {
       case _Stage.cut:
-        if (_land.isCompleted) _cut.cutThrough(this, length: () => _tapeLength, changed: () => setState(() {}));
+        if (_land.isCompleted) {
+          _cut.cutThrough(this, length: () => _tapeLength, changed: () => setState(() {}));
+        }
       case _Stage.results:
         widget.onDone();
       case _Stage.buildUp || _Stage.carousel || _Stage.reveal:
@@ -882,10 +928,14 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
                   behavior: HitTestBehavior.opaque,
                   onTap: _tap,
                   // The tape can be cut once the box has landed.
-                  onHorizontalDragStart: cutting ? (_) => setState(() => _cut.cutting = _land.isCompleted) : null,
+                  onHorizontalDragStart: cutting
+                      ? (_) => setState(() => _cut.cutting = _land.isCompleted)
+                      : null,
                   onHorizontalDragUpdate: cutting
                       ? (details) {
-                          if (_land.isCompleted) setState(() => _cut.drag(details.delta.dx, _tapeLength));
+                          if (_land.isCompleted) {
+                            setState(() => _cut.drag(details.delta.dx, _tapeLength));
+                          }
                         }
                       : null,
                   onHorizontalDragEnd: cutting ? (_) => setState(_cut.release) : null,
@@ -916,8 +966,11 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
     // of it one after another, and it sinks away once empty.
     final open = const Interval(0, 0.1).transform(t);
     final move = const Interval(0, 0.14, curve: Curves.easeInOut).transform(t);
-    double emerge(int i) =>
-        Interval(0.08 + 0.2 * i / count, 0.22 + 0.2 * i / count, curve: Curves.easeOutCubic).transform(t);
+    double emerge(int i) => Interval(
+      0.08 + 0.2 * i / count,
+      0.22 + 0.2 * i / count,
+      curve: Curves.easeOutCubic,
+    ).transform(t);
     final sink = const Interval(0.34, 0.46, curve: Curves.easeInCubic).transform(t);
     final spread = const Interval(0.12, 0.47, curve: Curves.easeOutBack).transform(t);
     // One turn round, slowing down until the first card is at the front.
@@ -928,11 +981,15 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
     return LayoutBuilder(
       builder: (context, constraints) {
         // The ring is about 3.5 cards wide, so it fits the screen.
-        final width = min(140.0, min(constraints.maxWidth * 0.26, constraints.maxHeight * 0.5 / 1.45));
+        final width = min(
+          140.0,
+          min(constraints.maxWidth * 0.26, constraints.maxHeight * 0.5 / 1.45),
+        );
         final radius = width * 1.6 * spread;
         double angle(int i) => 2 * pi * (i - position) / count;
         // Back cards first, so the front one is drawn on top.
-        final order = [for (var i = 0; i < count; i++) i]..sort((a, b) => cos(angle(a)).compareTo(cos(angle(b))));
+        final order = [for (var i = 0; i < count; i++) i]
+          ..sort((a, b) => cos(angle(a)).compareTo(cos(angle(b))));
         // Big in the middle while you cut, then small below the ring.
         final fit = min(1.0, constraints.maxWidth / 360);
         // It trembles while you cut, then shakes like a single pull's until it opens.
@@ -940,17 +997,30 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
             (_cut.cutting ? sin(_sway.value * 2 * pi * 90) * (1 + 2 * _cut.progress) : 0.0) +
             (t == 0 ? buildUpShake(_charge.value, _rarest) : 0.0);
         final swaying = _pushedIn(
-          _swaying(_sway.value, zoom: fit, shift: Offset(0, 20 + dropAt(_land.value)), shake: shake),
+          _swaying(
+            _sway.value,
+            zoom: fit,
+            shift: Offset(0, 20 + dropAt(_land.value)),
+            shake: shake,
+          ),
           _charge.value,
         );
         final camera =
             BoxCamera.lerp(
               swaying,
-              swaying.copyWith(zoom: fit * 0.7, pitch: 0.5, shift: Offset(0, constraints.maxHeight / 2 - 90 * fit)),
+              swaying.copyWith(
+                zoom: fit * 0.7,
+                pitch: 0.5,
+                shift: Offset(0, constraints.maxHeight / 2 - 90 * fit),
+              ),
               move,
             ).copyWith(
               shift:
-                  Offset.lerp(swaying.shift, Offset(0, constraints.maxHeight / 2 - 90 * fit), move)! +
+                  Offset.lerp(
+                    swaying.shift,
+                    Offset(0, constraints.maxHeight / 2 - 90 * fit),
+                    move,
+                  )! +
                   Offset(0, sink * constraints.maxHeight),
             );
         _tapeLength = max(1, GachaBox.tapeLength(camera));
@@ -988,11 +1058,18 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
                     offset: Offset.lerp(from, Offset.zero, emerge(i))!,
                     child: Transform.scale(
                       scale: fromScale + (1 - fromScale) * emerge(i),
-                      child: _ringCard(outcomes[i], width: width, angle: angle(i), radius: radius, glow: glow * pulse),
+                      child: _ringCard(
+                        outcomes[i],
+                        width: width,
+                        angle: angle(i),
+                        radius: radius,
+                        glow: glow * pulse,
+                      ),
                     ),
                   ),
               if (sink < 1) box(GachaBoxLayer.front),
-              if (_stage == _Stage.cut && _land.isCompleted) _scissors(camera, _cut, (_sway.value * 4) % 1),
+              if (_stage == _Stage.cut && _land.isCompleted)
+                _scissors(camera, _cut, (_sway.value * 4) % 1),
             ],
           ),
         );
@@ -1011,7 +1088,10 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
     // Cards at the back fade into the dark, darkened rather than see-through
     // so the ones behind them don't show through.
     return ColorFiltered(
-      colorFilter: ColorFilter.mode(Colors.black.withValues(alpha: 0.7 * (1 - facing) / 2), BlendMode.srcATop),
+      colorFilter: ColorFilter.mode(
+        Colors.black.withValues(alpha: 0.7 * (1 - facing) / 2),
+        BlendMode.srcATop,
+      ),
       child: Transform(
         alignment: Alignment.center,
         transform: Matrix4.identity()
@@ -1074,7 +1154,10 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
                             StarRow(rarity: outcome.card.rarity, size: 14),
                             Text(
                               outcome.card.subject,
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(

@@ -42,12 +42,17 @@ class DrawingRecapScreen extends StatelessWidget {
                 Text(
                   'Challenger drawn!',
                   textAlign: TextAlign.center,
-                  style: textTheme.headlineSmall?.copyWith(color: onScenery, fontWeight: FontWeight.w900),
+                  style: textTheme.headlineSmall?.copyWith(
+                    color: onScenery,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 // The drawing takes whatever room is left, so it all fits.
                 Expanded(
-                  child: Center(child: CardboardCard(shadow: true, child: SketchView(result.sketch))),
+                  child: Center(
+                    child: CardboardCard(shadow: true, child: SketchView(result.sketch)),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Nameplate(name: subject, title: result.title, rarity: rarity, nameFirst: true),
@@ -112,7 +117,10 @@ class _Hurries extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      CircleAvatar(radius: 12, child: Text(hurry.by.characters.first, style: textTheme.labelSmall)),
+                      CircleAvatar(
+                        radius: 12,
+                        child: Text(hurry.by.characters.first, style: textTheme.labelSmall),
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text.rich(

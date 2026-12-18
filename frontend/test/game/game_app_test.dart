@@ -58,7 +58,11 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(controller.server.everyoneJoined, isTrue);
-    expect(find.textContaining('at the top to check on the others'), findsNothing, reason: 'ready to start');
+    expect(
+      find.textContaining('at the top to check on the others'),
+      findsNothing,
+      reason: 'ready to start',
+    );
 
     await tester.ensureVisible(find.text('Start drawing'));
     await tester.tap(find.text('Start drawing'));
@@ -293,7 +297,8 @@ void main() {
     await tester.tap(
       find.byWidgetPredicate(
         (widget) =>
-            widget is AnimatedContainer && (widget.decoration as BoxDecoration?)?.color == AppPalette.brushBrown,
+            widget is AnimatedContainer &&
+            (widget.decoration as BoxDecoration?)?.color == AppPalette.brushBrown,
       ),
     );
     await tester.pumpAndSettle();
@@ -371,8 +376,14 @@ void main() {
     final locked = controller.pool.length - owned;
     expect(locked, greaterThan(0));
     expect(find.text('Collection $owned/${controller.pool.length}'), findsOneWidget);
-    expect(find.byIcon(Icons.question_mark_rounded), findsNWidgets(locked), reason: 'the drawing stays a secret');
-    final hidden = controller.pool.firstWhere((c) => !controller.collection.any((o) => o.card.id == c.id));
+    expect(
+      find.byIcon(Icons.question_mark_rounded),
+      findsNWidgets(locked),
+      reason: 'the drawing stays a secret',
+    );
+    final hidden = controller.pool.firstWhere(
+      (c) => !controller.collection.any((o) => o.card.id == c.id),
+    );
     final hiddenTitle = find.textContaining(hidden.title);
     expect(hiddenTitle, findsWidgets, reason: 'but not the name');
 
@@ -440,7 +451,10 @@ void main() {
 
       expect(find.text('Uploading…'), findsOneWidget, reason: assignment.prompt.label);
       expect(
-        find.descendant(of: find.byType(SetupScreen), matching: find.byType(CircularProgressIndicator)),
+        find.descendant(
+          of: find.byType(SetupScreen),
+          matching: find.byType(CircularProgressIndicator),
+        ),
         findsOneWidget,
       );
       controller.release();
@@ -455,7 +469,10 @@ void main() {
     await tester.pump();
     expect(find.text('Launching…'), findsOneWidget);
     expect(
-      find.descendant(of: find.byType(SetupScreen), matching: find.byType(CircularProgressIndicator)),
+      find.descendant(
+        of: find.byType(SetupScreen),
+        matching: find.byType(CircularProgressIndicator),
+      ),
       findsOneWidget,
     );
     controller.release();

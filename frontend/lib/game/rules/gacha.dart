@@ -6,7 +6,11 @@ import 'themes.dart';
 
 /// Pity progress shown to the player.
 class GachaStatus {
-  const GachaStatus({required this.totalPulls, required this.pullsUntilLegend, required this.beginnerPullsLeft});
+  const GachaStatus({
+    required this.totalPulls,
+    required this.pullsUntilLegend,
+    required this.beginnerPullsLeft,
+  });
 
   final int totalPulls;
 
@@ -84,11 +88,15 @@ class GachaMachine {
 
   /// Standard banner pulls left within the beginner window, or `null` once
   /// it no longer applies.
-  int? get beginnerPullsLeft =>
-      _beginnerGuaranteeMet || _standardPulls >= beginnerWindow ? null : beginnerWindow - _standardPulls;
+  int? get beginnerPullsLeft => _beginnerGuaranteeMet || _standardPulls >= beginnerWindow
+      ? null
+      : beginnerWindow - _standardPulls;
 
-  GachaStatus get status =>
-      GachaStatus(totalPulls: totalPulls, pullsUntilLegend: pullsUntilLegend, beginnerPullsLeft: beginnerPullsLeft);
+  GachaStatus get status => GachaStatus(
+    totalPulls: totalPulls,
+    pullsUntilLegend: pullsUntilLegend,
+    beginnerPullsLeft: beginnerPullsLeft,
+  );
 
   /// Pulls a character on [banner] from [pool], the whole pool; the ids in
   /// [rateUp] are the banner's rate-up characters (on the standard banner,
@@ -102,8 +110,16 @@ class GachaMachine {
     if (candidates.isEmpty) throw StateError('The pool is empty.');
 
     final (rarity, guaranteed) = _rollRarity(banner);
-    final tier = closestAvailableTier({for (final card in candidates) card.rarity}, rarity, preferHigher: guaranteed);
-    final card = pickCharacter(candidates.where((card) => card.rarity == tier).toList(), rateUp, _random);
+    final tier = closestAvailableTier(
+      {for (final card in candidates) card.rarity},
+      rarity,
+      preferHigher: guaranteed,
+    );
+    final card = pickCharacter(
+      candidates.where((card) => card.rarity == tier).toList(),
+      rateUp,
+      _random,
+    );
 
     _totalPulls++;
     _pullsSinceLegend = card.rarity == Rarity.legend ? 0 : _pullsSinceLegend + 1;
@@ -128,7 +144,11 @@ class GachaMachine {
   /// One of a rarity's [candidates], all equally likely, except that the
   /// [rateUp] ones share [GachaMachine.rateUp] percent of the rarity when it
   /// has others.
-  static CharacterCard pickCharacter(List<CharacterCard> candidates, Set<String> rateUp, Random random) {
+  static CharacterCard pickCharacter(
+    List<CharacterCard> candidates,
+    Set<String> rateUp,
+    Random random,
+  ) {
     final featured = [
       for (final card in candidates)
         if (rateUp.contains(card.id)) card,
@@ -147,7 +167,9 @@ class GachaMachine {
   /// rarity's share of [tierRates], split as [pickCharacter] picks.
   static Map<String, double> characterChances(List<CharacterCard> pool, Set<String> rateUp) {
     final chances = <String, double>{};
-    for (final MapEntry(key: rarity, value: rate) in tierRates({for (final card in pool) card.rarity}).entries) {
+    for (final MapEntry(key: rarity, value: rate) in tierRates({
+      for (final card in pool) card.rarity,
+    }).entries) {
       final tier = [
         for (final card in pool)
           if (card.rarity == rarity) card,
@@ -181,10 +203,16 @@ class GachaMachine {
   /// The tier to pull from when [wanted] has no characters: the nearest
   /// [available] one. Guaranteed pulls look upwards first so pity never hands
   /// out something worse.
-  static Rarity closestAvailableTier(Set<Rarity> available, Rarity wanted, {required bool preferHigher}) {
+  static Rarity closestAvailableTier(
+    Set<Rarity> available,
+    Rarity wanted, {
+    required bool preferHigher,
+  }) {
     if (available.contains(wanted)) return wanted;
     final higher = Rarity.values.where((r) => r.stars > wanted.stars && available.contains(r));
-    final lower = Rarity.values.reversed.where((r) => r.stars < wanted.stars && available.contains(r));
+    final lower = Rarity.values.reversed.where(
+      (r) => r.stars < wanted.stars && available.contains(r),
+    );
     final order = preferHigher ? [...higher, ...lower] : [...lower, ...higher];
     return order.first;
   }
@@ -224,7 +252,12 @@ abstract final class StandardShowcase {
     return [for (final (rarity, offset) in slots) ?_first(setup, roster, rarity, week + offset)];
   }
 
-  static CharacterCard? _first(List<CharacterCard> setup, List<String> roster, Rarity rarity, int start) {
+  static CharacterCard? _first(
+    List<CharacterCard> setup,
+    List<String> roster,
+    Rarity rarity,
+    int start,
+  ) {
     for (var k = 0; k < roster.length; k++) {
       final player = roster[(start + k) % roster.length];
       for (final card in setup) {

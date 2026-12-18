@@ -22,7 +22,9 @@ CharacterCard card(String id, String subject, [Rarity rarity = Rarity.hero]) => 
 );
 
 void main() {
-  testWidgets('a campaign fight shows each challenger with its own nameplate and colored stars', (tester) async {
+  testWidgets('a campaign fight shows each challenger with its own nameplate and colored stars', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -45,7 +47,11 @@ void main() {
     Finder enemyStars() => find.byWidgetPredicate(
       (w) =>
           w is Icon &&
-          [AppPalette.enemyOwnStar, AppPalette.enemyBoostStar, AppPalette.enemyArenaStar].contains(w.color),
+          [
+            AppPalette.enemyOwnStar,
+            AppPalette.enemyBoostStar,
+            AppPalette.enemyArenaStar,
+          ].contains(w.color),
     );
 
     await pump(
@@ -71,7 +77,11 @@ void main() {
     final first = find.descendant(of: find.byType(Nameplate).first, matching: find.byType(Icon));
     expect(
       [for (final icon in tester.widgetList<Icon>(first)) icon.color],
-      [...List.filled(3, AppPalette.enemyOwnStar), AppPalette.enemyBoostStar, AppPalette.enemyArenaStar],
+      [
+        ...List.filled(3, AppPalette.enemyOwnStar),
+        AppPalette.enemyBoostStar,
+        AppPalette.enemyArenaStar,
+      ],
     );
     expect(find.textContaining('×'), findsNothing);
     // Each nameplate sits below its challenger.
@@ -87,7 +97,9 @@ void main() {
     expect(enemyStars(), findsNothing);
   });
 
-  testWidgets('the reveal of a campaign fight shows its challengers, Arena and ability stars', (tester) async {
+  testWidgets('the reveal of a campaign fight shows its challengers, Arena and ability stars', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -109,7 +121,10 @@ void main() {
     );
     expect(fight.challengerTotal, 3 + 1 + 1 + 3 + 2);
     expect(fight.fighterTotal, 4 + 2 - 4);
-    expect(fight.challengerStarList, const [ChallengerStars(boost: 1, arena: 1), ChallengerStars(boost: 0)]);
+    expect(fight.challengerStarList, const [
+      ChallengerStars(boost: 1, arena: 1),
+      ChallengerStars(boost: 0),
+    ]);
     await tester.pumpWidget(MaterialApp(home: FightReplayScreen(fight: fight)));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Skip'));
@@ -182,7 +197,11 @@ void main() {
         lessThanOrEqualTo(tester.getTopLeft(find.text('Add fighter').first).dy),
         reason: 'the nameplate stays above the fighters',
       );
-      expect(tester.getBottomLeft(find.text('Lock in')).dy, lessThan(915), reason: 'the buttons in view');
+      expect(
+        tester.getBottomLeft(find.text('Lock in')).dy,
+        lessThan(915),
+        reason: 'the buttons in view',
+      );
       expect(tester.takeException(), isNull);
     });
   });

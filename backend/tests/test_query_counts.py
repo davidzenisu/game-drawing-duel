@@ -60,9 +60,15 @@ class QueryCountTests(FinaleTestCase):
         self.assertTrue(shown)
         # One query for the day's fights, one for their fighters, one for
         # the characters of both sides: none per seat or per fighter.
-        day_fights = [s for s in self.reading(statements, "fight") if "fight.day = ?" in s]
+        day_fights = [
+            s for s in self.reading(statements, "fight") if "fight.day = ?" in s
+        ]
         self.assertEqual(len(day_fights), 1)
         self.assertEqual(len(self.reading(statements, "fighter")), 1)
         self.assertFalse(
-            [s for s in self.reading(statements, "character") if "character.id = ?" in s]
+            [
+                s
+                for s in self.reading(statements, "character")
+                if "character.id = ?" in s
+            ]
         )

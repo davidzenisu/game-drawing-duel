@@ -100,9 +100,15 @@ class _FightHistoryScreenState extends State<FightHistoryScreen> {
                     leading: CircleAvatar(
                       backgroundColor: colors.primaryContainer,
                       foregroundColor: colors.onPrimaryContainer,
-                      child: Text('${day.day}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                      child: Text(
+                        '${day.day}',
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
                     ),
-                    title: Text('Day ${day.day}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    title: Text(
+                      'Day ${day.day}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     subtitle: Text(fightDate(day.date)),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => Navigator.of(context).push(
@@ -190,9 +196,11 @@ class _DayFightsScreenState extends State<DayFightsScreen> {
                       fight: fights[i],
                       fought: _fought(fights[i]),
                       drew: _drew(fights[i]),
-                      onTap: () => Navigator.of(
-                        context,
-                      ).push(MaterialPageRoute<void>(builder: (_) => FightReplayScreen(fight: fights[i]))),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => FightReplayScreen(fight: fights[i]),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -203,7 +211,12 @@ class _DayFightsScreenState extends State<DayFightsScreen> {
 }
 
 class _FightTile extends StatelessWidget {
-  const _FightTile({required this.fight, required this.fought, required this.drew, required this.onTap});
+  const _FightTile({
+    required this.fight,
+    required this.fought,
+    required this.drew,
+    required this.onTap,
+  });
 
   final FightSetup fight;
   final bool fought;
@@ -225,7 +238,9 @@ class _FightTile extends StatelessWidget {
           : Color.alphaBlend(highlight.withValues(alpha: 0.14), colors.surface),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: highlight == null ? BorderSide(color: colors.outlineVariant) : BorderSide(color: highlight, width: 3),
+        side: highlight == null
+            ? BorderSide(color: colors.outlineVariant)
+            : BorderSide(color: highlight, width: 3),
       ),
       child: InkWell(
         onTap: onTap,
@@ -239,7 +254,10 @@ class _FightTile extends StatelessWidget {
                     ? null
                     : FittedBox(
                         child: DecoratedBox(
-                          decoration: BoxDecoration(color: highlight, borderRadius: BorderRadius.circular(12)),
+                          decoration: BoxDecoration(
+                            color: highlight,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                             child: Row(
@@ -253,7 +271,10 @@ class _FightTile extends StatelessWidget {
                                 const SizedBox(width: 4),
                                 Text(
                                   fought ? 'You fought it' : 'You drew it',
-                                  style: text.labelMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+                                  style: text.labelMedium?.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ],
                             ),

@@ -81,7 +81,8 @@ class HubTile extends StatelessWidget {
                       label: Text('$badge'),
                       child: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 400),
-                        transitionBuilder: (child, animation) => RotationTransition(turns: animation, child: child),
+                        transitionBuilder: (child, animation) =>
+                            RotationTransition(turns: animation, child: child),
                         child: Icon(
                           done ? Icons.check_circle_rounded : icon,
                           key: ValueKey(done),
@@ -96,7 +97,9 @@ class HubTile extends StatelessWidget {
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ],
                 ),
@@ -122,8 +125,10 @@ class SummonTile extends StatefulWidget {
 }
 
 class _SummonTileState extends State<SummonTile> with SingleTickerProviderStateMixin {
-  late final AnimationController _shine = AnimationController(vsync: this, duration: const Duration(seconds: 4))
-    ..repeat();
+  late final AnimationController _shine = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 4),
+  )..repeat();
 
   @override
   void dispose() {
@@ -180,7 +185,10 @@ class _SummonTileState extends State<SummonTile> with SingleTickerProviderStateM
                           ),
                           child: Text(
                             '${widget.pulls} ${widget.pulls == 1 ? 'pull' : 'pulls'} ready',
-                            style: const TextStyle(color: AppPalette.ticket, fontWeight: FontWeight.w800),
+                            style: const TextStyle(
+                              color: AppPalette.ticket,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                     ],
@@ -284,8 +292,22 @@ class _Sparkles extends StatelessWidget {
   final bool atTheEdges;
 
   /// Where each star drifts up (across the width) and when (in the loop).
-  static const _stars = [(0.08, 0.0), (0.22, 0.35), (0.4, 0.7), (0.62, 0.15), (0.78, 0.55), (0.92, 0.85)];
-  static const _edgeStars = [(0.05, 0.0), (0.14, 0.5), (0.21, 0.25), (0.76, 0.75), (0.84, 0.15), (0.92, 0.6)];
+  static const _stars = [
+    (0.08, 0.0),
+    (0.22, 0.35),
+    (0.4, 0.7),
+    (0.62, 0.15),
+    (0.78, 0.55),
+    (0.92, 0.85),
+  ];
+  static const _edgeStars = [
+    (0.05, 0.0),
+    (0.14, 0.5),
+    (0.21, 0.25),
+    (0.76, 0.75),
+    (0.84, 0.15),
+    (0.92, 0.6),
+  ];
 
   @override
   Widget build(BuildContext context) {

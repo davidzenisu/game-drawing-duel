@@ -24,13 +24,17 @@ class SetupHintDraft {
       return null;
     }
     final json = value.cast<String, dynamic>();
-    return SetupHintDraft(prompt: SetupPrompt.fromJson(json[r'prompt'])!, text: mapValueOfType<String>(json, r'text')!);
+    return SetupHintDraft(
+      prompt: SetupPrompt.fromJson(json[r'prompt'])!,
+      text: mapValueOfType<String>(json, r'text')!,
+    );
   }
 
-  static List<SetupHintDraft> listFromJson(dynamic json, {bool growable = false}) => <SetupHintDraft>[
-    if (json is List)
-      for (final row in json) ?SetupHintDraft.fromJson(row),
-  ].toList(growable: growable);
+  static List<SetupHintDraft> listFromJson(dynamic json, {bool growable = false}) =>
+      <SetupHintDraft>[
+        if (json is List)
+          for (final row in json) ?SetupHintDraft.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'prompt', 'text'};

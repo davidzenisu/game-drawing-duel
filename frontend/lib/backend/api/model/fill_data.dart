@@ -16,7 +16,11 @@ class FillData {
 
   FillDataTypeEnum type;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{r'color': color, r'contours': contours, r'type': type};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'color': color,
+    r'contours': contours,
+    r'type': type,
+  };
 
   /// Returns a new [FillData] read from [value] if it's a [Map], null
   /// otherwise.
@@ -31,7 +35,9 @@ class FillData {
       contours: json[r'contours'] is List
           ? (json[r'contours'] as List)
                 .map(
-                  (e) => e == null ? const <num>[] : (e as List).map((value) => value as num).toList(growable: false),
+                  (e) => e == null
+                      ? const <num>[]
+                      : (e as List).map((value) => value as num).toList(growable: false),
                 )
                 .toList()
           : const [],
@@ -69,8 +75,9 @@ class FillDataTypeEnum {
     _ => null,
   };
 
-  static List<FillDataTypeEnum> listFromJson(dynamic json, {bool growable = false}) => <FillDataTypeEnum>[
-    if (json is List)
-      for (final row in json) ?FillDataTypeEnum.fromJson(row),
-  ].toList(growable: growable);
+  static List<FillDataTypeEnum> listFromJson(dynamic json, {bool growable = false}) =>
+      <FillDataTypeEnum>[
+        if (json is List)
+          for (final row in json) ?FillDataTypeEnum.fromJson(row),
+      ].toList(growable: growable);
 }

@@ -5,7 +5,9 @@ import 'package:frontend/game/screens/fight_replay_screen.dart';
 import '../helpers.dart';
 
 void main() {
-  testWidgets('after a win, the result offers One more, asks first, and it must be fought', (tester) async {
+  testWidgets('after a win, the result offers One more, asks first, and it must be fought', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

@@ -14,7 +14,10 @@ class PromptSubmit {
 
   String title;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{r'subject_position': subjectPosition, r'title': title};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'subject_position': subjectPosition,
+    r'title': title,
+  };
 
   /// Returns a new [PromptSubmit] read from [value] if it's a [Map], null
   /// otherwise.

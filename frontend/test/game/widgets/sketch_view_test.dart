@@ -8,7 +8,11 @@ import 'package:frontend/game/rules/models.dart';
 import 'package:frontend/game/widgets/sketch_canvas.dart';
 
 final _sketch = Sketch([
-  Stroke(color: Colors.orange, width: brushWidths.last, points: const [Offset(0.2, 0.3), Offset(0.7, 0.6)]),
+  Stroke(
+    color: Colors.orange,
+    width: brushWidths.last,
+    points: const [Offset(0.2, 0.3), Offset(0.7, 0.6)],
+  ),
   Stroke(
     color: Colors.black,
     width: brushWidths[1],
@@ -56,7 +60,9 @@ void main() {
     return count;
   }
 
-  testWidgets('a sketch looks just like its strokes painted, at every size it is shown', (tester) async {
+  testWidgets('a sketch looks just like its strokes painted, at every size it is shown', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     for (final size in [const Size(160, 200), const Size(80, 100), const Size(160, 200)]) {

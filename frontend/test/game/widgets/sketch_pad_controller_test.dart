@@ -45,7 +45,9 @@ void main() {
     }))!;
   }
 
-  testWidgets('the pad looks just like the drawing, also while a stroke is being drawn', (tester) async {
+  testWidgets('the pad looks just like the drawing, also while a stroke is being drawn', (
+    tester,
+  ) async {
     final controller = await pad(tester);
     final center = tester.getCenter(find.byType(SketchPad));
     await stroke(tester);
@@ -70,20 +72,26 @@ void main() {
     expect(controller.marks, hasLength(2));
   });
 
-  testWidgets('moves too small to see add no point, and the stroke still ends where the finger lifted', (tester) async {
-    final controller = await pad(tester);
-    final gesture = await tester.startGesture(tester.getCenter(find.byType(SketchPad)));
-    await gesture.moveBy(const Offset(30, 0));
-    for (var i = 0; i < 10; i++) {
-      // A fifth of a pixel on a 200 px pad: well under the threshold.
-      await gesture.moveBy(const Offset(0.2, 0));
-    }
-    await gesture.up();
-    final points = (controller.marks.single as Stroke).points;
-    expect(points.length, lessThan(6));
-    final last = tester.getTopLeft(find.byType(SketchPad));
-    expect(points.last.dx * 200 + last.dx, closeTo(tester.getCenter(find.byType(SketchPad)).dx + 32, 0.01));
-  });
+  testWidgets(
+    'moves too small to see add no point, and the stroke still ends where the finger lifted',
+    (tester) async {
+      final controller = await pad(tester);
+      final gesture = await tester.startGesture(tester.getCenter(find.byType(SketchPad)));
+      await gesture.moveBy(const Offset(30, 0));
+      for (var i = 0; i < 10; i++) {
+        // A fifth of a pixel on a 200 px pad: well under the threshold.
+        await gesture.moveBy(const Offset(0.2, 0));
+      }
+      await gesture.up();
+      final points = (controller.marks.single as Stroke).points;
+      expect(points.length, lessThan(6));
+      final last = tester.getTopLeft(find.byType(SketchPad));
+      expect(
+        points.last.dx * 200 + last.dx,
+        closeTo(tester.getCenter(find.byType(SketchPad)).dx + 32, 0.01),
+      );
+    },
+  );
 
   testWidgets('undo goes back through strokes and clears in order', (tester) async {
     final controller = await pad(tester);

@@ -69,7 +69,8 @@ class _MockupShellState extends State<MockupShell> {
                 onPopWithResult: (_) => _navigator.currentState?.maybePop(),
                 child: Navigator(
                   key: _navigator,
-                  onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => GameRoot(session: _session)),
+                  onGenerateRoute: (_) =>
+                      MaterialPageRoute<void>(builder: (_) => GameRoot(session: _session)),
                 ),
               ),
             ),

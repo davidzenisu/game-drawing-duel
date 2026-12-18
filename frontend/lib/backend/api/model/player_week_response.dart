@@ -51,11 +51,18 @@ class PlayerWeekResponse {
     );
   }
 
-  static List<PlayerWeekResponse> listFromJson(dynamic json, {bool growable = false}) => <PlayerWeekResponse>[
-    if (json is List)
-      for (final row in json) ?PlayerWeekResponse.fromJson(row),
-  ].toList(growable: growable);
+  static List<PlayerWeekResponse> listFromJson(dynamic json, {bool growable = false}) =>
+      <PlayerWeekResponse>[
+        if (json is List)
+          for (final row in json) ?PlayerWeekResponse.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
-  static const requiredKeys = <String>{'fights', 'from_day', 'hurries', 'player_position', 'to_day'};
+  static const requiredKeys = <String>{
+    'fights',
+    'from_day',
+    'hurries',
+    'player_position',
+    'to_day',
+  };
 }

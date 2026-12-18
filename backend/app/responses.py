@@ -213,7 +213,9 @@ def gacha_response(session: Session, seat: ServerSeat) -> GachaResponse:
         rate_up=sorted(pulls.rate_up(session, seat.server_id)),
         arena_rate_up=sorted(pulls.arena_rate_up(session, seat.server_id)),
         standard_rate_up=choice.character_id if choice and not choice.pulled else None,
-        standard_rate_up_pulled=choice.character_id if choice and choice.pulled else None,
+        standard_rate_up_pulled=choice.character_id
+        if choice and choice.pulled
+        else None,
         # Once, never in speed mode.
         can_choose_standard_rate_up=choice is None and not speed.is_speed(seat.server),
         stars=balance,

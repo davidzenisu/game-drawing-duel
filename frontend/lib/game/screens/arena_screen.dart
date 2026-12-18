@@ -78,9 +78,13 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
   @override
   void initState() {
     super.initState();
-    _hover = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600))..repeat();
+    _hover = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600))
+      ..repeat();
     _motion = AnimationController(vsync: this, duration: _flyTime)
-      ..addListener(() => setState(() => _offset = _path.transform(Curves.easeOutCubic.transform(_motion.value))));
+      ..addListener(
+        () =>
+            setState(() => _offset = _path.transform(Curves.easeOutCubic.transform(_motion.value))),
+      );
     // After the first frame, so errors can show in the scaffold.
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
@@ -195,7 +199,9 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
           ),
           // A plain page: the card brings its own sceneries.
           body: SafeArea(
-            child: _loading && _status == null ? const Center(child: CircularProgressIndicator()) : _body(context),
+            child: _loading && _status == null
+                ? const Center(child: CircularProgressIndicator())
+                : _body(context),
           ),
         ),
       ),
@@ -258,13 +264,19 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Flexible(
-                  child: _ScenicHint(dark: dark, text: keys ? '← or drag the card' : '← Drag the card'),
+                  child: _ScenicHint(
+                    dark: dark,
+                    text: keys ? '← or drag the card' : '← Drag the card',
+                  ),
                 ),
                 const SizedBox(width: 12),
                 _CantDecideButton(onPressed: _voting ? null : () => _vote(_Pick.draw)),
                 const SizedBox(width: 12),
                 Flexible(
-                  child: _ScenicHint(dark: dark, text: keys ? 'Drag the card or →' : 'Drag the card →'),
+                  child: _ScenicHint(
+                    dark: dark,
+                    text: keys ? 'Drag the card or →' : 'Drag the card →',
+                  ),
                 ),
               ],
             ),
@@ -296,7 +308,13 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
                   angle: 0.045 * (1 - rise),
                   child: Transform.scale(
                     scale: 0.97 + 0.03 * rise,
-                    child: _VersusCard(key: ValueKey(_pairKey(next)), size: size, matchup: next, lean: 0, hover: hover),
+                    child: _VersusCard(
+                      key: ValueKey(_pairKey(next)),
+                      size: size,
+                      matchup: next,
+                      lean: 0,
+                      hover: hover,
+                    ),
                   ),
                 ),
               ),
@@ -355,7 +373,11 @@ class _StatusBar extends StatelessWidget {
                 const Icon(Icons.stadium_rounded, size: 18, color: AppPalette.rarityLegend),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text("Week $week's challengers", style: textTheme.labelLarge, overflow: TextOverflow.ellipsis),
+                  child: Text(
+                    "Week $week's challengers",
+                    style: textTheme.labelLarge,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Flexible(
@@ -401,7 +423,13 @@ class _StatusBar extends StatelessWidget {
 /// up with a "BETTER" stamp and its arrow grows; the other dims and its arrow
 /// fades.
 class _VersusCard extends StatelessWidget {
-  const _VersusCard({super.key, required this.size, required this.matchup, required this.lean, this.hover = 0});
+  const _VersusCard({
+    super.key,
+    required this.size,
+    required this.matchup,
+    required this.lean,
+    this.hover = 0,
+  });
 
   final Size size;
   final _Matchup matchup;
@@ -473,7 +501,13 @@ class _VersusCard extends StatelessWidget {
             right: _padding,
             top: _padding,
             width: drawing,
-            child: _Contender(card: right, width: drawing, glow: max(0, lean), dim: max(0, -lean), sway: sway(0)),
+            child: _Contender(
+              card: right,
+              width: drawing,
+              glow: max(0, lean),
+              dim: max(0, -lean),
+              sway: sway(0),
+            ),
           ),
           Positioned(
             left: _padding,
@@ -486,7 +520,13 @@ class _VersusCard extends StatelessWidget {
             left: _padding,
             bottom: _padding,
             width: drawing,
-            child: _Contender(card: left, width: drawing, glow: max(0, -lean), dim: max(0, lean), sway: sway(0.5)),
+            child: _Contender(
+              card: left,
+              width: drawing,
+              glow: max(0, -lean),
+              dim: max(0, lean),
+              sway: sway(0.5),
+            ),
           ),
           Positioned(
             right: _padding,
@@ -748,10 +788,18 @@ class _Arrow extends StatelessWidget {
                 height: size,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Color.lerp(Colors.white.withValues(alpha: 0.9), AppPalette.rarityLegend, glow),
+                  color: Color.lerp(
+                    Colors.white.withValues(alpha: 0.9),
+                    AppPalette.rarityLegend,
+                    glow,
+                  ),
                   border: Border.all(color: AppPalette.rarityLegend, width: 2.5),
                   boxShadow: [
-                    BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 6, offset: const Offset(0, 2)),
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.3),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
                     if (glow > 0)
                       BoxShadow(
                         color: AppPalette.rarityLegend.withValues(alpha: 0.7 * glow),

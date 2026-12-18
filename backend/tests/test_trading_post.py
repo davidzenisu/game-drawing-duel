@@ -51,7 +51,10 @@ class CardRuleTests(SeededTestCase):
 
     def test_a_pack_rates_up_the_newest_week(self) -> None:
         def cards(week: int, n: int) -> list[trading_post.Drawn]:
-            return [trading_post.Drawn(week=week, character_id=uuid.uuid4()) for _ in range(n)]
+            return [
+                trading_post.Drawn(week=week, character_id=uuid.uuid4())
+                for _ in range(n)
+            ]
 
         newest, older = cards(21, 10), cards(7, 30) + cards(14, 30)
         rng = random.Random(546)
@@ -62,12 +65,20 @@ class CardRuleTests(SeededTestCase):
         # Half of them the newest week's.
         self.assertAlmostEqual(share, rules.CARD_RATE_UP, delta=0.02)
         older_counts = [sum(c.week == w for c in drawn) for w in (7, 14)]
-        self.assertGreater(min(older_counts), len(drawn) // 5, "the older weeks share the rest")
+        self.assertGreater(
+            min(older_counts), len(drawn) // 5, "the older weeks share the rest"
+        )
         per_pack = {sum(c.week == 21 for c in p) for p in packs}
-        self.assertEqual(per_pack, set(range(rules.CARD_PACK_SIZE + 1)), "each card on its own: from none to all of a pack")
+        self.assertEqual(
+            per_pack,
+            set(range(rules.CARD_PACK_SIZE + 1)),
+            "each card on its own: from none to all of a pack",
+        )
 
         only = trading_post.draw_pack(newest, rng)
-        self.assertTrue(all(c.week == 21 for c in only), "all of it while it's the only week")
+        self.assertTrue(
+            all(c.week == 21 for c in only), "all of it while it's the only week"
+        )
 
 
 # For now the calls to arms are only for accounts that manage servers.
@@ -82,17 +93,23 @@ class TradingPostApiTests(ArenaTestCase):
     """The Trading Post's routes, see `app/routers/trading_post.py`."""
 
     def trading_post(self, subject: str = ADMIN) -> dict:
-        response = self.client.get(f"/servers/{self.code}/trading-post", headers=manager(subject))
+        response = self.client.get(
+            f"/servers/{self.code}/trading-post", headers=manager(subject)
+        )
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()
 
     def status(self, subject: str = ADMIN) -> dict:
-        response = self.client.get(f"/servers/{self.code}/trading-post/status", headers=manager(subject))
+        response = self.client.get(
+            f"/servers/{self.code}/trading-post/status", headers=manager(subject)
+        )
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()
 
     def open_pack(self, subject: str = ADMIN):
-        return self.client.post(f"/servers/{self.code}/trading-post/pack", headers=manager(subject))
+        return self.client.post(
+            f"/servers/{self.code}/trading-post/pack", headers=manager(subject)
+        )
 
     def to_the_first_world(self) -> None:
         self.pull_launch_bonus()
@@ -104,17 +121,23 @@ class TradingPostApiTests(ArenaTestCase):
         self.to_the_first_world()
         self.go_to_day(22)
         player = bearer(make_token(ADMIN))
-        response = self.client.get(f"/servers/{self.code}/trading-post/status", headers=player)
+        response = self.client.get(
+            f"/servers/{self.code}/trading-post/status", headers=player
+        )
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["packs"], 1)
-        response = self.client.post(f"/servers/{self.code}/trading-post/pack", headers=player)
+        response = self.client.post(
+            f"/servers/{self.code}/trading-post/pack", headers=player
+        )
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(len(response.json()["opened"]), rules.CARD_PACK_SIZE)
         self.assertEqual(response.json()["calls"], [], "not for other accounts yet")
         response = self.client.get(f"/servers/{self.code}/trading-post", headers=player)
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["calls"], [])
-        self.assertNotEqual(self.trading_post()["calls"], [], "for accounts that manage servers")
+        self.assertNotEqual(
+            self.trading_post()["calls"], [], "for accounts that manage servers"
+        )
         self.assertNotIn("trading_post", self.today(), "the day doesn't tell")
 
     def test_closed_until_the_first_week_reaches_it(self) -> None:
@@ -178,9 +201,15 @@ class TradingPostApiTests(ArenaTestCase):
             self.assertEqual(card["role"], roles[id].value)
             self.assertEqual(card["stars"], foes[id].total)
             self.assertEqual(card["rarity"], rules.card_tier(foes[id].total).value)
-            self.assertEqual(card["character"]["rarity"], "hero", "shown as a challenger")
-            self.assertEqual((card["season"], card["number"]), numbers[id], "its number in the album")
-            self.assertEqual(card["boost_stars"], foes[id].stars - rules.CHALLENGER_STARS)
+            self.assertEqual(
+                card["character"]["rarity"], "hero", "shown as a challenger"
+            )
+            self.assertEqual(
+                (card["season"], card["number"]), numbers[id], "its number in the album"
+            )
+            self.assertEqual(
+                card["boost_stars"], foes[id].stars - rules.CHALLENGER_STARS
+            )
             self.assertEqual(card["arena_stars"], foes[id].arena_stars)
 
         again = self.open_pack()
@@ -194,21 +223,33 @@ class TradingPostApiTests(ArenaTestCase):
         self.assertEqual(response.status_code, 200, response.text)
         cards = response.json()["cards"]
         self.assertEqual(len(cards), 2 * rules.CARD_PACK_SIZE)
-        self.assertEqual([c["day"] for c in cards[: rules.CARD_PACK_SIZE]], [23] * rules.CARD_PACK_SIZE, "newest first")
+        self.assertEqual(
+            [c["day"] for c in cards[: rules.CARD_PACK_SIZE]],
+            [23] * rules.CARD_PACK_SIZE,
+            "newest first",
+        )
 
     def test_a_pack_waits_5_days_and_the_oldest_opens_first(self) -> None:
         self.to_the_first_world()
         self.go_to_day(25)
         status = self.status()
-        self.assertEqual((status["packs"], status["pack_ready"]), (4, True), "days 22 to 25")
+        self.assertEqual(
+            (status["packs"], status["pack_ready"]), (4, True), "days 22 to 25"
+        )
         response = self.open_pack()
         self.assertEqual(response.status_code, 200, response.text)
         body = response.json()
-        self.assertEqual({c["day"] for c in body["opened"]}, {22}, "the oldest first, dated its own day")
+        self.assertEqual(
+            {c["day"] for c in body["opened"]},
+            {22},
+            "the oldest first, dated its own day",
+        )
         self.assertEqual(body["status"]["packs"], 3)
 
         self.go_to_day(28)
-        self.assertEqual(self.status()["packs"], 5, "days 24 to 28: day 23's pack is gone")
+        self.assertEqual(
+            self.status()["packs"], 5, "days 24 to 28: day 23's pack is gone"
+        )
         self.go_to_day(31)
         self.assertEqual(self.status()["packs"], rules.CARD_PACKS_KEPT, "never more")
         for _ in range(rules.CARD_PACKS_KEPT):
@@ -220,7 +261,9 @@ class TradingPostApiTests(ArenaTestCase):
         with self.session_factory() as session:
             days_opened = sorted({c.day for c in session.scalars(select(Card))})
         self.assertEqual(days_opened, [22, 27, 28, 29, 30, 31])
-        self.assertEqual(self.status(ROBIN)["packs"], rules.CARD_PACKS_KEPT, "everyone has their own")
+        self.assertEqual(
+            self.status(ROBIN)["packs"], rules.CARD_PACKS_KEPT, "everyone has their own"
+        )
 
     def test_a_pack_stays_opened_once_its_cards_are_used_up(self) -> None:
         self.to_the_first_world()
@@ -261,10 +304,29 @@ class TradingPostApiTests(ArenaTestCase):
         response = self.open_pack()
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual({c["day"] for c in response.json()["opened"]}, {25})
-        self.assertEqual({c["week"] for c in response.json()["opened"]}, {7}, "only week 7 had reached it")
+        self.assertEqual(
+            {c["week"] for c in response.json()["opened"]},
+            {7},
+            "only week 7 had reached it",
+        )
 
-def _card(id: str, theme: str, stars: int, role: str = "enemy", subject: str = "s1", artist: str = "a1") -> armies.ArmyCard:
-    return armies.ArmyCard(id=id, theme=theme, role=campaign.Role(role), stars=stars, subject=subject, artist=artist)
+
+def _card(
+    id: str,
+    theme: str,
+    stars: int,
+    role: str = "enemy",
+    subject: str = "s1",
+    artist: str = "a1",
+) -> armies.ArmyCard:
+    return armies.ArmyCard(
+        id=id,
+        theme=theme,
+        role=campaign.Role(role),
+        stars=stars,
+        subject=subject,
+        artist=artist,
+    )
 
 
 THEMES = [t.value for t in rules.Theme]
@@ -315,7 +377,11 @@ class ArmyRuleTests(SeededTestCase):
         call = armies.draw(hero, week, [], random.Random(1), week=7)
         self.assertEqual(call.week, 7)
         self.assertIsNotNone(armies.solve(call, week))
-        self.assertIsNone(armies.draw(hero, [replace(c, week=14) for c in week], [], random.Random(1), week=7))
+        self.assertIsNone(
+            armies.draw(
+                hero, [replace(c, week=14) for c in week], [], random.Random(1), week=7
+            )
+        )
 
     def test_orders(self) -> None:
         Order, ArmyOrder = armies.Order, armies.ArmyOrder
@@ -329,10 +395,17 @@ class ArmyRuleTests(SeededTestCase):
         self.assertEqual(unmet(ArmyOrder(Order.MANY_FACES, count=5)), ["many-faces"])
         self.assertEqual(unmet(ArmyOrder(Order.MANY_HANDS, count=5)), [])
         self.assertEqual(unmet(ArmyOrder(Order.RIVAL, seats=("s9", "s4"))), [])
-        self.assertEqual(unmet(ArmyOrder(Order.SETTLE_THE_SCORE, seats=("s9",))), ["settle-the-score"])
+        self.assertEqual(
+            unmet(ArmyOrder(Order.SETTLE_THE_SCORE, seats=("s9",))),
+            ["settle-the-score"],
+        )
         self.assertEqual(unmet(ArmyOrder(Order.KIN, seats=("s3",))), [])
         self.assertEqual(unmet(ArmyOrder(Order.ARTISTS_HAND, seats=("a5",))), [])
-        self.assertEqual(unmet(ArmyOrder(Order.ARTISTS_HAND, seats=("s1",))), ["artists-hand"], "by who drew it")
+        self.assertEqual(
+            unmet(ArmyOrder(Order.ARTISTS_HAND, seats=("s1",))),
+            ["artists-hand"],
+            "by who drew it",
+        )
 
     def test_solving_a_call(self) -> None:
         pool = [*self.army(), _card("weak", THEMES[5], 1), _card("weak2", THEMES[6], 2)]
@@ -340,7 +413,11 @@ class ArmyRuleTests(SeededTestCase):
         army = armies.solve(call, pool)
         self.assertIsNotNone(army)
         self.assertEqual(armies.problems(call, army), [])
-        self.assertIsNone(armies.solve(armies.Call(hero_stars=2, size=5, target=32, wanted=("w1", "w2")), pool))
+        self.assertIsNone(
+            armies.solve(
+                armies.Call(hero_stars=2, size=5, target=32, wanted=("w1", "w2")), pool
+            )
+        )
         faces = armies.Call(
             hero_stars=2,
             size=5,
@@ -348,7 +425,11 @@ class ArmyRuleTests(SeededTestCase):
             orders=(armies.ArmyOrder(armies.Order.MANY_FACES, count=6),),
         )
         self.assertIsNone(armies.solve(faces, pool), "only five players portrayed")
-        self.assertIsNone(armies.solve(armies.Call(hero_stars=2, size=5, target=0, wanted=("nope",)), pool))
+        self.assertIsNone(
+            armies.solve(
+                armies.Call(hero_stars=2, size=5, target=0, wanted=("nope",)), pool
+            )
+        )
 
     def pool(self, players: int) -> list[armies.ArmyCard]:
         """A week of challengers: one a day from each of `players`, each
@@ -361,7 +442,9 @@ class ArmyRuleTests(SeededTestCase):
                         f"{theme}-{p}",
                         theme,
                         3 + (day * 7 + p * 3) % 8,
-                        "boss" if p == day % players else ("dud" if p % 3 == 2 else "enemy"),
+                        "boss"
+                        if p == day % players
+                        else ("dud" if p % 3 == 2 else "enemy"),
                         f"s{(p + 1) % players}",
                         f"s{p}",
                     )
@@ -371,18 +454,30 @@ class ArmyRuleTests(SeededTestCase):
     def test_every_call_can_be_answered_whatever_the_player_count(self) -> None:
         for players in range(rules.MIN_PLAYERS, rules.MAX_PLAYERS + 1):
             week = self.pool(players)
-            rates = [campaign.WinRate(player="s2", against="s1", matchups=9, wins=9, voters=5)]
+            rates = [
+                campaign.WinRate(
+                    player="s2", against="s1", matchups=9, wins=9, voters=5
+                )
+            ]
             for stars in (2, 3, 4):
                 hero = armies.Hero(id="hero", stars=stars, subject="s1", artist="s0")
-                call = armies.draw(hero, week, rates, random.Random(f"{players}:{stars}"))
+                call = armies.draw(
+                    hero, week, rates, random.Random(f"{players}:{stars}")
+                )
                 self.assertIsNotNone(call, (players, stars))
                 self.assertEqual(call.size, rules.ARMY_SIZES[stars])
-                self.assertEqual(call.target, armies.target(stars, [c.stars for c in week]))
+                self.assertEqual(
+                    call.target, armies.target(stars, [c.stars for c in week])
+                )
                 self.assertEqual(len(call.wanted), rules.ARMY_WANTED)
-                self.assertEqual(len(call.orders), rules.ARMY_ORDERS[stars], (players, stars))
+                self.assertEqual(
+                    len(call.orders), rules.ARMY_ORDERS[stars], (players, stars)
+                )
                 by_id = {c.id: c for c in week}
                 self.assertEqual(len({by_id[id].theme for id in call.wanted}), 2)
-                self.assertTrue(all(by_id[id].role != campaign.Role.BOSS for id in call.wanted))
+                self.assertTrue(
+                    all(by_id[id].role != campaign.Role.BOSS for id in call.wanted)
+                )
                 self.assertIsNotNone(armies.solve(call, week), (players, stars))
 
     def test_win_rate_orders_only_with_win_rates(self) -> None:
@@ -422,7 +517,14 @@ class ArmyRuleTests(SeededTestCase):
     def test_fewer_orders_rather_than_an_impossible_call(self) -> None:
         # Two players only, all portraying each other: "many faces" can't be met.
         week = [
-            _card(f"c{i}", theme, 6, "boss" if i == 0 else "enemy", f"s{i % 2}", f"s{(i + 1) % 2}")
+            _card(
+                f"c{i}",
+                theme,
+                6,
+                "boss" if i == 0 else "enemy",
+                f"s{i % 2}",
+                f"s{(i + 1) % 2}",
+            )
             for i, theme in enumerate(THEMES)
         ]
         hero = armies.Hero(id="hero", stars=4, subject="s0", artist="s1")
@@ -462,9 +564,20 @@ class ArmyApiTests(TradingPostApiTests):
         with self.session_factory() as session:
             seat = self.seat_of(session, subject)
             # Each in a pack of its own, after those it has (used up or not).
-            first = (session.scalar(select(func.max(Card.day)).where(Card.seat_id == seat.id)) or 99) + 1
+            first = (
+                session.scalar(
+                    select(func.max(Card.day)).where(Card.seat_id == seat.id)
+                )
+                or 99
+            ) + 1
             cards = [
-                Card(seat_id=seat.id, character_id=uuid.UUID(id), week=week, day=first + i, slot=0)
+                Card(
+                    seat_id=seat.id,
+                    character_id=uuid.UUID(id),
+                    week=week,
+                    day=first + i,
+                    slot=0,
+                )
                 for i, id in enumerate(character_ids)
             ]
             session.add_all(cards)
@@ -474,7 +587,9 @@ class ArmyApiTests(TradingPostApiTests):
     def test_the_crowned_heroes_call_to_arms(self) -> None:
         self.to_the_first_world()
         self.go_to_day(21)
-        self.assertEqual(self.trading_post()["calls"], [], "not before the week reaches it")
+        self.assertEqual(
+            self.trading_post()["calls"], [], "not before the week reaches it"
+        )
         self.go_to_day(22)
         calls = self.trading_post()["calls"]
         with self.session_factory() as session:
@@ -492,7 +607,10 @@ class ArmyApiTests(TradingPostApiTests):
             # (how many depends on the weekday the server launched).
             size = min(rules.ARMY_SIZES[stars], len({f.theme for f in foes.values()}))
             self.assertEqual(call["size"], size)
-            self.assertLessEqual(call["target"], armies.target(stars, [f.total for f in foes.values()], size))
+            self.assertLessEqual(
+                call["target"],
+                armies.target(stars, [f.total for f in foes.values()], size),
+            )
             self.assertFalse(call["answered"])
             for wanted in call["wanted"]:
                 id = wanted["character"]["id"]
@@ -526,32 +644,47 @@ class ArmyApiTests(TradingPostApiTests):
             army = armies.solve(armies.call_of(row), pool)
             seat = self.seat_of(session, ADMIN)
             before = pulls.copies(session, seat).get(row.character_id, 0)
-            pulled = session.scalar(select(func.count()).select_from(Pull).where(Pull.seat_id == seat.id))
+            pulled = session.scalar(
+                select(func.count()).select_from(Pull).where(Pull.seat_id == seat.id)
+            )
         self.assertIsNotNone(army)
         cards = self.give(ADMIN, [c.id for c in army])
 
         response = self.send(call["id"], cards[:-1])
         self.assertEqual(response.status_code, 409, "too few")
         self.assertIn("size", response.json()["detail"])
-        self.assertEqual(self.send(call["id"], cards, ROBIN).status_code, 409, "not Robin's cards")
+        self.assertEqual(
+            self.send(call["id"], cards, ROBIN).status_code, 409, "not Robin's cards"
+        )
 
         response = self.send(call["id"], cards)
         self.assertEqual(response.status_code, 200, response.text)
         body = response.json()
         self.assertEqual(body["recruited"]["id"], call["hero"]["id"])
         self.assertEqual(body["cards"], [], "used up")
-        self.assertTrue(next(c for c in body["calls"] if c["id"] == call["id"])["answered"])
+        self.assertTrue(
+            next(c for c in body["calls"] if c["id"] == call["id"])["answered"]
+        )
         with self.session_factory() as session:
             seat = self.seat_of(session, ADMIN)
             recruit = session.scalar(select(Recruit).where(Recruit.seat_id == seat.id))
             self.assertEqual(
-                {str(c.id) for c in session.scalars(select(Card).where(Card.recruit_id == recruit.id))},
+                {
+                    str(c.id)
+                    for c in session.scalars(
+                        select(Card).where(Card.recruit_id == recruit.id)
+                    )
+                },
                 set(cards),
                 "kept, sent in its army",
             )
             self.assertEqual(pulls.copies(session, seat)[row.character_id], before + 1)
             self.assertEqual(
-                session.scalar(select(func.count()).select_from(Pull).where(Pull.seat_id == seat.id)),
+                session.scalar(
+                    select(func.count())
+                    .select_from(Pull)
+                    .where(Pull.seat_id == seat.id)
+                ),
                 pulled,
                 "not a pull: no pity",
             )
@@ -585,14 +718,18 @@ class SharedArmyRulesTests(SeededTestCase):
     """The armies' rules against `shared/rules.json`, which the frontend
     checks its own against too."""
 
-    shared = json.loads((Path(__file__).resolve().parents[2] / "shared" / "rules.json").read_text())["armies"]
+    shared = json.loads(
+        (Path(__file__).resolve().parents[2] / "shared" / "rules.json").read_text()
+    )["armies"]
 
     def test_numbers(self) -> None:
         def by_stars(table: dict) -> dict:
             return {int(k): v for k, v in table.items()}
 
         self.assertEqual(rules.ARMY_SIZES, by_stars(self.shared["sizes"]))
-        self.assertEqual(rules.ARMY_TARGET_FACTORS, by_stars(self.shared["target_factors"]))
+        self.assertEqual(
+            rules.ARMY_TARGET_FACTORS, by_stars(self.shared["target_factors"])
+        )
         self.assertEqual(rules.ARMY_ORDERS, by_stars(self.shared["orders"]))
         self.assertEqual(rules.ARMY_DISTINCT, by_stars(self.shared["distinct"]))
         self.assertEqual(rules.ARMY_WANTED, self.shared["wanted"])
@@ -607,7 +744,11 @@ class SharedArmyRulesTests(SeededTestCase):
                 target=call["target"],
                 wanted=tuple(call["wanted"]),
                 orders=tuple(
-                    armies.ArmyOrder(armies.Order(o["kind"]), count=o["count"], seats=tuple(o["seats"]))
+                    armies.ArmyOrder(
+                        armies.Order(o["kind"]),
+                        count=o["count"],
+                        seats=tuple(o["seats"]),
+                    )
                     for o in call["orders"]
                 ),
                 week=call.get("week"),
@@ -631,12 +772,17 @@ class AlbumApiTests(ArmyApiTests):
     """The card album, see `app/album.py`."""
 
     def album(self, subject: str = ADMIN) -> list[dict]:
-        response = self.client.get(f"/servers/{self.code}/trading-post/album", headers=manager(subject))
+        response = self.client.get(
+            f"/servers/{self.code}/trading-post/album", headers=manager(subject)
+        )
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()["entries"]
 
     def test_for_everyone(self) -> None:
-        response = self.client.get(f"/servers/{self.code}/trading-post/album", headers=bearer(make_token(ADMIN)))
+        response = self.client.get(
+            f"/servers/{self.code}/trading-post/album",
+            headers=bearer(make_token(ADMIN)),
+        )
         self.assertEqual(response.status_code, 200, response.text)
 
     def test_every_card_numbered_by_season(self) -> None:
@@ -651,8 +797,12 @@ class AlbumApiTests(ArmyApiTests):
         starters = [e for e in entries if e["season"] == 0]
         season = [e for e in entries if e["season"] == 1]
         self.assertEqual(entries, starters + season, "season 0 first")
-        self.assertEqual([e["number"] for e in starters], list(range(1, len(starters) + 1)))
-        self.assertEqual([e["number"] for e in season], list(range(1, len(season) + 1)), "no gaps")
+        self.assertEqual(
+            [e["number"] for e in starters], list(range(1, len(starters) + 1))
+        )
+        self.assertEqual(
+            [e["number"] for e in season], list(range(1, len(season) + 1)), "no gaps"
+        )
 
         # Season 0: by artist, then rarity from basic to legend.
         with self.session_factory() as session:
@@ -660,18 +810,35 @@ class AlbumApiTests(ArmyApiTests):
             setup = {
                 str(c.id): c
                 for c in session.scalars(
-                    select(Character).where(Character.server_id == server.id, Character.assignment_id.is_not(None))
+                    select(Character).where(
+                        Character.server_id == server.id,
+                        Character.assignment_id.is_not(None),
+                    )
                 )
             }
-            positions = {s.id: s.position for s in session.scalars(select(ServerSeat).where(ServerSeat.server_id == server.id))}
+            positions = {
+                s.id: s.position
+                for s in session.scalars(
+                    select(ServerSeat).where(ServerSeat.server_id == server.id)
+                )
+            }
             crowned = armies.crowned(session, server, 7)
             world = session.scalar(select(CampaignWorld).where(CampaignWorld.week == 7))
             foes = campaign_worlds.foes_of(world)
-            winners = {h.character_id: h.place for h in arena.winners_of(session, server, 7)}
+            winners = {
+                h.character_id: h.place for h in arena.winners_of(session, server, 7)
+            }
             heroes = set(finale.heroes_of(session, server, 7))
             order = [
-                (positions[c.artist_seat_id], list(rules.Rarity).index(rules.Rarity(c.rarity)))
-                for c in (e.character for e in album.entries(session, server, 22) if e.season == 0)
+                (
+                    positions[c.artist_seat_id],
+                    list(rules.Rarity).index(rules.Rarity(c.rarity)),
+                )
+                for c in (
+                    e.character
+                    for e in album.entries(session, server, 22)
+                    if e.season == 0
+                )
             ]
         self.assertEqual(len(starters), len(setup))
         self.assertEqual(order, sorted(order), "by artist, then rarity")
@@ -691,15 +858,23 @@ class AlbumApiTests(ArmyApiTests):
         for day in sorted(set(days_seen)):
             of_day = [e for e in season if e["day"] == day]
             kinds = [e["kind"] for e in of_day]
-            self.assertEqual(kinds, sorted(kinds, key=lambda k: k == "hero"), "the crowned heroes last")
+            self.assertEqual(
+                kinds,
+                sorted(kinds, key=lambda k: k == "hero"),
+                "the crowned heroes last",
+            )
 
         # The ids aren't sent for blanks, so match the titles in order.
         with self.session_factory() as session:
             server = self.server(session)
             expected = [
-                (e.season, e.number, e.kind.value, e.character.title) for e in album.entries(session, server, 22)
+                (e.season, e.number, e.kind.value, e.character.title)
+                for e in album.entries(session, server, 22)
             ]
-        self.assertEqual([(e["season"], e["number"], e["kind"], e["title"]) for e in entries], expected)
+        self.assertEqual(
+            [(e["season"], e["number"], e["kind"], e["title"]) for e in entries],
+            expected,
+        )
         with self.session_factory() as session:
             server = self.server(session)
             ordered = [e for e in album.entries(session, server, 22) if e.season == 1]
@@ -713,7 +888,11 @@ class AlbumApiTests(ArmyApiTests):
                 else:
                     rating = foes[str(id)].rating
                     ranks.append((e.day, 0 if rating is None else 1, rating or 0))
-        self.assertEqual(ranks, sorted(ranks), "lowest-ranked first: unrated, by rating, winners 3rd to 1st, weekly hero")
+        self.assertEqual(
+            ranks,
+            sorted(ranks),
+            "lowest-ranked first: unrated, by rating, winners 3rd to 1st, weekly hero",
+        )
 
     def test_yours_show_with_their_drawing(self) -> None:
         self.to_the_first_world()
@@ -721,10 +900,15 @@ class AlbumApiTests(ArmyApiTests):
         opened = self.open_pack().json()["opened"]
         entries = self.album()
         mine = {c["character"]["id"] for c in opened}
-        held = [e for e in entries if e["character"] is not None and e["kind"] == "card"]
+        held = [
+            e for e in entries if e["character"] is not None and e["kind"] == "card"
+        ]
         self.assertEqual({e["character"]["id"] for e in held}, mine)
         for e in held:
-            self.assertEqual(e["copies"], sum(c["character"]["id"] == e["character"]["id"] for c in opened))
+            self.assertEqual(
+                e["copies"],
+                sum(c["character"]["id"] == e["character"]["id"] for c in opened),
+            )
             self.assertIn(e["role"], ("boss", "enemy", "dud"))
             self.assertEqual(e["rarity"], rules.card_tier(e["stars"]).value)
         # Your setup drawings are yours.
@@ -732,7 +916,12 @@ class AlbumApiTests(ArmyApiTests):
             copies = pulls.copies(session, self.seat_of(session, ADMIN))
         for e in entries:
             if e["kind"] in ("starter", "hero"):
-                self.assertEqual(e["copies"], 0 if e["character"] is None else copies[uuid.UUID(e["character"]["id"])])
+                self.assertEqual(
+                    e["copies"],
+                    0
+                    if e["character"] is None
+                    else copies[uuid.UUID(e["character"]["id"])],
+                )
         self.assertTrue(any(e["kind"] == "starter" and e["character"] for e in entries))
 
     def test_yours_show_their_details(self) -> None:
@@ -746,28 +935,42 @@ class AlbumApiTests(ArmyApiTests):
             world = session.scalar(select(CampaignWorld).where(CampaignWorld.week == 7))
             foes = campaign_worlds.foes_of(world)
             everyone = {
-                str(s.challenger.id): (place, s) for place, s in enumerate(arena.ranking(session, server, 7), 1)
+                str(s.challenger.id): (place, s)
+                for place, s in enumerate(arena.ranking(session, server, 7), 1)
             }
             entries_ = arena.challengers(session, server, 7)
             mine = {
                 str(s.challenger.id): (place, s)
-                for place, s in enumerate(arena.personal_standings(entries_, arena.votes_of(session, server, 7), seat), 1)
+                for place, s in enumerate(
+                    arena.personal_standings(
+                        entries_, arena.votes_of(session, server, 7), seat
+                    ),
+                    1,
+                )
             }
             characters = {
-                str(c.id): c for c in session.scalars(select(Character).where(Character.server_id == server.id))
+                str(c.id): c
+                for c in session.scalars(
+                    select(Character).where(Character.server_id == server.id)
+                )
             }
             authors = days.prompt_authors(session, server, list(characters.values()))
             module = {e.character.id: e for e in album.entries(session, server, 22)}
-        held = [e for e in entries if e["character"] is not None and e["kind"] == "card"]
+        held = [
+            e for e in entries if e["character"] is not None and e["kind"] == "card"
+        ]
         self.assertTrue(held)
         for e in held:
             id = e["character"]["id"]
             foe = foes[id]
             self.assertEqual(
-                (e["boost_stars"], e["arena_stars"]), (foe.stars - rules.CHALLENGER_STARS, foe.arena_stars)
+                (e["boost_stars"], e["arena_stars"]),
+                (foe.stars - rules.CHALLENGER_STARS, foe.arena_stars),
             )
             self.assertEqual(
-                (e["prompt_author_position"], e["default_prompt"]), authors[uuid.UUID(id)], "who wrote its prompt"
+                (e["prompt_author_position"], e["default_prompt"]),
+                authors[uuid.UUID(id)],
+                "who wrote its prompt",
             )
             place, standing = everyone[id]
             self.assertEqual(
@@ -795,9 +998,17 @@ class AlbumApiTests(ArmyApiTests):
         with self.session_factory() as session:
             server = self.server(session)
             weekly = finale.heroes_of(session, server, 7)
-            winners = {h.character_id: h.place for h in arena.winners_of(session, server, 7)}
+            winners = {
+                h.character_id: h.place for h in arena.winners_of(session, server, 7)
+            }
         for e in heroes:
             if e.character.id in weekly:
-                self.assertEqual((e.crown, e.crown_place), (album.Crown.WEEK, weekly[e.character.id].place or 1))
+                self.assertEqual(
+                    (e.crown, e.crown_place),
+                    (album.Crown.WEEK, weekly[e.character.id].place or 1),
+                )
             else:
-                self.assertEqual((e.crown, e.crown_place), (album.Crown.ARENA, winners[e.character.id]))
+                self.assertEqual(
+                    (e.crown, e.crown_place),
+                    (album.Crown.ARENA, winners[e.character.id]),
+                )

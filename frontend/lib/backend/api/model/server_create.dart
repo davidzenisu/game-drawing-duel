@@ -80,8 +80,9 @@ class ServerCreateModeEnum {
     _ => null,
   };
 
-  static List<ServerCreateModeEnum> listFromJson(dynamic json, {bool growable = false}) => <ServerCreateModeEnum>[
-    if (json is List)
-      for (final row in json) ?ServerCreateModeEnum.fromJson(row),
-  ].toList(growable: growable);
+  static List<ServerCreateModeEnum> listFromJson(dynamic json, {bool growable = false}) =>
+      <ServerCreateModeEnum>[
+        if (json is List)
+          for (final row in json) ?ServerCreateModeEnum.fromJson(row),
+      ].toList(growable: growable);
 }

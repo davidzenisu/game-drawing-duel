@@ -65,10 +65,14 @@ class ChallengerStarTests(FightTestCase):
 
         def entry(subject: str) -> dict:
             return next(
-                c for c in self.challengers(subject) if c["character"]["id"] == challenger["id"]
+                c
+                for c in self.challengers(subject)
+                if c["character"]["id"] == challenger["id"]
             )
 
-        self.assertEqual(entry(artist)["stars_to_collect"], 0, "not before the day is over")
+        self.assertEqual(
+            entry(artist)["stars_to_collect"], 0, "not before the day is over"
+        )
         # Day 5: the artist collects them, once.
         self.next_day()
         self.assertEqual(entry(artist)["stars_to_collect"], won)
@@ -80,10 +84,18 @@ class ChallengerStarTests(FightTestCase):
         before = self.stars(artist)
         response = self.collect(challenger["id"], artist)
         self.assertEqual(response.status_code, 200, response.text)
-        collected = next(c for c in response.json()["items"] if c["character"]["id"] == challenger["id"])
-        self.assertEqual((collected["stars_to_collect"], collected["stars_collected"]), (0, won))
+        collected = next(
+            c
+            for c in response.json()["items"]
+            if c["character"]["id"] == challenger["id"]
+        )
+        self.assertEqual(
+            (collected["stars_to_collect"], collected["stars_collected"]), (0, won)
+        )
         self.assertEqual(self.stars(artist), before + won)
-        self.assertEqual(response.json()["gacha"]["stars"], before + won, "no need to ask again")
+        self.assertEqual(
+            response.json()["gacha"]["stars"], before + won, "no need to ask again"
+        )
         self.collect(challenger["id"], artist)
         self.assertEqual(self.stars(artist), before + won, "once")
         self.assertEqual(self.collect(challenger["id"], ADMIN).status_code, 404)
@@ -91,7 +103,9 @@ class ChallengerStarTests(FightTestCase):
     def stars_to_collect(self, challenger: dict) -> int:
         artist = PLAYERS[challenger["artist_position"]]
         return next(
-            c for c in self.challengers(artist) if c["character"]["id"] == challenger["id"]
+            c
+            for c in self.challengers(artist)
+            if c["character"]["id"] == challenger["id"]
         )["stars_to_collect"]
 
     def test_a_challenger_gets_at_most_five_stars_and_none_for_a_tie(self) -> None:
@@ -131,7 +145,9 @@ class ChallengerStarTests(FightTestCase):
             self.pick(self.team(1))
         self.next_day()
         entry = next(
-            c for c in self.challengers(artist) if c["character"]["id"] == challenger["id"]
+            c
+            for c in self.challengers(artist)
+            if c["character"]["id"] == challenger["id"]
         )
         self.assertEqual((entry["stars_to_collect"], entry["stars_collected"]), (0, 0))
 
@@ -153,7 +169,11 @@ class BuyPullTests(FightTestCase):
                 .join(Player, Player.id == ServerSeat.player_id)
                 .where(Server.code == self.code, Player.auth0_id == subject)
             ).one()
-            session.add(StarGrant(seat_id=seat.id, reason=f"test:{randomness.new_id()}", stars=stars))
+            session.add(
+                StarGrant(
+                    seat_id=seat.id, reason=f"test:{randomness.new_id()}", stars=stars
+                )
+            )
             session.commit()
 
     def test_ten_stars_buy_a_pull_with_pulls_left(self) -> None:
@@ -162,7 +182,9 @@ class BuyPullTests(FightTestCase):
         self.give_stars(20)
         bought = self.buy()
         self.assertEqual(bought.status_code, 200, bought.text)
-        self.assertEqual((bought.json()["tickets"], bought.json()["stars"]), (tickets + 1, 13))
+        self.assertEqual(
+            (bought.json()["tickets"], bought.json()["stars"]), (tickets + 1, 13)
+        )
         self.assertEqual(self.buy().json()["stars"], 3, "and again")
         short = self.buy()
         self.assertEqual(short.status_code, 409)
@@ -178,14 +200,18 @@ class BuyPullTests(FightTestCase):
         self.assertEqual(short.json()["detail"], "4 pulls cost 40 stars")
         bought = self.post("stars/pull", ADMIN, {"count": 3})
         self.assertEqual(bought.status_code, 200, bought.text)
-        self.assertEqual((bought.json()["tickets"], bought.json()["stars"]), (tickets + 3, 0))
+        self.assertEqual(
+            (bought.json()["tickets"], bought.json()["stars"]), (tickets + 3, 0)
+        )
         self.give_stars(10)
         self.buy()
         with self.session_factory() as session:
             reasons = session.scalars(
                 select(StarGrant.reason).where(StarGrant.reason.like("pull:%"))
             ).all()
-        self.assertEqual(sorted(reasons), ["pull:1", "pull:2", "pull:3", "pull:4"], "numbered")
+        self.assertEqual(
+            sorted(reasons), ["pull:1", "pull:2", "pull:3", "pull:4"], "numbered"
+        )
 
     def test_a_pull_tops_up_the_pulls_it_is_short_of_with_stars(self) -> None:
         while self.gacha()["tickets"] > 3:
@@ -238,7 +264,9 @@ class ChallengerRetryTests(FightTestCase):
                 .where(Server.code == self.code, Player.auth0_id == subject)
             )
             session.add(
-                StarGrant(seat_id=seat.id, reason=f"test:{randomness.new_id()}", stars=stars)
+                StarGrant(
+                    seat_id=seat.id, reason=f"test:{randomness.new_id()}", stars=stars
+                )
             )
             session.commit()
 
@@ -291,7 +319,9 @@ class ChallengerRetryTests(FightTestCase):
         self.assertEqual(response.json()["gacha"]["stars"], 2 + 3, "rewarded once")
         response = self.retry()
         self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()["detail"], "You drew today's challenger already")
+        self.assertEqual(
+            response.json()["detail"], "You drew today's challenger already"
+        )
         self.assertEqual(self.stars(), 5)
 
     def test_retries_are_each_players_own(self) -> None:

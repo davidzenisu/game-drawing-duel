@@ -9,13 +9,17 @@ import 'package:frontend/game/widgets/sponsor_banner.dart';
 import '../helpers.dart';
 
 void main() {
-  testWidgets('the sponsor banner slides in below Tap to start, a while after everything else', (tester) async {
+  testWidgets('the sponsor banner slides in below Tap to start, a while after everything else', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
     double bannerOpacity() => tester
-        .widget<Opacity>(find.ancestor(of: find.byType(SponsorBanner), matching: find.byType(Opacity)).first)
+        .widget<Opacity>(
+          find.ancestor(of: find.byType(SponsorBanner), matching: find.byType(Opacity)).first,
+        )
         .opacity;
 
     await tester.pumpWidget(MaterialApp(home: SplashScreen(ready: true, onStart: () {})));

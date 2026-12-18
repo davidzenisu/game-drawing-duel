@@ -25,10 +25,11 @@ class ContentBatchAdd {
     return ContentBatchAdd(hints: ThemedHintDraft.listFromJson(json[r'hints']));
   }
 
-  static List<ContentBatchAdd> listFromJson(dynamic json, {bool growable = false}) => <ContentBatchAdd>[
-    if (json is List)
-      for (final row in json) ?ContentBatchAdd.fromJson(row),
-  ].toList(growable: growable);
+  static List<ContentBatchAdd> listFromJson(dynamic json, {bool growable = false}) =>
+      <ContentBatchAdd>[
+        if (json is List)
+          for (final row in json) ?ContentBatchAdd.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'hints'};

@@ -29,9 +29,17 @@ class SignInScreen extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(Icons.brush_rounded, size: 48, color: Theme.of(context).colorScheme.primary),
+                      Icon(
+                        Icons.brush_rounded,
+                        size: 48,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                       const SizedBox(height: 8),
-                      Text('Drawing Duel', style: textTheme.headlineMedium, textAlign: TextAlign.center),
+                      Text(
+                        'Drawing Duel',
+                        style: textTheme.headlineMedium,
+                        textAlign: TextAlign.center,
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         'Sign in to play with your friends.',
@@ -42,7 +50,9 @@ class SignInScreen extends StatelessWidget {
                         const SizedBox(height: 16),
                         Text(
                           problem,
-                          style: textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.error),
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
                           textAlign: TextAlign.center,
                         ),
                       ],

@@ -78,14 +78,41 @@ class MockGameSession extends GameSession {
   static const _setupHints = {
     SetupPrompt.basic: ['Them by day', 'Them on their way to work', 'Them at their favourite spot'],
     SetupPrompt.alter: ['Them by night', 'Them on holiday', 'Them as a kid'],
-    SetupPrompt.knight: ["What they'd defend at all costs", 'Their loyal companion', 'Their sworn rival'],
-    SetupPrompt.mage: ['Their hidden talent', 'The spell they wish they could cast', 'Their lucky charm'],
-    SetupPrompt.rogue: ['Their guilty pleasure', "What they'd steal if no one was looking", 'Their worst habit'],
+    SetupPrompt.knight: [
+      "What they'd defend at all costs",
+      'Their loyal companion',
+      'Their sworn rival',
+    ],
+    SetupPrompt.mage: [
+      'Their hidden talent',
+      'The spell they wish they could cast',
+      'Their lucky charm',
+    ],
+    SetupPrompt.rogue: [
+      'Their guilty pleasure',
+      "What they'd steal if no one was looking",
+      'Their worst habit',
+    ],
     SetupPrompt.hero: ['Their proudest moment', 'Their biggest win', 'The time they were brave'],
-    SetupPrompt.legend: ["How they'll be remembered", 'Their statue in the town square', 'Them as the final boss'],
+    SetupPrompt.legend: [
+      "How they'll be remembered",
+      'Their statue in the town square',
+      'Them as the final boss',
+    ],
   };
 
-  static const suggestedNames = ['Alex', 'Sam', 'Robin', 'Kim', 'Charlie', 'Jo', 'Mika', 'Toni', 'Lou', 'Nico'];
+  static const suggestedNames = [
+    'Alex',
+    'Sam',
+    'Robin',
+    'Kim',
+    'Charlie',
+    'Jo',
+    'Mika',
+    'Toni',
+    'Lou',
+    'Nico',
+  ];
 
   final Random _random;
   final BotArtist _bots;
@@ -131,7 +158,8 @@ class MockGameSession extends GameSession {
   Future<void> signIn() async {}
 
   @override
-  Future<void> signOut() => Future.error(UnsupportedError('The mockup has no account to sign out of.'));
+  Future<void> signOut() =>
+      Future.error(UnsupportedError('The mockup has no account to sign out of.'));
 
   /// The mockup shows every intro once per session.
   final Set<String> _tutorialsSeen = {};
@@ -232,7 +260,12 @@ class MockGameSession extends GameSession {
     }
     final now = (launchDate ?? DateTime.now()).toUtc();
     final weeks = (target - 1) ~/ 7;
-    _jumpLaunch = DateTime.utc(now.year, now.month, now.day - (now.weekday - DateTime.monday) - 7 * weeks, 12);
+    _jumpLaunch = DateTime.utc(
+      now.year,
+      now.month,
+      now.day - (now.weekday - DateTime.monday) - 7 * weeks,
+      12,
+    );
     await launch();
     while (day < target) {
       // Yesterday's challenger is drawn, so today's boosts are on.
@@ -247,7 +280,9 @@ class MockGameSession extends GameSession {
         for (final rare in ready) {
           for (final plain in ready) {
             final apart = rare.card.rarity.stars - plain.card.rarity.stars;
-            if (rare.card.subject != plain.card.subject && apart > gap) (pair, gap) = ([rare, plain], apart);
+            if (rare.card.subject != plain.card.subject && apart > gap) {
+              (pair, gap) = ([rare, plain], apart);
+            }
           }
         }
         await submitFighters(pair);
@@ -291,7 +326,9 @@ class MockGameSession extends GameSession {
   @override
   Future<void> switchServer(String code) async {
     final back = _parkedPhase;
-    if (back == null || code != _server?.code) throw UnsupportedError('The mockup plays one server at a time.');
+    if (back == null || code != _server?.code) {
+      throw UnsupportedError('The mockup plays one server at a time.');
+    }
     _parkedPhase = null;
     _setPhase(back);
   }
@@ -314,7 +351,10 @@ class MockGameSession extends GameSession {
     await _dropParked();
     final name = yourName?.trim() ?? '';
     _you = Player(id: 'you', name: name.isEmpty ? accountName : name, isYou: true);
-    final players = [you, for (final (i, name) in otherNames.indexed) Player(id: 'p$i', name: name.trim())];
+    final players = [
+      you,
+      for (final (i, name) in otherNames.indexed) Player(id: 'p$i', name: name.trim()),
+    ];
     _server = ServerSession(
       code: _newCode(),
       players: players,
@@ -332,7 +372,8 @@ class MockGameSession extends GameSession {
   Future<ServerSession> previewServer(String code) async {
     final rng = Random(int.parse(code));
     final names = [...suggestedNames]..shuffle(rng);
-    final count = SetupPlan.minPlayers + rng.nextInt(SetupPlan.maxPlayers - SetupPlan.minPlayers + 1);
+    final count =
+        SetupPlan.minPlayers + rng.nextInt(SetupPlan.maxPlayers - SetupPlan.minPlayers + 1);
     final roster = [for (var i = 0; i < count; i++) Player(id: 'p$i', name: names[i])];
     // The admin usually knows your name already.
     final seat = 1 + rng.nextInt(count - 1);
@@ -348,7 +389,12 @@ class MockGameSession extends GameSession {
     await _dropParked();
     _you = seat.copyWith(isYou: true);
     final players = [for (final p in server.players) p.id == seat.id ? you : p];
-    _server = ServerSession(code: server.code, players: players, isAdmin: false, joined: {...server.joined, you.id});
+    _server = ServerSession(
+      code: server.code,
+      players: players,
+      isAdmin: false,
+      joined: {...server.joined, you.id},
+    );
     _setPhase(GamePhase.lobby);
   }
 
@@ -444,7 +490,9 @@ class MockGameSession extends GameSession {
           for (final h in _setupContent)
             if (h.prompt == a.prompt) h,
         ]) {
-          final hints when hints.isNotEmpty => a.withHint(hints[_random.nextInt(hints.length)].text),
+          final hints when hints.isNotEmpty => a.withHint(
+            hints[_random.nextInt(hints.length)].text,
+          ),
           _ => a,
         },
     ];
@@ -468,7 +516,9 @@ class MockGameSession extends GameSession {
   }
 
   void _finishNextBot() {
-    final next = server.artists.where((p) => !p.isYou && !server.setupDone.contains(p.id)).firstOrNull;
+    final next = server.artists
+        .where((p) => !p.isYou && !server.setupDone.contains(p.id))
+        .firstOrNull;
     if (next == null) return;
     server.setupDone.add(next.id);
     notifyListeners();
@@ -549,7 +599,8 @@ class MockGameSession extends GameSession {
         id: '${server.code}-suggestion-1',
         kind: SuggestionKind.idea,
         title: 'A dark mode for the canvas',
-        description: 'Drawing at night on the bright cardboard hurts the eyes. A darker canvas would help.',
+        description:
+            'Drawing at night on the bright cardboard hurts the eyes. A darker canvas would help.',
         author: friends.first,
         createdAt: now.subtract(const Duration(days: 2)),
         voters: {friends.last},
@@ -626,7 +677,9 @@ class MockGameSession extends GameSession {
   Future<void> removeComment(Suggestion suggestion, SuggestionComment comment) async {
     final s = _board.firstWhere((s) => s.id == suggestion.id);
     final c = s.comments.firstWhere((c) => c.id == comment.id);
-    if (!_comment(c).removable) throw ArgumentError('Only its author or a server admin can remove it.');
+    if (!_comment(c).removable) {
+      throw ArgumentError('Only its author or a server admin can remove it.');
+    }
     s.comments.remove(c);
   }
 
@@ -644,7 +697,11 @@ class MockGameSession extends GameSession {
   }
 
   @override
-  Future<Suggestion> suggest({required SuggestionKind kind, required String title, required String description}) async {
+  Future<Suggestion> suggest({
+    required SuggestionKind kind,
+    required String title,
+    required String description,
+  }) async {
     if (title.trim().isEmpty || description.trim().isEmpty) {
       throw ArgumentError('A suggestion needs a title and a description.');
     }
@@ -663,14 +720,18 @@ class MockGameSession extends GameSession {
   @override
   Future<void> removeSuggestion(Suggestion suggestion) async {
     final s = _board.firstWhere((s) => s.id == suggestion.id);
-    if (!_suggestion(s).removable) throw ArgumentError('Only its author or a server admin can remove it.');
+    if (!_suggestion(s).removable) {
+      throw ArgumentError('Only its author or a server admin can remove it.');
+    }
     _board.remove(s);
   }
 
   @override
   Future<Suggestion> setSuggestionStatus(Suggestion suggestion, SuggestionStatus status) async {
     final s = _board.firstWhere((s) => s.id == suggestion.id);
-    if (!SuggestionStatus.settable.contains(status)) throw ArgumentError('Done is up to its author.');
+    if (!SuggestionStatus.settable.contains(status)) {
+      throw ArgumentError('Done is up to its author.');
+    }
     if (s.status == SuggestionStatus.done) throw StateError('This suggestion is done already.');
     s.status = status;
     return _suggestion(s);
@@ -782,7 +843,10 @@ class MockGameSession extends GameSession {
             'rarity': d.rarity.name,
             'prompt': d.day == null
                 ? SetupPrompt.values
-                      .firstWhere((p) => p.label == cards[d.id]!.prompt, orElse: () => SetupPrompt.basic)
+                      .firstWhere(
+                        (p) => p.label == cards[d.id]!.prompt,
+                        orElse: () => SetupPrompt.basic,
+                      )
                       .name
                 : 'challenger',
             'day': d.day,
@@ -807,8 +871,9 @@ class MockGameSession extends GameSession {
   }
 
   @override
-  Future<Sketch> drawingSketch(String id) async =>
-      _allDrawings.firstWhere((c) => c.id == id, orElse: () => throw ArgumentError('No such drawing.')).sketch;
+  Future<Sketch> drawingSketch(String id) async => _allDrawings
+      .firstWhere((c) => c.id == id, orElse: () => throw ArgumentError('No such drawing.'))
+      .sketch;
 
   @override
   Future<int> sendGift({
@@ -820,7 +885,9 @@ class MockGameSession extends GameSession {
   }) async {
     final server = _server;
     if (server == null) throw StateError('No server to send it to.');
-    if (serverCode != null && serverCode != server.code) throw ArgumentError('No server with this code.');
+    if (serverCode != null && serverCode != server.code) {
+      throw ArgumentError('No server with this code.');
+    }
     final recipients = positions ?? [for (var i = 0; i < server.players.length; i++) i];
     if (recipients.isEmpty) throw ArgumentError('Pick at least one player.');
     if (recipients.contains(server.players.indexWhere((p) => p.isYou))) {
@@ -964,7 +1031,8 @@ class MockGameSession extends GameSession {
   CharacterCard? get yourChallenger => _yourChallengers[_day];
 
   /// A friend's challenger drawn on [day], see [DemoDays.challenger].
-  CharacterCard _challenger(int day, int slot) => _days.challenger(day, slot, yourPrompt: _yourPrompts[day - 1]);
+  CharacterCard _challenger(int day, int slot) =>
+      _days.challenger(day, slot, yourPrompt: _yourPrompts[day - 1]);
 
   /// The fourth of the challengers drawn two days ago.
   @override
@@ -985,7 +1053,10 @@ class MockGameSession extends GameSession {
   @override
   CharacterCard? get oneMoreChallenger {
     final fought = [?yourFight, ...oneMoreFights];
-    if (server.isSpeed || fought.isEmpty || fought.length > FightSetup.maxOneMore || !fought.every((f) => f.held)) {
+    if (server.isSpeed ||
+        fought.isEmpty ||
+        fought.length > FightSetup.maxOneMore ||
+        !fought.every((f) => f.held)) {
       return null;
     }
     final ids = {for (final f in fought) f.challenger.id};
@@ -1030,7 +1101,12 @@ class MockGameSession extends GameSession {
   final List<SetupHintEntry> _setupContent = [
     for (final MapEntry(:key, :value) in _setupHints.entries)
       for (final text in value)
-        SetupHintEntry(id: 'setup-${key.name}-$text', prompt: key, text: text, createdAt: DateTime.now()),
+        SetupHintEntry(
+          id: 'setup-${key.name}-$text',
+          prompt: key,
+          text: text,
+          createdAt: DateTime.now(),
+        ),
   ];
 
   /// The hints of [theme] used on [day].
@@ -1056,7 +1132,9 @@ class MockGameSession extends GameSession {
       throw ArgumentError("A description and its premade title can't be empty.");
     }
     if (drafts.any((d) => d.$2.length > CharacterCard.maxTitleLength)) {
-      throw ArgumentError('A premade title has at most ${CharacterCard.maxTitleLength} characters.');
+      throw ArgumentError(
+        'A premade title has at most ${CharacterCard.maxTitleLength} characters.',
+      );
     }
     final known = {
       for (final c in _content)
@@ -1094,7 +1172,9 @@ class MockGameSession extends GameSession {
       throw ArgumentError("A description and its premade title can't be empty.");
     }
     if (drafts.any((d) => d.$3.length > CharacterCard.maxTitleLength)) {
-      throw ArgumentError('A premade title has at most ${CharacterCard.maxTitleLength} characters.');
+      throw ArgumentError(
+        'A premade title has at most ${CharacterCard.maxTitleLength} characters.',
+      );
     }
     if ({for (final d in drafts) (d.$1, d.$2.toLowerCase())}.length < drafts.length) {
       throw ArgumentError('A description comes twice for the same theme.');
@@ -1111,7 +1191,9 @@ class MockGameSession extends GameSession {
 
   @override
   Future<void> retireContent(ContentEntry entry) async {
-    final content = _content.where((c) => c.entry.id == entry.id && c.retiredOn == null).firstOrNull;
+    final content = _content
+        .where((c) => c.entry.id == entry.id && c.retiredOn == null)
+        .firstOrNull;
     if (content == null) throw StateError('No such hint.');
     content.retiredOn = _day;
   }
@@ -1191,7 +1273,8 @@ class MockGameSession extends GameSession {
 
   /// Like online: skipping yesterday's drawing costs today's boosts.
   @override
-  bool get boostForfeited => _drawnOn(_day - 1) && !sessionOver && _yourChallengers[_day - 1] == null;
+  bool get boostForfeited =>
+      _drawnOn(_day - 1) && !sessionOver && _yourChallengers[_day - 1] == null;
 
   /// Step 3: gives today's challengers to boost these stars, replacing the
   /// ones you gave today.
@@ -1200,7 +1283,9 @@ class MockGameSession extends GameSession {
     if (boostForfeited) throw StateError("You didn't draw yesterday, so you can't boost today.");
     final targets = {for (final t in boostTargets) t.challenger.id};
     if (targets.isEmpty) throw StateError('No challengers to boost today.');
-    if (!targets.containsAll(stars.keys)) throw ArgumentError("You can't boost that challenger today.");
+    if (!targets.containsAll(stars.keys)) {
+      throw ArgumentError("You can't boost that challenger today.");
+    }
     if (stars.values.any((n) => n < 0 || n > boostStars)) {
       throw ArgumentError('A challenger takes up to $boostStars of your stars.');
     }
@@ -1344,7 +1429,9 @@ class MockGameSession extends GameSession {
     for (final r in entries) {
       byArtist[r.card.artist] = (byArtist[r.card.artist] ?? 0) + r.boostStars;
     }
-    final withArtists = [for (final r in entries) r.at(1, artistBoostStars: byArtist[r.card.artist])];
+    final withArtists = [
+      for (final r in entries) r.at(1, artistBoostStars: byArtist[r.card.artist]),
+    ];
     final order = Finale.order([for (final r in withArtists) r.rankedBy]);
     return [for (final (place, i) in order.indexed) withArtists[i].at(place + 1)];
   }
@@ -1367,7 +1454,9 @@ class MockGameSession extends GameSession {
   Future<WeekRanking?> weekRanking({bool refresh = false, bool reveal = false}) async {
     if (server.isSpeed) {
       final lastDay = SpeedMode.days.length;
-      return sessionOver || reveal ? WeekRanking(day: lastDay, challengers: _ranked(1, min(lastDay, _day))) : null;
+      return sessionOver || reveal
+          ? WeekRanking(day: lastDay, challengers: _ranked(1, min(lastDay, _day)))
+          : null;
     }
     if (reveal) {
       final lastDay = _days.weekStart(_day) + 6;
@@ -1450,7 +1539,12 @@ class MockGameSession extends GameSession {
     ];
   }
 
-  ({ArenaStatus status, (CharacterCard, CharacterCard)? matchup, (CharacterCard, CharacterCard)? next})? _arenaState() {
+  ({
+    ArenaStatus status,
+    (CharacterCard, CharacterCard)? matchup,
+    (CharacterCard, CharacterCard)? next,
+  })?
+  _arenaState() {
     final week = _arenaWeek(_day);
     if (week == null) return null;
     final pairs = _arenaPairs(week);
@@ -1459,7 +1553,10 @@ class MockGameSession extends GameSession {
       for (final vote in _arenaVotes)
         if (keys.contains(_pairKey(vote.$2, vote.$3))) vote,
     ];
-    final cap = Arena.cap(pairs.length - mine.where((v) => v.$1 < _day).length, week + 7 - _day + 1);
+    final cap = Arena.cap(
+      pairs.length - mine.where((v) => v.$1 < _day).length,
+      week + 7 - _day + 1,
+    );
     final today = mine.where((v) => v.$1 == _day).length;
     final status = ArenaStatus(
       week: week,
@@ -1511,7 +1608,11 @@ class MockGameSession extends GameSession {
   }
 
   @override
-  Future<ArenaRound> arenaVote(CharacterCard first, CharacterCard second, {CharacterCard? winner}) async {
+  Future<ArenaRound> arenaVote(
+    CharacterCard first,
+    CharacterCard second, {
+    CharacterCard? winner,
+  }) async {
     final state = _arenaState();
     if (state == null) throw StateError("The Arena isn't open.");
     if (!state.status.canVote) throw StateError("That's all for today.");
@@ -1551,13 +1652,17 @@ class MockGameSession extends GameSession {
     double share(CharacterCard c) => scores[c.id]! / matchups[c.id]!;
     // A made-up rating like the backend's, as if every matchup was against
     // an average drawing (strength 1), with its one draw against it too.
-    double rating(CharacterCard c) => (scores[c.id]! + 0.5) / (matchups[c.id]! - scores[c.id]! + 0.5);
+    double rating(CharacterCard c) =>
+        (scores[c.id]! + 0.5) / (matchups[c.id]! - scores[c.id]! + 0.5);
     // How strong its opponents were: made up like its own record (the
     // average share of the others, nudged by a hash), with your votes'
     // opponents counted in for real.
-    final average = entries.isEmpty ? 0.5 : entries.map(share).reduce((a, b) => a + b) / entries.length;
+    final average = entries.isEmpty
+        ? 0.5
+        : entries.map(share).reduce((a, b) => a + b) / entries.length;
     final opponents = {
-      for (final c in entries) c.id: (average + (c.id.hashCode.abs() % 21 - 10) / 100).clamp(0.0, 1.0),
+      for (final c in entries)
+        c.id: (average + (c.id.hashCode.abs() % 21 - 10) / 100).clamp(0.0, 1.0),
     };
     bool qualified(CharacterCard c) => matchups[c.id]! >= Arena.minMatchups;
     final order = [...entries.indexed]
@@ -1598,13 +1703,16 @@ class MockGameSession extends GameSession {
     final scores = {for (final c in entries) c.id: 0.0};
     final matchups = {for (final c in entries) c.id: 0};
     for (final (day, a, b, winner) in _arenaVotes) {
-      if (day <= week || day > week + 7 || !scores.containsKey(a) || !scores.containsKey(b)) continue;
+      if (day <= week || day > week + 7 || !scores.containsKey(a) || !scores.containsKey(b)) {
+        continue;
+      }
       matchups[a] = matchups[a]! + 1;
       matchups[b] = matchups[b]! + 1;
       scores[a] = scores[a]! + (winner == null ? 0.5 : (winner == a ? 1 : 0));
       scores[b] = scores[b]! + (winner == null ? 0.5 : (winner == b ? 1 : 0));
     }
-    double rating(CharacterCard c) => (scores[c.id]! + 0.5) / (matchups[c.id]! - scores[c.id]! + 0.5);
+    double rating(CharacterCard c) =>
+        (scores[c.id]! + 0.5) / (matchups[c.id]! - scores[c.id]! + 0.5);
     bool voted(CharacterCard c) => matchups[c.id]! > 0;
     final order = [...entries.indexed]
       ..sort((x, y) {
@@ -1708,8 +1816,11 @@ class MockGameSession extends GameSession {
   };
 
   @override
-  Future<PlayerStats?> playerStats(StatPeriod period, {bool refresh = false, bool reveal = false}) async =>
-      _playerStats(period, reveal: reveal);
+  Future<PlayerStats?> playerStats(
+    StatPeriod period, {
+    bool refresh = false,
+    bool reveal = false,
+  }) async => _playerStats(period, reveal: reveal);
 
   /// The first day of [day]'s Addict round, like online.
   int _addictRoundStart(int day) =>
@@ -1727,7 +1838,11 @@ class MockGameSession extends GameSession {
     const roundDays = StarRewards.addictRoundWeeks * 7;
     // The first round's start may be before day 1: count from its Monday.
     final next = _days.weekStart(start) + roundDays;
-    return AddictStreak(current: current, longest: max(current, before), startsOverOn: _days.dateOf(next));
+    return AddictStreak(
+      current: current,
+      longest: max(current, before),
+      startsOverOn: _days.dateOf(next),
+    );
   }
 
   /// Made-up player stats: at random, but the same for a period and day;
@@ -1753,12 +1868,17 @@ class MockGameSession extends GameSession {
     final weeksOver = max(0, (weekStart - 1) ~/ 7);
     int roll(int seed, int below) => Random(seed).nextInt(below);
     // Last week's add up to what's behind them, like online.
-    final weeks = period == StatPeriod.lastWeek ? [for (final player in server.players) _playerWeek(player)!] : null;
-    int boosted(bool Function(RankedChallenger c) by) => portrayed.where(by).fold(0, (sum, c) => sum + c.boostStars);
+    final weeks = period == StatPeriod.lastWeek
+        ? [for (final player in server.players) _playerWeek(player)!]
+        : null;
+    int boosted(bool Function(RankedChallenger c) by) =>
+        portrayed.where(by).fold(0, (sum, c) => sum + c.boostStars);
     int value(PlayerStatKind kind, int i) => switch (kind) {
       PlayerStatKind.mostWins when weeks != null => weeks[i].countedFights.length,
       PlayerStatKind.mostHurried when weeks != null => weeks[i].hurries.length,
-      PlayerStatKind.mostBoosted when weeks != null => boosted((c) => c.card.artist == server.players[i].name),
+      PlayerStatKind.mostBoosted when weeks != null => boosted(
+        (c) => c.card.artist == server.players[i].name,
+      ),
       PlayerStatKind.mostPrompted when weeks != null => boosted(
         (c) => !c.defaultPrompt && c.promptAuthor?.id == server.players[i].id,
       ),
@@ -1788,17 +1908,24 @@ class MockGameSession extends GameSession {
               secret: true,
               players: [
                 for (final (i, player) in server.players.indexed)
-                  PlacedPlayer(player: player, value: null, place: null, trophies: trophies(kind, i)),
+                  PlacedPlayer(
+                    player: player,
+                    value: null,
+                    place: null,
+                    trophies: trophies(kind, i),
+                  ),
               ],
             )
           else
             PlayerStat.rank(kind, [
-              for (final (i, player) in server.players.indexed) (player, value(kind, i), trophies(kind, i)),
+              for (final (i, player) in server.players.indexed)
+                (player, value(kind, i), trophies(kind, i)),
             ]),
       ],
       portrayed: [
         // The challengers fought that week, drawn two days before, so far.
-        for (final player in server.players) (player, portrayed.where((c) => c.card.subject == player.name).length),
+        for (final player in server.players)
+          (player, portrayed.where((c) => c.card.subject == player.name).length),
       ],
       // Like online: the boost stars given today, on Sunday next week's.
       boostBalance: period == StatPeriod.week ? boostBalance : null,
@@ -1813,7 +1940,10 @@ class MockGameSession extends GameSession {
     // about as far along as yours.
     final index = server.players.indexWhere((p) => p.id == player.id);
     final rng = Random(_day * 1009 + index * 31 + 7);
-    final share = (_owned.length / max(_pool.length, 1) + rng.nextDouble() * 0.4 - 0.2).clamp(0.1, 1.0);
+    final share = (_owned.length / max(_pool.length, 1) + rng.nextDouble() * 0.4 - 0.2).clamp(
+      0.1,
+      1.0,
+    );
     final owned = [
       for (final card in _pool)
         if (rng.nextDouble() < share)
@@ -1830,7 +1960,8 @@ class MockGameSession extends GameSession {
   }
 
   @override
-  Future<WeekWinRates?> winRates({bool refresh = false}) async => server.isSpeed ? null : _days.winRates(_day, you);
+  Future<WeekWinRates?> winRates({bool refresh = false}) async =>
+      server.isSpeed ? null : _days.winRates(_day, you);
 
   // The campaign ---------------------------------------------------------------
 
@@ -1859,12 +1990,19 @@ class MockGameSession extends GameSession {
       week: week,
       number: weekOf(week),
       challengers: ranking.challengers,
-      crowned: {for (final h in ranking.heroes) h.card.id, for (final w in arena.winners) w.card.id},
+      crowned: {
+        for (final h in ranking.heroes) h.card.id,
+        for (final w in arena.winners) w.card.id,
+      },
       ratings: {
         for (final c in arena.challengers)
           if (c.qualified) c.card.id: c.rating,
       },
-      winRates: WeekWinRates(fromDay: week + 1, toDay: week + 7, rates: _days.winRates(week + 15, you).rates),
+      winRates: WeekWinRates(
+        fromDay: week + 1,
+        toDay: week + 7,
+        rates: _days.winRates(week + 15, you).rates,
+      ),
       seed: week,
       presenter: arena.winners.firstOrNull?.card,
       themes: [
@@ -1880,7 +2018,10 @@ class MockGameSession extends GameSession {
   @override
   Future<List<CampaignWorld>> campaignWorlds() async {
     if (server.isSpeed) return const [];
-    return [for (final week in _campaignWorlds.keys.toList()..sort((a, b) => b.compareTo(a))) _world(week)];
+    return [
+      for (final week in _campaignWorlds.keys.toList()..sort((a, b) => b.compareTo(a)))
+        _world(week),
+    ];
   }
 
   // The Trading Post -----------------------------------------------------------
@@ -1981,7 +2122,10 @@ class MockGameSession extends GameSession {
           packRateUpWeeks: [for (final day in _waitingPacks) ?_rateUpWeekOn(day)],
         );
 
-  TradingPostCards _tradingPostCards([List<TradingCard> opened = const [], CharacterCard? recruited]) {
+  TradingPostCards _tradingPostCards([
+    List<TradingCard> opened = const [],
+    CharacterCard? recruited,
+  ]) {
     final numbers = _album().$2;
     List<TradingCard> numbered(List<TradingCard> cards) => [
       for (final c in cards)
@@ -2075,7 +2219,9 @@ class MockGameSession extends GameSession {
       final season = Seasons.of(weekOf(week));
       final ranks = _worldRanks[week] ?? const {};
       final parts = _worldStarParts(_campaignWorlds[week]!);
-      final arena = {for (final c in _worldArenas[week]?.challengers ?? const <ArenaRanked>[]) c.card.id: c};
+      final arena = {
+        for (final c in _worldArenas[week]?.challengers ?? const <ArenaRanked>[]) c.card.id: c,
+      };
       final mine = {for (final c in _myArena(week)) c.card.id: c};
       final crowns = _worldCrowns[week] ?? const {};
       final entries = <(int, (int, double), int, AlbumEntry, String?)>[];
@@ -2179,7 +2325,8 @@ class MockGameSession extends GameSession {
     for (final week in weeks) {
       // Like online, an army takes its hero's week's cards only.
       final weekCards = _worldCards(_campaignWorlds[week]!);
-      for (final MapEntry(key: id, value: stars) in (_worldHeroes[week] ?? const <String, int>{}).entries) {
+      for (final MapEntry(key: id, value: stars)
+          in (_worldHeroes[week] ?? const <String, int>{}).entries) {
         if (_calls.containsKey(id) || !Army.sizes.containsKey(stars)) continue;
         final hero = _pool.where((c) => c.id == id).firstOrNull;
         if (hero == null) continue;
@@ -2189,8 +2336,10 @@ class MockGameSession extends GameSession {
     }
     return [
       for (final call
-          in _calls.values.toList()
-            ..sort((a, b) => b.week != a.week ? b.week.compareTo(a.week) : b.heroStars.compareTo(a.heroStars)))
+          in _calls.values.toList()..sort(
+            (a, b) =>
+                b.week != a.week ? b.week.compareTo(a.week) : b.heroStars.compareTo(a.heroStars),
+          ))
         _answered.contains(call.id)
             ? CallToArms(
                 id: call.id,
@@ -2211,7 +2360,13 @@ class MockGameSession extends GameSession {
   /// only ones its army takes) hold an army for, like online: fewer orders,
   /// then fewer wanted cards, then a lower target if none does. Without win
   /// rates here, so no rival or score to settle.
-  CallToArms? _drawCall(CharacterCard hero, int stars, int week, List<TradingCard> weekCards, Random rng) {
+  CallToArms? _drawCall(
+    CharacterCard hero,
+    int stars,
+    int week,
+    List<TradingCard> weekCards,
+    Random rng,
+  ) {
     if (weekCards.isEmpty) return null;
     final cards = [for (final c in weekCards) ArmyCard.of(c)];
     final size = min(Army.sizes[stars]!, {for (final c in cards) c.theme}.length);
@@ -2242,7 +2397,13 @@ class MockGameSession extends GameSession {
         wanted: [
           for (final theme in themes)
             switch (wantedByTheme[theme]![rng.nextInt(wantedByTheme[theme]!.length)]) {
-              final c => WantedCard(card: c.card, role: c.role, stars: c.stars, rarity: c.rarity, theme: c.theme),
+              final c => WantedCard(
+                card: c.card,
+                role: c.role,
+                stars: c.stars,
+                rarity: c.rarity,
+                theme: c.theme,
+              ),
             },
         ],
         orders: picked,
@@ -2276,7 +2437,9 @@ class MockGameSession extends GameSession {
     if (_answered.contains(call.id)) throw StateError('You already answered this call.');
     // By id: the cards it hands out carry their album number.
     final ids = {for (final c in army) c.id};
-    if (!ids.every((id) => _tradingCards.any((c) => c.id == id))) throw StateError("Those aren't all your cards.");
+    if (!ids.every((id) => _tradingCards.any((c) => c.id == id))) {
+      throw StateError("Those aren't all your cards.");
+    }
     final unmet = call.problems([for (final c in army) ArmyCard.of(c)]);
     if (unmet.isNotEmpty) throw StateError("The army doesn't meet the call: ${unmet.join(', ')}");
     _tradingCards.removeWhere((c) => ids.contains(c.id));
@@ -2331,7 +2494,11 @@ class MockGameSession extends GameSession {
   }
 
   @override
-  Future<CampaignFightResult> campaignFight(CampaignWorld world, CampaignStage stage, List<OwnedCard> fighters) async {
+  Future<CampaignFightResult> campaignFight(
+    CampaignWorld world,
+    CampaignStage stage,
+    List<OwnedCard> fighters,
+  ) async {
     final current = _world(world.week);
     final st = current.stages[stage.number - 1];
     if (!current.isOpen(st)) throw ArgumentError('Clear the stage before it first.');
@@ -2407,7 +2574,9 @@ class MockGameSession extends GameSession {
           return byRarity != 0 ? byRarity : a.id.compareTo(b.id);
         });
       for (final friend in friends) {
-        final card = cards.where((c) => c.subject != friend.name && !_friendsShared.containsValue(c.id)).firstOrNull;
+        final card = cards
+            .where((c) => c.subject != friend.name && !_friendsShared.containsValue(c.id))
+            .firstOrNull;
         if (card != null) _friendsShared[friend.id] = card.id;
       }
     }
@@ -2425,19 +2594,27 @@ class MockGameSession extends GameSession {
 
   @override
   Future<CampaignSharing> shareCampaignHero(OwnedCard? hero) async {
-    if (hero != null && !_owned.containsKey(hero.card.id)) throw ArgumentError('Share a hero you own.');
+    if (hero != null && !_owned.containsKey(hero.card.id)) {
+      throw ArgumentError('Share a hero you own.');
+    }
     _sharedHeroId = hero?.card.id;
     notifyListeners();
     return campaignSharing;
   }
 
   @override
-  Future<CampaignWorld> campaignSupport(CampaignWorld world, CampaignStage stage, SharedHero? support) async {
+  Future<CampaignWorld> campaignSupport(
+    CampaignWorld world,
+    CampaignStage stage,
+    SharedHero? support,
+  ) async {
     final current = _world(world.week);
     final st = current.stages[stage.number - 1];
     if (!current.isOpen(st)) throw ArgumentError('Clear the stage before it first.');
     final progress = current.progressOf(st);
-    if (!progress.canPickSupport) throw ArgumentError("Pick a supporting hero before the stage's first fight.");
+    if (!progress.canPickSupport) {
+      throw ArgumentError("Pick a supporting hero before the stage's first fight.");
+    }
     SharedHero? picked;
     if (support != null) {
       picked = campaignSharing.others.where((s) => s.owner.id == support.owner.id).firstOrNull;
@@ -2482,7 +2659,12 @@ class MockGameSession extends GameSession {
       }
       _weeklyHeroes = [
         for (final hero in heroes)
-          WeeklyHero(card: _asCrowned(hero.card), day: _day - 1, stars: hero.stars, place: hero.place!),
+          WeeklyHero(
+            card: _asCrowned(hero.card),
+            day: _day - 1,
+            stars: hero.stars,
+            place: hero.place!,
+          ),
       ];
       // The Arena voted on last week, of the week before's challengers,
       // crowns its winners too.
@@ -2499,7 +2681,8 @@ class MockGameSession extends GameSession {
         // 3rd to 1st, the weekly hero.
         _worldArenas[arena.week] = arena;
         _worldCrowns[arena.week] = {
-          for (final hero in _week(arena.week).heroes) hero.card.id: (AlbumCrown.week, hero.place ?? 1),
+          for (final hero in _week(arena.week).heroes)
+            hero.card.id: (AlbumCrown.week, hero.place ?? 1),
           for (final winner in arena.winners) winner.card.id: (AlbumCrown.arena, winner.place),
         };
         _worldRanks[arena.week] = {
@@ -2558,7 +2741,9 @@ class MockGameSession extends GameSession {
       );
     }
 
-    return [for (final card in encountered.toList()..sort((a, b) => b.day.compareTo(a.day))) record(card)];
+    return [
+      for (final card in encountered.toList()..sort((a, b) => b.day.compareTo(a.day))) record(card),
+    ];
   }
 
   /// Your challengers whose stars you collected.
@@ -2579,7 +2764,10 @@ class MockGameSession extends GameSession {
       for (final day in _yourFights.keys.toList()..sort())
         for (final fight in _chainOn(day))
           if (!fight.unwinnable && !fight.held)
-            (fighters: fight.fighterTotal, challenger: fight.forfeited ? fight.fighterTotal : fight.challengerTotal),
+            (
+              fighters: fight.fighterTotal,
+              challenger: fight.forfeited ? fight.fighterTotal : fight.challengerTotal,
+            ),
     ],
     collected: _collectedAchievements,
     speed: server.isSpeed,
@@ -2587,7 +2775,9 @@ class MockGameSession extends GameSession {
 
   @override
   Future<void> collectAchievement(Achievement achievement) async {
-    final reached = achievements.where((a) => a.key == achievement.key && a.collectable).firstOrNull;
+    final reached = achievements
+        .where((a) => a.key == achievement.key && a.collectable)
+        .firstOrNull;
     if (reached == null) return;
     _collectedAchievements.add(reached.key);
     _stars += reached.stars;
@@ -2632,7 +2822,9 @@ class MockGameSession extends GameSession {
   List<FightSetup> _allFightsOn(int day) {
     if (day >= _day || !_drawnOn(day - 2)) return const [];
     final drawn = day - 2;
-    final friendsDrawn = [for (var slot = 0; slot < DemoDays.slots; slot++) _challenger(drawn, slot)];
+    final friendsDrawn = [
+      for (var slot = 0; slot < DemoDays.slots; slot++) _challenger(drawn, slot),
+    ];
     final yours = friendsDrawn.last;
     final others = [...friendsDrawn.take(DemoDays.slots - 1), ?_yourChallengers[drawn]];
     final fought = <String>{};
@@ -2642,10 +2834,15 @@ class MockGameSession extends GameSession {
       final candidates = [
         for (var k = 0; k < others.length; k++) others[(i + k) % others.length],
       ].where((c) => c.artist != friend.name);
-      final challenger = candidates.firstWhere((c) => !fought.contains(c.id), orElse: () => candidates.first);
+      final challenger = candidates.firstWhere(
+        (c) => !fought.contains(c.id),
+        orElse: () => candidates.first,
+      );
       fought.add(challenger.id);
       // Now and then a friend picks no fighters and chance sends a team.
-      fights.add(_cannedFight(day, challenger, friend, byChance: Random(day * 149 + i).nextInt(4) == 0));
+      fights.add(
+        _cannedFight(day, challenger, friend, byChance: Random(day * 149 + i).nextInt(4) == 0),
+      );
     }
     return fights;
   }
@@ -2658,7 +2855,12 @@ class MockGameSession extends GameSession {
     return [
       for (final (i, sender) in players.indexed)
         if (Random(day * 131 + i).nextInt(3) > 0)
-          (sender, [...players.where((p) => p.id != sender.id)][Random(day * 137 + i).nextInt(players.length - 1)]),
+          (
+            sender,
+            [...players.where((p) => p.id != sender.id)][Random(
+              day * 137 + i,
+            ).nextInt(players.length - 1)],
+          ),
     ];
   }
 
@@ -2687,19 +2889,26 @@ class MockGameSession extends GameSession {
       hurries: [
         for (var day = from; day <= to; day++)
           for (final (sender, target) in _demoHurries(day))
-            if (target.id == player.id) ReceivedHurry(day: day, date: _days.dateOf(day), sender: sender),
+            if (target.id == player.id)
+              ReceivedHurry(day: day, date: _days.dateOf(day), sender: sender),
       ],
     );
   }
 
   @override
-  Future<PlayerWeekDetails?> playerWeek(Player player, {bool refresh = false}) async => _playerWeek(player);
+  Future<PlayerWeekDetails?> playerWeek(Player player, {bool refresh = false}) async =>
+      _playerWeek(player);
 
   /// A friend's (or chance's) fighters from the pool against [challenger]:
   /// too weak to beat it if it was drawn on a [challengerWins] day, strong
   /// enough if not. Each fighter portrays a different player, none of them
   /// the challenger's. [byChance] when chance picked them.
-  FightSetup _cannedFight(int day, CharacterCard challenger, Player owner, {bool byChance = false}) {
+  FightSetup _cannedFight(
+    int day,
+    CharacterCard challenger,
+    Player owner, {
+    bool byChance = false,
+  }) {
     final challengerStars = Stars.ofChallenger(_boostStars(challenger));
     final win = !challengerWins(challenger.day);
     final shuffled = [..._pool]..shuffle(Random('${challenger.id}-${owner.id}'.hashCode));
@@ -2707,15 +2916,23 @@ class MockGameSession extends GameSession {
     // Strongest first to win, weakest first to lose.
     final cards = shuffled
       ..sort((a, b) {
-        final byStars = win ? b.rarity.stars.compareTo(a.rarity.stars) : a.rarity.stars.compareTo(b.rarity.stars);
+        final byStars = win
+            ? b.rarity.stars.compareTo(a.rarity.stars)
+            : a.rarity.stars.compareTo(b.rarity.stars);
         return byStars != 0 ? byStars : order[a.id]!.compareTo(order[b.id]!);
       });
     final team = <CharacterCard>[];
     for (final card in cards) {
       if (team.length == FightSetup.maxFighters) break;
       final stars = Stars.ofTeam(team.map((c) => c.rarity));
-      if (win ? stars > challengerStars : team.isNotEmpty && stars + card.rarity.stars > challengerStars) break;
-      if (card.subject == challenger.subject || team.any((c) => c.subject == card.subject)) continue;
+      if (win
+          ? stars > challengerStars
+          : team.isNotEmpty && stars + card.rarity.stars > challengerStars) {
+        break;
+      }
+      if (card.subject == challenger.subject || team.any((c) => c.subject == card.subject)) {
+        continue;
+      }
       team.add(card);
     }
     return FightSetup(
@@ -2921,7 +3138,9 @@ class MockGameSession extends GameSession {
     if (fighters.isEmpty || fighters.length > FightSetup.maxFighters) {
       throw ArgumentError('Pick between 1 and ${FightSetup.maxFighters} fighters.');
     }
-    if (fighters.any(isResting)) throw ArgumentError('A character rests for a few days after a fight.');
+    if (fighters.any(isResting)) {
+      throw ArgumentError('A character rests for a few days after a fight.');
+    }
     if (!FightSetup.differentPlayers(fighters.map((o) => o.card))) {
       throw ArgumentError('Pick fighters of different players.');
     }
@@ -2940,7 +3159,10 @@ class MockGameSession extends GameSession {
       ],
       day: _day,
       boostStars: _boostStars(challenger),
-      challengerExtraStars: fighters.fold(0, (sum, o) => sum + rates.extraStars(against, o.card.subject)),
+      challengerExtraStars: fighters.fold(
+        0,
+        (sum, o) => sum + rates.extraStars(against, o.card.subject),
+      ),
       oneMore: oneMore,
     );
   }
@@ -2978,7 +3200,11 @@ class MockGameSession extends GameSession {
   // Gacha -----------------------------------------------------------------------
 
   @override
-  Future<List<PullOutcome>> pull(int count, {GachaBanner banner = GachaBanner.standard, bool topUp = false}) async {
+  Future<List<PullOutcome>> pull(
+    int count, {
+    GachaBanner banner = GachaBanner.standard,
+    bool topUp = false,
+  }) async {
     final buy = topUp ? pullsToBuy(count) : 0;
     if (buy * StarRewards.pullPrice > _stars) throw StateError('Not enough stars.');
     if (count > _tickets + buy) throw StateError('Not enough pulls.');
@@ -3033,7 +3259,9 @@ class MockGameSession extends GameSession {
 
   @override
   Future<void> changeElement(OwnedCard owned, ElementKind element) async {
-    if (!owned.unlocked.contains(UpgradeEffect.element)) throw ArgumentError('Unlock element first.');
+    if (!owned.unlocked.contains(UpgradeEffect.element)) {
+      throw ArgumentError('Unlock element first.');
+    }
     owned.element = element;
     notifyListeners();
   }
@@ -3113,7 +3341,12 @@ class _MockSuggestion {
 }
 
 class _MockComment {
-  _MockComment({required this.id, required this.author, required this.text, required this.createdAt});
+  _MockComment({
+    required this.id,
+    required this.author,
+    required this.text,
+    required this.createdAt,
+  });
 
   final String id;
   final String author;

@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/widgets/session_builder.dart';
 
 void main() {
-  testWidgets('a screen hidden under another one waits to show again before rebuilding', (tester) async {
+  testWidgets('a screen hidden under another one waits to show again before rebuilding', (
+    tester,
+  ) async {
     final session = ValueNotifier(0);
     addTearDown(session.dispose);
     var builds = 0;
@@ -26,7 +28,9 @@ void main() {
     await tester.pump();
     expect(builds, 2, reason: 'in sight, it keeps up');
 
-    navigator.currentState!.push(MaterialPageRoute<void>(builder: (context) => const Text('arena')));
+    navigator.currentState!.push(
+      MaterialPageRoute<void>(builder: (context) => const Text('arena')),
+    );
     await tester.pumpAndSettle();
     final hidden = builds;
     for (var vote = 0; vote < 5; vote++) {
@@ -39,7 +43,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('votes 6'), findsOneWidget, reason: 'it catches up once it shows again');
 
-    showDialog<void>(context: navigator.currentContext!, builder: (context) => const Text('dialog'));
+    showDialog<void>(
+      context: navigator.currentContext!,
+      builder: (context) => const Text('dialog'),
+    );
     await tester.pumpAndSettle();
     final underDialog = builds;
     session.value++;

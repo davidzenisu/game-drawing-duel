@@ -37,10 +37,11 @@ class CampaignResponse {
     );
   }
 
-  static List<CampaignResponse> listFromJson(dynamic json, {bool growable = false}) => <CampaignResponse>[
-    if (json is List)
-      for (final row in json) ?CampaignResponse.fromJson(row),
-  ].toList(growable: growable);
+  static List<CampaignResponse> listFromJson(dynamic json, {bool growable = false}) =>
+      <CampaignResponse>[
+        if (json is List)
+          for (final row in json) ?CampaignResponse.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'worlds'};

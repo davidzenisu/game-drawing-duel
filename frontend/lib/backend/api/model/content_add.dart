@@ -24,7 +24,10 @@ class ContentAdd {
       return null;
     }
     final json = value.cast<String, dynamic>();
-    return ContentAdd(hints: HintDraft.listFromJson(json[r'hints']), theme: Theme.fromJson(json[r'theme'])!);
+    return ContentAdd(
+      hints: HintDraft.listFromJson(json[r'hints']),
+      theme: Theme.fromJson(json[r'theme'])!,
+    );
   }
 
   static List<ContentAdd> listFromJson(dynamic json, {bool growable = false}) => <ContentAdd>[

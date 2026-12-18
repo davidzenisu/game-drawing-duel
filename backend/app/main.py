@@ -63,14 +63,18 @@ def configure_error_handling(application: FastAPI) -> None:
     async def handle_errors(request: Request, call_next):
         try:
             return await call_next(request)
-        except (SQLAlchemyTimeoutError, OperationalError):
-            logger.exception("Database unavailable for %s %s", request.method, request.url.path)
+        except SQLAlchemyTimeoutError, OperationalError:
+            logger.exception(
+                "Database unavailable for %s %s", request.method, request.url.path
+            )
             return JSONResponse(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 content={"detail": "The server is busy, try again in a moment"},
             )
         except Exception:
-            logger.exception("Unhandled error in %s %s", request.method, request.url.path)
+            logger.exception(
+                "Unhandled error in %s %s", request.method, request.url.path
+            )
             return JSONResponse(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 content={"detail": "Something went wrong on the server"},

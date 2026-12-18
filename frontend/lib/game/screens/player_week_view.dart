@@ -58,8 +58,10 @@ class _PlayerWeekViewState extends State<PlayerWeekView> {
 
   bool get _refreshed => widget.refreshes > 0;
 
-  Future<PlayerWeekDetails?> _week(Player player) =>
-      _weeks.putIfAbsent(player.id, () => widget.controller.playerWeek(player, refresh: _refreshed));
+  Future<PlayerWeekDetails?> _week(Player player) => _weeks.putIfAbsent(
+    player.id,
+    () => widget.controller.playerWeek(player, refresh: _refreshed),
+  );
 
   @override
   void didUpdateWidget(PlayerWeekView old) {
@@ -87,7 +89,8 @@ class _PlayerWeekViewState extends State<PlayerWeekView> {
           initialValue: player.id,
           decoration: const InputDecoration(labelText: 'Player', border: OutlineInputBorder()),
           items: [
-            for (final p in players) DropdownMenuItem(value: p.id, child: Text(p.isYou ? '${p.name} (you)' : p.name)),
+            for (final p in players)
+              DropdownMenuItem(value: p.id, child: Text(p.isYou ? '${p.name} (you)' : p.name)),
           ],
           onChanged: (id) {
             if (id != null) widget.onPlayerChanged(players.firstWhere((p) => p.id == id));
@@ -105,7 +108,8 @@ class _PlayerWeekViewState extends State<PlayerWeekView> {
           'up against an unwinnable challenger (${Stars.unwinnable} ★ or more). Tap one to replay it.',
     PlayerStatKind.mostBoosted => 'The challengers a player drew. Tap one for its details.',
     PlayerStatKind.mostHurried => 'Who hurried a player, by the day it hit.',
-    PlayerStatKind.mostPrompted => 'The challengers drawn from titles a player wrote. Tap one for its details.',
+    PlayerStatKind.mostPrompted =>
+      'The challengers drawn from titles a player wrote. Tap one for its details.',
     PlayerStatKind.busyStreak => '',
   };
 
@@ -119,8 +123,9 @@ class _PlayerWeekViewState extends State<PlayerWeekView> {
           rankedChallengerCard(
             _entryOf(fight, ranking),
             mark: FightResultMark(fight: fight),
-            onTap: () =>
-                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => FightReplayScreen(fight: fight))),
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute<void>(builder: (_) => FightReplayScreen(fight: fight))),
           ),
       ]);
       if (week == null || fights.isEmpty) return cards;
@@ -148,10 +153,14 @@ class _PlayerWeekViewState extends State<PlayerWeekView> {
       _ranking,
       (ranking) => _cards(context, 'No challengers drawn from their titles were fought.', [
         for (final entry in ranking?.challengers ?? const <RankedChallenger>[])
-          if (!entry.defaultPrompt && entry.promptAuthor?.id == player.id) rankedChallengerCard(entry),
+          if (!entry.defaultPrompt && entry.promptAuthor?.id == player.id)
+            rankedChallengerCard(entry),
       ]),
     ),
-    PlayerStatKind.mostHurried => _load(_week(player), (week) => _hurries(context, week?.hurries ?? const [])),
+    PlayerStatKind.mostHurried => _load(
+      _week(player),
+      (week) => _hurries(context, week?.hurries ?? const []),
+    ),
     PlayerStatKind.busyStreak => const SizedBox.shrink(),
   };
 
@@ -160,7 +169,13 @@ class _PlayerWeekViewState extends State<PlayerWeekView> {
   /// place.
   static RankedChallenger _entryOf(FightSetup fight, WeekRanking? ranking) =>
       ranking?.challengers.where((c) => c.card.id == fight.challenger.id).firstOrNull ??
-      RankedChallenger(card: fight.challenger, stars: fight.challengerStars, fights: 0, wins: 0, place: null);
+      RankedChallenger(
+        card: fight.challenger,
+        stars: fight.challengerStars,
+        fights: 0,
+        wins: 0,
+        place: null,
+      );
 
   static Widget _load<T>(Future<T> future, Widget Function(T answer) builder) => FutureBuilder<T>(
     future: future,
@@ -179,7 +194,10 @@ class _PlayerWeekViewState extends State<PlayerWeekView> {
       ? Text(none, style: Theme.of(context).textTheme.bodyMedium)
       : Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [for (final card in cards) Padding(padding: const EdgeInsets.only(bottom: 8), child: card)],
+          children: [
+            for (final card in cards)
+              Padding(padding: const EdgeInsets.only(bottom: 8), child: card),
+          ],
         );
 
   /// The hurries by the day they hit, newest last, each with who sent it.
@@ -207,7 +225,9 @@ class _PlayerWeekViewState extends State<PlayerWeekView> {
                   for (final hurry in day)
                     Chip(
                       avatar: const Icon(Icons.timer_outlined, size: 18),
-                      label: Text(hurry.sender.isYou ? '${hurry.sender.name} (you)' : hurry.sender.name),
+                      label: Text(
+                        hurry.sender.isYou ? '${hurry.sender.name} (you)' : hurry.sender.name,
+                      ),
                     ),
                 ],
               ),

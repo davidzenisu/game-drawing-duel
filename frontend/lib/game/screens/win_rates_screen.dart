@@ -47,7 +47,8 @@ class _WinRatesScreenState extends State<WinRatesScreen> {
     if (rates == null) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => PlayerWinRatesScreen(controller: widget.controller, player: player, rates: rates),
+        builder: (_) =>
+            PlayerWinRatesScreen(controller: widget.controller, player: player, rates: rates),
       ),
     );
   }
@@ -71,7 +72,10 @@ class _WinRatesScreenState extends State<WinRatesScreen> {
           ? const Center(child: CircularProgressIndicator())
           : rates == null
           ? const Center(
-              child: Padding(padding: EdgeInsets.all(24), child: Text('Speed mode has no win rates.')),
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('Speed mode has no win rates.'),
+              ),
             )
           : CustomScrollView(
               slivers: [
@@ -181,7 +185,12 @@ class _PlayerCard extends StatelessWidget {
                   style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
                   child: const FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: Text('Win rates', maxLines: 1, softWrap: false, textAlign: TextAlign.center),
+                    child: Text(
+                      'Win rates',
+                      maxLines: 1,
+                      softWrap: false,
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                 ),
               ),
@@ -196,20 +205,27 @@ class _PlayerCard extends StatelessWidget {
 /// [player]'s pairs of players this week that change stars on either side:
 /// theirs against each other player, side by side.
 class PlayerWinRatesScreen extends StatelessWidget {
-  const PlayerWinRatesScreen({super.key, required this.controller, required this.player, required this.rates});
+  const PlayerWinRatesScreen({
+    super.key,
+    required this.controller,
+    required this.player,
+    required this.rates,
+  });
 
   final GameSession controller;
   final Player player;
   final WeekWinRates rates;
 
-  WinRate? _rate(Player of, Player against) =>
-      rates.rates.where((r) => r.player.name == of.name && r.against.name == against.name).firstOrNull;
+  WinRate? _rate(Player of, Player against) => rates.rates
+      .where((r) => r.player.name == of.name && r.against.name == against.name)
+      .firstOrNull;
 
   @override
   Widget build(BuildContext context) {
     final pairs = [
       for (final other in controller.server.players)
-        if (other.name != player.name) (other: other, theirs: _rate(player, other), others: _rate(other, player)),
+        if (other.name != player.name)
+          (other: other, theirs: _rate(player, other), others: _rate(other, player)),
     ];
     bool stars(WinRate? r) => (r?.extraStars ?? 0) > 0;
     final changing = [
@@ -222,7 +238,10 @@ class PlayerWinRatesScreen extends StatelessWidget {
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text('No extra stars for or against ${player.name} this week.', textAlign: TextAlign.center),
+                child: Text(
+                  'No extra stars for or against ${player.name} this week.',
+                  textAlign: TextAlign.center,
+                ),
               ),
             )
           : ListView(
@@ -330,19 +349,30 @@ class _MatchupSide extends StatelessWidget {
           children: [
             _Preview(drawing: drawing, width: 80),
             const SizedBox(height: 6),
-            Text(_name(player), maxLines: 1, overflow: TextOverflow.ellipsis, style: textTheme.titleSmall),
+            Text(
+              _name(player),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.titleSmall,
+            ),
             // Every line keeps its room on both sides, so the two cards are
             // the same size and line up whichever side has the extra stars.
             _Line(
               visible: stars > 0,
               child: Text(
                 '+$stars ★',
-                style: textTheme.titleMedium?.copyWith(color: AppPalette.rarityLegend, fontWeight: FontWeight.w900),
+                style: textTheme.titleMedium?.copyWith(
+                  color: AppPalette.rarityLegend,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
             ),
             _Line(
               visible: rate != null && rate.wins > 0,
-              child: Text('won ${rate?.wins ?? 0} of ${rate?.matchups ?? 0}', style: textTheme.bodySmall),
+              child: Text(
+                'won ${rate?.wins ?? 0} of ${rate?.matchups ?? 0}',
+                style: textTheme.bodySmall,
+              ),
             ),
             _Line(
               visible: stars > 0,
@@ -363,8 +393,13 @@ class _Line extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) =>
-      Visibility(visible: visible, maintainSize: true, maintainAnimation: true, maintainState: true, child: child);
+  Widget build(BuildContext context) => Visibility(
+    visible: visible,
+    maintainSize: true,
+    maintainAnimation: true,
+    maintainState: true,
+    child: child,
+  );
 }
 
 /// How the win rates work, folded.

@@ -119,7 +119,9 @@ def pull_rarity(
     return closest_available_tier(available, wanted, prefer_higher=guaranteed)
 
 
-def pick_character[T](candidates: Sequence[T], rate_up: Callable[[T], bool], rng: random.Random) -> T:
+def pick_character[T](
+    candidates: Sequence[T], rate_up: Callable[[T], bool], rng: random.Random
+) -> T:
     """One of a rarity's characters, all equally likely, except that the
     rate-up ones share `RATE_UP` percent of the rarity when it has others."""
     featured = [c for c in candidates if rate_up(c)]

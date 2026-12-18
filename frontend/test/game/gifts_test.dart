@@ -99,7 +99,11 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Pulls per player'), '0');
     await tester.enterText(find.widgetWithText(TextField, 'Stars per player'), '0');
     await tester.pump();
-    await tester.scrollUntilVisible(find.text('Send message'), 100, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      find.text('Send message'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Send message'), findsOneWidget);
     expect(find.text('Neither pulls nor stars: just the message.'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Pulls per player'), '5');

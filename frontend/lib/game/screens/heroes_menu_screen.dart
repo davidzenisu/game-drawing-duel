@@ -113,7 +113,9 @@ class HeroesMenuScreen extends StatelessWidget {
                             title: 'Week ranking',
                             unavailable: Unavailable.weekRanking(c),
                             // Speed mode has its own finale.
-                            onTap: c.server.isSpeed ? null : () => open(RankingScreen(controller: c), Tutorial.finale),
+                            onTap: c.server.isSpeed
+                                ? null
+                                : () => open(RankingScreen(controller: c), Tutorial.finale),
                           ),
                         ],
                       ),

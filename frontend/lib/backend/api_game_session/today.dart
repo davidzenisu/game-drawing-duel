@@ -26,7 +26,11 @@ mixin _Today on _ApiSessionBase {
     );
     _addictStreak = (
       server.code,
-      AddictStreak(current: streak.current, longest: streak.longest, startsOverOn: _date(streak.startsOverOn)),
+      AddictStreak(
+        current: streak.current,
+        longest: streak.longest,
+        startsOverOn: _date(streak.startsOverOn),
+      ),
     );
     notifyListeners();
   }
@@ -83,7 +87,12 @@ mixin _Today on _ApiSessionBase {
   }
 
   Future<void> _applyToday(ServerSession server, Object? json, {Sketch? known}) async {
-    final today = _read('day response', json, api.TodayResponse.fromJson, api.TodayResponse.requiredKeys);
+    final today = _read(
+      'day response',
+      json,
+      api.TodayResponse.fromJson,
+      api.TodayResponse.requiredKeys,
+    );
     final day = _day = today.day;
     _dayTheme = _theme(today.theme);
     _dayEndsAt = today.endsAt;
@@ -169,18 +178,29 @@ mixin _Today on _ApiSessionBase {
       for (final hurry in today.incomingHurries)
         HurryPlan(
           by: _seat(server, hurry.byPosition).name,
-          left: Duration(microseconds: (hurry.leftSeconds * Duration.microsecondsPerSecond).round()),
+          left: Duration(
+            microseconds: (hurry.leftSeconds * Duration.microsecondsPerSecond).round(),
+          ),
           message: hurry.message,
         ),
     ];
     _weeklyHeroes = [
       for (final hero in today.weeklyHeroes)
-        WeeklyHero(card: await _card(server, hero.character), day: hero.day, stars: hero.stars, place: hero.place),
+        WeeklyHero(
+          card: await _card(server, hero.character),
+          day: hero.day,
+          stars: hero.stars,
+          place: hero.place,
+        ),
     ];
     _arena = _arenaStatusOf(today.arena);
     _arenaWinners = [
       for (final winner in today.arenaHeroes)
-        ArenaWinner(card: await _card(server, winner.character), week: winner.week, place: winner.place),
+        ArenaWinner(
+          card: await _card(server, winner.character),
+          week: winner.week,
+          place: winner.place,
+        ),
     ];
   }
 
@@ -260,7 +280,9 @@ mixin _Today on _ApiSessionBase {
   /// The challenger joins the pool and earns a pull. Today's hurries count
   /// in your Hurry Crew now: this week's player stats are asked anew.
   Future<void> submitChallenger(Sketch sketch) async {
-    final json = await _put('/servers/${server.code}/today/challenger', {'sketch': SketchJson.encode(sketch)});
+    final json = await _put('/servers/${server.code}/today/challenger', {
+      'sketch': SketchJson.encode(sketch),
+    });
     _localCache.remove(_playerStatsKey(StatPeriod.week, server));
     // Together rather than one after another.
     final (_, challengers, gacha) = await (
@@ -376,7 +398,10 @@ mixin _Today on _ApiSessionBase {
         for (final MapEntry(key: id, value: n) in stars.entries) {'challenger_id': id, 'stars': n},
       ],
     });
-    final (_, challengers) = await (_setToday(server, json), _get('/servers/${server.code}/challengers')).wait;
+    final (_, challengers) = await (
+      _setToday(server, json),
+      _get('/servers/${server.code}/challengers'),
+    ).wait;
     await _setChallengers(server, challengers);
     notifyListeners();
   }
@@ -392,7 +417,12 @@ mixin _Today on _ApiSessionBase {
       stillCurrent: (_, askedOn) => askedOn == day,
     );
     return [
-      for (final day in _readList('fight day', json, api.FightDay.fromJson, api.FightDay.requiredKeys))
+      for (final day in _readList(
+        'fight day',
+        json,
+        api.FightDay.fromJson,
+        api.FightDay.requiredKeys,
+      ))
         FightDay(day: day.day, date: _date(day.date)),
     ];
   }
@@ -429,7 +459,8 @@ mixin _Today on _ApiSessionBase {
   }
 
   @override
-  bool get canAdvanceDay => (_server?.isTest == true || _server?.isSpeed == true) && _server!.isAdmin;
+  bool get canAdvanceDay =>
+      (_server?.isTest == true || _server?.isSpeed == true) && _server!.isAdmin;
 
   @override
   Future<void> advanceDay() async {

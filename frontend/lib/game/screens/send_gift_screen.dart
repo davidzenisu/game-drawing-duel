@@ -99,7 +99,9 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
     if (!mounted) return;
     if (sent == null) return;
     messenger.showSnackBar(
-      SnackBar(content: Text('Sent ${_what(pulls, stars)} to $sent ${sent == 1 ? 'player' : 'players'}.')),
+      SnackBar(
+        content: Text('Sent ${_what(pulls, stars)} to $sent ${sent == 1 ? 'player' : 'players'}.'),
+      ),
     );
     Navigator.of(context).pop();
   }
@@ -142,7 +144,10 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
                   DropdownButtonFormField<String>(
                     initialValue: _serverCode,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Server', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(
+                      labelText: 'Server',
+                      border: OutlineInputBorder(),
+                    ),
                     hint: Text(servers.isEmpty ? 'No servers' : 'Pick a server'),
                     items: [
                       for (final s in servers)
@@ -178,8 +183,10 @@ class _SendGiftScreenState extends State<SendGiftScreen> {
                             FilterChip(
                               label: Text(p.joined ? p.name : '${p.name} (not joined)'),
                               selected: _positions.contains(p.position),
-                              onSelected: (on) =>
-                                  setState(() => on ? _positions.add(p.position) : _positions.remove(p.position)),
+                              onSelected: (on) => setState(
+                                () =>
+                                    on ? _positions.add(p.position) : _positions.remove(p.position),
+                              ),
                             ),
                         ],
                       ),

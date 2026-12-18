@@ -14,7 +14,10 @@ class BoostGiven {
 
   int stars;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{r'challenger_id': challengerId, r'stars': stars};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'challenger_id': challengerId,
+    r'stars': stars,
+  };
 
   /// Returns a new [BoostGiven] read from [value] if it's a [Map], null
   /// otherwise.

@@ -8,7 +8,12 @@
 part of '../api.dart';
 
 class FighterResponse {
-  FighterResponse({required this.character, required this.element, required this.extraStars, this.upgrades = const []});
+  FighterResponse({
+    required this.character,
+    required this.element,
+    required this.extraStars,
+    this.upgrades = const [],
+  });
 
   CharacterResponse character;
 
@@ -43,10 +48,11 @@ class FighterResponse {
     );
   }
 
-  static List<FighterResponse> listFromJson(dynamic json, {bool growable = false}) => <FighterResponse>[
-    if (json is List)
-      for (final row in json) ?FighterResponse.fromJson(row),
-  ].toList(growable: growable);
+  static List<FighterResponse> listFromJson(dynamic json, {bool growable = false}) =>
+      <FighterResponse>[
+        if (json is List)
+          for (final row in json) ?FighterResponse.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'character', 'element', 'extra_stars', 'upgrades'};

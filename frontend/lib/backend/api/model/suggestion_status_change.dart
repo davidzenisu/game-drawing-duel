@@ -22,13 +22,16 @@ class SuggestionStatusChange {
       return null;
     }
     final json = value.cast<String, dynamic>();
-    return SuggestionStatusChange(status: SuggestionStatusChangeStatusEnum.fromJson(json[r'status'])!);
+    return SuggestionStatusChange(
+      status: SuggestionStatusChangeStatusEnum.fromJson(json[r'status'])!,
+    );
   }
 
-  static List<SuggestionStatusChange> listFromJson(dynamic json, {bool growable = false}) => <SuggestionStatusChange>[
-    if (json is List)
-      for (final row in json) ?SuggestionStatusChange.fromJson(row),
-  ].toList(growable: growable);
+  static List<SuggestionStatusChange> listFromJson(dynamic json, {bool growable = false}) =>
+      <SuggestionStatusChange>[
+        if (json is List)
+          for (final row in json) ?SuggestionStatusChange.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'status'};
@@ -61,9 +64,11 @@ class SuggestionStatusChangeStatusEnum {
     _ => null,
   };
 
-  static List<SuggestionStatusChangeStatusEnum> listFromJson(dynamic json, {bool growable = false}) =>
-      <SuggestionStatusChangeStatusEnum>[
-        if (json is List)
-          for (final row in json) ?SuggestionStatusChangeStatusEnum.fromJson(row),
-      ].toList(growable: growable);
+  static List<SuggestionStatusChangeStatusEnum> listFromJson(
+    dynamic json, {
+    bool growable = false,
+  }) => <SuggestionStatusChangeStatusEnum>[
+    if (json is List)
+      for (final row in json) ?SuggestionStatusChangeStatusEnum.fromJson(row),
+  ].toList(growable: growable);
 }

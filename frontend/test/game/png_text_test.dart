@@ -35,7 +35,9 @@ void main() {
   testWidgets('plain ASCII values are tEXt chunks, others UTF-8 iTXt ones', (tester) async {
     await tester.runAsync(() async {
       final png = await sketchPng(doodle, width: 40);
-      final written = String.fromCharCodes(PngText.write(png, {'Author': 'Robin', 'Subject': 'Zoë'}));
+      final written = String.fromCharCodes(
+        PngText.write(png, {'Author': 'Robin', 'Subject': 'Zoë'}),
+      );
       expect(written.contains('tEXtAuthor\x00Robin'), isTrue);
       expect(written.contains('iTXtSubject\x00'), isTrue);
     });

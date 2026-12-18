@@ -46,7 +46,8 @@ class DownloadDrawingButton extends StatefulWidget {
   /// Whether downloads work here, and how they're saved: [canDownload] and
   /// [downloadFile] unless a test says otherwise.
   final bool available;
-  final Future<void> Function(Uint8List bytes, {required String name, required String mimeType}) save;
+  final Future<void> Function(Uint8List bytes, {required String name, required String mimeType})
+  save;
 
   @override
   State<DownloadDrawingButton> createState() => _DownloadDrawingButtonState();
@@ -61,10 +62,16 @@ class _DownloadDrawingButtonState extends State<DownloadDrawingButton> {
       final details = await widget.details?.call();
       final drawn = await sketchPng(widget.sketch);
       final png = details == null ? drawn : PngText.write(drawn, details);
-      await widget.save(png, name: drawingFileName(widget.subject, widget.title), mimeType: 'image/png');
+      await widget.save(
+        png,
+        name: drawingFileName(widget.subject, widget.title),
+        mimeType: 'image/png',
+      );
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Couldn't download the drawing.")));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text("Couldn't download the drawing.")));
       }
     } finally {
       if (mounted) setState(() => _saving = false);

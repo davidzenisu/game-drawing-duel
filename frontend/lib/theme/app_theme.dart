@@ -21,7 +21,10 @@ abstract final class AppTheme {
         style: ButtonStyle(splashFactory: SoundSplashFactory(sound.buttonConfirm)),
       ),
       pageTransitionsTheme: PageTransitionsTheme(
-        builders: {for (final platform in TargetPlatform.values) platform: const FadeForwardsPageTransitionsBuilder()},
+        builders: {
+          for (final platform in TargetPlatform.values)
+            platform: const FadeForwardsPageTransitionsBuilder(),
+        },
       ),
     );
   }

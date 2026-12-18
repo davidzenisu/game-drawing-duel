@@ -25,10 +25,11 @@ class UpgradeRequest {
     return UpgradeRequest(element: Element.fromJson(json[r'element']));
   }
 
-  static List<UpgradeRequest> listFromJson(dynamic json, {bool growable = false}) => <UpgradeRequest>[
-    if (json is List)
-      for (final row in json) ?UpgradeRequest.fromJson(row),
-  ].toList(growable: growable);
+  static List<UpgradeRequest> listFromJson(dynamic json, {bool growable = false}) =>
+      <UpgradeRequest>[
+        if (json is List)
+          for (final row in json) ?UpgradeRequest.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{};

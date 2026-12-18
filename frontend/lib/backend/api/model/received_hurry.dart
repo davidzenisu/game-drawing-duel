@@ -16,7 +16,11 @@ class ReceivedHurry {
 
   int senderPosition;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{r'date': date, r'day': day, r'sender_position': senderPosition};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'date': date,
+    r'day': day,
+    r'sender_position': senderPosition,
+  };
 
   /// Returns a new [ReceivedHurry] read from [value] if it's a [Map], null
   /// otherwise.

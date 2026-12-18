@@ -24,7 +24,10 @@ class FightDay {
       return null;
     }
     final json = value.cast<String, dynamic>();
-    return FightDay(date: mapValueOfType<String>(json, r'date')!, day: mapValueOfType<int>(json, r'day')!);
+    return FightDay(
+      date: mapValueOfType<String>(json, r'date')!,
+      day: mapValueOfType<int>(json, r'day')!,
+    );
   }
 
   static List<FightDay> listFromJson(dynamic json, {bool growable = false}) => <FightDay>[

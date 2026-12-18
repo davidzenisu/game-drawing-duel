@@ -181,11 +181,15 @@ def solve(
             continue
         cards = options.setdefault(c.theme, [])
         key = (c.subject, c.artist, c.role == campaign.Role.BOSS)
-        if all((o.subject, o.artist, o.role == campaign.Role.BOSS) != key for o in cards):
+        if all(
+            (o.subject, o.artist, o.role == campaign.Role.BOSS) != key for o in cards
+        ):
             cards.append(c)
     themes = sorted(options, key=lambda t: -options[t][0].stars)
     best = [options[t][0].stars for t in themes]
-    distinct = [o for o in call.orders if o.kind in (Order.MANY_FACES, Order.MANY_HANDS)]
+    distinct = [
+        o for o in call.orders if o.kind in (Order.MANY_FACES, Order.MANY_HANDS)
+    ]
     steps = 0
 
     def search(i: int, army: list[ArmyCard], stars: int) -> list[ArmyCard] | None:
@@ -202,7 +206,9 @@ def solve(
         if stars + sum(sorted(best[i:], reverse=True)[:slots]) < call.target:
             return None
         for o in distinct:
-            have = len({c.subject if o.kind == Order.MANY_FACES else c.artist for c in army})
+            have = len(
+                {c.subject if o.kind == Order.MANY_FACES else c.artist for c in army}
+            )
             if o.count - have > slots:
                 return None
         for c in options[themes[i]]:
@@ -253,8 +259,12 @@ def draw(
     size = min(rules.ARMY_SIZES[hero.stars], len({c.theme for c in pool}))
     goal = target(hero.stars, [c.stars for c in week_cards], size)
     count = min(rules.ARMY_DISTINCT[hero.stars], size)
-    rivals = sorted({r.player for r in rates if r.against == hero.subject and r.extra_stars > 0})
-    beaten = sorted({r.against for r in rates if r.player == hero.subject and r.extra_stars > 0})
+    rivals = sorted(
+        {r.player for r in rates if r.against == hero.subject and r.extra_stars > 0}
+    )
+    beaten = sorted(
+        {r.against for r in rates if r.player == hero.subject and r.extra_stars > 0}
+    )
     orders = [
         ArmyOrder(Order.MANY_FACES, count=count),
         ArmyOrder(Order.MANY_HANDS, count=count),
@@ -343,7 +353,8 @@ def crowned(session: Session, server: Server, week: int) -> dict[uuid.UUID, int]
     the stars they were crowned with (the most, if crowned twice)."""
     result: dict[uuid.UUID, int] = {}
     crowns = [
-        (h.character_id, h.rarity) for h in finale.heroes_of(session, server, week).values()
+        (h.character_id, h.rarity)
+        for h in finale.heroes_of(session, server, week).values()
     ] + [(w.character_id, w.rarity) for w in arena.winners_of(session, server, week)]
     for id, rarity in crowns:
         if id is None or rarity is None:
@@ -358,7 +369,10 @@ def _cards(
     """The cards of each of `worlds` by week, and their challengers."""
     ids = [id for w in worlds for id in campaign_worlds.character_ids(w)]
     characters = (
-        {c.id: c for c in session.scalars(select(Character).where(Character.id.in_(ids)))}
+        {
+            c.id: c
+            for c in session.scalars(select(Character).where(Character.id.in_(ids)))
+        }
         if ids
         else {}
     )
@@ -387,7 +401,9 @@ def settle(session: Session, server: Server, day: int) -> None:
         return
     worlds = trading_post.open_worlds(session, server, day)
     done = set(
-        session.scalars(select(CallToArms.week).where(CallToArms.server_id == server.id))
+        session.scalars(
+            select(CallToArms.week).where(CallToArms.server_id == server.id)
+        )
     )
     todo = [w for w in worlds if w.week not in done]
     if not todo:
@@ -400,11 +416,14 @@ def settle(session: Session, server: Server, day: int) -> None:
     cards, _ = _cards(session, todo)
     hero_ids = {id for heroes in heroes_by_week.values() for id in heroes}
     heroes = {
-        c.id: c for c in session.scalars(select(Character).where(Character.id.in_(hero_ids)))
+        c.id: c
+        for c in session.scalars(select(Character).where(Character.id.in_(hero_ids)))
     }
     calls = []
     for world in sorted(todo, key=lambda w: w.week):
-        for id, stars in sorted(heroes_by_week[world.week].items(), key=lambda h: str(h[0])):
+        for id, stars in sorted(
+            heroes_by_week[world.week].items(), key=lambda h: str(h[0])
+        ):
             character = heroes[id]
             hero = Hero(
                 id=str(id),
@@ -447,7 +466,9 @@ def calls_of(session: Session, server: Server) -> list[CallToArms]:
 
 def answered(session: Session, seat: ServerSeat) -> set[uuid.UUID]:
     """The calls `seat` answered."""
-    return set(session.scalars(select(Recruit.call_id).where(Recruit.seat_id == seat.id)))
+    return set(
+        session.scalars(select(Recruit.call_id).where(Recruit.seat_id == seat.id))
+    )
 
 
 class ArmyError(Exception):
@@ -474,17 +495,25 @@ def send(
     if len(set(card_ids)) != len(card_ids):
         raise ArmyError("A card can only be sent once")
     # Yours, and not used up in an army already.
-    owned = list(
-        session.scalars(
-            select(Card).where(
-                Card.id.in_(card_ids), Card.seat_id == seat.id, Card.recruit_id.is_(None)
+    owned = (
+        list(
+            session.scalars(
+                select(Card).where(
+                    Card.id.in_(card_ids),
+                    Card.seat_id == seat.id,
+                    Card.recruit_id.is_(None),
+                )
             )
         )
-    ) if card_ids else []
+        if card_ids
+        else []
+    )
     if len(owned) != len(card_ids):
         raise ArmyError("Those aren't all your cards")
     worlds = [
-        w for w in campaign_worlds.worlds(session, server) if w.week in {c.week for c in owned}
+        w
+        for w in campaign_worlds.worlds(session, server)
+        if w.week in {c.week for c in owned}
     ]
     cards_by_week, _ = _cards(session, worlds)
     by_id = {c.id: c for cs in cards_by_week.values() for c in cs}

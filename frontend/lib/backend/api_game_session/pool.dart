@@ -14,7 +14,9 @@ mixin _Pool on _ApiSessionBase {
       _get('/servers/${server.code}/gifts'),
       _get('/servers/${server.code}/achievements'),
     ).wait;
-    _pool = await Future.wait([for (final character in _characters(pool)) _loadCharacter(server, character)]);
+    _pool = await Future.wait([
+      for (final character in _characters(pool)) _loadCharacter(server, character),
+    ]);
     _collection = [
       for (final owned in _readList(
         'character in collection',
@@ -52,8 +54,9 @@ mixin _Pool on _ApiSessionBase {
   }
 
   @override
-  void _setGacha(Object? json) =>
-      _applyGacha(_read('gacha response', json, api.GachaResponse.fromJson, api.GachaResponse.requiredKeys));
+  void _setGacha(Object? json) => _applyGacha(
+    _read('gacha response', json, api.GachaResponse.fromJson, api.GachaResponse.requiredKeys),
+  );
 
   void _applyGacha(api.GachaResponse gacha) {
     _tickets = gacha.tickets;
@@ -99,7 +102,9 @@ mixin _Pool on _ApiSessionBase {
 
   @override
   Future<void> chooseStandardRateUp(CharacterCard legend) async {
-    final json = await _put('/servers/${server.code}/gacha/standard-rate-up', {'character_id': legend.id});
+    final json = await _put('/servers/${server.code}/gacha/standard-rate-up', {
+      'character_id': legend.id,
+    });
     _setGacha(json);
     notifyListeners();
   }
@@ -121,18 +126,29 @@ mixin _Pool on _ApiSessionBase {
   }
 
   @override
-  Future<List<PullOutcome>> pull(int count, {GachaBanner banner = GachaBanner.standard, bool topUp = false}) async {
+  Future<List<PullOutcome>> pull(
+    int count, {
+    GachaBanner banner = GachaBanner.standard,
+    bool topUp = false,
+  }) async {
     final json = await _post('/servers/${server.code}/pulls', {
       'count': count,
       'banner': banner.name,
       if (topUp) 'top_up': true,
     });
-    final pulled = _read('pulls response', json, api.PullsResponse.fromJson, api.PullsResponse.requiredKeys);
+    final pulled = _read(
+      'pulls response',
+      json,
+      api.PullsResponse.fromJson,
+      api.PullsResponse.requiredKeys,
+    );
     final byId = {for (final card in _pool) card.id: card};
     final results = [
       for (final outcome in pulled.outcomes)
         PullOutcome(
-          card: byId[outcome.character.id] ?? (throw const FormatException('Unexpected pull outcome.')),
+          card:
+              byId[outcome.character.id] ??
+              (throw const FormatException('Unexpected pull outcome.')),
           isNew: outcome.isNew,
           copies: outcome.copies,
         ),
@@ -170,7 +186,9 @@ mixin _Pool on _ApiSessionBase {
 
   @override
   Future<void> changeElement(OwnedCard owned, ElementKind element) async {
-    final json = await _put('/servers/${server.code}/collection/${owned.card.id}/element', {'element': element.name});
+    final json = await _put('/servers/${server.code}/collection/${owned.card.id}/element', {
+      'element': element.name,
+    });
     _setOwned(owned, json);
     notifyListeners();
   }
@@ -191,15 +209,31 @@ mixin _Pool on _ApiSessionBase {
 }
 
 List<Gift> _parseGifts(Object? json) => [
-  for (final gift in _readList('gift', json, api.GiftResponse.fromJson, api.GiftResponse.requiredKeys))
-    Gift(id: gift.id, message: gift.message, pulls: gift.pulls, stars: gift.stars, sentAt: gift.sentAt),
+  for (final gift in _readList(
+    'gift',
+    json,
+    api.GiftResponse.fromJson,
+    api.GiftResponse.requiredKeys,
+  ))
+    Gift(
+      id: gift.id,
+      message: gift.message,
+      pulls: gift.pulls,
+      stars: gift.stars,
+      sentAt: gift.sentAt,
+    ),
 ];
 
 /// Copies, upgrades, element and switched off effects of [owned] from the
 /// API's collection entry.
 OwnedCard _setOwned(OwnedCard owned, Object? json) => _applyOwned(
   owned,
-  _read('character in collection', json, api.OwnedCharacterResponse.fromJson, api.OwnedCharacterResponse.requiredKeys),
+  _read(
+    'character in collection',
+    json,
+    api.OwnedCharacterResponse.fromJson,
+    api.OwnedCharacterResponse.requiredKeys,
+  ),
 );
 
 OwnedCard _applyOwned(OwnedCard owned, api.OwnedCharacterResponse entry) => owned
@@ -209,8 +243,11 @@ OwnedCard _applyOwned(OwnedCard owned, api.OwnedCharacterResponse entry) => owne
   ..hidden.clear()
   ..hidden.addAll(_effects(entry.hidden))
   ..element = switch (entry.element) {
-    final element? => ElementKind.values.asNameMap()[element] ?? (throw FormatException('Unknown element $element.')),
+    final element? =>
+      ElementKind.values.asNameMap()[element] ??
+          (throw FormatException('Unknown element $element.')),
     null => null,
   };
 
-Rarity _rarity(String name) => Rarity.values.asNameMap()[name] ?? (throw FormatException('Unknown rarity $name.'));
+Rarity _rarity(String name) =>
+    Rarity.values.asNameMap()[name] ?? (throw FormatException('Unknown rarity $name.'));

@@ -72,5 +72,14 @@ class AdminDrawing {
   ].toList(growable: growable);
 
   /// The keys a JSON object must have.
-  static const requiredKeys = <String>{'artist', 'date', 'day', 'id', 'prompt', 'rarity', 'subject', 'title'};
+  static const requiredKeys = <String>{
+    'artist',
+    'date',
+    'day',
+    'id',
+    'prompt',
+    'rarity',
+    'subject',
+    'title',
+  };
 }

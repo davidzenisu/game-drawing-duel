@@ -9,8 +9,12 @@ import 'package:frontend/mockup/mock_game_session.dart';
 
 import '../helpers.dart';
 
-Future<MockGameSession> _speed(int day) =>
-    launchedGame(others: ['Alex', 'Sam', 'Robin', 'Kim'], launchDate: firstMonday, speed: true, day: day);
+Future<MockGameSession> _speed(int day) => launchedGame(
+  others: ['Alex', 'Sam', 'Robin', 'Kim'],
+  launchDate: firstMonday,
+  speed: true,
+  day: day,
+);
 
 void main() {
   test('a regular server explains the steps that have not started', () async {
@@ -18,19 +22,31 @@ void main() {
     expect(Unavailable.draw(game), 'Drawing starts on day 2.');
     expect(Unavailable.boost(game), 'Boosting starts on day 3.');
     final day3 = await launchedGame(launchDate: firstMonday, day: 3);
-    expect(Unavailable.boost(day3), "You didn't draw yesterday's challenger, so you can't boost today.");
+    expect(
+      Unavailable.boost(day3),
+      "You didn't draw yesterday's challenger, so you can't boost today.",
+    );
     expect(Unavailable.fight(game), 'Fighting starts on day 4.');
     expect(Unavailable.weekRanking(game), isNull, reason: "this week's player stats from day 1 on");
     expect(Unavailable.winRates(game), 'Win rates open once the first week is over, on Monday.');
-    expect(Unavailable.fightReplay(game), 'The first fights are on day 4: replay them from day 5 on.');
+    expect(
+      Unavailable.fightReplay(game),
+      'The first fights are on day 4: replay them from day 5 on.',
+    );
 
     await game.submitPrompt('Sunburnt', game.promptCandidates.first);
     expect(Unavailable.prompt(game), 'Done: you chose ${game.yourPrompt!.subject.name} today.');
     await game.sendHurry(game.otherPlayers.first);
-    expect(Unavailable.hurry(game), "Done: you sent today's hurry to ${game.otherPlayers.first.name}.");
+    expect(
+      Unavailable.hurry(game),
+      "Done: you sent today's hurry to ${game.otherPlayers.first.name}.",
+    );
     final withMessage = await launchedGame();
     await withMessage.sendHurry(withMessage.otherPlayers.first, message: ' Tick tock ⏰ ');
-    expect(Unavailable.hurry(withMessage), 'Done: you hurried ${withMessage.otherPlayers.first.name}: "Tick tock ⏰"');
+    expect(
+      Unavailable.hurry(withMessage),
+      'Done: you hurried ${withMessage.otherPlayers.first.name}: "Tick tock ⏰"',
+    );
   });
 
   test('speed mode explains the steps it is done with', () async {
@@ -46,7 +62,12 @@ void main() {
 
     final over = await _speed(7);
     expect(over.sessionOver, isTrue);
-    for (final reason in [Unavailable.prompt, Unavailable.draw, Unavailable.boost, Unavailable.fight]) {
+    for (final reason in [
+      Unavailable.prompt,
+      Unavailable.draw,
+      Unavailable.boost,
+      Unavailable.fight,
+    ]) {
       expect(reason(over), contains('The speed session is over'));
     }
   });
@@ -82,7 +103,11 @@ void main() {
       expect(game.sessionOver, isFalse);
       await game.advanceDay();
     }
-    expect(game.collection.map((o) => o.card.subject).toSet(), hasLength(1), reason: 'only your basic one');
+    expect(
+      game.collection.map((o) => o.card.subject).toSet(),
+      hasLength(1),
+      reason: 'only your basic one',
+    );
     expect(game.availableFighters, isEmpty);
     expect(
       Unavailable.fight(game),

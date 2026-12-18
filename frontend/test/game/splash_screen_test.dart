@@ -17,7 +17,9 @@ double _opacityOf(WidgetTester tester, Finder finder) =>
     tester.widget<Opacity>(find.ancestor(of: finder, matching: find.byType(Opacity)).first).opacity;
 
 void main() {
-  testWidgets('the title screen waits for the backend, and only its button goes in', (tester) async {
+  testWidgets('the title screen waits for the backend, and only its button goes in', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -38,7 +40,10 @@ void main() {
     expect(_button(tester).onPressed, isNull);
     final spinner = find.bySemanticsLabel('Loading');
     expect(spinner, findsOneWidget);
-    expect(tester.getTopLeft(spinner).dy, greaterThan(tester.getBottomLeft(find.byType(FilledButton)).dy));
+    expect(
+      tester.getTopLeft(spinner).dy,
+      greaterThan(tester.getBottomLeft(find.byType(FilledButton)).dy),
+    );
 
     // The backend answered: the button is on, the circle gone.
     await tester.runAsync(session.start);
@@ -65,7 +70,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     var started = false;
-    await tester.pumpWidget(MaterialApp(home: SplashScreen(ready: true, onStart: () => started = true)));
+    await tester.pumpWidget(
+      MaterialApp(home: SplashScreen(ready: true, onStart: () => started = true)),
+    );
     final title = find.text('DRAWING DUEL');
     final button = find.text('Tap to start');
     final standee = find.byType(Standee).first;
@@ -108,7 +115,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('sample standees float on both sides, and stay still for less motion', (tester) async {
+  testWidgets('sample standees float on both sides, and stay still for less motion', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -116,7 +125,9 @@ void main() {
     await tester.pump(SplashScreen.intro);
     final standees = find.byType(Standee);
     expect(standees, findsNWidgets(4));
-    final sides = {for (final e in standees.evaluate()) tester.getCenter(find.byWidget(e.widget)).dx < 195};
+    final sides = {
+      for (final e in standees.evaluate()) tester.getCenter(find.byWidget(e.widget)).dx < 195,
+    };
     expect(sides, {true, false}, reason: 'left and right');
     final before = tester.getTopLeft(standees.first);
     await tester.pump(const Duration(seconds: 1));

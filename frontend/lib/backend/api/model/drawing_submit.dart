@@ -24,7 +24,10 @@ class DrawingSubmit {
       return null;
     }
     final json = value.cast<String, dynamic>();
-    return DrawingSubmit(sketch: SketchData.fromJson(json[r'sketch'])!, title: mapValueOfType<String>(json, r'title')!);
+    return DrawingSubmit(
+      sketch: SketchData.fromJson(json[r'sketch'])!,
+      title: mapValueOfType<String>(json, r'title')!,
+    );
   }
 
   static List<DrawingSubmit> listFromJson(dynamic json, {bool growable = false}) => <DrawingSubmit>[

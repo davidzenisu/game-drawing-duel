@@ -102,7 +102,8 @@ class OwnedCard {
 
   /// Whether the next upgrade can be unlocked, with enough duplicates or,
   /// [onCredit], without.
-  bool canUpgrade({bool onCredit = false}) => nextUpgrade != null && (onCredit || upgradePoints >= nextUpgradeCost!);
+  bool canUpgrade({bool onCredit = false}) =>
+      nextUpgrade != null && (onCredit || upgradePoints >= nextUpgradeCost!);
 
   /// Whether there are enough duplicates for the next upgrade.
   bool get hasUnspentPoints => canUpgrade();

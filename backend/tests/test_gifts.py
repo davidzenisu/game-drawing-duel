@@ -128,9 +128,14 @@ class GiftTests(GiftTestCase):
         sent = self.send(server_code=self.code, pulls=0)
         self.assertEqual(sent.status_code, 201, sent.text)
         [gift] = self.gifts()
-        self.assertEqual((gift["message"], gift["pulls"], gift["stars"]), ("Sorry for the downtime!", 0, 0))
+        self.assertEqual(
+            (gift["message"], gift["pulls"], gift["stars"]),
+            ("Sorry for the downtime!", 0, 0),
+        )
         tickets, stars = self.tickets(), self.stars()
-        self.assertEqual(self.accept(gift["id"]).json()["items"], [], "read: off the board")
+        self.assertEqual(
+            self.accept(gift["id"]).json()["items"], [], "read: off the board"
+        )
         self.assertEqual((self.tickets(), self.stars()), (tickets, stars))
 
     def test_invalid_gifts_are_refused(self) -> None:

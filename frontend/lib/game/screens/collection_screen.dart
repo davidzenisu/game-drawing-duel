@@ -135,9 +135,9 @@ class _CollectionScreenState extends State<CollectionScreen> {
               IconButton(
                 tooltip: 'Progress',
                 icon: const Icon(Icons.insights_rounded),
-                onPressed: () => Navigator.of(
-                  context,
-                ).push(MaterialPageRoute<void>(builder: (_) => ProgressScreen(controller: controller))),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => ProgressScreen(controller: controller)),
+                ),
               ),
               PopupMenuButton<_Sort>(
                 tooltip: 'Sort',
@@ -146,7 +146,11 @@ class _CollectionScreenState extends State<CollectionScreen> {
                 onSelected: (sort) => setState(() => _sort = sort),
                 itemBuilder: (context) => [
                   for (final sort in _Sort.values)
-                    CheckedPopupMenuItem(value: sort, checked: sort == _sort, child: Text(sort.label)),
+                    CheckedPopupMenuItem(
+                      value: sort,
+                      checked: sort == _sort,
+                      child: Text(sort.label),
+                    ),
                 ],
               ),
             ],
@@ -183,7 +187,8 @@ class _CollectionScreenState extends State<CollectionScreen> {
                       FilterChip(
                         label: Text(status.label),
                         selected: _status == status,
-                        onSelected: (selected) => setState(() => _status = selected ? status : null),
+                        onSelected: (selected) =>
+                            setState(() => _status = selected ? status : null),
                       ),
                   ],
                 ),
@@ -237,7 +242,8 @@ class _CollectionScreenState extends State<CollectionScreen> {
                             restDays: controller.restDaysLeft(owned),
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
-                                builder: (_) => CharacterDetailScreen(controller: controller, owned: owned),
+                                builder: (_) =>
+                                    CharacterDetailScreen(controller: controller, owned: owned),
                               ),
                             ),
                           ),
@@ -279,7 +285,12 @@ class _CollectionTile extends StatelessWidget {
                 opacity: restDays > 0 ? 0.4 : 1,
                 child: Hero(
                   tag: 'standee-${card.id}',
-                  child: Standee(card: card, width: 120, effects: owned.shown, element: owned.element),
+                  child: Standee(
+                    card: card,
+                    width: 120,
+                    effects: owned.shown,
+                    element: owned.element,
+                  ),
                 ),
               ),
               if (restDays > 0) Positioned(top: 0, right: 0, child: RestBadge(days: restDays)),
@@ -288,7 +299,12 @@ class _CollectionTile extends StatelessWidget {
           const SizedBox(height: 6),
           Opacity(
             opacity: restDays > 0 ? 0.4 : 1,
-            child: Nameplate(name: card.subject, title: card.title, rarity: card.rarity, compact: true),
+            child: Nameplate(
+              name: card.subject,
+              title: card.title,
+              rarity: card.rarity,
+              compact: true,
+            ),
           ),
           // Right under its nameplate, with more room before the next row,
           // so it's clear which character it belongs to.
@@ -297,7 +313,8 @@ class _CollectionTile extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (owned.copies > 1) Text('×${owned.copies}', style: Theme.of(context).textTheme.labelMedium),
+                if (owned.copies > 1)
+                  Text('×${owned.copies}', style: Theme.of(context).textTheme.labelMedium),
                 if (owned.copies > 1 && owned.hasUnspentPoints) const SizedBox(width: 6),
                 if (owned.hasUnspentPoints)
                   Tooltip(
@@ -377,7 +394,11 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
     setState(() => _preview = null);
     // Back up to the character, then celebrate.
     if (_scroll.hasClients && _scroll.offset > 0) {
-      await _scroll.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+      await _scroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeOutCubic,
+      );
     }
     if (mounted) {
       setState(() {
@@ -392,7 +413,8 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
     return preview == null ? widget.owned.shown : widget.owned.path.sublist(0, preview + 1);
   }
 
-  ElementKind? get _shownElement => _preview == null ? widget.owned.element : widget.owned.element ?? _element;
+  ElementKind? get _shownElement =>
+      _preview == null ? widget.owned.element : widget.owned.element ?? _element;
 
   @override
   Widget build(BuildContext context) {
@@ -414,7 +436,12 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                 label: '${_lastUnlocked?.label ?? 'Upgrade'} unlocked!',
                 child: Hero(
                   tag: 'standee-${card.id}',
-                  child: Standee(card: card, width: 220, effects: _shownEffects, element: _shownElement),
+                  child: Standee(
+                    card: card,
+                    width: 220,
+                    effects: _shownEffects,
+                    element: _shownElement,
+                  ),
                 ),
               ),
             ),
@@ -485,7 +512,9 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
     final colors = Theme.of(context).colorScheme;
     final unlocked = owned.has(effect);
     final isNext = owned.nextUpgrade == effect;
-    final elementLabel = effect == UpgradeEffect.element && owned.element != null ? ' (${owned.element!.name})' : '';
+    final elementLabel = effect == UpgradeEffect.element && owned.element != null
+        ? ' (${owned.element!.name})'
+        : '';
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -495,7 +524,10 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
             child: Column(
               children: [
                 Expanded(
-                  child: VerticalDivider(color: index == 0 ? Colors.transparent : colors.outlineVariant, thickness: 2),
+                  child: VerticalDivider(
+                    color: index == 0 ? Colors.transparent : colors.outlineVariant,
+                    thickness: 2,
+                  ),
                 ),
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 400),
@@ -504,7 +536,9 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: unlocked ? owned.card.rarity.color : colors.surfaceContainerHighest,
-                    boxShadow: unlocked ? [BoxShadow(color: owned.card.rarity.color, blurRadius: 10)] : null,
+                    boxShadow: unlocked
+                        ? [BoxShadow(color: owned.card.rarity.color, blurRadius: 10)]
+                        : null,
                   ),
                   child: Icon(
                     unlocked ? Icons.check_rounded : Icons.lock_outline_rounded,
@@ -514,7 +548,9 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                 ),
                 Expanded(
                   child: VerticalDivider(
-                    color: index == owned.path.length - 1 ? Colors.transparent : colors.outlineVariant,
+                    color: index == owned.path.length - 1
+                        ? Colors.transparent
+                        : colors.outlineVariant,
                     thickness: 2,
                   ),
                 ),
@@ -530,13 +566,22 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text('${effect.label}$elementLabel', style: Theme.of(context).textTheme.titleSmall),
+                        child: Text(
+                          '${effect.label}$elementLabel',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
                       ),
-                      if (!unlocked) Text('${owned.costs[index]} ×', style: Theme.of(context).textTheme.labelMedium),
+                      if (!unlocked)
+                        Text(
+                          '${owned.costs[index]} ×',
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
                       if (!unlocked) const Icon(Icons.copy_all_rounded, size: 16),
                       if (unlocked)
                         Tooltip(
-                          message: owned.hidden.contains(effect) ? 'Show ${effect.label}' : 'Hide ${effect.label}',
+                          message: owned.hidden.contains(effect)
+                              ? 'Show ${effect.label}'
+                              : 'Hide ${effect.label}',
                           child: Switch(
                             value: !owned.hidden.contains(effect),
                             onChanged: (shown) => runGameAction(
@@ -547,7 +592,9 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                         ),
                     ],
                   ),
-                  if (isNext && owned.upgradePoints < owned.costs[index] && owned.upgradePoints >= 0) ...[
+                  if (isNext &&
+                      owned.upgradePoints < owned.costs[index] &&
+                      owned.upgradePoints >= 0) ...[
                     const SizedBox(height: 4),
                     LinearProgressIndicator(
                       value: owned.upgradePoints / owned.costs[index],
@@ -564,8 +611,13 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton.icon(
-                        onPressed: () => setState(() => _preview = _preview == index ? null : index),
-                        icon: Icon(_preview == index ? Icons.visibility_off_rounded : Icons.visibility_rounded),
+                        onPressed: () =>
+                            setState(() => _preview = _preview == index ? null : index),
+                        icon: Icon(
+                          _preview == index
+                              ? Icons.visibility_off_rounded
+                              : Icons.visibility_rounded,
+                        ),
                         label: Text(_preview == index ? 'Stop preview' : 'Preview'),
                       ),
                     ),
@@ -591,15 +643,23 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                                 _element = selection.first;
                                 _preview ??= index;
                               })
-                            : runGameAction(context, () => widget.controller.changeElement(owned, selection.first)),
+                            : runGameAction(
+                                context,
+                                () => widget.controller.changeElement(owned, selection.first),
+                              ),
                       ),
                     ),
                   if (effect == UpgradeEffect.element && owned.element != null)
-                    Text('Change it any time, for free.', style: Theme.of(context).textTheme.bodySmall),
+                    Text(
+                      'Change it any time, for free.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
                   if (isNext) ...[
                     const SizedBox(height: 8),
                     BusyButton(
-                      onPressed: !widget.controller.canUpgrade(owned) ? null : () => _unlock(context),
+                      onPressed: !widget.controller.canUpgrade(owned)
+                          ? null
+                          : () => _unlock(context),
                       style: FilledButton.styleFrom(backgroundColor: AppPalette.victory),
                       icon: const Icon(Icons.lock_open_rounded),
                       child: Text(switch (owned.costs[index]) {

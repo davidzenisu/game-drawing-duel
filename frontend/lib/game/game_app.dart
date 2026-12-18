@@ -55,7 +55,13 @@ class _GameAppState extends State<GameApp> {
   Future<void> _onBack() async {
     final navigator = _navigator.currentState;
     // While something is sent, its screen waits ([GameBusy]).
-    if (navigator == null || GameBusy.isBusy || await navigator.maybePop() || _asking || !navigator.mounted) return;
+    if (navigator == null ||
+        GameBusy.isBusy ||
+        await navigator.maybePop() ||
+        _asking ||
+        !navigator.mounted) {
+      return;
+    }
     _asking = true;
     final leave = await showDialog<bool>(
       context: navigator.context,
@@ -63,7 +69,10 @@ class _GameAppState extends State<GameApp> {
         title: const Text('Leave the game?'),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Stay')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Leave')),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Leave'),
+          ),
         ],
       ),
     );
@@ -149,7 +158,10 @@ class _GameRootState extends State<GameRoot> {
         switchOutCurve: Curves.easeInCubic,
         transitionBuilder: (child, animation) => FadeTransition(
           opacity: animation,
-          child: ScaleTransition(scale: Tween(begin: 0.96, end: 1.0).animate(animation), child: child),
+          child: ScaleTransition(
+            scale: Tween(begin: 0.96, end: 1.0).animate(animation),
+            child: child,
+          ),
         ),
         child: _onSplash
             ? SplashScreen(

@@ -91,5 +91,10 @@ class GachaResponse {
   ].toList(growable: growable);
 
   /// The keys a JSON object must have.
-  static const requiredKeys = <String>{'beginner_pulls_left', 'pulls_until_legend', 'tickets', 'total_pulls'};
+  static const requiredKeys = <String>{
+    'beginner_pulls_left',
+    'pulls_until_legend',
+    'tickets',
+    'total_pulls',
+  };
 }

@@ -18,7 +18,11 @@ enum SetupPrompt {
 
   /// Not in any setup plan yet: kept for the speed mode.
   hero(rarity: Rarity.hero, label: 'Hero', hint: 'Draw them as a hero.'),
-  legend(rarity: Rarity.legend, label: 'A legend', hint: 'Draw them as a true legend. Take your time.');
+  legend(
+    rarity: Rarity.legend,
+    label: 'A legend',
+    hint: 'Draw them as a true legend. Take your time.',
+  );
 
   const SetupPrompt({required this.rarity, required this.label, required this.hint, this.basedOn});
 
@@ -32,7 +36,13 @@ enum SetupPrompt {
 
 /// A drawing a player has to make during the initial setup.
 class DrawingAssignment {
-  const DrawingAssignment({required this.id, required this.prompt, required this.subject, this.basedOn, this.hint});
+  const DrawingAssignment({
+    required this.id,
+    required this.prompt,
+    required this.subject,
+    this.basedOn,
+    this.hint,
+  });
 
   final String id;
   final SetupPrompt prompt;
@@ -70,7 +80,11 @@ abstract final class SetupPlan {
   /// The prompts every player draws for a server of [playerCount] players.
   static List<SetupPrompt> promptsFor(int playerCount) {
     if (!supports(playerCount)) {
-      throw ArgumentError.value(playerCount, 'playerCount', 'must be between $minPlayers and $maxPlayers');
+      throw ArgumentError.value(
+        playerCount,
+        'playerCount',
+        'must be between $minPlayers and $maxPlayers',
+      );
     }
     return switch (playerCount) {
       5 => const [
@@ -81,7 +95,13 @@ abstract final class SetupPlan {
         SetupPrompt.rogue,
         SetupPrompt.legend,
       ],
-      6 => const [SetupPrompt.basic, SetupPrompt.alter, SetupPrompt.knight, SetupPrompt.mage, SetupPrompt.legend],
+      6 => const [
+        SetupPrompt.basic,
+        SetupPrompt.alter,
+        SetupPrompt.knight,
+        SetupPrompt.mage,
+        SetupPrompt.legend,
+      ],
       7 || 8 => const [SetupPrompt.basic, SetupPrompt.knight, SetupPrompt.mage, SetupPrompt.legend],
       _ => const [SetupPrompt.basic, SetupPrompt.knight, SetupPrompt.legend],
     };
@@ -113,13 +133,21 @@ abstract final class SetupPlan {
   /// The assignments of the player at [artistIndex] in a test session:
   /// [testPrompts] of different, randomly picked other [players] of the whole
   /// roster, whether they joined or not.
-  static List<DrawingAssignment> testAssignmentsFor(List<Player> players, int artistIndex, Random random) {
+  static List<DrawingAssignment> testAssignmentsFor(
+    List<Player> players,
+    int artistIndex,
+    Random random,
+  ) {
     final others = [...players]
       ..removeAt(artistIndex)
       ..shuffle(random);
     return [
       for (final (i, prompt) in testPrompts.indexed)
-        DrawingAssignment(id: '${players[artistIndex].id}-${prompt.name}', prompt: prompt, subject: others[i]),
+        DrawingAssignment(
+          id: '${players[artistIndex].id}-${prompt.name}',
+          prompt: prompt,
+          subject: others[i],
+        ),
     ];
   }
 
@@ -127,13 +155,23 @@ abstract final class SetupPlan {
   /// besides the basic one, per player count.
   static List<SetupPrompt> speedPromptsFor(int playerCount) {
     if (!supports(playerCount)) {
-      throw ArgumentError.value(playerCount, 'playerCount', 'must be between $minPlayers and $maxPlayers');
+      throw ArgumentError.value(
+        playerCount,
+        'playerCount',
+        'must be between $minPlayers and $maxPlayers',
+      );
     }
     return _speedPlans[playerCount]!;
   }
 
   static const _speedPlans = {
-    5: [SetupPrompt.legend, SetupPrompt.hero, SetupPrompt.knight, SetupPrompt.legend, SetupPrompt.hero],
+    5: [
+      SetupPrompt.legend,
+      SetupPrompt.hero,
+      SetupPrompt.knight,
+      SetupPrompt.legend,
+      SetupPrompt.hero,
+    ],
     6: [
       SetupPrompt.legend,
       SetupPrompt.hero,
@@ -209,7 +247,11 @@ abstract final class SetupPlan {
   /// Every prompt group (the alter shares its subject with the basic) shifts
   /// the subject by a different offset, so nobody draws themselves and every
   /// player is depicted exactly once per prompt.
-  static List<DrawingAssignment> _assign(List<Player> players, int artistIndex, List<SetupPrompt> prompts) {
+  static List<DrawingAssignment> _assign(
+    List<Player> players,
+    int artistIndex,
+    List<SetupPrompt> prompts,
+  ) {
     final count = players.length;
     final assignments = <DrawingAssignment>[];
     var group = -1;

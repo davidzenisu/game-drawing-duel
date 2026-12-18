@@ -25,10 +25,11 @@ class CampaignShareSubmit {
     return CampaignShareSubmit(characterId: mapValueOfType<String>(json, r'character_id'));
   }
 
-  static List<CampaignShareSubmit> listFromJson(dynamic json, {bool growable = false}) => <CampaignShareSubmit>[
-    if (json is List)
-      for (final row in json) ?CampaignShareSubmit.fromJson(row),
-  ].toList(growable: growable);
+  static List<CampaignShareSubmit> listFromJson(dynamic json, {bool growable = false}) =>
+      <CampaignShareSubmit>[
+        if (json is List)
+          for (final row in json) ?CampaignShareSubmit.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'character_id'};

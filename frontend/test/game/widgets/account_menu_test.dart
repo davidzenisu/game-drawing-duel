@@ -12,7 +12,9 @@ void main() {
     final game = await launchedGame(launchDate: firstMonday, day: 3);
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(appBar: AppBar(actions: [AccountMenu(session: game)])),
+        home: Scaffold(
+          appBar: AppBar(actions: [AccountMenu(session: game)]),
+        ),
       ),
     );
     await tester.tap(find.byTooltip('Account'));
@@ -26,7 +28,9 @@ void main() {
     final game = await launchedGame(speed: true);
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(appBar: AppBar(actions: [AccountMenu(session: game)])),
+        home: Scaffold(
+          appBar: AppBar(actions: [AccountMenu(session: game)]),
+        ),
       ),
     );
     await tester.tap(find.byTooltip('Account'));

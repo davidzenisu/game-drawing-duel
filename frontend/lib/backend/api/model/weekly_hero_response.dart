@@ -8,7 +8,12 @@
 part of '../api.dart';
 
 class WeeklyHeroResponse {
-  WeeklyHeroResponse({required this.character, required this.day, required this.place, required this.stars});
+  WeeklyHeroResponse({
+    required this.character,
+    required this.day,
+    required this.place,
+    required this.stars,
+  });
 
   CharacterResponse character;
 
@@ -41,10 +46,11 @@ class WeeklyHeroResponse {
     );
   }
 
-  static List<WeeklyHeroResponse> listFromJson(dynamic json, {bool growable = false}) => <WeeklyHeroResponse>[
-    if (json is List)
-      for (final row in json) ?WeeklyHeroResponse.fromJson(row),
-  ].toList(growable: growable);
+  static List<WeeklyHeroResponse> listFromJson(dynamic json, {bool growable = false}) =>
+      <WeeklyHeroResponse>[
+        if (json is List)
+          for (final row in json) ?WeeklyHeroResponse.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'character', 'day', 'place', 'stars'};

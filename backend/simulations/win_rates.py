@@ -149,9 +149,7 @@ def simulate_week(players: int, rng: random.Random, grinder: bool = False) -> We
             self_bias = GRINDER_SELF if grinds else SELF
             for a, b in arena._matchups(server, seat, day, entries, votes, count):
                 diff = seen(v, a) - seen(v, b)
-                diff += self_bias * (
-                    (subject_of[a.id] == v) - (subject_of[b.id] == v)
-                )
+                diff += self_bias * ((subject_of[a.id] == v) - (subject_of[b.id] == v))
                 first, second = arena._pair(a.id, b.id)
                 winner = None
                 if abs(diff) >= CLOSE or rng.random() < 0.5:

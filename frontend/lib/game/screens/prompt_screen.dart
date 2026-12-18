@@ -38,7 +38,10 @@ class _PromptScreenState extends State<PromptScreen> {
   }
 
   Future<void> _submit() async {
-    final sent = await runGameAction(context, () => widget.controller.submitPrompt(_title.text, _subject!));
+    final sent = await runGameAction(
+      context,
+      () => widget.controller.submitPrompt(_title.text, _subject!),
+    );
     if (sent && mounted) Navigator.of(context).pop(true);
   }
 

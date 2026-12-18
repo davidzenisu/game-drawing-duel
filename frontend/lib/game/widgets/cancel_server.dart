@@ -23,7 +23,10 @@ abstract final class CancelServer {
           'everything played so far. Everyone goes back to creating or joining a server.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep playing')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep playing'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
             style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
@@ -33,7 +36,10 @@ abstract final class CancelServer {
       ),
     );
     if (first != true || !context.mounted) return;
-    final second = await showDialog<bool>(context: context, builder: (context) => const _FinalConfirmation());
+    final second = await showDialog<bool>(
+      context: context,
+      builder: (context) => const _FinalConfirmation(),
+    );
     if (second == true && context.mounted) await runGameAction(context, session.cancelServer);
   }
 }
@@ -76,7 +82,9 @@ class _FinalConfirmationState extends State<_FinalConfirmation> {
       FilledButton(
         onPressed: _secondsLeft > 0 ? null : () => Navigator.pop(context, true),
         style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-        child: Text(_secondsLeft > 0 ? 'Cancel for everyone ($_secondsLeft)' : 'Cancel for everyone'),
+        child: Text(
+          _secondsLeft > 0 ? 'Cancel for everyone ($_secondsLeft)' : 'Cancel for everyone',
+        ),
       ),
     ],
   );

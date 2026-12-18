@@ -22,7 +22,8 @@ class Auth0AuthClient implements AuthClient {
   }
 
   @override
-  Future<void> signIn() => _auth0.loginWithRedirect(audience: audience, redirectUrl: Uri.base.origin, scopes: _scopes);
+  Future<void> signIn() =>
+      _auth0.loginWithRedirect(audience: audience, redirectUrl: Uri.base.origin, scopes: _scopes);
 
   @override
   Future<void> signOut() => _auth0.logout(returnToUrl: Uri.base.origin);

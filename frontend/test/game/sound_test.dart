@@ -15,7 +15,9 @@ Future<void> _choose(WidgetTester tester, String item) async {
 }
 
 void main() {
-  testWidgets('music and sound effects are each off until turned on in the account menu', (tester) async {
+  testWidgets('music and sound effects are each off until turned on in the account menu', (
+    tester,
+  ) async {
     addTearDown(() {
       sound
         ..setMusic(false)
@@ -25,7 +27,9 @@ void main() {
     await game.signUp('Pat');
     await tester.pumpWidget(
       MaterialApp(
-        home: Scaffold(appBar: AppBar(actions: [AccountMenu(session: game)])),
+        home: Scaffold(
+          appBar: AppBar(actions: [AccountMenu(session: game)]),
+        ),
       ),
     );
     expect((sound.music.value, sound.effects.value), (false, false));
@@ -56,7 +60,9 @@ void main() {
     expect((sound.music.value, sound.effects.value), (false, false));
   });
 
-  testWidgets('with sound effects on, buttons click: the main, filled ones with a brighter blip', (tester) async {
+  testWidgets('with sound effects on, buttons click: the main, filled ones with a brighter blip', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light(),
@@ -122,7 +128,11 @@ void main() {
         ..cardRises(rarity)
         ..cardRevealed(rarity);
     }
-    expect(GameSound.effectFiles, containsAll(sound.played), reason: 'every sound played is preloaded');
+    expect(
+      GameSound.effectFiles,
+      containsAll(sound.played),
+      reason: 'every sound played is preloaded',
+    );
     expect(GameSound.effectFiles.toSet(), sound.played.toSet(), reason: 'and only those');
     for (final file in [...GameSound.effectFiles, GameSound.musicFile]) {
       final data = await rootBundle.load('assets/sounds/$file');

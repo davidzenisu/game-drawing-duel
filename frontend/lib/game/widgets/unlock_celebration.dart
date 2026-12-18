@@ -26,7 +26,10 @@ class UnlockCelebration extends StatefulWidget {
 }
 
 class _UnlockCelebrationState extends State<UnlockCelebration> with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
 
   @override
   void didUpdateWidget(UnlockCelebration oldWidget) {
@@ -77,7 +80,9 @@ class _UnlockCelebrationState extends State<UnlockCelebration> with SingleTicker
                     decoration: BoxDecoration(
                       color: widget.color,
                       borderRadius: BorderRadius.circular(99),
-                      boxShadow: [BoxShadow(color: widget.color.withValues(alpha: 0.5), blurRadius: 12)],
+                      boxShadow: [
+                        BoxShadow(color: widget.color.withValues(alpha: 0.5), blurRadius: 12),
+                      ],
                     ),
                     child: Text(
                       widget.label,

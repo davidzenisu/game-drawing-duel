@@ -81,7 +81,9 @@ class PremadeSubjectTests(HandoutTestCase):
             with mock.patch.object(
                 days, "week_picks", return_value={least.id: 1, most.id: 4}
             ):
-                subjects = days.premade_subjects(self.session, server, 1, stored, [robin])
+                subjects = days.premade_subjects(
+                    self.session, server, 1, stored, [robin]
+                )
             self.assertEqual(subjects[robin.id], least)
 
     def test_the_skipper_who_draws_a_lone_prompt_hands_over_one_not_of_its_author(

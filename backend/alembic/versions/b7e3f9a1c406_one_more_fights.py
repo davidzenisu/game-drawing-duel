@@ -35,7 +35,9 @@ def upgrade() -> None:
         sa.Column("chain_status", sa.String(length=10), nullable=True),
         schema="game",
     )
-    op.drop_constraint("fight_owner_seat_id_day_key", "fight", schema="game", type_="unique")
+    op.drop_constraint(
+        "fight_owner_seat_id_day_key", "fight", schema="game", type_="unique"
+    )
     op.create_unique_constraint(
         "fight_owner_seat_id_day_one_more_key",
         "fight",

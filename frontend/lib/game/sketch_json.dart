@@ -11,7 +11,11 @@ abstract final class SketchJson {
     'strokes': [
       for (final mark in sketch.marks)
         switch (mark) {
-          Stroke() => {'color': mark.color.toARGB32(), 'width': _round(mark.width), 'points': _flat(mark.points)},
+          Stroke() => {
+            'color': mark.color.toARGB32(),
+            'width': _round(mark.width),
+            'points': _flat(mark.points),
+          },
           Fill() => {
             'type': 'fill',
             'color': mark.color.toARGB32(),
@@ -49,7 +53,8 @@ abstract final class SketchJson {
   static List<Offset> _points(Object? flat) {
     if (flat is! List) throw const FormatException('Unexpected points in sketch.');
     return [
-      for (var i = 0; i + 1 < flat.length; i += 2) Offset((flat[i] as num).toDouble(), (flat[i + 1] as num).toDouble()),
+      for (var i = 0; i + 1 < flat.length; i += 2)
+        Offset((flat[i] as num).toDouble(), (flat[i + 1] as num).toDouble()),
     ];
   }
 

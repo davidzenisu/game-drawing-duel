@@ -78,7 +78,10 @@ class _CardsScreenState extends State<CardsScreen> {
   /// Where each of [days] starts in a list [width] wide, as the grid lays
   /// it out (`SliverGridDelegateWithMaxCrossAxisExtent`).
   static List<(AlbumDay, double)> offsetsOf(List<AlbumDay> days, double width) {
-    final columns = max(1, ((width - _padding - _rightPadding) / (_maxTileWidth + _spacing)).ceil());
+    final columns = max(
+      1,
+      ((width - _padding - _rightPadding) / (_maxTileWidth + _spacing)).ceil(),
+    );
     var offset = _summaryHeight;
     final offsets = <(AlbumDay, double)>[];
     for (final day in days) {
@@ -91,7 +94,10 @@ class _CardsScreenState extends State<CardsScreen> {
 
   /// Scrolls to [day]'s header.
   void _jumpTo(AlbumDay day) {
-    final offset = _offsets.where((o) => o.$1.season == day.season && o.$1.day == day.day).firstOrNull?.$2;
+    final offset = _offsets
+        .where((o) => o.$1.season == day.season && o.$1.day == day.day)
+        .firstOrNull
+        ?.$2;
     if (offset == null || !_scroll.hasClients) return;
     _scroll.animateTo(
       min(offset, _scroll.position.maxScrollExtent),
@@ -151,7 +157,9 @@ class _CardsScreenState extends State<CardsScreen> {
       final (owned, all) = seasons[entry.season] ?? (0, 0);
       seasons[entry.season] = (owned + (entry.owned ? 1 : 0), all + 1);
     }
-    final days = album == null ? const <AlbumDay>[] : AlbumDay.group(album, newestFirst: _newestFirst);
+    final days = album == null
+        ? const <AlbumDay>[]
+        : AlbumDay.group(album, newestFirst: _newestFirst);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Cards'),
@@ -199,7 +207,8 @@ class _CardsScreenState extends State<CardsScreen> {
                                 child: Text(
                                   [
                                     'Collected ${album.where((e) => e.owned).length} of ${album.length}',
-                                    for (final MapEntry(key: season, value: (owned, all)) in seasons.entries)
+                                    for (final MapEntry(key: season, value: (owned, all))
+                                        in seasons.entries)
                                       'Season $season: $owned of $all',
                                   ].join(' · '),
                                   style: text.bodyMedium,
@@ -330,7 +339,10 @@ class _JumpToSheetState extends State<JumpToSheet> {
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: SegmentedButton<int>(
-                segments: [for (final season in _seasons) ButtonSegment(value: season, label: Text('Season $season'))],
+                segments: [
+                  for (final season in _seasons)
+                    ButtonSegment(value: season, label: Text('Season $season')),
+                ],
                 selected: {_season},
                 showSelectedIcon: false,
                 onSelectionChanged: (selected) => setState(() {
@@ -369,7 +381,10 @@ class _JumpToSheetState extends State<JumpToSheet> {
                       label: Text(
                         d.season == 0
                             ? 'Setup drawings'
-                            : ['Day ${d.day}', if (d.theme case final theme?) theme.label].join(' · '),
+                            : [
+                                'Day ${d.day}',
+                                if (d.theme case final theme?) theme.label,
+                              ].join(' · '),
                       ),
                       onPressed: () => Navigator.of(context).pop(d),
                     ),
@@ -379,8 +394,9 @@ class _JumpToSheetState extends State<JumpToSheet> {
                 const SizedBox(height: 12),
                 FilledButton.tonal(
                   // The week's first day in the album's order.
-                  onPressed: () =>
-                      Navigator.of(context).pop(widget.days.firstWhere((d) => d.season == _season && d.week == week)),
+                  onPressed: () => Navigator.of(
+                    context,
+                  ).pop(widget.days.firstWhere((d) => d.season == _season && d.week == week)),
                   child: Text('Go to week ${widget.weekOf(week!)}'),
                 ),
               ],
@@ -438,7 +454,9 @@ class _TimelineScrubberState extends State<TimelineScrubber> {
               return const SizedBox(width: 24);
             }
             final position = widget.controller.position;
-            final top = (position.pixels / position.maxScrollExtent).clamp(0.0, 1.0) * (height - _thumbHeight);
+            final top =
+                (position.pixels / position.maxScrollExtent).clamp(0.0, 1.0) *
+                (height - _thumbHeight);
             return SizedBox(
               width: _dragging ? 320 : 24,
               child: Stack(

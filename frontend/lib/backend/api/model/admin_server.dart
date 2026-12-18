@@ -8,7 +8,12 @@
 part of '../api.dart';
 
 class AdminServer {
-  AdminServer({required this.code, required this.launched, this.players = const [], required this.speed});
+  AdminServer({
+    required this.code,
+    required this.launched,
+    this.players = const [],
+    required this.speed,
+  });
 
   String code;
 

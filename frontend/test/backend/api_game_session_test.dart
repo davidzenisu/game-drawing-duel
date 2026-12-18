@@ -64,7 +64,10 @@ void main() {
 
   test('signing up creates the player and moves on', () async {
     final backend = FakeBackend();
-    final session = sessionWith(FakeAuthClient(profile: const AuthProfile(name: 'Pat Doe')), backend);
+    final session = sessionWith(
+      FakeAuthClient(profile: const AuthProfile(name: 'Pat Doe')),
+      backend,
+    );
     await session.start();
 
     await session.signUp('  Patricia ');
@@ -79,7 +82,8 @@ void main() {
 
   test('signing out returns to the sign-in', () async {
     final auth = FakeAuthClient(profile: const AuthProfile(givenName: 'Sam'));
-    final backend = FakeBackend()..players['test-token'] = {'id': 'player-uuid-3', 'first_name': 'Sam'};
+    final backend = FakeBackend()
+      ..players['test-token'] = {'id': 'player-uuid-3', 'first_name': 'Sam'};
     final session = sessionWith(auth, backend);
     await session.start();
     expect(session.phase, GamePhase.server);
@@ -92,8 +96,12 @@ void main() {
   });
 
   test('a returning player skips the signup', () async {
-    final backend = FakeBackend()..players['test-token'] = {'id': 'player-uuid-3', 'first_name': 'Sam'};
-    final session = sessionWith(FakeAuthClient(profile: const AuthProfile(nickname: 'sam')), backend);
+    final backend = FakeBackend()
+      ..players['test-token'] = {'id': 'player-uuid-3', 'first_name': 'Sam'};
+    final session = sessionWith(
+      FakeAuthClient(profile: const AuthProfile(nickname: 'sam')),
+      backend,
+    );
 
     await session.start();
     expect(session.phase, GamePhase.server);
@@ -101,14 +109,20 @@ void main() {
   });
 
   test('a failing sign-in is shown on the sign-in screen', () async {
-    final session = sessionWith(FakeAuthClient(restoreError: Exception('popup blocked')), FakeBackend());
+    final session = sessionWith(
+      FakeAuthClient(restoreError: Exception('popup blocked')),
+      FakeBackend(),
+    );
     await session.start();
     expect(session.phase, GamePhase.signIn);
     expect(session.signInProblem, contains('popup blocked'));
   });
 
   test('a missing configuration is explained instead of crashing', () async {
-    final session = ApiGameSession(api: null, signInProblem: 'Sign-in is not configured (missing API_URL).');
+    final session = ApiGameSession(
+      api: null,
+      signInProblem: 'Sign-in is not configured (missing API_URL).',
+    );
     await session.start();
     expect(session.phase, GamePhase.signIn);
     expect(session.signInProblem, contains('API_URL'));
@@ -155,7 +169,8 @@ void main() {
 
     /// Whether the app asked for your pulls and stars since the requests
     /// were last cleared, rather than taking them from an action's answer.
-    bool gachaAsked() => backend.requests.any((r) => r.method == 'GET' && r.url.path.endsWith('/gacha'));
+    bool gachaAsked() =>
+        backend.requests.any((r) => r.method == 'GET' && r.url.path.endsWith('/gacha'));
 
     test('creating a server opens its lobby with you as admin', () async {
       expect(admin.phase, GamePhase.server);
@@ -243,33 +258,40 @@ void main() {
 
       setUp(() => cache = FakeLocalCache());
 
-      test('you create another server and switch back and forth; the device opens the last one', () async {
-        final alex = await onDevice('alex');
-        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
-        expect(alex.myServers.map((s) => s.code), ['123456']);
-        expect(alex.returnServerCode, isNull);
+      test(
+        'you create another server and switch back and forth; the device opens the last one',
+        () async {
+          final alex = await onDevice('alex');
+          await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
+          expect(alex.myServers.map((s) => s.code), ['123456']);
+          expect(alex.returnServerCode, isNull);
 
-        await alex.addServer();
-        expect(alex.phase, GamePhase.server);
-        expect(alex.returnServerCode, '123456');
-        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo'], speed: true);
-        expect(alex.phase, GamePhase.lobby);
-        expect(alex.server.code, '123457');
-        expect(alex.returnServerCode, isNull);
-        await alex.refreshMyServers();
-        expect(alex.myServers.map((s) => s.code), ['123457', '123456']);
-        expect(alex.myServers.first.isSpeed, isTrue);
+          await alex.addServer();
+          expect(alex.phase, GamePhase.server);
+          expect(alex.returnServerCode, '123456');
+          await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo'], speed: true);
+          expect(alex.phase, GamePhase.lobby);
+          expect(alex.server.code, '123457');
+          expect(alex.returnServerCode, isNull);
+          await alex.refreshMyServers();
+          expect(alex.myServers.map((s) => s.code), ['123457', '123456']);
+          expect(alex.myServers.first.isSpeed, isTrue);
 
-        await alex.switchServer('123456');
-        expect(alex.phase, GamePhase.lobby);
-        expect(alex.server.code, '123456');
-        expect((await onDevice('alex')).server.code, '123456', reason: 'the last one, not the newest');
+          await alex.switchServer('123456');
+          expect(alex.phase, GamePhase.lobby);
+          expect(alex.server.code, '123456');
+          expect(
+            (await onDevice('alex')).server.code,
+            '123456',
+            reason: 'the last one, not the newest',
+          );
 
-        await alex.switchServer('123457');
-        expect((await onDevice('alex')).server.code, '123457');
-        // On another device, the newest one as before.
-        expect((await signedUpAgain('alex')).server.code, '123457');
-      });
+          await alex.switchServer('123457');
+          expect((await onDevice('alex')).server.code, '123457');
+          // On another device, the newest one as before.
+          expect((await signedUpAgain('alex')).server.code, '123457');
+        },
+      );
 
       test('the create or join screen leads back to the server you came from', () async {
         final alex = await onDevice('alex');
@@ -295,22 +317,25 @@ void main() {
         expect(alex.otherServerWaiting, isFalse, reason: "it's the one you're on");
       });
 
-      test('three regular servers are the most; speed sessions and test sessions do not count', () async {
-        final alex = await onDevice('alex');
-        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
-        await alex.addServer();
-        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo'], speed: true);
-        await alex.addServer();
-        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
-        await alex.addServer();
-        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
-        await alex.refreshMyServers();
-        expect(alex.atServerLimit, isFalse);
-        await alex.addServer();
-        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
-        await alex.refreshMyServers();
-        expect(alex.atServerLimit, isTrue);
-      });
+      test(
+        'three regular servers are the most; speed sessions and test sessions do not count',
+        () async {
+          final alex = await onDevice('alex');
+          await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
+          await alex.addServer();
+          await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo'], speed: true);
+          await alex.addServer();
+          await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
+          await alex.addServer();
+          await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
+          await alex.refreshMyServers();
+          expect(alex.atServerLimit, isFalse);
+          await alex.addServer();
+          await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
+          await alex.refreshMyServers();
+          expect(alex.atServerLimit, isTrue);
+        },
+      );
 
       test('a cancelled server leads back to another one of yours', () async {
         final alex = await onDevice('alex');
@@ -354,10 +379,21 @@ void main() {
       await sam.refreshServer();
       expect(sam.phase, GamePhase.setup);
       expect(sam.assignments.map((a) => a.prompt), SetupPlan.promptsFor(5));
-      expect(sam.assignments.map((a) => a.subject.name), ['Robin', 'Robin', 'Kim', 'Jo', 'Alex', 'Robin']);
+      expect(sam.assignments.map((a) => a.subject.name), [
+        'Robin',
+        'Robin',
+        'Kim',
+        'Jo',
+        'Alex',
+        'Robin',
+      ]);
       final alter = sam.assignments[1];
       expect(alter.basedOn, sam.assignments[0].id);
-      expect(alter.hint, 'Starter prompt of the alter', reason: "each assignment's own starter prompt");
+      expect(
+        alter.hint,
+        'Starter prompt of the alter',
+        reason: "each assignment's own starter prompt",
+      );
       expect(sam.isUnlocked(alter), isFalse, reason: 'the basic is not drawn yet');
     });
 
@@ -366,7 +402,11 @@ void main() {
       await admin.startSetup();
       expect(admin.phase, GamePhase.setup);
       expect(admin.assignments.map((a) => a.prompt), SetupPlan.testPrompts);
-      expect(admin.assignments.map((a) => a.subject.isYou), everyElement(isFalse), reason: 'the others, joined or not');
+      expect(
+        admin.assignments.map((a) => a.subject.isYou),
+        everyElement(isFalse),
+        reason: 'the others, joined or not',
+      );
       expect(admin.assignments.map((a) => a.subject.id).toSet(), hasLength(3));
     });
 
@@ -391,7 +431,10 @@ void main() {
       await admin.submitSetupDrawing(knight, doodle, '  Sir Alex ');
       final put = backend.requests.last;
       expect(put.method, 'PUT');
-      expect(put.url.path, '/servers/123456/assignments/${knight.id.substring('assignment-'.length)}/drawing');
+      expect(
+        put.url.path,
+        '/servers/123456/assignments/${knight.id.substring('assignment-'.length)}/drawing',
+      );
       expect(jsonDecode(put.body), {'title': 'Sir Alex', 'sketch': SketchJson.encode(doodle)});
 
       final card = admin.setupDrawing(knight)!;
@@ -454,14 +497,20 @@ void main() {
       final path = '/characters/$id/sketch';
 
       // The first visit on this device downloads it, and keeps it.
-      expect((await signedUpAgain('alex')).setupDrawing(admin.assignments.first)!.sketch.strokes, hasLength(1));
+      expect(
+        (await signedUpAgain('alex')).setupDrawing(admin.assignments.first)!.sketch.strokes,
+        hasLength(1),
+      );
       expect(backend.requests.where((r) => r.url.path == path), hasLength(1));
       await pumpEventQueue();
       expect(store.sketches.keys, [id]);
 
       backend.requests.clear();
       final again = await signedUpAgain('alex');
-      expect(again.setupDrawing(again.assignments.first)!.sketch.strokes.single.points, doodle.strokes.single.points);
+      expect(
+        again.setupDrawing(again.assignments.first)!.sketch.strokes.single.points,
+        doodle.strokes.single.points,
+      );
       expect(backend.requests.where((r) => r.url.path == path), isEmpty);
 
       await again.signOut();
@@ -588,7 +637,10 @@ void main() {
       await admin.launch();
       expect(admin.phase, GamePhase.setup);
       expect(admin.waitingForLaunch, isTrue);
-      expect(backend.requests.where((r) => r.method == 'POST').last.url.path, '/servers/123456/setup/done');
+      expect(
+        backend.requests.where((r) => r.method == 'POST').last.url.path,
+        '/servers/123456/setup/done',
+      );
 
       await drawAll(sam);
       await sam.refreshServer();
@@ -599,17 +651,38 @@ void main() {
       expect(sam.collection.map((o) => o.card.artist), everyElement('Sam'));
       expect(sam.collection, hasLength(3));
       expect((sam.day, sam.theme), (1, DailyTheme.forest));
-      expect(sam.promptCandidates.map((p) => p.name), ['Alex', 'Robin', 'Kim', 'Jo'], reason: 'anyone but Sam');
-      expect(sam.promptTheme, DailyTheme.snow, reason: "the theme of day 4, the challenger's fight day");
+      expect(sam.promptCandidates.map((p) => p.name), [
+        'Alex',
+        'Robin',
+        'Kim',
+        'Jo',
+      ], reason: 'anyone but Sam');
+      expect(
+        sam.promptTheme,
+        DailyTheme.snow,
+        reason: "the theme of day 4, the challenger's fight day",
+      );
       expect(sam.promptToDraw, isNull, reason: 'nothing was written yet');
 
       await admin.refreshServer();
       expect(admin.phase, GamePhase.daily);
-      expect(admin.collection.map((o) => o.card.title), ['A legend', 'Knight', 'Basic'], reason: 'rarest first');
-      expect(identical(admin.collection, admin.collection), isTrue, reason: 'sorted once, not on every read');
+      expect(admin.collection.map((o) => o.card.title), [
+        'A legend',
+        'Knight',
+        'Basic',
+      ], reason: 'rarest first');
+      expect(
+        identical(admin.collection, admin.collection),
+        isTrue,
+        reason: 'sorted once, not on every read',
+      );
       final before = admin.collection;
       await admin.refreshServer();
-      expect(identical(admin.collection, before), isFalse, reason: 'sorted again once the collection was reloaded');
+      expect(
+        identical(admin.collection, before),
+        isFalse,
+        reason: 'sorted again once the collection was reloaded',
+      );
       expect(admin.collection.first.card.title, 'A legend');
       expect(admin.tickets, 10, reason: 'the launch bonus');
       expect(admin.isMockup, isFalse);
@@ -629,7 +702,13 @@ void main() {
           expect(admin.gifts, isEmpty);
 
           // An admin sends one; it shows with the next refresh, not before.
-          backend.gifts.add((id: 'gift-1', message: 'Sorry!', pulls: 3, serverCode: '123456', positions: null));
+          backend.gifts.add((
+            id: 'gift-1',
+            message: 'Sorry!',
+            pulls: 3,
+            serverCode: '123456',
+            positions: null,
+          ));
           expect(admin.gifts, isEmpty);
           await admin.refreshDay();
           expect(backend.requests.any((r) => r.url.path == '/servers/123456/gifts'), isTrue);
@@ -639,62 +718,91 @@ void main() {
           backend.requests.clear();
           await admin.acceptGift(admin.gifts.single);
           expect(
-            backend.requests.any((r) => r.method == 'POST' && r.url.path == '/servers/123456/gifts/gift-1/accept'),
+            backend.requests.any(
+              (r) => r.method == 'POST' && r.url.path == '/servers/123456/gifts/gift-1/accept',
+            ),
             isTrue,
           );
-          expect(gachaAsked(), old, reason: 'the pulls come with the answer, if the backend sends them');
+          expect(
+            gachaAsked(),
+            old,
+            reason: 'the pulls come with the answer, if the backend sends them',
+          );
           expect(admin.gifts, isEmpty);
           expect(admin.tickets, before + 3);
         },
       );
     }
 
-    test("the server's players post suggestions and upvote each other's, already in the lobby", () async {
-      await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
-      final sam = await signedUp('sam', 'Sam');
-      await sam.joinServer(await sam.previewServer('123456'), (await sam.previewServer('123456')).players[1]);
+    test(
+      "the server's players post suggestions and upvote each other's, already in the lobby",
+      () async {
+        await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
+        final sam = await signedUp('sam', 'Sam');
+        await sam.joinServer(
+          await sam.previewServer('123456'),
+          (await sam.previewServer('123456')).players[1],
+        );
 
-      expect(await admin.suggestions(), isEmpty);
-      final idea = await sam.suggest(kind: SuggestionKind.idea, title: ' Dark mode ', description: 'For night owls.');
-      expect((idea.title, idea.author, idea.yours, idea.votes), ('Dark mode', 'Sam', true, 0));
-      await admin.suggest(kind: SuggestionKind.bug, title: 'Crash', description: 'On undo.');
+        expect(await admin.suggestions(), isEmpty);
+        final idea = await sam.suggest(
+          kind: SuggestionKind.idea,
+          title: ' Dark mode ',
+          description: 'For night owls.',
+        );
+        expect((idea.title, idea.author, idea.yours, idea.votes), ('Dark mode', 'Sam', true, 0));
+        await admin.suggest(kind: SuggestionKind.bug, title: 'Crash', description: 'On undo.');
 
-      final board = await admin.suggestions();
-      expect(
-        [for (final s in board) (s.kind, s.title, s.yours)],
-        [(SuggestionKind.bug, 'Crash', true), (SuggestionKind.idea, 'Dark mode', false)],
-        reason: 'newest first while nobody upvoted',
-      );
-      final voted = await admin.voteOn(board.last, up: true);
-      expect((voted.votes, voted.voted), (1, true));
-      expect(
-        backend.requests.any((r) => r.method == 'PUT' && r.url.path == '/servers/123456/suggestions/${idea.id}/vote'),
-        isTrue,
-      );
-      expect((await sam.suggestions()).first.title, 'Dark mode', reason: 'most upvoted first');
-      final takenBack = await admin.voteOn(voted, up: false);
-      expect((takenBack.votes, takenBack.voted), (0, false));
-      await expectLater(admin.voteOn(board.first, up: true), throwsA(isA<ApiException>()), reason: 'not your own');
+        final board = await admin.suggestions();
+        expect(
+          [for (final s in board) (s.kind, s.title, s.yours)],
+          [(SuggestionKind.bug, 'Crash', true), (SuggestionKind.idea, 'Dark mode', false)],
+          reason: 'newest first while nobody upvoted',
+        );
+        final voted = await admin.voteOn(board.last, up: true);
+        expect((voted.votes, voted.voted), (1, true));
+        expect(
+          backend.requests.any(
+            (r) => r.method == 'PUT' && r.url.path == '/servers/123456/suggestions/${idea.id}/vote',
+          ),
+          isTrue,
+        );
+        expect((await sam.suggestions()).first.title, 'Dark mode', reason: 'most upvoted first');
+        final takenBack = await admin.voteOn(voted, up: false);
+        expect((takenBack.votes, takenBack.voted), (0, false));
+        await expectLater(
+          admin.voteOn(board.first, up: true),
+          throwsA(isA<ApiException>()),
+          reason: 'not your own',
+        );
 
-      // Authors remove their own; server admins any.
-      expect(
-        [for (final s in await sam.suggestions()) (s.title, s.removable)],
-        [('Crash', false), ('Dark mode', true)],
-      );
-      await expectLater(sam.removeSuggestion(board.first), throwsA(isA<ApiException>()));
-      await sam.removeSuggestion(idea);
-      expect((await admin.suggestions()).map((s) => s.title), ['Crash']);
-      backend.serverManagers.add('sam');
-      expect((await sam.suggestions()).single.removable, isTrue);
-      await sam.removeSuggestion(board.first);
-      expect(await admin.suggestions(), isEmpty);
-    });
+        // Authors remove their own; server admins any.
+        expect(
+          [for (final s in await sam.suggestions()) (s.title, s.removable)],
+          [('Crash', false), ('Dark mode', true)],
+        );
+        await expectLater(sam.removeSuggestion(board.first), throwsA(isA<ApiException>()));
+        await sam.removeSuggestion(idea);
+        expect((await admin.suggestions()).map((s) => s.title), ['Crash']);
+        backend.serverManagers.add('sam');
+        expect((await sam.suggestions()).single.removable, isTrue);
+        await sam.removeSuggestion(board.first);
+        expect(await admin.suggestions(), isEmpty);
+      },
+    );
 
     test("the server's players comment on suggestions, while they take comments", () async {
       await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
       final sam = await signedUp('sam', 'Sam');
-      await sam.joinServer(await sam.previewServer('123456'), (await sam.previewServer('123456')).players[1]);
-      final idea = await sam.suggest(kind: SuggestionKind.idea, title: 'Dark mode', description: 'For night owls.');
+      await sam.joinServer(
+        await sam.previewServer('123456'),
+        (await sam.previewServer('123456')).players[1],
+      );
+      final idea = await sam.suggest(
+        kind: SuggestionKind.idea,
+        title: 'Dark mode',
+        description: 'For night owls.',
+      );
       expect(idea.comments, 0);
       expect(await admin.suggestionComments(idea), isEmpty);
 
@@ -705,7 +813,8 @@ void main() {
       );
       expect(
         backend.requests.any(
-          (r) => r.method == 'POST' && r.url.path == '/servers/123456/suggestions/${idea.id}/comments',
+          (r) =>
+              r.method == 'POST' && r.url.path == '/servers/123456/suggestions/${idea.id}/comments',
         ),
         isTrue,
       );
@@ -730,33 +839,53 @@ void main() {
       await expectLater(sam.commentOn(rejected, 'But why?'), throwsA(isA<ApiException>()));
     });
 
-    test('server admins set a status; the author confirms it fixed and gets a pull as a gift', () async {
-      await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
-      final sam = await signedUp('sam', 'Sam');
-      await sam.joinServer(await sam.previewServer('123456'), (await sam.previewServer('123456')).players[1]);
-      final idea = await sam.suggest(kind: SuggestionKind.idea, title: 'Dark mode', description: 'For night owls.');
-      expect((idea.status, idea.confirmable), (SuggestionStatus.open, false));
+    test(
+      'server admins set a status; the author confirms it fixed and gets a pull as a gift',
+      () async {
+        await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
+        final sam = await signedUp('sam', 'Sam');
+        await sam.joinServer(
+          await sam.previewServer('123456'),
+          (await sam.previewServer('123456')).players[1],
+        );
+        final idea = await sam.suggest(
+          kind: SuggestionKind.idea,
+          title: 'Dark mode',
+          description: 'For night owls.',
+        );
+        expect((idea.status, idea.confirmable), (SuggestionStatus.open, false));
 
-      await expectLater(admin.setSuggestionStatus(idea, SuggestionStatus.inReview), throwsA(isA<ApiException>()));
-      backend.serverManagers.add('alex');
-      final inReview = await admin.setSuggestionStatus(idea, SuggestionStatus.inReview);
-      expect(inReview.status, SuggestionStatus.inReview);
-      expect(
-        backend.requests.any((r) => r.method == 'PUT' && r.url.path == '/servers/123456/suggestions/${idea.id}/status'),
-        isTrue,
-      );
-      await expectLater(admin.confirmFixed(inReview), throwsA(isA<ApiException>()), reason: 'not their own');
+        await expectLater(
+          admin.setSuggestionStatus(idea, SuggestionStatus.inReview),
+          throwsA(isA<ApiException>()),
+        );
+        backend.serverManagers.add('alex');
+        final inReview = await admin.setSuggestionStatus(idea, SuggestionStatus.inReview);
+        expect(inReview.status, SuggestionStatus.inReview);
+        expect(
+          backend.requests.any(
+            (r) =>
+                r.method == 'PUT' && r.url.path == '/servers/123456/suggestions/${idea.id}/status',
+          ),
+          isTrue,
+        );
+        await expectLater(
+          admin.confirmFixed(inReview),
+          throwsA(isA<ApiException>()),
+          reason: 'not their own',
+        );
 
-      final mine = (await sam.suggestions()).single;
-      expect(mine.confirmable, isTrue);
-      final done = await sam.confirmFixed(mine);
-      expect((done.status, done.confirmable), (SuggestionStatus.done, false));
-      expect(
-        [for (final g in sam.gifts) (g.message, g.pulls)],
-        [('Dark mode has been fixed. Thank you for reporting it.', 1)],
-        reason: 'loaded again right away',
-      );
-    });
+        final mine = (await sam.suggestions()).single;
+        expect(mine.confirmable, isTrue);
+        final done = await sam.confirmFixed(mine);
+        expect((done.status, done.confirmable), (SuggestionStatus.done, false));
+        expect(
+          [for (final g in sam.gifts) (g.message, g.pulls)],
+          [('Dark mode has been fixed. Thank you for reporting it.', 1)],
+          reason: 'loaded again right away',
+        );
+      },
+    );
 
     test('admins list the drawings of any server and load their strokes', () async {
       backend.serverManagers.add('alex');
@@ -769,7 +898,11 @@ void main() {
       final drawings = await admin.serverDrawings('123456');
       expect(backend.requests.last.url.path, '/manage/servers/123456/drawings');
       expect(drawings, isNotEmpty);
-      expect(drawings.every((d) => d.day == null && d.date == null), isTrue, reason: 'setup drawings only');
+      expect(
+        drawings.every((d) => d.day == null && d.date == null),
+        isTrue,
+        reason: 'setup drawings only',
+      );
       expect(drawings.first.artist, 'Alex');
 
       // From an admin who isn't on that server.
@@ -782,7 +915,9 @@ void main() {
       final export = await viewer.drawingExport('123456');
       expect(backend.requests.last.url.path, '/manage/servers/123456/drawings/export');
       expect(export.code, '123456');
-      expect([for (final d in export.drawings) d['id']], unorderedEquals([for (final d in drawings) d.id]));
+      expect([
+        for (final d in export.drawings) d['id'],
+      ], unorderedEquals([for (final d in drawings) d.id]));
       expect((export.drawings.first['artist']! as Map)['name'], isA<String>());
     });
 
@@ -802,7 +937,12 @@ void main() {
       expect(servers.single.code, '123456');
       expect([for (final p in servers.single.players) (p.name, p.joined)].first, ('Alex', true));
 
-      final sent = await admin.sendGift(message: 'Sorry!', pulls: 3, serverCode: '123456', positions: [0]);
+      final sent = await admin.sendGift(
+        message: 'Sorry!',
+        pulls: 3,
+        serverCode: '123456',
+        positions: [0],
+      );
       final post = backend.requests.firstWhere((r) => r.url.path == '/manage/gifts');
       expect(jsonDecode(post.body), {
         'message': 'Sorry!',
@@ -860,7 +1000,11 @@ void main() {
         ..mostInFlight = 0;
       bool achievementsLoaded() => backend.requests.last.url.path == '/servers/123456/achievements';
       final outcomes = await admin.pull(4);
-      expect(achievementsLoaded(), isFalse, reason: 'the reveal starts while achievements still load');
+      expect(
+        achievementsLoaded(),
+        isFalse,
+        reason: 'the reveal starts while achievements still load',
+      );
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(achievementsLoaded(), isTrue);
       backend.slow = false;
@@ -893,7 +1037,10 @@ void main() {
       // Every first upgrade costs a single duplicate, the next ones more.
       expect(admin.upgradesAvailable, 3, reason: 'the basic, the knight and the legend');
       await admin.unlockNextUpgrade(basic);
-      expect(backend.requests.last.url.path, '/servers/123456/collection/${basic.card.id}/upgrades');
+      expect(
+        backend.requests.last.url.path,
+        '/servers/123456/collection/${basic.card.id}/upgrades',
+      );
       expect(basic.unlocked, [UpgradeEffect.shadow]);
       expect(basic.upgradePoints, 1);
       expect(basic.nextUpgradeCost, 2);
@@ -904,7 +1051,13 @@ void main() {
       await admin.unlockNextUpgrade(knight);
       await expectLater(
         admin.unlockNextUpgrade(knight),
-        throwsA(isA<ApiException>().having((e) => e.message, 'message', 'You need 1 more duplicate to unlock this')),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.message,
+            'message',
+            'You need 1 more duplicate to unlock this',
+          ),
+        ),
       );
     });
 
@@ -916,7 +1069,10 @@ void main() {
       await admin.refreshServer();
       await admin.startSetup();
       expect(admin.server.setupEndsAt, DateTime.parse(FakeBackend.speedEndsAt));
-      expect([for (final a in admin.assignments) a.prompt], [SetupPrompt.basic, SetupPrompt.legend]);
+      expect(
+        [for (final a in admin.assignments) a.prompt],
+        [SetupPrompt.basic, SetupPrompt.legend],
+      );
       for (final player in [admin, ...friends]) {
         await player.refreshServer();
         await drawAll(player);
@@ -993,7 +1149,14 @@ void main() {
       polled();
       await sam.pollDay();
       expect(sam.day, 2);
-      expect(polled(), containsAll(['/servers/123456/pool', '/servers/123456/collection', '/servers/123456/gacha']));
+      expect(
+        polled(),
+        containsAll([
+          '/servers/123456/pool',
+          '/servers/123456/collection',
+          '/servers/123456/gacha',
+        ]),
+      );
       expect(notified, 2);
     });
 
@@ -1012,7 +1175,11 @@ void main() {
       await admin.refreshServer();
       expect(admin.phase, GamePhase.daily);
       expect((admin.canEndDay, admin.canAdvanceDay), (true, true));
-      expect((sam.canEndDay, sam.canAdvanceDay), (true, false), reason: 'only the admin skips ahead');
+      expect(
+        (sam.canEndDay, sam.canAdvanceDay),
+        (true, false),
+        reason: 'only the admin skips ahead',
+      );
 
       expect(admin.promptHint, 'a challenger on a snow day');
       expect(admin.leastPicked, isEmpty);
@@ -1025,9 +1192,15 @@ void main() {
       backend.requests.clear();
       await admin.submitPrompt('  The Owl King ', admin.server.players[2]);
       expect(gachaAsked(), isFalse, reason: 'the stars come with the answer');
-      final prompt = backend.requests.lastWhere((r) => r.url.path == '/servers/123456/today/prompt');
+      final prompt = backend.requests.lastWhere(
+        (r) => r.url.path == '/servers/123456/today/prompt',
+      );
       expect((jsonDecode(prompt.body) as Map)['subject_position'], 2);
-      expect(admin.stars, starsBefore + StarRewards.prompt, reason: "the title's stars show right away");
+      expect(
+        admin.stars,
+        starsBefore + StarRewards.prompt,
+        reason: "the title's stars show right away",
+      );
       expect(admin.yourPrompt!.subject.name, 'Robin');
       expect(admin.yourPrompt!.title, 'The Owl King');
       expect(admin.yourPrompt!.theme, DailyTheme.snow);
@@ -1043,7 +1216,11 @@ void main() {
 
       final toDraw = sam.promptToDraw!;
       expect((toDraw.title, toDraw.author.name, toDraw.premade), ('The Owl King', 'Alex', false));
-      expect(toDraw.question, 'Who is a challenger on a snow day?', reason: "the description Alex got");
+      expect(
+        toDraw.question,
+        'Who is a challenger on a snow day?',
+        reason: "the description Alex got",
+      );
       await admin.refreshDay();
       expect(admin.promptToDraw!.premade, isTrue, reason: 'Sam wrote nothing');
       expect(admin.promptToDraw!.hint, isNull);
@@ -1051,7 +1228,11 @@ void main() {
       // Drawing it again costs stars: 1, then 2.
       await sam.refreshServer();
       expect((sam.challengerRetries, sam.challengerRetryStars, sam.stars), (0, 1, 0));
-      await expectLater(sam.retryChallenger(), throwsA(isA<ApiException>()), reason: 'no stars yet');
+      await expectLater(
+        sam.retryChallenger(),
+        throwsA(isA<ApiException>()),
+        reason: 'no stars yet',
+      );
       for (final seat in backend.servers['123456']!.seats) {
         if (seat['player'] case final String player) backend.arenaStars[('123456', player)] = 3;
       }
@@ -1068,7 +1249,11 @@ void main() {
       expect(sam.yourChallenger!.rarity, Rarity.hero);
       expect(sam.yourChallenger!.sketch, same(doodle));
       expect(sam.challengerDrawn, isTrue);
-      expect(sam.pool, isNot(contains(sam.yourChallenger)), reason: 'challengers stay out of the gacha pool');
+      expect(
+        sam.pool,
+        isNot(contains(sam.yourChallenger)),
+        reason: 'challengers stay out of the gacha pool',
+      );
       expect(sam.challengers.single.card.id, sam.yourChallenger!.id);
       expect((sam.challengers.single.fights, sam.challengers.single.winRate), (0, null));
       await admin.refreshDay();
@@ -1082,7 +1267,13 @@ void main() {
       // The free hurry: once a day, a surprise for the target's drawing
       // tomorrow.
       await sam.refreshDay();
-      expect(await admin.sendHurry(sam.server.players[1].copyWith(isYou: false), message: ' Tick tock ⏰ '), isTrue);
+      expect(
+        await admin.sendHurry(
+          sam.server.players[1].copyWith(isYou: false),
+          message: ' Tick tock ⏰ ',
+        ),
+        isTrue,
+      );
       expect(admin.hurrySentTo!.name, 'Sam');
       expect(admin.hurryMessage, 'Tick tock ⏰');
       expect(await admin.sendHurry(admin.server.players[1]), isFalse, reason: 'once a day');
@@ -1167,7 +1358,11 @@ void main() {
       });
       expect(robin.boostTargets.single.stars, 2);
       expect((robin.canBoost, robin.boostStarsLeft), (true, 1));
-      expect(robin.challengers.map((c) => c.card.id), isNot(contains(samsChallenger)), reason: 'only the ones drawn');
+      expect(
+        robin.challengers.map((c) => c.card.id),
+        isNot(contains(samsChallenger)),
+        reason: 'only the ones drawn',
+      );
       // Challengers drawn today are fought on day 5.
       backend.requests.clear();
       for (final player in players) {
@@ -1188,7 +1383,11 @@ void main() {
       backend.requests.clear();
       await admin.submitFighters(admin.collection.take(2).toList());
       backend.slow = false;
-      expect(backend.mostInFlight, greaterThanOrEqualTo(2), reason: 'challengers and achievements together');
+      expect(
+        backend.mostInFlight,
+        greaterThanOrEqualTo(2),
+        reason: 'challengers and achievements together',
+      );
       expect(gachaAsked(), isFalse, reason: 'the pull and stars come with the fight');
       final fighters = backend.requests.lastWhere((r) => r.method == 'PUT');
       expect(fighters.url.path, '/servers/123456/today/fighters');
@@ -1202,9 +1401,15 @@ void main() {
       expect(fight.fightersWin, fight.fighterStars + 2 > 6);
       // A win earns a pull and the challenger's stars, sent with the fight.
       expect(admin.stars - starsBefore, fight.fightersWin ? 5 : 0);
-      expect(admin.challengers.map((c) => c.card.id), isNot(contains(samsChallenger)), reason: 'only the ones drawn');
+      expect(
+        admin.challengers.map((c) => c.card.id),
+        isNot(contains(samsChallenger)),
+        reason: 'only the ones drawn',
+      );
       // Today's fighters rest from tomorrow on: a day more.
-      expect(admin.restDays, {for (final o in admin.collection.take(2)) o.card.id: o.card.rarity.restDays + 1});
+      expect(admin.restDays, {
+        for (final o in admin.collection.take(2)) o.card.id: o.card.rarity.restDays + 1,
+      });
       // The first win is an achievement, its 5 stars to collect once.
       final firstWin = admin.achievements.firstWhere((a) => a.key == 'wins:1');
       expect((firstWin.kind, firstWin.goal, firstWin.stars), (AchievementKind.wins, 1, 5));
@@ -1228,13 +1433,18 @@ void main() {
       // challenger wins, and Robin still gets the pull, without its stars.
       await robin.refreshDay();
       final robinsChallenger = robin.fightChallenger!;
-      backend.boosts[('123456', 3, 99)] = {robinsChallenger.id: 13 - backend.boostsOn(robinsChallenger.id)};
+      backend.boosts[('123456', 3, 99)] = {
+        robinsChallenger.id: 13 - backend.boostsOn(robinsChallenger.id),
+      };
       final (robinTickets, robinStars) = (robin.tickets, robin.stars);
       expect(robin.canSurrender, isTrue);
       backend.requests.clear();
       await robin.surrender();
       expect(gachaAsked(), isFalse, reason: 'the pull comes with the answer');
-      expect(backend.requests.lastWhere((r) => r.method == 'POST').url.path, '/servers/123456/today/surrender');
+      expect(
+        backend.requests.lastWhere((r) => r.method == 'POST').url.path,
+        '/servers/123456/today/surrender',
+      );
       final givenUp = robin.yourFight!;
       expect((givenUp.surrendered, givenUp.unwinnable, givenUp.fightersWin), (true, true, false));
       expect(givenUp.fighters, isEmpty);
@@ -1262,7 +1472,11 @@ void main() {
         final collected = sam.challengers.firstWhere((c) => c.card.id == samsChallenger);
         expect((collected.starsToCollect, collected.starsCollected), (0, 5));
       }
-      await expectLater(admin.collectChallengerStars(sams), throwsA(isA<ApiException>()), reason: 'not its artist');
+      await expectLater(
+        admin.collectChallengerStars(sams),
+        throwsA(isA<ApiException>()),
+        reason: 'not its artist',
+      );
 
       // Short of pulls, Alex's pull tops them up with ten stars each.
       while (admin.tickets > 0) {
@@ -1297,7 +1511,10 @@ void main() {
       final week = (await sam.playerWeek(alex))!;
       expect(backend.requests.last.url.path, '/servers/123456/player-stats/last-week/0');
       expect((week.player.name, week.fromDay, week.toDay), ('Alex', 1, 7));
-      expect([for (final f in week.fights) (f.id, f.fightersWin, f.byChance)], [(fight.id, fight.fightersWin, false)]);
+      expect(
+        [for (final f in week.fights) (f.id, f.fightersWin, f.byChance)],
+        [(fight.id, fight.fightersWin, false)],
+      );
       expect(week.countedFights.length, fight.fightersWin ? 1 : 0);
       expect(
         [for (final h in week.hurries) (h.day, h.date, h.sender.name)],
@@ -1310,7 +1527,11 @@ void main() {
 
       // Your Addict streak, for the account menu, once asked.
       expect(sam.addictStreak, isNull);
-      backend.addictStreaks['123456'] = api.StreakResponse(current: 4, longest: 6, startsOverOn: '2026-11-02');
+      backend.addictStreaks['123456'] = api.StreakResponse(
+        current: 4,
+        longest: 6,
+        startsOverOn: '2026-11-02',
+      );
       await sam.refreshAddictStreak();
       expect(backend.requests.last.url.path, '/servers/123456/player-stats/streak');
       expect(
@@ -1354,18 +1575,21 @@ void main() {
       final ids = [
         for (final x in [a, b, c]) x.id,
       ];
-      api.RankedChallenger ranked(api.CharacterResponse character, int stars) => api.RankedChallenger(
-        character: character,
-        stars: stars,
-        fights: 1,
-        wins: 0,
-        place: 1,
-        heroRarity: null,
-        promptAuthorPosition: null,
-      );
+      api.RankedChallenger ranked(api.CharacterResponse character, int stars) =>
+          api.RankedChallenger(
+            character: character,
+            stars: stars,
+            fights: 1,
+            wins: 0,
+            place: 1,
+            heroRarity: null,
+            promptAuthorPosition: null,
+          );
       final fightJson = api.CampaignFightResponse(
         challengerIds: [ids[1], ids[2]],
-        fighters: [api.CampaignFighter(character: a, element: null, extraStars: 1, abilityStars: -1)],
+        fighters: [
+          api.CampaignFighter(character: a, element: null, extraStars: 1, abilityStars: -1),
+        ],
         challengerExtraStars: 2,
         bossAbilityStars: 3,
         fightersWin: false,
@@ -1415,14 +1639,26 @@ void main() {
       );
       backend.campaign['123456'] = api.CampaignResponse(worlds: [world()], sharedHero: null);
       final [parsed] = await admin.campaignWorlds();
-      expect((parsed.week, parsed.number, parsed.name), (7, admin.weekOf(7), 'The Duchy of Lost Socks'));
+      expect(
+        (parsed.week, parsed.number, parsed.name),
+        (7, admin.weekOf(7), 'The Duchy of Lost Socks'),
+      );
       final presenter = parsed.presenter!;
       expect(presenter.id, ids[2], reason: "the week's first Arena winner");
-      expect(parsed.title, '${presenter.subject} presents: The Duchy of Lost Socks with ${presenter.title}');
+      expect(
+        parsed.title,
+        '${presenter.subject} presents: The Duchy of Lost Socks with ${presenter.title}',
+      );
       final stage = parsed.stages.single;
       expect(
         (stage.theme, stage.name, stage.ability, stage.twist, stage.heroPar),
-        (DailyTheme.volcano, 'Mount Burnt Toast', CampaignAbility.giantSlayer, CampaignTwist.loneWolf, 5),
+        (
+          DailyTheme.volcano,
+          'Mount Burnt Toast',
+          CampaignAbility.giantSlayer,
+          CampaignTwist.loneWolf,
+          5,
+        ),
       );
       expect([for (final f in stage.fights) f.stars], [4 + 1, 3 + 5]);
       expect(stage.fights.first.lead.rating, 3.0);
@@ -1444,13 +1680,20 @@ void main() {
       expect(jsonDecode(post.body), {
         'fighter_ids': [hero.card.id],
       });
-      expect((admin.tickets, admin.stars), (7, 12), reason: "the pulls and stars you have after it");
+      expect(
+        (admin.tickets, admin.stars),
+        (7, 12),
+        reason: "the pulls and stars you have after it",
+      );
       final fight = result.fight;
       expect(fight.challenger.id, ids[1]);
       expect([for (final c in fight.companions) c.id], [ids[2]]);
       expect((fight.campaign, fight.challengerTotal), (true, 3 + 5 + 2 + 3));
       expect((fight.fighters.single.extraStars, fight.fighters.single.abilityStars), (1, -1));
-      expect(result.world.progressOf(result.world.stages.single).attempt.single.challenger.id, ids[1]);
+      expect(
+        result.world.progressOf(result.world.stages.single).attempt.single.challenger.id,
+        ids[1],
+      );
 
       backend.campaignRetries['123456'] = world(cleared: true, medals: ['thrifty']);
       final after = await admin.campaignRetry(parsed, stage);
@@ -1477,7 +1720,13 @@ void main() {
         await admin.startSetup();
         await drawAll(admin);
         await admin.launch();
-        const status = TradingPostStatus(opensOn: 22, open: true, packs: 3, rateUpWeek: 7, packRateUpWeeks: [7, 7, 7]);
+        const status = TradingPostStatus(
+          opensOn: 22,
+          open: true,
+          packs: 3,
+          rateUpWeek: 7,
+          packRateUpWeeks: [7, 7, 7],
+        );
         expect(admin.tradingPost, status, reason: 'for everyone');
         expect(admin.canRaiseArmies, isFalse, reason: 'not for other accounts, for now');
 
@@ -1540,7 +1789,15 @@ void main() {
           week: 7,
           size: 2,
           target: 12,
-          wanted: [api.WantedCardResponse(character: a, role: 'boss', stars: 11, rarity: 'gold', theme: 'forest')],
+          wanted: [
+            api.WantedCardResponse(
+              character: a,
+              role: 'boss',
+              stars: 11,
+              rarity: 'gold',
+              theme: 'forest',
+            ),
+          ],
           orders: [
             api.ArmyOrderResponse(kind: 'kin', positions: [b.subjectPosition]),
             api.ArmyOrderResponse(kind: 'many-faces', count: 2),
@@ -1553,14 +1810,19 @@ void main() {
           calls: [call],
         );
         final [called] = (await admin.tradingPostCards()).calls;
-        expect((called.id, called.hero.id, called.heroStars, called.size, called.target), ('call-1', b.id, 2, 2, 12));
+        expect(
+          (called.id, called.hero.id, called.heroStars, called.size, called.target),
+          ('call-1', b.id, 2, 2, 12),
+        );
         expect(called.wanted.single.card.id, a.id);
         expect(called.wanted.single.theme, DailyTheme.forest);
         expect(
           [for (final o in called.orders) (o.kind, o.count)],
           [(ArmyOrderKind.kin, 0), (ArmyOrderKind.manyFaces, 2)],
         );
-        expect(called.orders.first.players, [called.hero.subject], reason: 'positions become names');
+        expect(called.orders.first.players, [
+          called.hero.subject,
+        ], reason: 'positions become names');
 
         final copies = admin.collection.where((o) => o.card.id == b.id).firstOrNull?.copies ?? 0;
         backend.tradingPostArmies['123456'] = api.TradingPostResponse(
@@ -1571,14 +1833,21 @@ void main() {
         );
         final sent = await admin.sendArmy(called, cards.opened);
         final request = backend.requests.last;
-        expect((request.method, request.url.path), ('POST', '/servers/123456/trading-post/calls/call-1/army'));
+        expect(
+          (request.method, request.url.path),
+          ('POST', '/servers/123456/trading-post/calls/call-1/army'),
+        );
         expect(jsonDecode(request.body), {
           'card_ids': ['c1', 'c2'],
         });
         expect(sent.recruited?.id, b.id);
         expect(sent.cards, isEmpty, reason: 'used up');
         expect(sent.calls.single.answered, isTrue);
-        expect(admin.collection.firstWhere((o) => o.card.id == b.id).copies, copies + 1, reason: 'the hero joins you');
+        expect(
+          admin.collection.firstWhere((o) => o.card.id == b.id).copies,
+          copies + 1,
+          reason: 'the hero joins you',
+        );
 
         // The album: your cards with their drawing, the others only by
         // number and name.
@@ -1613,8 +1882,20 @@ void main() {
               defaultPrompt: true,
               crown: 'arena',
               crownPlace: 1,
-              arena: api.ArenaStanding(place: 1, rating: 3.27, score: 6.5, matchups: 8, opponents: 0.58),
-              arenaMine: api.ArenaStanding(place: 2, rating: 2, score: 1, matchups: 2, qualified: true),
+              arena: api.ArenaStanding(
+                place: 1,
+                rating: 3.27,
+                score: 6.5,
+                matchups: 8,
+                opponents: 0.58,
+              ),
+              arenaMine: api.ArenaStanding(
+                place: 2,
+                rating: 2,
+                score: 1,
+                matchups: 2,
+                qualified: true,
+              ),
               arenaTotal: 14,
               arenaMineTotal: 12,
             ),
@@ -1658,7 +1939,15 @@ void main() {
           ('#0-1', AlbumKind.starter, b.id, 2, Rarity.adventurer),
         );
         expect(
-          (blank.label, blank.kind, blank.card, blank.owned, blank.role, blank.cardRarity, blank.theme),
+          (
+            blank.label,
+            blank.kind,
+            blank.card,
+            blank.owned,
+            blank.role,
+            blank.cardRarity,
+            blank.theme,
+          ),
           ('#1-1', AlbumKind.card, null, false, CardRole.boss, CardRarity.gold, DailyTheme.beach),
         );
         expect(blank.subject, admin.server.players[a.subjectPosition].name);
@@ -1668,10 +1957,17 @@ void main() {
           (hero.crown, hero.crownPlace, hero.promptAuthor, hero.defaultPrompt, hero.rarity),
           (AlbumCrown.arena, 1, name, true, Rarity.legend),
         );
-        expect((hero.arena?.place, hero.arena?.ratingText, hero.arena?.opponentsPercent), (1, '3.27', 58));
+        expect(
+          (hero.arena?.place, hero.arena?.ratingText, hero.arena?.opponentsPercent),
+          (1, '3.27', 58),
+        );
         expect((hero.arenaMine?.place, hero.arenaMine?.matchups), (2, 2));
         expect((hero.arenaTotal, hero.arenaMineTotal), (14, 12));
-        expect(owned.starParts, const ChallengerStars(boost: 6, arena: 2), reason: '3 drawn, 6 boost, 2 Arena');
+        expect(
+          owned.starParts,
+          const ChallengerStars(boost: 6, arena: 2),
+          reason: '3 drawn, 6 boost, 2 Arena',
+        );
       },
     );
 
@@ -1683,49 +1979,53 @@ void main() {
       await admin.launch();
       final [a, b, ...] = [for (final d in backend.drawings.values) d.character];
       final ids = [a.id, b.id];
-      api.CampaignSharedHero shared(int owner, api.CharacterResponse character, {bool owned = false}) =>
-          api.CampaignSharedHero(
-            ownerPosition: owner,
-            character: character,
-            upgrades: ['outline'],
-            element: 'fire',
-            owned: owned,
-          );
-      api.CampaignWorldResponse world({api.CampaignSharedHero? support}) => api.CampaignWorldResponse(
-        week: 7,
-        name: 'The Duchy of Lost Socks',
-        presenter: null,
-        challengers: [
-          api.CampaignChallenger(
-            ranked: api.RankedChallenger(
-              character: b,
-              stars: 3,
-              fights: 1,
-              wins: 0,
-              place: 1,
-              heroRarity: null,
-              promptAuthorPosition: null,
-            ),
-            rating: null,
-            arenaStars: 0,
-          ),
-        ],
-        stages: [
-          api.CampaignStageResponse(
-            number: 1,
-            theme: 'volcano',
-            name: 'Mount Burnt Toast',
-            fights: [
-              [ids[1]],
-            ],
-            ability: 'crowd',
-            twist: 'rainbow',
-            heroPar: 2,
-            cleared: false,
-            support: support,
-          ),
-        ],
+      api.CampaignSharedHero shared(
+        int owner,
+        api.CharacterResponse character, {
+        bool owned = false,
+      }) => api.CampaignSharedHero(
+        ownerPosition: owner,
+        character: character,
+        upgrades: ['outline'],
+        element: 'fire',
+        owned: owned,
       );
+      api.CampaignWorldResponse world({api.CampaignSharedHero? support}) =>
+          api.CampaignWorldResponse(
+            week: 7,
+            name: 'The Duchy of Lost Socks',
+            presenter: null,
+            challengers: [
+              api.CampaignChallenger(
+                ranked: api.RankedChallenger(
+                  character: b,
+                  stars: 3,
+                  fights: 1,
+                  wins: 0,
+                  place: 1,
+                  heroRarity: null,
+                  promptAuthorPosition: null,
+                ),
+                rating: null,
+                arenaStars: 0,
+              ),
+            ],
+            stages: [
+              api.CampaignStageResponse(
+                number: 1,
+                theme: 'volcano',
+                name: 'Mount Burnt Toast',
+                fights: [
+                  [ids[1]],
+                ],
+                ability: 'crowd',
+                twist: 'rainbow',
+                heroPar: 2,
+                cleared: false,
+                support: support,
+              ),
+            ],
+          );
       backend.campaign['123456'] = api.CampaignResponse(
         worlds: [world()],
         sharedHero: null,
@@ -1743,7 +2043,10 @@ void main() {
       expect(robins.element, ElementKind.fire);
 
       final mine = admin.collection.first;
-      backend.campaignShares['123456'] = api.CampaignResponse(worlds: [world()], sharedHero: shared(0, a));
+      backend.campaignShares['123456'] = api.CampaignResponse(
+        worlds: [world()],
+        sharedHero: shared(0, a),
+      );
       final after = await admin.shareCampaignHero(mine);
       expect(backend.requests.last.method, 'PUT');
       expect(backend.requests.last.url.path, '/servers/123456/campaign/shared-hero');
@@ -1792,7 +2095,9 @@ void main() {
 
       final [left, right, ...] = [for (final d in backend.drawings.values) d.character];
       // Crowned as the 1st place.
-      backend.weeklyHeroes['123456'] = [api.WeeklyHeroResponse(character: right, day: 7, stars: 9, place: 1)];
+      backend.weeklyHeroes['123456'] = [
+        api.WeeklyHeroResponse(character: right, day: 7, stars: 9, place: 1),
+      ];
       backend.rankings['123456'] = api.RankingResponse(
         day: 7,
         challengers: [
@@ -1855,201 +2160,250 @@ void main() {
       expect(admin.rateUp, {right.id});
     });
 
-    test('the standard banner: a starter legend you choose is rated up until you pull it', () async {
-      await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
-      await admin.startSetup();
-      await drawAll(admin);
-      // Played alone, you drew the legend: it is Sam's drawing
-      // here, so you don't own it yet.
-      final legends = [
-        for (final d in backend.drawings.values)
-          if (d.character.rarity == 'legend') d.character,
-      ];
-      expect(legends, isNotEmpty);
-      legends.first.artistPosition = 1;
-      await admin.launch();
-      expect([for (final c in admin.starterLegends) c.id], [legends.first.id], reason: 'only the ones you lack');
-      expect(admin.standardRateUp, isNull);
-      expect(admin.canChooseStandardRateUp, isTrue);
-      expect(admin.rateUpOf(GachaBanner.standard), isEmpty);
-      final [legend, ...] = admin.starterLegends;
-      expect(legend.rarity, Rarity.legend);
+    test(
+      'the standard banner: a starter legend you choose is rated up until you pull it',
+      () async {
+        await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
+        await admin.startSetup();
+        await drawAll(admin);
+        // Played alone, you drew the legend: it is Sam's drawing
+        // here, so you don't own it yet.
+        final legends = [
+          for (final d in backend.drawings.values)
+            if (d.character.rarity == 'legend') d.character,
+        ];
+        expect(legends, isNotEmpty);
+        legends.first.artistPosition = 1;
+        await admin.launch();
+        expect(
+          [for (final c in admin.starterLegends) c.id],
+          [legends.first.id],
+          reason: 'only the ones you lack',
+        );
+        expect(admin.standardRateUp, isNull);
+        expect(admin.canChooseStandardRateUp, isTrue);
+        expect(admin.rateUpOf(GachaBanner.standard), isEmpty);
+        final [legend, ...] = admin.starterLegends;
+        expect(legend.rarity, Rarity.legend);
 
-      await admin.chooseStandardRateUp(legend);
-      expect(backend.standardRateUps.values, [legend.id]);
-      expect(admin.standardRateUp, legend.id);
-      expect(admin.canChooseStandardRateUp, isFalse);
-      expect(admin.rateUpOf(GachaBanner.standard), {legend.id});
-      // Pulls on it go on as before.
-      expect(admin.bannerOpen(GachaBanner.standard), isTrue);
-      await expectLater(admin.chooseStandardRateUp(legend), throwsA(isA<ApiException>()));
+        await admin.chooseStandardRateUp(legend);
+        expect(backend.standardRateUps.values, [legend.id]);
+        expect(admin.standardRateUp, legend.id);
+        expect(admin.canChooseStandardRateUp, isFalse);
+        expect(admin.rateUpOf(GachaBanner.standard), {legend.id});
+        // Pulls on it go on as before.
+        expect(admin.bannerOpen(GachaBanner.standard), isTrue);
+        await expectLater(admin.chooseStandardRateUp(legend), throwsA(isA<ApiException>()));
 
-      // Pulled: used up, with no second choice.
-      // The fake pulls round-robin through the pool, so it comes up.
-      var pulled = <PullOutcome>[];
-      while (!pulled.any((o) => o.card.id == legend.id)) {
-        expect(admin.standardRateUp, legend.id, reason: 'until it is pulled');
-        pulled = await admin.pull(1);
-      }
-      expect(admin.standardRateUp, isNull);
-      expect(admin.standardRateUpPulled, legend.id);
-      expect(admin.rateUpOf(GachaBanner.standard), isEmpty);
-      expect(admin.canChooseStandardRateUp, isFalse);
-    });
+        // Pulled: used up, with no second choice.
+        // The fake pulls round-robin through the pool, so it comes up.
+        var pulled = <PullOutcome>[];
+        while (!pulled.any((o) => o.card.id == legend.id)) {
+          expect(admin.standardRateUp, legend.id, reason: 'until it is pulled');
+          pulled = await admin.pull(1);
+        }
+        expect(admin.standardRateUp, isNull);
+        expect(admin.standardRateUpPulled, legend.id);
+        expect(admin.rateUpOf(GachaBanner.standard), isEmpty);
+        expect(admin.canChooseStandardRateUp, isFalse);
+      },
+    );
 
-    test("the Arena: today's matchups, votes and the pack's stars, its winners and ranking", () async {
-      await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
-      await admin.startSetup();
-      await drawAll(admin);
-      await admin.launch();
-      expect(admin.arena, isNull, reason: 'not in the first week');
-      expect((await admin.arenaRound()).status, isNull);
-      expect(admin.arenaRateUp, isEmpty);
-      expect(admin.bannerOpen(GachaBanner.arena), isFalse);
+    test(
+      "the Arena: today's matchups, votes and the pack's stars, its winners and ranking",
+      () async {
+        await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
+        await admin.startSetup();
+        await drawAll(admin);
+        await admin.launch();
+        expect(admin.arena, isNull, reason: 'not in the first week');
+        expect((await admin.arenaRound()).status, isNull);
+        expect(admin.arenaRateUp, isEmpty);
+        expect(admin.bannerOpen(GachaBanner.arena), isFalse);
 
-      final [left, right, other, ...] = [for (final d in backend.drawings.values) d.character];
-      backend.arenaStatus['123456'] = api.ArenaStatus(
-        week: 7,
-        endsOn: 14,
-        challengers: 9,
-        votesToday: 0,
-        cap: 2,
-        pack: 2,
-        packStars: 3,
-        rewarded: false,
-      );
-      backend.arenaMatchups['123456'] = [
-        [left, right],
-        [right, other],
-      ];
-      await admin.refreshDay();
-      expect((admin.arena!.week, admin.arena!.endsOn, admin.arena!.packLeft), (7, 14, 2));
-      final round = await admin.arenaRound();
-      expect(backend.requests.last.url.path, '/servers/123456/arena');
-      final (first, second) = round.matchup!;
-      expect((first.id, second.id), (left.id, right.id));
+        final [left, right, other, ...] = [for (final d in backend.drawings.values) d.character];
+        backend.arenaStatus['123456'] = api.ArenaStatus(
+          week: 7,
+          endsOn: 14,
+          challengers: 9,
+          votesToday: 0,
+          cap: 2,
+          pack: 2,
+          packStars: 3,
+          rewarded: false,
+        );
+        backend.arenaMatchups['123456'] = [
+          [left, right],
+          [right, other],
+        ];
+        await admin.refreshDay();
+        expect((admin.arena!.week, admin.arena!.endsOn, admin.arena!.packLeft), (7, 14, 2));
+        final round = await admin.arenaRound();
+        expect(backend.requests.last.url.path, '/servers/123456/arena');
+        final (first, second) = round.matchup!;
+        expect((first.id, second.id), (left.id, right.id));
 
-      final stars = admin.stars;
-      var next = await admin.arenaVote(first, second, winner: second);
-      expect(backend.requests.last.url.path, '/servers/123456/arena/votes');
-      expect(backend.arenaVotes.last, {
-        'challenger_ids': [left.id, right.id],
-        'winner_id': right.id,
-      });
-      expect((next.status!.votesToday, next.status!.rewarded), (1, false));
-      expect(admin.stars, stars);
-      // A draw ("can't decide") finishes the pack: its stars are yours.
-      next = await admin.arenaVote(next.matchup!.$1, next.matchup!.$2);
-      expect(backend.arenaVotes.last['winner_id'], isNull);
-      expect(next.matchup, isNull, reason: "that's all for today");
-      expect((next.status!.rewarded, next.status!.canVote), (true, false));
-      expect(admin.stars, stars + 3);
-      expect(admin.arena!.packLeft, 0, reason: 'the hub knows too');
+        final stars = admin.stars;
+        var next = await admin.arenaVote(first, second, winner: second);
+        expect(backend.requests.last.url.path, '/servers/123456/arena/votes');
+        expect(backend.arenaVotes.last, {
+          'challenger_ids': [left.id, right.id],
+          'winner_id': right.id,
+        });
+        expect((next.status!.votesToday, next.status!.rewarded), (1, false));
+        expect(admin.stars, stars);
+        // A draw ("can't decide") finishes the pack: its stars are yours.
+        next = await admin.arenaVote(next.matchup!.$1, next.matchup!.$2);
+        expect(backend.arenaVotes.last['winner_id'], isNull);
+        expect(next.matchup, isNull, reason: "that's all for today");
+        expect((next.status!.rewarded, next.status!.canVote), (true, false));
+        expect(admin.stars, stars + 3);
+        expect(admin.arena!.packLeft, 0, reason: 'the hub knows too');
 
-      backend.arenaWinners['123456'] = [api.ArenaHeroResponse(character: other, week: 7, place: 1)];
-      backend.arenaRankings['123456'] = api.ArenaRankingResponse(
-        week: 7,
-        endsOn: 14,
-        minMatchups: 5,
-        challengers: [
-          api.ArenaRanked(
-            character: other,
-            place: 1,
-            heroRarity: 'legend',
-            rating: 2.5,
-            score: 3.5,
-            matchups: 4,
-            opponents: 0.584,
-            promptAuthorPosition: 1,
-            defaultPrompt: true,
-          ),
-          api.ArenaRanked(
-            character: left,
-            place: 2,
-            heroRarity: null,
-            rating: 0.5,
-            score: 0,
-            matchups: 2,
-            qualified: false,
-          ),
-        ],
-      );
-      await admin.refreshDay();
-      final winner = admin.arenaWinners.single;
-      expect((winner.card.id, winner.week, winner.place), (other.id, 7, 1));
-      final ranking = (await admin.arenaRanking())!;
-      expect(backend.requests.last.url.path, '/servers/123456/arena/ranking');
-      expect((ranking.week, ranking.endsOn), (7, 14));
-      expect(
-        [for (final r in ranking.winners) (r.card.id, r.winnerRarity, r.record)],
-        [(other.id, Rarity.legend, '3½ of 4')],
-      );
-      expect(ranking.challengers.last.record, '0 of 2');
-      expect([for (final r in ranking.challengers) r.ratingText], ['2.50', '0.50']);
-      // How often each would beat an average drawing: 2.5 / 3.5 and 0.5 / 1.5.
-      expect([for (final r in ranking.challengers) r.beatsAverageText], ['71.4%', '33.3%']);
-      expect([for (final r in ranking.challengers) r.qualified], [true, false]);
-      expect([for (final r in ranking.challengers) r.opponentsPercent], [58, null], reason: 'null when not sent');
-      expect(ranking.minMatchups, Arena.minMatchups, reason: 'as the API sends it');
-      // Who wrote its prompt, by roster position; none when not sent.
-      expect([for (final r in ranking.challengers) r.promptAuthor?.name], [admin.server.players[1].name, null]);
-      expect([for (final r in ranking.challengers) r.defaultPrompt], [true, false]);
-      expect(ranking.mine, isFalse);
-      expect([for (final r in ranking.challengers) r.mine], [null, null], reason: 'none sent');
+        backend.arenaWinners['123456'] = [
+          api.ArenaHeroResponse(character: other, week: 7, place: 1),
+        ];
+        backend.arenaRankings['123456'] = api.ArenaRankingResponse(
+          week: 7,
+          endsOn: 14,
+          minMatchups: 5,
+          challengers: [
+            api.ArenaRanked(
+              character: other,
+              place: 1,
+              heroRarity: 'legend',
+              rating: 2.5,
+              score: 3.5,
+              matchups: 4,
+              opponents: 0.584,
+              promptAuthorPosition: 1,
+              defaultPrompt: true,
+            ),
+            api.ArenaRanked(
+              character: left,
+              place: 2,
+              heroRarity: null,
+              rating: 0.5,
+              score: 0,
+              matchups: 2,
+              qualified: false,
+            ),
+          ],
+        );
+        await admin.refreshDay();
+        final winner = admin.arenaWinners.single;
+        expect((winner.card.id, winner.week, winner.place), (other.id, 7, 1));
+        final ranking = (await admin.arenaRanking())!;
+        expect(backend.requests.last.url.path, '/servers/123456/arena/ranking');
+        expect((ranking.week, ranking.endsOn), (7, 14));
+        expect(
+          [for (final r in ranking.winners) (r.card.id, r.winnerRarity, r.record)],
+          [(other.id, Rarity.legend, '3½ of 4')],
+        );
+        expect(ranking.challengers.last.record, '0 of 2');
+        expect([for (final r in ranking.challengers) r.ratingText], ['2.50', '0.50']);
+        // How often each would beat an average drawing: 2.5 / 3.5 and 0.5 / 1.5.
+        expect([for (final r in ranking.challengers) r.beatsAverageText], ['71.4%', '33.3%']);
+        expect([for (final r in ranking.challengers) r.qualified], [true, false]);
+        expect(
+          [for (final r in ranking.challengers) r.opponentsPercent],
+          [58, null],
+          reason: 'null when not sent',
+        );
+        expect(ranking.minMatchups, Arena.minMatchups, reason: 'as the API sends it');
+        // Who wrote its prompt, by roster position; none when not sent.
+        expect(
+          [for (final r in ranking.challengers) r.promptAuthor?.name],
+          [admin.server.players[1].name, null],
+        );
+        expect([for (final r in ranking.challengers) r.defaultPrompt], [true, false]);
+        expect(ranking.mine, isFalse);
+        expect([for (final r in ranking.challengers) r.mine], [null, null], reason: 'none sent');
 
-      // Your own ranking, from your votes, with everyone's standings.
-      backend.myArenaRankings['123456'] = api.ArenaRankingResponse(
-        mine: true,
-        week: 7,
-        endsOn: 14,
-        minMatchups: 1,
-        challengers: [
-          api.ArenaRanked(
-            character: left,
-            place: 1,
-            rating: 3,
-            score: 1.5,
-            matchups: 2,
-            everyone: api.ArenaStanding(place: 2, rating: 0.5, score: 0, matchups: 2, qualified: false),
-          ),
-          api.ArenaRanked(
-            character: other,
-            place: 2,
-            heroRarity: 'legend',
-            rating: 1,
-            score: 0,
-            matchups: 0,
-            qualified: false,
-            everyone: api.ArenaStanding(place: 1, rating: 2.5, score: 3.5, matchups: 4, opponents: 0.584),
-          ),
-        ],
-      );
-      final mine = (await admin.arenaRanking(mine: true))!;
-      expect(backend.requests.last.url.toString(), endsWith('/servers/123456/arena/ranking?mine=true'));
-      expect((mine.mine, mine.minMatchups, mine.voted), (true, 1, true));
-      expect(
-        [for (final r in mine.challengers) (r.place, r.record, r.qualified)],
-        [(1, '1½ of 2', true), (2, '0 of 0', false)],
-      );
-      expect([for (final r in mine.challengers) (r.everyone!.place, r.everyone!.qualified)], [(2, false), (1, true)]);
-      expect(mine.challengers.last.everyone!.opponentsPercent, 58);
-      expect(mine.challengers.last.winnerRarity, Rarity.legend);
+        // Your own ranking, from your votes, with everyone's standings.
+        backend.myArenaRankings['123456'] = api.ArenaRankingResponse(
+          mine: true,
+          week: 7,
+          endsOn: 14,
+          minMatchups: 1,
+          challengers: [
+            api.ArenaRanked(
+              character: left,
+              place: 1,
+              rating: 3,
+              score: 1.5,
+              matchups: 2,
+              everyone: api.ArenaStanding(
+                place: 2,
+                rating: 0.5,
+                score: 0,
+                matchups: 2,
+                qualified: false,
+              ),
+            ),
+            api.ArenaRanked(
+              character: other,
+              place: 2,
+              heroRarity: 'legend',
+              rating: 1,
+              score: 0,
+              matchups: 0,
+              qualified: false,
+              everyone: api.ArenaStanding(
+                place: 1,
+                rating: 2.5,
+                score: 3.5,
+                matchups: 4,
+                opponents: 0.584,
+              ),
+            ),
+          ],
+        );
+        final mine = (await admin.arenaRanking(mine: true))!;
+        expect(
+          backend.requests.last.url.toString(),
+          endsWith('/servers/123456/arena/ranking?mine=true'),
+        );
+        expect((mine.mine, mine.minMatchups, mine.voted), (true, 1, true));
+        expect(
+          [for (final r in mine.challengers) (r.place, r.record, r.qualified)],
+          [(1, '1½ of 2', true), (2, '0 of 0', false)],
+        );
+        expect(
+          [for (final r in mine.challengers) (r.everyone!.place, r.everyone!.qualified)],
+          [(2, false), (1, true)],
+        );
+        expect(mine.challengers.last.everyone!.opponentsPercent, 58);
+        expect(mine.challengers.last.winnerRarity, Rarity.legend);
 
-      // This week's, so far: always asked anew, as your votes change it.
-      backend.myOpenArenaRankings['123456'] = api.ArenaRankingResponse(
-        mine: true,
-        week: 14,
-        endsOn: 21,
-        minMatchups: 1,
-        challengers: [api.ArenaRanked(character: left, place: 1, rating: 1, score: 0, matchups: 0, qualified: false)],
-      );
-      final open = (await admin.arenaRanking(mine: true, thisWeek: true))!;
-      expect(backend.requests.last.url.toString(), endsWith('/servers/123456/arena/ranking?mine=true&this_week=true'));
-      expect((open.week, open.voted, open.challengers.single.everyone), (14, false, null));
-      final asked = backend.requests.length;
-      await admin.arenaRanking(mine: true, thisWeek: true);
-      expect(backend.requests.length, asked + 1, reason: 'never kept');
-    });
+        // This week's, so far: always asked anew, as your votes change it.
+        backend.myOpenArenaRankings['123456'] = api.ArenaRankingResponse(
+          mine: true,
+          week: 14,
+          endsOn: 21,
+          minMatchups: 1,
+          challengers: [
+            api.ArenaRanked(
+              character: left,
+              place: 1,
+              rating: 1,
+              score: 0,
+              matchups: 0,
+              qualified: false,
+            ),
+          ],
+        );
+        final open = (await admin.arenaRanking(mine: true, thisWeek: true))!;
+        expect(
+          backend.requests.last.url.toString(),
+          endsWith('/servers/123456/arena/ranking?mine=true&this_week=true'),
+        );
+        expect((open.week, open.voted, open.challengers.single.everyone), (14, false, null));
+        final asked = backend.requests.length;
+        await admin.arenaRanking(mine: true, thisWeek: true);
+        expect(backend.requests.length, asked + 1, reason: 'never kept');
+      },
+    );
 
     test('the week ranking is kept on the device until the next week is over', () async {
       final cache = FakeLocalCache();
@@ -2068,10 +2422,13 @@ void main() {
       await alex.startSetup();
       await drawAll(alex);
       await alex.launch();
-      int rankingRequests() => backend.requests.where((r) => r.url.path.endsWith('/ranking')).length;
+      int rankingRequests() =>
+          backend.requests.where((r) => r.url.path.endsWith('/ranking')).length;
 
       expect(await alex.weekRanking(), isNull);
-      expect(cache.entries.keys, ['last-server'], reason: 'nothing to keep before the first week is over');
+      expect(cache.entries.keys, [
+        'last-server',
+      ], reason: 'nothing to keep before the first week is over');
 
       final [card, ...] = [for (final d in backend.drawings.values) d.character];
       api.RankingResponse ranking(int day, int stars, int artistBoostStars) => api.RankingResponse(
@@ -2124,129 +2481,178 @@ void main() {
       expect(cache.entries, isEmpty, reason: 'the next player on this device starts fresh');
     });
 
-    test('player stats: every player ranked with their trophies, kept for the day or the week', () async {
-      final cache = FakeLocalCache();
-      final alex = ApiGameSession(
-        api: ApiClient(
-          baseUrl: 'https://api.example',
-          auth: FakeAuthClient(token: 'alex', profile: const AuthProfile()),
-          httpClient: backend.client,
-        ),
-        retryDelay: Duration.zero,
-        sketchStore: store,
-        localCache: cache,
-      );
-      await alex.start();
-      await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
-      await alex.startSetup();
-      await drawAll(alex);
-      await alex.launch();
-      int statsRequests() => backend.requests.where((r) => r.url.path.endsWith('/player-stats')).length;
-      api.PlayerStatsResponse answer(String period, int from, int to, int alexWins, {bool secret = false}) =>
-          api.PlayerStatsResponse(
-            period: period,
-            fromDay: from,
-            toDay: to,
-            trophyStars: 3,
-            stats: [
-              api.PlayerStat(
-                key: 'most-wins',
-                secret: false,
-                players: [
-                  api.PlacedPlayer(playerPosition: 0, value: alexWins, place: 1, trophies: 2),
-                  api.PlacedPlayer(playerPosition: 1, value: alexWins, place: 1, trophies: 0),
-                  api.PlacedPlayer(playerPosition: 2, value: 1, place: 3, trophies: 1),
-                ],
-              ),
-              api.PlayerStat(
-                key: 'most-boosted',
-                secret: secret,
-                players: [
-                  api.PlacedPlayer(playerPosition: 0, value: secret ? null : 4, place: secret ? null : 1, trophies: 0),
-                ],
-              ),
-              api.PlayerStat(key: 'a-stat-from-the-future', secret: false),
-            ],
-            portrayed: [
-              api.PortrayedPlayer(playerPosition: 0, challengers: 0),
-              api.PortrayedPlayer(playerPosition: 1, challengers: 2),
-            ],
-            boostBalance: period == 'week'
-                ? api.BoostBalanceResponse(
-                    fromDay: -6,
-                    toDay: -1,
-                    fights: 10,
-                    heroWins: 9,
-                    minFights: 6,
-                    previousStars: 3,
-                    step: 2,
-                    stars: 5,
-                  )
-                : null,
-            boostNextWeek: period == 'week',
-          );
+    test(
+      'player stats: every player ranked with their trophies, kept for the day or the week',
+      () async {
+        final cache = FakeLocalCache();
+        final alex = ApiGameSession(
+          api: ApiClient(
+            baseUrl: 'https://api.example',
+            auth: FakeAuthClient(token: 'alex', profile: const AuthProfile()),
+            httpClient: backend.client,
+          ),
+          retryDelay: Duration.zero,
+          sketchStore: store,
+          localCache: cache,
+        );
+        await alex.start();
+        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
+        await alex.startSetup();
+        await drawAll(alex);
+        await alex.launch();
+        int statsRequests() =>
+            backend.requests.where((r) => r.url.path.endsWith('/player-stats')).length;
+        api.PlayerStatsResponse answer(
+          String period,
+          int from,
+          int to,
+          int alexWins, {
+          bool secret = false,
+        }) => api.PlayerStatsResponse(
+          period: period,
+          fromDay: from,
+          toDay: to,
+          trophyStars: 3,
+          stats: [
+            api.PlayerStat(
+              key: 'most-wins',
+              secret: false,
+              players: [
+                api.PlacedPlayer(playerPosition: 0, value: alexWins, place: 1, trophies: 2),
+                api.PlacedPlayer(playerPosition: 1, value: alexWins, place: 1, trophies: 0),
+                api.PlacedPlayer(playerPosition: 2, value: 1, place: 3, trophies: 1),
+              ],
+            ),
+            api.PlayerStat(
+              key: 'most-boosted',
+              secret: secret,
+              players: [
+                api.PlacedPlayer(
+                  playerPosition: 0,
+                  value: secret ? null : 4,
+                  place: secret ? null : 1,
+                  trophies: 0,
+                ),
+              ],
+            ),
+            api.PlayerStat(key: 'a-stat-from-the-future', secret: false),
+          ],
+          portrayed: [
+            api.PortrayedPlayer(playerPosition: 0, challengers: 0),
+            api.PortrayedPlayer(playerPosition: 1, challengers: 2),
+          ],
+          boostBalance: period == 'week'
+              ? api.BoostBalanceResponse(
+                  fromDay: -6,
+                  toDay: -1,
+                  fights: 10,
+                  heroWins: 9,
+                  minFights: 6,
+                  previousStars: 3,
+                  step: 2,
+                  stars: 5,
+                )
+              : null,
+          boostNextWeek: period == 'week',
+        );
 
-      expect(await alex.playerStats(StatPeriod.lastWeek), isNull, reason: 'before the first week is over');
-      expect(cache.entries.keys, ['last-server']);
-      backend.playerStats[('123456', 'week')] = answer('week', 1, 1, 2, secret: true);
-      final week = (await alex.playerStats(StatPeriod.week))!;
-      expect(backend.requests.last.url.queryParameters['period'], 'week');
-      expect((week.period, week.fromDay, week.toDay, week.trophyStars), (StatPeriod.week, 1, 1, 3));
-      expect(week.stats.map((s) => s.kind), [
-        PlayerStatKind.mostWins,
-        PlayerStatKind.mostBoosted,
-      ], reason: "a stat it doesn't know is left out");
-      final [wins, boosted] = week.stats;
-      expect(
-        [for (final p in wins.players) (p.player.name, p.value, p.place, p.trophies)],
-        [('Alex', 2, 1, 2), ('Sam', 2, 1, 0), ('Robin', 1, 3, 1)],
-      );
-      expect(wins.players.first.player.isYou, isTrue);
-      expect((boosted.secret, boosted.players.single.value, boosted.players.single.place), (true, null, null));
-      expect([for (final (player, n) in week.portrayed) (player.name, n)], [('Alex', 0), ('Sam', 2)]);
-      final balance = week.boostBalance!;
-      expect((balance.heroWins, balance.challengerWins, balance.heroPercent), (9, 1, 90));
-      expect((balance.previousStars, balance.change, balance.stars, balance.minFights), (3, 2, 5, 6));
-      expect(week.boostNextWeek, isTrue);
-      final before = statsRequests();
-      backend.playerStats[('123456', 'week')] = answer('week', 1, 1, 3, secret: true);
-      expect((await alex.playerStats(StatPeriod.week))!.stats.first.players.first.value, 2, reason: 'kept for the day');
-      expect(statsRequests(), before);
-      expect((await alex.playerStats(StatPeriod.week, refresh: true))!.stats.first.players.first.value, 3);
-      expect(statsRequests(), before + 1);
-      backend.days['123456'] = 2;
-      await alex.refreshDay();
-      await alex.playerStats(StatPeriod.week);
-      expect(statsRequests(), before + 2, reason: 'asked again the next day');
-      await alex.playerStats(StatPeriod.week);
-      await alex.submitChallenger(doodle);
-      await alex.playerStats(StatPeriod.week);
-      expect(statsRequests(), before + 3, reason: "today's hurries count once you drew");
+        expect(
+          await alex.playerStats(StatPeriod.lastWeek),
+          isNull,
+          reason: 'before the first week is over',
+        );
+        expect(cache.entries.keys, ['last-server']);
+        backend.playerStats[('123456', 'week')] = answer('week', 1, 1, 2, secret: true);
+        final week = (await alex.playerStats(StatPeriod.week))!;
+        expect(backend.requests.last.url.queryParameters['period'], 'week');
+        expect(
+          (week.period, week.fromDay, week.toDay, week.trophyStars),
+          (StatPeriod.week, 1, 1, 3),
+        );
+        expect(week.stats.map((s) => s.kind), [
+          PlayerStatKind.mostWins,
+          PlayerStatKind.mostBoosted,
+        ], reason: "a stat it doesn't know is left out");
+        final [wins, boosted] = week.stats;
+        expect(
+          [for (final p in wins.players) (p.player.name, p.value, p.place, p.trophies)],
+          [('Alex', 2, 1, 2), ('Sam', 2, 1, 0), ('Robin', 1, 3, 1)],
+        );
+        expect(wins.players.first.player.isYou, isTrue);
+        expect(
+          (boosted.secret, boosted.players.single.value, boosted.players.single.place),
+          (true, null, null),
+        );
+        expect(
+          [for (final (player, n) in week.portrayed) (player.name, n)],
+          [('Alex', 0), ('Sam', 2)],
+        );
+        final balance = week.boostBalance!;
+        expect((balance.heroWins, balance.challengerWins, balance.heroPercent), (9, 1, 90));
+        expect(
+          (balance.previousStars, balance.change, balance.stars, balance.minFights),
+          (3, 2, 5, 6),
+        );
+        expect(week.boostNextWeek, isTrue);
+        final before = statsRequests();
+        backend.playerStats[('123456', 'week')] = answer('week', 1, 1, 3, secret: true);
+        expect(
+          (await alex.playerStats(StatPeriod.week))!.stats.first.players.first.value,
+          2,
+          reason: 'kept for the day',
+        );
+        expect(statsRequests(), before);
+        expect(
+          (await alex.playerStats(StatPeriod.week, refresh: true))!.stats.first.players.first.value,
+          3,
+        );
+        expect(statsRequests(), before + 1);
+        backend.days['123456'] = 2;
+        await alex.refreshDay();
+        await alex.playerStats(StatPeriod.week);
+        expect(statsRequests(), before + 2, reason: 'asked again the next day');
+        await alex.playerStats(StatPeriod.week);
+        await alex.submitChallenger(doodle);
+        await alex.playerStats(StatPeriod.week);
+        expect(statsRequests(), before + 3, reason: "today's hurries count once you drew");
 
-      backend.playerStats[('123456', 'last-week')] = answer('last-week', 1, 7, 3);
-      backend.days['123456'] = 8;
-      await alex.refreshDay();
-      expect((await alex.playerStats(StatPeriod.lastWeek))!.stats[1].players.single.value, 4);
-      expect(statsRequests(), before + 4);
-      backend.playerStats[('123456', 'last-week')] = answer('last-week', 1, 7, 5);
-      expect((await alex.playerStats(StatPeriod.lastWeek))!.stats.first.players.first.value, 3, reason: 'kept');
-      expect(statsRequests(), before + 4);
-      expect((await alex.playerStats(StatPeriod.lastWeek, refresh: true))!.stats.first.players.first.value, 5);
-      backend.days['123456'] = 15;
-      await alex.refreshDay();
-      await alex.playerStats(StatPeriod.lastWeek);
-      expect(statsRequests(), before + 6, reason: 'the next week is over');
+        backend.playerStats[('123456', 'last-week')] = answer('last-week', 1, 7, 3);
+        backend.days['123456'] = 8;
+        await alex.refreshDay();
+        expect((await alex.playerStats(StatPeriod.lastWeek))!.stats[1].players.single.value, 4);
+        expect(statsRequests(), before + 4);
+        backend.playerStats[('123456', 'last-week')] = answer('last-week', 1, 7, 5);
+        expect(
+          (await alex.playerStats(StatPeriod.lastWeek))!.stats.first.players.first.value,
+          3,
+          reason: 'kept',
+        );
+        expect(statsRequests(), before + 4);
+        expect(
+          (await alex.playerStats(
+            StatPeriod.lastWeek,
+            refresh: true,
+          ))!.stats.first.players.first.value,
+          5,
+        );
+        backend.days['123456'] = 15;
+        await alex.refreshDay();
+        await alex.playerStats(StatPeriod.lastWeek);
+        expect(statsRequests(), before + 6, reason: 'the next week is over');
 
-      // Revealed, for server admins: asked anew with reveal=true every time,
-      // never kept.
-      final asked = statsRequests();
-      await alex.playerStats(StatPeriod.week, reveal: true);
-      await alex.playerStats(StatPeriod.week, reveal: true);
-      expect(backend.requests.last.url.queryParameters, {'period': 'week', 'reveal': 'true'});
-      expect(statsRequests(), asked + 2);
-      await alex.playerStats(StatPeriod.week);
-      expect(backend.requests.last.url.queryParameters, {'period': 'week'}, reason: 'not the revealed one');
-    });
+        // Revealed, for server admins: asked anew with reveal=true every time,
+        // never kept.
+        final asked = statsRequests();
+        await alex.playerStats(StatPeriod.week, reveal: true);
+        await alex.playerStats(StatPeriod.week, reveal: true);
+        expect(backend.requests.last.url.queryParameters, {'period': 'week', 'reveal': 'true'});
+        expect(statsRequests(), asked + 2);
+        await alex.playerStats(StatPeriod.week);
+        expect(backend.requests.last.url.queryParameters, {
+          'period': 'week',
+        }, reason: 'not the revealed one');
+      },
+    );
 
     test("this week's win rates, from last week's Arena", () async {
       await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
@@ -2290,7 +2696,15 @@ void main() {
       expect(
         [
           for (final r in rates.rates)
-            (r.player.name, r.against.name, r.matchups, r.wins, r.voters, r.winsNeeded, r.extraStars),
+            (
+              r.player.name,
+              r.against.name,
+              r.matchups,
+              r.wins,
+              r.voters,
+              r.winsNeeded,
+              r.extraStars,
+            ),
         ],
         [('Sam', 'Robin', 12, 9, 4, 9, 1), ('Robin', 'Sam', 12, 3, 4, 9, 0)],
       );
@@ -2312,107 +2726,121 @@ void main() {
       expect((few.winsNeeded, few.extraStars), (6, 0));
     });
 
-    test('win rates are kept for the week, fight days for the day and past fights for good', () async {
-      final cache = FakeLocalCache();
-      final alex = ApiGameSession(
-        api: ApiClient(
-          baseUrl: 'https://api.example',
-          auth: FakeAuthClient(token: 'alex', profile: const AuthProfile()),
-          httpClient: backend.client,
-        ),
-        retryDelay: Duration.zero,
-        localCache: cache,
-      );
-      await alex.start();
-      await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
-      await alex.startSetup();
-      await drawAll(alex);
-      await alex.launch();
-      int requests(String path) => backend.requests.where((r) => r.url.path == '/servers/123456$path').length;
-
-      // Win rates: kept until their week is over.
-      expect((await alex.winRates())!.rates, isEmpty);
-      expect((await alex.winRates())!.rates, isEmpty);
-      expect(requests('/win-rates'), 1, reason: 'from the device');
-      expect(cache.entries.keys, contains('win-rates:v5:123456'), reason: 'not the ones kept from the fights');
-      backend.days['123456'] = 7;
-      await alex.refreshDay();
-      expect((await alex.winRates())!.rates, isEmpty, reason: 'the week of days 1 to 7 is not over');
-      expect(requests('/win-rates'), 1);
-      expect((await alex.winRates(refresh: true))!.rates, isEmpty, reason: 'refreshed by hand');
-      expect(requests('/win-rates'), 2);
-      backend.winRates['123456'] = api.WinRatesResponse(
-        fromDay: 1,
-        toDay: 7,
-        matchupsPerVoter: 3,
-        minVoters: 3,
-        confidence: 95,
-        extraStars: 1,
-        winRates: [
-          api.WinRate(
-            playerPosition: 1,
-            againstPosition: 2,
-            matchups: 12,
-            wins: 12,
-            voters: 4,
-            winsNeeded: 9,
-            extraStars: 1,
+    test(
+      'win rates are kept for the week, fight days for the day and past fights for good',
+      () async {
+        final cache = FakeLocalCache();
+        final alex = ApiGameSession(
+          api: ApiClient(
+            baseUrl: 'https://api.example',
+            auth: FakeAuthClient(token: 'alex', profile: const AuthProfile()),
+            httpClient: backend.client,
           ),
-        ],
-      );
-      backend.days['123456'] = 8;
-      await alex.refreshDay();
-      expect((await alex.winRates())!.rates, hasLength(1));
-      expect(requests('/win-rates'), 3, reason: 'a new week');
-      backend.days['123456'] = 14;
-      await alex.refreshDay();
-      expect((await alex.winRates())!.fromDay, 1);
-      expect(requests('/win-rates'), 3, reason: 'kept for the week of days 8 to 14');
+          retryDelay: Duration.zero,
+          localCache: cache,
+        );
+        await alex.start();
+        await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
+        await alex.startSetup();
+        await drawAll(alex);
+        await alex.launch();
+        int requests(String path) =>
+            backend.requests.where((r) => r.url.path == '/servers/123456$path').length;
 
-      // Fight days: kept for the day.
-      await alex.fightDays();
-      await alex.fightDays();
-      expect(requests('/fights'), 1);
-      await alex.fightDays(refresh: true);
-      expect(requests('/fights'), 2);
-      backend.days['123456'] = 9;
-      await alex.refreshDay();
-      await alex.fightDays();
-      expect(requests('/fights'), 3, reason: 'a new day');
+        // Win rates: kept until their week is over.
+        expect((await alex.winRates())!.rates, isEmpty);
+        expect((await alex.winRates())!.rates, isEmpty);
+        expect(requests('/win-rates'), 1, reason: 'from the device');
+        expect(
+          cache.entries.keys,
+          contains('win-rates:v5:123456'),
+          reason: 'not the ones kept from the fights',
+        );
+        backend.days['123456'] = 7;
+        await alex.refreshDay();
+        expect(
+          (await alex.winRates())!.rates,
+          isEmpty,
+          reason: 'the week of days 1 to 7 is not over',
+        );
+        expect(requests('/win-rates'), 1);
+        expect((await alex.winRates(refresh: true))!.rates, isEmpty, reason: 'refreshed by hand');
+        expect(requests('/win-rates'), 2);
+        backend.winRates['123456'] = api.WinRatesResponse(
+          fromDay: 1,
+          toDay: 7,
+          matchupsPerVoter: 3,
+          minVoters: 3,
+          confidence: 95,
+          extraStars: 1,
+          winRates: [
+            api.WinRate(
+              playerPosition: 1,
+              againstPosition: 2,
+              matchups: 12,
+              wins: 12,
+              voters: 4,
+              winsNeeded: 9,
+              extraStars: 1,
+            ),
+          ],
+        );
+        backend.days['123456'] = 8;
+        await alex.refreshDay();
+        expect((await alex.winRates())!.rates, hasLength(1));
+        expect(requests('/win-rates'), 3, reason: 'a new week');
+        backend.days['123456'] = 14;
+        await alex.refreshDay();
+        expect((await alex.winRates())!.fromDay, 1);
+        expect(requests('/win-rates'), 3, reason: 'kept for the week of days 8 to 14');
 
-      // A past day's fights are over: kept for good.
-      await alex.fightsOn(4);
-      await alex.fightsOn(4);
-      expect(requests('/fights/4'), 1);
+        // Fight days: kept for the day.
+        await alex.fightDays();
+        await alex.fightDays();
+        expect(requests('/fights'), 1);
+        await alex.fightDays(refresh: true);
+        expect(requests('/fights'), 2);
+        backend.days['123456'] = 9;
+        await alex.refreshDay();
+        await alex.fightDays();
+        expect(requests('/fights'), 3, reason: 'a new day');
 
-      // Last week's breakdown of a player: kept until the next week is over.
-      // One kept before 0.74.0, with their wins alone, is asked again.
-      final sam = alex.server.players[1];
-      cache.entries['player-week:1:123456'] = jsonEncode({
-        'asked_on': alex.day,
-        'json': {'from_day': 1, 'to_day': 7, 'player_position': 1, 'fights': [], 'hurries': []},
-      });
-      await alex.playerWeek(sam);
-      await alex.playerWeek(sam);
-      expect(requests('/player-stats/last-week/1'), 1, reason: 'not the one kept before 0.74.0');
-      expect(cache.entries.keys, contains('player-week:v2:1:123456'));
-      await alex.playerWeek(sam, refresh: true);
-      expect(requests('/player-stats/last-week/1'), 2);
-      backend.days['123456'] = 15;
-      await alex.refreshDay();
-      await alex.playerWeek(sam);
-      expect(requests('/player-stats/last-week/1'), 3, reason: 'the next week is over');
+        // A past day's fights are over: kept for good.
+        await alex.fightsOn(4);
+        await alex.fightsOn(4);
+        expect(requests('/fights/4'), 1);
 
-      await alex.signOut();
-      expect(cache.entries, isEmpty);
-    });
+        // Last week's breakdown of a player: kept until the next week is over.
+        // One kept before 0.74.0, with their wins alone, is asked again.
+        final sam = alex.server.players[1];
+        cache.entries['player-week:1:123456'] = jsonEncode({
+          'asked_on': alex.day,
+          'json': {'from_day': 1, 'to_day': 7, 'player_position': 1, 'fights': [], 'hurries': []},
+        });
+        await alex.playerWeek(sam);
+        await alex.playerWeek(sam);
+        expect(requests('/player-stats/last-week/1'), 1, reason: 'not the one kept before 0.74.0');
+        expect(cache.entries.keys, contains('player-week:v2:1:123456'));
+        await alex.playerWeek(sam, refresh: true);
+        expect(requests('/player-stats/last-week/1'), 2);
+        backend.days['123456'] = 15;
+        await alex.refreshDay();
+        await alex.playerWeek(sam);
+        expect(requests('/player-stats/last-week/1'), 3, reason: 'the next week is over');
+
+        await alex.signOut();
+        expect(cache.entries, isEmpty);
+      },
+    );
 
     test('seen tutorials are stored with the account', () async {
       expect(admin.tutorialsSeen, isEmpty);
       await admin.markTutorialSeen('draw');
       await admin.markTutorialSeen('draw');
       expect(admin.tutorialsSeen, {'draw'});
-      final puts = backend.requests.where((r) => r.method == 'PUT' && r.url.path.startsWith('/me/tutorials/'));
+      final puts = backend.requests.where(
+        (r) => r.method == 'PUT' && r.url.path.startsWith('/me/tutorials/'),
+      );
       expect(puts.map((r) => r.url.path), ['/me/tutorials/draw'], reason: 'once');
 
       final again = await signedUpAgain('alex');
@@ -2430,7 +2858,12 @@ void main() {
       final editor = await signedUp('kim', 'Kim');
       // As the API returned them before hints had premade titles.
       backend.rawAnswers['/content/hints'] = [
-        {'id': 'content-1', 'theme': 'volcano', 'text': 'a sauna regular', 'created_at': '2026-10-12T10:00:00Z'},
+        {
+          'id': 'content-1',
+          'theme': 'volcano',
+          'text': 'a sauna regular',
+          'created_at': '2026-10-12T10:00:00Z',
+        },
       ];
       await expectLater(
         editor.contentEntries(DailyTheme.volcano),
@@ -2476,14 +2909,19 @@ void main() {
       expect(again.skipped, ['a toast burner']);
 
       final listed = await editor.contentEntries(DailyTheme.volcano);
-      expect(backend.requests.last.url.toString(), 'https://api.example/content/hints?theme=volcano');
+      expect(
+        backend.requests.last.url.toString(),
+        'https://api.example/content/hints?theme=volcano',
+      );
       expect(listed, hasLength(2));
       expect(await editor.contentEntries(DailyTheme.snow), isEmpty);
 
       await editor.retireContent(listed.first);
       final delete = backend.requests.last;
       expect((delete.method, delete.url.path), ('DELETE', '/content/hints/${listed.first.id}'));
-      expect((await editor.contentEntries(DailyTheme.volcano)).map((e) => e.text), ['a toast burner']);
+      expect((await editor.contentEntries(DailyTheme.volcano)).map((e) => e.text), [
+        'a toast burner',
+      ]);
     });
 
     test('content editors add hints of several themes at once', () async {
@@ -2493,9 +2931,17 @@ void main() {
         HintDraft(text: 'a sauna regular', premadeTitle: 'Lord of the Top Bench'),
       ]);
       final added = await editor.addContentBatch(const [
-        ThemedHintDraft(theme: DailyTheme.volcano, text: 'a toast burner', premadeTitle: 'The Toast Incinerator'),
+        ThemedHintDraft(
+          theme: DailyTheme.volcano,
+          text: 'a toast burner',
+          premadeTitle: 'The Toast Incinerator',
+        ),
         ThemedHintDraft(theme: DailyTheme.snow, text: 'a skier', premadeTitle: 'Slope Lord'),
-        ThemedHintDraft(theme: DailyTheme.volcano, text: 'a sauna regular', premadeTitle: 'Another'),
+        ThemedHintDraft(
+          theme: DailyTheme.volcano,
+          text: 'a sauna regular',
+          premadeTitle: 'Another',
+        ),
       ]);
       final post = backend.requests.last;
       expect((post.method, post.url.path), ('POST', '/content/hints/batch'));
@@ -2518,7 +2964,9 @@ void main() {
           ThemedHintDraft(theme: DailyTheme.snow, text: 'a skater', premadeTitle: 'A'),
           ThemedHintDraft(theme: DailyTheme.snow, text: 'A Skater', premadeTitle: 'B'),
         ]),
-        throwsA(isA<ApiException>().having((e) => e.message, 'message', 'A row repeats another one')),
+        throwsA(
+          isA<ApiException>().having((e) => e.message, 'message', 'A row repeats another one'),
+        ),
       );
       expect(await editor.contentEntries(DailyTheme.snow), hasLength(1));
     });
@@ -2546,7 +2994,10 @@ void main() {
     test('content editors manage the starter prompts', () async {
       backend.contentEditors.add('kim');
       final editor = await signedUp('kim', 'Kim');
-      final added = await editor.addSetupHints(SetupPrompt.mage, const ['their hidden talent', 'their sidekick']);
+      final added = await editor.addSetupHints(SetupPrompt.mage, const [
+        'their hidden talent',
+        'their sidekick',
+      ]);
       final post = backend.requests.last;
       expect((post.method, post.url.path), ('POST', '/content/setup-hints'));
       expect(jsonDecode(post.body), {
@@ -2562,13 +3013,19 @@ void main() {
       expect(again.skipped, ['their sidekick']);
 
       final listed = await editor.setupHints(SetupPrompt.mage);
-      expect(backend.requests.last.url.toString(), 'https://api.example/content/setup-hints?prompt=mage');
+      expect(
+        backend.requests.last.url.toString(),
+        'https://api.example/content/setup-hints?prompt=mage',
+      );
       expect(listed, hasLength(2));
       expect(await editor.setupHints(SetupPrompt.rogue), isEmpty);
 
       await editor.retireSetupHint(listed.first);
       final delete = backend.requests.last;
-      expect((delete.method, delete.url.path), ('DELETE', '/content/setup-hints/${listed.first.id}'));
+      expect(
+        (delete.method, delete.url.path),
+        ('DELETE', '/content/setup-hints/${listed.first.id}'),
+      );
       expect((await editor.setupHints(SetupPrompt.mage)).map((e) => e.text), ['their sidekick']);
     });
 
@@ -2623,7 +3080,10 @@ void main() {
       await drawAll(admin);
       await admin.launch();
       final id = admin.collection.first.card.id;
-      backend.upgrades[('123456', 'player-uuid-1', id)] = (effects: ['shadow', 'outline'], element: null);
+      backend.upgrades[('123456', 'player-uuid-1', id)] = (
+        effects: ['shadow', 'outline'],
+        element: null,
+      );
       final again = await signedUpAgain('alex');
       final owned = again.collection.first;
       expect(owned.shown, [UpgradeEffect.shadow, UpgradeEffect.outline]);
@@ -2637,7 +3097,9 @@ void main() {
       });
       expect(owned.hidden, {UpgradeEffect.outline});
       expect(owned.shown, [UpgradeEffect.shadow]);
-      expect(FighterEntry.fromOwned(owned).effects, [UpgradeEffect.shadow], reason: 'fighters leave it out too');
+      expect(FighterEntry.fromOwned(owned).effects, [
+        UpgradeEffect.shadow,
+      ], reason: 'fighters leave it out too');
 
       await expectLater(
         again.setEffectShown(owned, UpgradeEffect.light, shown: false),
@@ -2672,7 +3134,10 @@ void main() {
     });
 
     test('a token that cannot be fetched shows on the sign-in screen', () async {
-      final auth = FakeAuthClient(profile: const AuthProfile(), tokenError: Exception('login_required'));
+      final auth = FakeAuthClient(
+        profile: const AuthProfile(),
+        tokenError: Exception('login_required'),
+      );
       final session = sessionWith(auth, FakeBackend());
       await session.start();
       expect(session.phase, GamePhase.signIn);
@@ -2682,7 +3147,8 @@ void main() {
 
     test('a missing permission is a normal error', () async {
       final auth = FakeAuthClient(profile: const AuthProfile(givenName: 'Pat'));
-      final backend = FakeBackend()..rejectAll = (status: 403, detail: 'Missing permission read:api');
+      final backend = FakeBackend()
+        ..rejectAll = (status: 403, detail: 'Missing permission read:api');
       final session = sessionWith(auth, backend);
       await session.start();
       expect(session.phase, GamePhase.loadFailed);
@@ -2724,7 +3190,10 @@ void main() {
       final error = await session
           .createServer(['Sam', 'Robin', 'Kim', 'Jo'])
           .then<Object?>((_) => null, onError: (Object error) => error);
-      expect(error, isA<SignInRejected>().having((e) => e.message, 'message', contains('Invalid access token')));
+      expect(
+        error,
+        isA<SignInRejected>().having((e) => e.message, 'message', contains('Invalid access token')),
+      );
       expect(session.phase, GamePhase.server);
       expect(session.you.name, 'Pat');
       expect(auth.signOuts, 0);

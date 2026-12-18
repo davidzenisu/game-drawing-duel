@@ -66,7 +66,11 @@ void main() {
     ]);
     expect(of().where((a) => a.kind.leveled).map((a) => a.stars).toSet(), {5});
     final sams = of().first;
-    expect((sams.title, sams.goal, sams.progress, sams.stars), ("Sam's gallery", 2, 0, 10), reason: '5 players');
+    expect(
+      (sams.title, sams.goal, sams.progress, sams.stars),
+      ("Sam's gallery", 2, 0, 10),
+      reason: '5 players',
+    );
     expect(of().firstWhere((a) => a.key == 'portrait:0').title, 'Your portraits');
     expect(of().firstWhere((a) => a.key == 'rarity:legend').stars, 20);
   });
@@ -117,13 +121,11 @@ void main() {
   });
 
   test('speed mode lists no fight levels out of reach', () {
-    expect(of(speed: true).where((a) => a.kind.leveled).map((a) => a.key), [
-      'wins:1',
-      'wins:3',
-      'streak:3',
-      'close:1',
-      'close:3',
-    ], reason: 'King Slayer is out of reach too');
+    expect(
+      of(speed: true).where((a) => a.kind.leveled).map((a) => a.key),
+      ['wins:1', 'wins:3', 'streak:3', 'close:1', 'close:3'],
+      reason: 'King Slayer is out of reach too',
+    );
   });
 
   test('only the next level of each kind shows', () {

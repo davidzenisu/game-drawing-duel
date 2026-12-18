@@ -70,7 +70,8 @@ class _BoostScreenState extends State<BoostScreen> {
 
   int get _left => widget.controller.boostStars - _draft.values.fold(0, (sum, n) => sum + n);
 
-  bool _canGive(BoostTarget target) => !_saving && _left > 0 && target.stars < widget.controller.boostStars;
+  bool _canGive(BoostTarget target) =>
+      !_saving && _left > 0 && target.stars < widget.controller.boostStars;
 
   /// Saves the stars; completes with whether it worked.
   Future<bool> _save() async {
@@ -93,11 +94,22 @@ class _BoostScreenState extends State<BoostScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Save your boosts?'),
-        content: const Text("You moved stars but didn't save them. Unsaved boosts are lost when you leave."),
+        content: const Text(
+          "You moved stars but didn't save them. Unsaved boosts are lost when you leave.",
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(_Leave.discard), child: const Text('Discard')),
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Keep boosting')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(_Leave.save), child: const Text('Save')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(_Leave.discard),
+            child: const Text('Discard'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Keep boosting'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(_Leave.save),
+            child: const Text('Save'),
+          ),
         ],
       ),
     );
@@ -114,8 +126,11 @@ class _BoostScreenState extends State<BoostScreen> {
     }
   }
 
-  void _goTo(int page) =>
-      _pages.animateToPage(page, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
+  void _goTo(int page) => _pages.animateToPage(
+    page,
+    duration: const Duration(milliseconds: 300),
+    curve: Curves.easeOutCubic,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -161,7 +176,8 @@ class _BoostScreenState extends State<BoostScreen> {
                             target: target,
                             inView: index == _page,
                             canTake: !_saving,
-                            willAccept: (star) => star.from == null && index == _page && _canGive(target),
+                            willAccept: (star) =>
+                                star.from == null && index == _page && _canGive(target),
                             onGive: () => _give(target.challenger.id, 1),
                             onTakeBack: () => _give(target.challenger.id, -1),
                           );
@@ -243,7 +259,11 @@ class _ChallengerCard extends StatelessWidget {
                     width: hovered ? 3 : 1,
                   ),
                   boxShadow: [
-                    if (hovered) BoxShadow(color: AppPalette.rarityHero.withValues(alpha: 0.4), blurRadius: 24),
+                    if (hovered)
+                      BoxShadow(
+                        color: AppPalette.rarityHero.withValues(alpha: 0.4),
+                        blurRadius: 24,
+                      ),
                   ],
                 ),
                 child: Column(
@@ -251,8 +271,16 @@ class _ChallengerCard extends StatelessWidget {
                   children: [
                     Standee(card: challenger, width: 140),
                     const SizedBox(height: 8),
-                    Text(challenger.subject, style: textTheme.titleLarge, textAlign: TextAlign.center),
-                    Text(challenger.title, style: textTheme.titleMedium, textAlign: TextAlign.center),
+                    Text(
+                      challenger.subject,
+                      style: textTheme.titleLarge,
+                      textAlign: TextAlign.center,
+                    ),
+                    Text(
+                      challenger.title,
+                      style: textTheme.titleMedium,
+                      textAlign: TextAlign.center,
+                    ),
                     Text('Drawn by ${challenger.artist}', style: textTheme.bodySmall),
                     const SizedBox(height: 12),
                     // The challenger's own stars, always there.
@@ -261,7 +289,8 @@ class _ChallengerCard extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          for (var i = 0; i < Stars.challengerBase; i++) _star(color: AppPalette.rarityLegend),
+                          for (var i = 0; i < Stars.challengerBase; i++)
+                            _star(color: AppPalette.rarityLegend),
                         ],
                       ),
                     ),
@@ -436,14 +465,22 @@ class _StarTray extends StatelessWidget {
                                           childWhenDragging: Opacity(opacity: 0.3, child: _star()),
                                           child: Padding(
                                             padding: const EdgeInsets.symmetric(horizontal: 4),
-                                            child: _star(color: enabled ? AppPalette.rarityHero : colors.outline),
+                                            child: _star(
+                                              color: enabled
+                                                  ? AppPalette.rarityHero
+                                                  : colors.outline,
+                                            ),
                                           ),
                                         ),
                                       ),
                                     )
                                   : Padding(
                                       padding: const EdgeInsets.symmetric(horizontal: 4),
-                                      child: Icon(Icons.star_outline_rounded, size: _starSize, color: colors.outline),
+                                      child: Icon(
+                                        Icons.star_outline_rounded,
+                                        size: _starSize,
+                                        color: colors.outline,
+                                      ),
                                     ),
                           ],
                         ),
@@ -471,7 +508,10 @@ class _StarTray extends StatelessWidget {
                   child: FilledButton(
                     onPressed: onDone,
                     child: saving
-                        ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
+                        ? const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2.5),
+                          )
                         : const Text('Done'),
                   ),
                 ),

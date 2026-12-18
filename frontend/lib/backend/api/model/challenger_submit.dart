@@ -25,10 +25,11 @@ class ChallengerSubmit {
     return ChallengerSubmit(sketch: SketchData.fromJson(json[r'sketch'])!);
   }
 
-  static List<ChallengerSubmit> listFromJson(dynamic json, {bool growable = false}) => <ChallengerSubmit>[
-    if (json is List)
-      for (final row in json) ?ChallengerSubmit.fromJson(row),
-  ].toList(growable: growable);
+  static List<ChallengerSubmit> listFromJson(dynamic json, {bool growable = false}) =>
+      <ChallengerSubmit>[
+        if (json is List)
+          for (final row in json) ?ChallengerSubmit.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'sketch'};

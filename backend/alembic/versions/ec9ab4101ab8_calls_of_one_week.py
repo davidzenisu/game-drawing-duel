@@ -10,13 +10,14 @@ Revises: ad9abecced5a
 Create Date: 2026-12-18 11:34:55.707260
 
 """
+
 from collections.abc import Sequence
 
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = 'ec9ab4101ab8'
-down_revision: str | Sequence[str] | None = 'ad9abecced5a'
+revision: str = "ec9ab4101ab8"
+down_revision: str | Sequence[str] | None = "ad9abecced5a"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

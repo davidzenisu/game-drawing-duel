@@ -36,7 +36,9 @@ void main() {
     expect(find.text('5 pulls'), findsOneWidget);
   });
 
-  testWidgets('with sound effects on, every reward chimes once, and spending is silent', (tester) async {
+  testWidgets('with sound effects on, every reward chimes once, and spending is silent', (
+    tester,
+  ) async {
     sound.setEffects(true);
     addTearDown(() => sound.setEffects(false));
     sound.played.clear();
@@ -102,7 +104,9 @@ void main() {
     expect(find.text('6 pulls'), findsOneWidget);
   });
 
-  testWidgets('pulls earned before a screen replaces another wait until you are back', (tester) async {
+  testWidgets('pulls earned before a screen replaces another wait until you are back', (
+    tester,
+  ) async {
     // Like drawing: back on the hub just long enough to save it, then the
     // recap opens on top.
     final tickets = ValueNotifier(3);
@@ -118,7 +122,9 @@ void main() {
       expect(find.byType(PullsReceived), findsNothing, reason: 'not over the recap');
     }
     // Like the fight result replacing the fight setup.
-    navigator.pushReplacement(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('Result'))));
+    navigator.pushReplacement(
+      MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('Result'))),
+    );
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(PullsReceived), findsNothing, reason: 'not over the result');
@@ -142,7 +148,10 @@ void main() {
     // Done flying, just before it's gone.
     await tester.pump(PullsReceived.duration * 0.97);
     final ticket = tester.getCenter(
-      find.descendant(of: find.byType(PullsReceived), matching: find.byIcon(Icons.confirmation_number_rounded)),
+      find.descendant(
+        of: find.byType(PullsReceived),
+        matching: find.byIcon(Icons.confirmation_number_rounded),
+      ),
     );
     expect((ticket - chip).distance, lessThan(12));
     await tester.pumpAndSettle();
@@ -158,7 +167,8 @@ void main() {
     await tester.tap(find.byType(TicketChip));
     await tester.pumpAndSettle();
     expect(find.text('17 stars'), findsOneWidget);
-    TextStyle style(String text) => tester.renderObject<RenderParagraph>(find.text(text)).text.style!;
+    TextStyle style(String text) =>
+        tester.renderObject<RenderParagraph>(find.text(text)).text.style!;
     expect(
       (style('17 stars').fontSize, style('17 stars').fontWeight),
       (style('3 pulls').fontSize, style('3 pulls').fontWeight),
@@ -199,7 +209,8 @@ void main() {
       ),
     );
 
-    Finder icon(IconData data) => find.descendant(of: find.byType(PullsReceived), matching: find.byIcon(data));
+    Finder icon(IconData data) =>
+        find.descendant(of: find.byType(PullsReceived), matching: find.byIcon(data));
 
     testWidgets('new stars are celebrated like pulls, flying into the chip', (tester) async {
       final wallet = ValueNotifier((3, 0));
@@ -214,7 +225,11 @@ void main() {
       // Done flying, just before it's gone.
       await tester.pump(PullsReceived.duration * 0.66);
       final chip = tester.getCenter(find.byType(TicketChip));
-      expect((tester.getCenter(icon(Icons.star_rounded)) - chip).distance, lessThan(12), reason: 'lands on the chip');
+      expect(
+        (tester.getCenter(icon(Icons.star_rounded)) - chip).distance,
+        lessThan(12),
+        reason: 'lands on the chip',
+      );
       await tester.pumpAndSettle();
       expect(find.byType(PullsReceived), findsNothing);
     });

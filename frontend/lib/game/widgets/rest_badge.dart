@@ -16,7 +16,10 @@ class RestBadge extends StatelessWidget {
       message: 'Resting, ${backIn(days)}',
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(color: colors.inverseSurface, borderRadius: BorderRadius.circular(10)),
+        decoration: BoxDecoration(
+          color: colors.inverseSurface,
+          borderRadius: BorderRadius.circular(10),
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -24,9 +27,10 @@ class RestBadge extends StatelessWidget {
             const SizedBox(width: 2),
             Text(
               '${days}d',
-              style: Theme.of(
-                context,
-              ).textTheme.labelSmall?.copyWith(color: colors.onInverseSurface, fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: colors.onInverseSurface,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ],
         ),

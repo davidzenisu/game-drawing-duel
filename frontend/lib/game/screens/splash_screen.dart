@@ -111,7 +111,10 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                         animation: _title,
                         builder: (context, child) => Opacity(
                           opacity: _title.value.clamp(0.0, 1.0),
-                          child: Transform.translate(offset: Offset(0, -160 * (1 - _title.value)), child: child),
+                          child: Transform.translate(
+                            offset: Offset(0, -160 * (1 - _title.value)),
+                            child: child,
+                          ),
                         ),
                         child: Column(
                           children: [
@@ -120,9 +123,20 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                               decoration: const BoxDecoration(
                                 color: Colors.white,
                                 shape: BoxShape.circle,
-                                boxShadow: [BoxShadow(color: Colors.black38, blurRadius: 12, offset: Offset(0, 4))],
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black38,
+                                    blurRadius: 12,
+                                    offset: Offset(0, 4),
+                                  ),
+                                ],
                               ),
-                              child: Image.asset('assets/logo.png', width: 96, height: 96, semanticLabel: 'Logo'),
+                              child: Image.asset(
+                                'assets/logo.png',
+                                width: 96,
+                                height: 96,
+                                semanticLabel: 'Logo',
+                              ),
                             ),
                             const SizedBox(height: 24),
                             _Title(textTheme: textTheme),
@@ -143,7 +157,9 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                               onPressed: widget.ready ? widget.onStart : null,
                               style: FilledButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
-                                textStyle: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                                textStyle: textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
                                 // Solid while it waits, so it reads on the scenery.
                                 disabledBackgroundColor: Colors.white.withValues(alpha: 0.9),
                                 disabledForegroundColor: AppPalette.ink.withValues(alpha: 0.5),
@@ -331,7 +347,9 @@ class _Title extends StatelessWidget {
             ),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppPalette.nameplateBorder, width: 3),
-            boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 16, offset: Offset(0, 6))],
+            boxShadow: const [
+              BoxShadow(color: Colors.black45, blurRadius: 16, offset: Offset(0, 6)),
+            ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -353,7 +371,9 @@ class _Title extends StatelessWidget {
                     color: AppPalette.nameplateText,
                     fontWeight: FontWeight.w900,
                     letterSpacing: 3,
-                    shadows: const [Shadow(color: Colors.black54, blurRadius: 6, offset: Offset(0, 2))],
+                    shadows: const [
+                      Shadow(color: Colors.black54, blurRadius: 6, offset: Offset(0, 2)),
+                    ],
                   ),
                 ),
               ),

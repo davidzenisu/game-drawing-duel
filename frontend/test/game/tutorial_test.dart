@@ -62,12 +62,19 @@ void main() {
     await tester.tap(gacha);
     await tester.pumpAndSettle();
     expect(
-      find.descendant(of: find.byType(Dialog), matching: find.text(Tutorial.gacha.pages.first.title)),
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.text(Tutorial.gacha.pages.first.title),
+      ),
       findsOneWidget,
     );
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
-    expect(controller.tutorialsSeen, isNot(contains(Tutorial.gacha.key)), reason: 'replays change nothing');
+    expect(
+      controller.tutorialsSeen,
+      isNot(contains(Tutorial.gacha.key)),
+      reason: 'replays change nothing',
+    );
     await tester.pumpWidget(const SizedBox());
   });
 }

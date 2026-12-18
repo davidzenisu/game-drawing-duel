@@ -30,8 +30,17 @@ class CardboardCard extends StatelessWidget {
     borderRadius: BorderRadius.circular(4),
     border: Border.all(color: AppPalette.cardboardEdge, width: 1.5),
     boxShadow: [
-      BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 4, offset: const Offset(0, 2)),
-      if (shadow) BoxShadow(color: Colors.black.withValues(alpha: 0.55), blurRadius: 18, offset: const Offset(10, 14)),
+      BoxShadow(
+        color: Colors.black.withValues(alpha: 0.18),
+        blurRadius: 4,
+        offset: const Offset(0, 2),
+      ),
+      if (shadow)
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.55),
+          blurRadius: 18,
+          offset: const Offset(10, 14),
+        ),
     ],
   );
 
@@ -151,12 +160,21 @@ class Standee extends StatelessWidget {
     if (effects.isEmpty) {
       SketchPainter(card.sketch.marks).paint(canvas, inner);
     } else {
-      paintStillEffects(canvas, inner, sketch: card.sketch, effects: effects, element: element, accent: _accent);
+      paintStillEffects(
+        canvas,
+        inner,
+        sketch: card.sketch,
+        effects: effects,
+        element: element,
+        accent: _accent,
+      );
     }
     canvas.restore();
     if (effects.contains(UpgradeEffect.halo)) {
       final halo = _Halo.rect(width);
-      _Halo.decoration.createBoxPainter(_noChange).paint(canvas, halo.topLeft, ImageConfiguration(size: halo.size));
+      _Halo.decoration
+          .createBoxPainter(_noChange)
+          .paint(canvas, halo.topLeft, ImageConfiguration(size: halo.size));
     }
     final base = _baseWidth;
     canvas
@@ -258,7 +276,8 @@ class _PicturePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PicturePainter oldDelegate) => oldDelegate.image != image || oldDelegate.margin != margin;
+  bool shouldRepaint(_PicturePainter oldDelegate) =>
+      oldDelegate.image != image || oldDelegate.margin != margin;
 }
 
 /// The pictures of still standees, made between frames and kept while they
@@ -390,19 +409,30 @@ class _BasePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final slot = Rect.fromLTWH(size.width * 0.1, 0, size.width * 0.8, size.height * 0.35);
     final disc = Rect.fromLTWH(0, size.height * 0.2, size.width, size.height * 0.8);
-    canvas.drawOval(disc.shift(const Offset(0, 3)), Paint()..color = Colors.black.withValues(alpha: 0.25));
+    canvas.drawOval(
+      disc.shift(const Offset(0, 3)),
+      Paint()..color = Colors.black.withValues(alpha: 0.25),
+    );
     canvas.drawOval(disc, Paint()..color = AppPalette.plasticShade);
     canvas.drawOval(
       Rect.fromLTWH(disc.left, disc.top, disc.width, disc.height * 0.8),
       Paint()..color = AppPalette.plastic,
     );
-    canvas.drawRRect(RRect.fromRectAndRadius(slot, const Radius.circular(3)), Paint()..color = AppPalette.plasticShade);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(slot, const Radius.circular(3)),
+      Paint()..color = AppPalette.plasticShade,
+    );
     canvas.drawRRect(
       RRect.fromRectAndRadius(slot.deflate(2), const Radius.circular(2)),
       Paint()..color = AppPalette.plastic,
     );
     canvas.drawArc(
-      Rect.fromLTWH(disc.left + size.width * 0.12, disc.top + 2, disc.width * 0.5, disc.height * 0.5),
+      Rect.fromLTWH(
+        disc.left + size.width * 0.12,
+        disc.top + 2,
+        disc.width * 0.5,
+        disc.height * 0.5,
+      ),
       pi * 1.05,
       pi * 0.5,
       false,
@@ -432,7 +462,8 @@ class _Halo extends StatelessWidget {
   );
 
   /// Where the halo hovers over a standee [width] wide.
-  static Rect rect(double width) => Rect.fromLTWH(width * 0.2, -width * 0.16, width * 0.6, width * 0.14);
+  static Rect rect(double width) =>
+      Rect.fromLTWH(width * 0.2, -width * 0.16, width * 0.6, width * 0.14);
 }
 
 /// JRPG-style nameplate as seen in `docs/images`.
@@ -472,7 +503,11 @@ class Nameplate extends StatelessWidget {
   /// How many lines of title fit a challenger's [nameFirst], non-compact
   /// nameplate (with its rarity stars) when it may be [maxHeight] high: at
   /// least 3, the most it takes where the height isn't known.
-  static int titleLinesToFit(BuildContext context, {required double maxHeight, bool large = false}) {
+  static int titleLinesToFit(
+    BuildContext context, {
+    required double maxHeight,
+    bool large = false,
+  }) {
     const fewest = 3;
     if (!maxHeight.isFinite) return fewest;
     final textTheme = Theme.of(context).textTheme;
@@ -490,8 +525,12 @@ class Nameplate extends StatelessWidget {
 
     // Padding, border and the star row, as laid out in [build].
     const chrome = 2 * 10 + 2 * 3 + 16;
-    final room = maxHeight - chrome - lineHeight(_nameStyle(textTheme, compact: false, large: large));
-    return max(fewest, (room / lineHeight(_titleStyle(textTheme, compact: false, large: large))).floor());
+    final room =
+        maxHeight - chrome - lineHeight(_nameStyle(textTheme, compact: false, large: large));
+    return max(
+      fewest,
+      (room / lineHeight(_titleStyle(textTheme, compact: false, large: large))).floor(),
+    );
   }
 
   static TextStyle _titleStyle(TextTheme textTheme, {required bool compact, required bool large}) =>
@@ -500,7 +539,11 @@ class Nameplate extends StatelessWidget {
               : large
               ? textTheme.titleLarge
               : textTheme.titleSmall)!
-          .copyWith(color: AppPalette.nameplateText, fontFamily: 'monospace', fontWeight: FontWeight.w700);
+          .copyWith(
+            color: AppPalette.nameplateText,
+            fontFamily: 'monospace',
+            fontWeight: FontWeight.w700,
+          );
 
   static TextStyle _nameStyle(TextTheme textTheme, {required bool compact, required bool large}) =>
       (compact
@@ -529,7 +572,13 @@ class Nameplate extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(compact ? 10 : 16),
         border: Border.all(color: AppPalette.nameplateBorder, width: compact ? 2 : 3),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 6, offset: const Offset(0, 3))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.3),
+            blurRadius: 6,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 14, vertical: compact ? 6 : 10),
@@ -545,12 +594,14 @@ class Nameplate extends StatelessWidget {
                     (stars.boost, AppPalette.enemyBoostStar),
                     (stars.arena, AppPalette.enemyArenaStar),
                   ])
-                    for (var i = 0; i < count; i++) Icon(Icons.star_rounded, size: compact ? 13 : 17, color: color),
+                    for (var i = 0; i < count; i++)
+                      Icon(Icons.star_rounded, size: compact ? 13 : 17, color: color),
                 ],
               )
             else if (rarity != null)
               StarRow(rarity: rarity!, size: compact ? 12 : 16),
-            if (!nameFirst) Text(title, style: titleStyle, maxLines: 2, overflow: TextOverflow.ellipsis),
+            if (!nameFirst)
+              Text(title, style: titleStyle, maxLines: 2, overflow: TextOverflow.ellipsis),
             if (large)
               FittedBox(
                 fit: BoxFit.scaleDown,
@@ -559,7 +610,8 @@ class Nameplate extends StatelessWidget {
               )
             else
               Text(name, style: nameStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
-            if (nameFirst) Text(title, style: titleStyle, maxLines: titleLines, overflow: TextOverflow.ellipsis),
+            if (nameFirst)
+              Text(title, style: titleStyle, maxLines: titleLines, overflow: TextOverflow.ellipsis),
           ],
         ),
       ),
@@ -577,7 +629,10 @@ class StarRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
-      children: [for (var i = 0; i < rarity.stars; i++) Icon(Icons.star_rounded, size: size, color: rarity.color)],
+      children: [
+        for (var i = 0; i < rarity.stars; i++)
+          Icon(Icons.star_rounded, size: size, color: rarity.color),
+      ],
     );
   }
 }
@@ -606,12 +661,21 @@ class CardBack extends StatelessWidget {
               colors: [AppPalette.nameplateTop, AppPalette.nameplateBottom],
             ),
             boxShadow: [
-              BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 6)),
-              if (glow != null) BoxShadow(color: glow!, blurRadius: width * 0.18, spreadRadius: width * 0.03),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.35),
+                blurRadius: 12,
+                offset: const Offset(0, 6),
+              ),
+              if (glow != null)
+                BoxShadow(color: glow!, blurRadius: width * 0.18, spreadRadius: width * 0.03),
             ],
           ),
           child: Center(
-            child: Icon(Icons.brush_rounded, color: Colors.white.withValues(alpha: 0.85), size: width * 0.4),
+            child: Icon(
+              Icons.brush_rounded,
+              color: Colors.white.withValues(alpha: 0.85),
+              size: width * 0.4,
+            ),
           ),
         ),
       ),

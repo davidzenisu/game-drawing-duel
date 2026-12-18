@@ -16,7 +16,11 @@ class PullOutcomeResponse {
 
   bool isNew;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{r'character': character, r'copies': copies, r'is_new': isNew};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'character': character,
+    r'copies': copies,
+    r'is_new': isNew,
+  };
 
   /// Returns a new [PullOutcomeResponse] read from [value] if it's a [Map], null
   /// otherwise.
@@ -33,10 +37,11 @@ class PullOutcomeResponse {
     );
   }
 
-  static List<PullOutcomeResponse> listFromJson(dynamic json, {bool growable = false}) => <PullOutcomeResponse>[
-    if (json is List)
-      for (final row in json) ?PullOutcomeResponse.fromJson(row),
-  ].toList(growable: growable);
+  static List<PullOutcomeResponse> listFromJson(dynamic json, {bool growable = false}) =>
+      <PullOutcomeResponse>[
+        if (json is List)
+          for (final row in json) ?PullOutcomeResponse.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'character', 'copies', 'is_new'};

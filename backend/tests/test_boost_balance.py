@@ -99,7 +99,9 @@ class BoostBalanceTests(BoostBalanceTestCase):
 
     def test_heroes_winning_most_fights_give_more_stars_from_sunday(self) -> None:
         self.to_day(6)
-        self.assertEqual(self.today()["boost"]["stars"], 3, "Saturday's are this week's")
+        self.assertEqual(
+            self.today()["boost"]["stars"], 3, "Saturday's are this week's"
+        )
         self.to_day(7)
         fights = self.set_results(1, 6, True)
         self.assertGreaterEqual(fights, rules.BOOST_BALANCE_MIN_FIGHTS)
@@ -134,7 +136,9 @@ class BoostBalanceTests(BoostBalanceTestCase):
         self.next_day()
         self.set_results(7, 7, False)
         monday = self.today()["boost"]
-        self.assertEqual(monday["balance"], step["balance"], "Sunday's fights don't count")
+        self.assertEqual(
+            monday["balance"], step["balance"], "Sunday's fights don't count"
+        )
         self.assertFalse(monday["next_week"])
         stats = self.week_stats()
         self.assertEqual(stats["boost_balance"], step["balance"])
@@ -196,7 +200,9 @@ class BoostBalanceTests(BoostBalanceTestCase):
         step = self.today()["boost"]
         self.assertEqual((step["stars"], step["balance"]), (3, None))
         self.assertIsNone(self.week_stats()["boost_balance"])
-        self.assertEqual(self.boost({step["targets"][0]["challenger"]["id"]: 4}).status_code, 409)
+        self.assertEqual(
+            self.boost({step["targets"][0]["challenger"]["id"]: 4}).status_code, 409
+        )
 
         self.to_day(14)
         self.set_results(1, 13, True)
@@ -207,14 +213,13 @@ class BoostBalanceTests(BoostBalanceTestCase):
             "the first week on starts from the base stars",
         )
 
+
 class StoredBoostBalanceTests(BoostBalanceTestCase):
     """Once final, a week's balance is stored (`BoostBalanceWeek`)."""
 
     def stored(self) -> dict[int, BoostBalanceWeek]:
         with self.session_factory() as session:
-            return {
-                row.week: row for row in session.scalars(select(BoostBalanceWeek))
-            }
+            return {row.week: row for row in session.scalars(select(BoostBalanceWeek))}
 
     def test_the_stored_balance_matches_a_fresh_computation(self) -> None:
         self.to_day(8)
@@ -259,11 +264,11 @@ class StoredBoostBalanceTests(BoostBalanceTestCase):
         self.assertEqual(list(self.stored()), [8])
         # Rules change: the stored week keeps the stars it was set with.
         with self.session_factory() as session:
-            session.execute(
-                update(BoostBalanceWeek).values(previous_stars=4, step=1)
-            )
+            session.execute(update(BoostBalanceWeek).values(previous_stars=4, step=1))
             # And its fights changed without a repair: they don't count again.
-            session.execute(update(Fight).where(Fight.day <= 6).values(fighters_win=False))
+            session.execute(
+                update(Fight).where(Fight.day <= 6).values(fighters_win=False)
+            )
             session.commit()
         self.to_day(14)
         self.set_results_without_recalculating(8, 13, True)

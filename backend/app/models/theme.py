@@ -32,9 +32,7 @@ class ThemeHint(Base):
     text: Mapped[str] = mapped_column(Text, nullable=False)
     # Stands in as the challenger title if the player who got the hint writes
     # none, e.g. "Lord of the Top Sauna Bench".
-    premade_title: Mapped[str] = mapped_column(
-        String(MAX_TITLE_LENGTH), nullable=False
-    )
+    premade_title: Mapped[str] = mapped_column(String(MAX_TITLE_LENGTH), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

@@ -62,12 +62,37 @@ final _export = DrawingExport({
       'prompt_author': _player(2, 'Robin'),
       'premade_prompt': false,
       'boosts': [
-        {'booster': _player(1, 'Sam'), 'day': 3, 'stars': 2, 'by_chance': false, 'boosted_at': '2026-10-04T09:00:00Z'},
-        {'booster': _player(2, 'Robin'), 'day': 3, 'stars': 1, 'by_chance': true, 'boosted_at': '2026-10-05T00:00:00Z'},
+        {
+          'booster': _player(1, 'Sam'),
+          'day': 3,
+          'stars': 2,
+          'by_chance': false,
+          'boosted_at': '2026-10-04T09:00:00Z',
+        },
+        {
+          'booster': _player(2, 'Robin'),
+          'day': 3,
+          'stars': 1,
+          'by_chance': true,
+          'boosted_at': '2026-10-05T00:00:00Z',
+        },
       ],
-      'weekly_hero': {'day': 7, 'place': 1, 'stars': 9, 'rarity': 'legend', 'decided_at': '2026-10-09T00:00:00Z'},
+      'weekly_hero': {
+        'day': 7,
+        'place': 1,
+        'stars': 9,
+        'rarity': 'legend',
+        'decided_at': '2026-10-09T00:00:00Z',
+      },
       'arena_votes': [
-        {'week': 7, 'day': 9, 'voter': _player(1, 'Sam'), 'opponent_id': 'x', 'opponent_title': 'X', 'result': 'won'},
+        {
+          'week': 7,
+          'day': 9,
+          'voter': _player(1, 'Sam'),
+          'opponent_id': 'x',
+          'opponent_title': 'X',
+          'result': 'won',
+        },
         {
           'week': 7,
           'day': 9,
@@ -149,7 +174,10 @@ void main() {
       artist: 'Alex',
       sketch: doodle,
     );
-    expect(DrawingDetails.ofCard(setup), allOf(containsPair('Day', 'Setup'), isNot(contains('Prompt author'))));
+    expect(
+      DrawingDetails.ofCard(setup),
+      allOf(containsPair('Day', 'Setup'), isNot(contains('Prompt author'))),
+    );
   });
 
   test("an admin's download holds every detail of the drawing", () {
@@ -188,42 +216,45 @@ void main() {
     expect(DrawingDetails.ofExport(_export, uncrowned)['Rarity'], 'Challenger');
   });
 
-  testWidgets('all drawings zip up as PNGs with their details, and a JSON file with their strokes', (tester) async {
-    await tester.runAsync(() async {
-      final progress = <(int, int)>[];
-      final zip = await drawingsZip(
-        _export,
-        (id) async => doodle,
-        onProgress: (done, total) => progress.add((done, total)),
-      );
-      expect(progress, [(0, 3), (1, 3), (2, 3), (3, 3)]);
+  testWidgets(
+    'all drawings zip up as PNGs with their details, and a JSON file with their strokes',
+    (tester) async {
+      await tester.runAsync(() async {
+        final progress = <(int, int)>[];
+        final zip = await drawingsZip(
+          _export,
+          (id) async => doodle,
+          onProgress: (done, total) => progress.add((done, total)),
+        );
+        expect(progress, [(0, 3), (1, 3), (2, 3), (3, 3)]);
 
-      final archive = ZipDecoder().decodeBytes(zip);
-      expect(archive.files.map((f) => f.name), [
-        'drawings/setup/Alex - Baron of the Brunch Table.png',
-        'drawings/day-002/Sam - Queen of Snooze.png',
-        'drawings/setup/Alex - Baron of the Brunch Table (2).png',
-        'drawings.json',
-      ]);
-      final png = archive.findFile('drawings/day-002/Sam - Queen of Snooze.png')!.content;
-      expect(PngText.read(png), containsPair('Prompt author', 'Robin'));
+        final archive = ZipDecoder().decodeBytes(zip);
+        expect(archive.files.map((f) => f.name), [
+          'drawings/setup/Alex - Baron of the Brunch Table.png',
+          'drawings/day-002/Sam - Queen of Snooze.png',
+          'drawings/setup/Alex - Baron of the Brunch Table (2).png',
+          'drawings.json',
+        ]);
+        final png = archive.findFile('drawings/day-002/Sam - Queen of Snooze.png')!.content;
+        expect(PngText.read(png), containsPair('Prompt author', 'Robin'));
 
-      final json = jsonDecode(utf8.decode(archive.findFile('drawings.json')!.content)) as Map;
-      expect(json['code'], '123456');
-      expect(json['trophies'], hasLength(1));
-      final [first, second, third] = json['drawings'] as List;
-      expect((second as Map)['file'], 'drawings/day-002/Sam - Queen of Snooze.png');
-      expect(second['boosts'], hasLength(2));
-      expect((third as Map)['file'], 'drawings/setup/Alex - Baron of the Brunch Table (2).png');
-      expect((first as Map)['sketch'], {
-        'strokes': [
-          {
-            'color': 0xFF000000,
-            'width': 0.01,
-            'points': [0.1, 0.1, 0.9, 0.9],
-          },
-        ],
+        final json = jsonDecode(utf8.decode(archive.findFile('drawings.json')!.content)) as Map;
+        expect(json['code'], '123456');
+        expect(json['trophies'], hasLength(1));
+        final [first, second, third] = json['drawings'] as List;
+        expect((second as Map)['file'], 'drawings/day-002/Sam - Queen of Snooze.png');
+        expect(second['boosts'], hasLength(2));
+        expect((third as Map)['file'], 'drawings/setup/Alex - Baron of the Brunch Table (2).png');
+        expect((first as Map)['sketch'], {
+          'strokes': [
+            {
+              'color': 0xFF000000,
+              'width': 0.01,
+              'points': [0.1, 0.1, 0.9, 0.9],
+            },
+          ],
+        });
       });
-    });
-  });
+    },
+  );
 }

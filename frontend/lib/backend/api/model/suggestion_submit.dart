@@ -16,7 +16,11 @@ class SuggestionSubmit {
 
   String title;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{r'description': description, r'kind': kind, r'title': title};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'description': description,
+    r'kind': kind,
+    r'title': title,
+  };
 
   /// Returns a new [SuggestionSubmit] read from [value] if it's a [Map], null
   /// otherwise.
@@ -33,10 +37,11 @@ class SuggestionSubmit {
     );
   }
 
-  static List<SuggestionSubmit> listFromJson(dynamic json, {bool growable = false}) => <SuggestionSubmit>[
-    if (json is List)
-      for (final row in json) ?SuggestionSubmit.fromJson(row),
-  ].toList(growable: growable);
+  static List<SuggestionSubmit> listFromJson(dynamic json, {bool growable = false}) =>
+      <SuggestionSubmit>[
+        if (json is List)
+          for (final row in json) ?SuggestionSubmit.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'description', 'kind', 'title'};

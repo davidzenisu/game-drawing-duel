@@ -25,8 +25,14 @@ void main() {
     expect(find.widgetWithText(TextField, 'Server code'), findsOneWidget);
 
     // The note says what the game is, and that it's all explained later.
-    expect(find.textContaining('draw each other as heroes and challengers', findRichText: true), findsOneWidget);
-    expect(find.textContaining('explained step by step once you join or create', findRichText: true), findsOneWidget);
+    expect(
+      find.textContaining('draw each other as heroes and challengers', findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('explained step by step once you join or create', findRichText: true),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull, reason: 'fits a phone');
 
     // Dismissed for good.
@@ -67,7 +73,11 @@ void _severalServers() {
     await _openLobby(tester, controller);
     final code = controller.server.code;
     final badge = find.descendant(of: find.byTooltip('Account'), matching: find.byType(Badge));
-    expect(tester.widget<Badge>(badge).isLabelVisible, isFalse, reason: 'no other server waits on you');
+    expect(
+      tester.widget<Badge>(badge).isLabelVisible,
+      isFalse,
+      reason: 'no other server waits on you',
+    );
 
     await tester.tap(find.byTooltip('Account'));
     await tester.pumpAndSettle();
@@ -87,40 +97,51 @@ void _severalServers() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('the account menu shows a dot while another server waits on you; the picker lists your servers', (
-    tester,
-  ) async {
-    final controller = _OnSeveralServers([
-      const ServerSummary(code: '222222', phase: ServerPhase.running, playerCount: 6, waitingOnYou: true),
-      const ServerSummary(code: '333333', phase: ServerPhase.lobby, playerCount: 5, isSpeed: true),
-    ]);
-    await _openLobby(tester, controller);
-    final badge = find.descendant(
-      of: find.byTooltip('Account: another server waits on you'),
-      matching: find.byType(Badge),
-    );
-    expect(tester.widget<Badge>(badge).isLabelVisible, isTrue);
+  testWidgets(
+    'the account menu shows a dot while another server waits on you; the picker lists your servers',
+    (tester) async {
+      final controller = _OnSeveralServers([
+        const ServerSummary(
+          code: '222222',
+          phase: ServerPhase.running,
+          playerCount: 6,
+          waitingOnYou: true,
+        ),
+        const ServerSummary(
+          code: '333333',
+          phase: ServerPhase.lobby,
+          playerCount: 5,
+          isSpeed: true,
+        ),
+      ]);
+      await _openLobby(tester, controller);
+      final badge = find.descendant(
+        of: find.byTooltip('Account: another server waits on you'),
+        matching: find.byType(Badge),
+      );
+      expect(tester.widget<Badge>(badge).isLabelVisible, isTrue);
 
-    await tester.tap(find.byTooltip('Account: another server waits on you'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Switch server'));
-    await tester.pumpAndSettle();
-    expect(find.text('Your servers'), findsOneWidget);
-    expect(find.text('Server ${controller.server.code}'), findsOneWidget);
-    expect(find.textContaining('you are here'), findsOneWidget);
-    expect(find.text('Server 222222'), findsOneWidget);
-    expect(find.text('Running · 6 players'), findsOneWidget);
-    expect(find.text('Your turn'), findsOneWidget);
-    expect(find.text('Speed session · Lobby · 5 players'), findsOneWidget);
-    expect(tester.takeException(), isNull, reason: 'fits a phone');
+      await tester.tap(find.byTooltip('Account: another server waits on you'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Switch server'));
+      await tester.pumpAndSettle();
+      expect(find.text('Your servers'), findsOneWidget);
+      expect(find.text('Server ${controller.server.code}'), findsOneWidget);
+      expect(find.textContaining('you are here'), findsOneWidget);
+      expect(find.text('Server 222222'), findsOneWidget);
+      expect(find.text('Running · 6 players'), findsOneWidget);
+      expect(find.text('Your turn'), findsOneWidget);
+      expect(find.text('Speed session · Lobby · 5 players'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'fits a phone');
 
-    // The mockup plays one server at a time.
-    await tester.tap(find.text('Server 222222'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('one server at a time'), findsOneWidget);
-    expect(find.byType(LobbyScreen), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-  });
+      // The mockup plays one server at a time.
+      await tester.tap(find.text('Server 222222'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('one server at a time'), findsOneWidget);
+      expect(find.byType(LobbyScreen), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('on three regular servers, only speed sessions can be created', (tester) async {
     final controller = _OnSeveralServers([

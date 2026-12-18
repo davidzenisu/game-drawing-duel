@@ -44,7 +44,13 @@ enum _Stage { rip, buildUp, out, reveal, results }
 /// and bursts, gold ones out of a white flash, and it ends on an overview of
 /// the pack.
 class PackRevealScreen extends StatefulWidget {
-  const PackRevealScreen({super.key, required this.cards, required this.weekOf, this.week, this.newCards = const {}});
+  const PackRevealScreen({
+    super.key,
+    required this.cards,
+    required this.weekOf,
+    this.week,
+    this.newCards = const {},
+  });
 
   /// The pack's cards, in its order.
   final List<TradingCard> cards;
@@ -69,7 +75,8 @@ class _PackRevealScreenState extends State<PackRevealScreen> with TickerProvider
   late final _land = AnimationController(vsync: this, duration: landTime);
 
   /// The pack swaying gently while you rip it, and the hint along the seam.
-  late final _sway = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
+  late final _sway = AnimationController(vsync: this, duration: const Duration(seconds: 6))
+    ..repeat();
   late final _rip = TapeCut(_buildUp);
 
   /// The torn off strip flying away.
@@ -98,7 +105,9 @@ class _PackRevealScreenState extends State<PackRevealScreen> with TickerProvider
   int? _revealing;
 
   /// The best card of the pack, whose light peeks out of the tear.
-  late final TradingCard _best = widget.cards.reduce((a, b) => a.rarity.index >= b.rarity.index ? a : b);
+  late final TradingCard _best = widget.cards.reduce(
+    (a, b) => a.rarity.index >= b.rarity.index ? a : b,
+  );
 
   Rarity get _feel => revealRarity(_best.rarity);
 
@@ -112,7 +121,9 @@ class _PackRevealScreenState extends State<PackRevealScreen> with TickerProvider
     });
     _out.addStatusListener((status) {
       // A moment to take in the colours before the reveals.
-      if (status == AnimationStatus.completed) _pause = Timer(const Duration(milliseconds: 700), _startReveals);
+      if (status == AnimationStatus.completed) {
+        _pause = Timer(const Duration(milliseconds: 700), _startReveals);
+      }
     });
     thudOnLanding(_land);
     _land.forward();
@@ -205,7 +216,9 @@ class _PackRevealScreenState extends State<PackRevealScreen> with TickerProvider
     if (_spotlight != null && spotlight != null) return spotlight.advance();
     switch (_stage) {
       case _Stage.rip:
-        if (_land.isCompleted) _rip.cutThrough(this, length: () => _seamLength, changed: () => setState(() {}));
+        if (_land.isCompleted) {
+          _rip.cutThrough(this, length: () => _seamLength, changed: () => setState(() {}));
+        }
       case _Stage.results:
         _close();
       case _Stage.buildUp || _Stage.out || _Stage.reveal:
@@ -291,7 +304,9 @@ class _PackRevealScreenState extends State<PackRevealScreen> with TickerProvider
                                   : null,
                               onHorizontalDragUpdate: ripping
                                   ? (details) {
-                                      if (_land.isCompleted) setState(() => _rip.drag(details.delta.dx, _seamLength));
+                                      if (_land.isCompleted) {
+                                        setState(() => _rip.drag(details.delta.dx, _seamLength));
+                                      }
                                     }
                                   : null,
                               onHorizontalDragEnd: ripping ? (_) => setState(_rip.release) : null,
@@ -307,7 +322,9 @@ class _PackRevealScreenState extends State<PackRevealScreen> with TickerProvider
                           ? FilledButton(onPressed: _close, child: const Text('Done'))
                           : Text(
                               ripping ? ripHint : 'Tap to hurry',
-                              style: TextStyle(color: Colors.white.withValues(alpha: ripping ? 0.7 : 0.6)),
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: ripping ? 0.7 : 0.6),
+                              ),
                             ),
                     ),
                   ],
@@ -323,7 +340,9 @@ class _PackRevealScreenState extends State<PackRevealScreen> with TickerProvider
                     isNew: widget.newCards.contains(spotlight.id),
                     // Cards shown again from the overview are face up already.
                     animate: revealing != null,
-                    progress: revealing == null ? null : '${revealing + 1} / ${widget.cards.length}',
+                    progress: revealing == null
+                        ? null
+                        : '${revealing + 1} / ${widget.cards.length}',
                     onSkip: revealing == null ? null : _toResults,
                     onDone: _next,
                   ),
@@ -363,7 +382,10 @@ class _PackRevealScreenState extends State<PackRevealScreen> with TickerProvider
     final light = peekLight(_rip.progress, _glowOf(_best));
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = min(230.0, min(constraints.maxWidth * 0.6, constraints.maxHeight * 0.6 / BoosterPack.aspect));
+        final width = min(
+          230.0,
+          min(constraints.maxWidth * 0.6, constraints.maxHeight * 0.6 / BoosterPack.aspect),
+        );
         final height = width * BoosterPack.aspect;
         // Pushed in as it shakes.
         final push = 1 + 0.1 * Curves.easeInOut.transform(charge);
@@ -376,7 +398,12 @@ class _PackRevealScreenState extends State<PackRevealScreen> with TickerProvider
           alignment: Alignment.center,
           transform: Matrix4.identity()
             ..setEntry(3, 2, 0.0012)
-            ..translateByDouble(shake, height * 0.18 + dropAt(_land.value) + sink * constraints.maxHeight, 0, 1)
+            ..translateByDouble(
+              shake,
+              height * 0.18 + dropAt(_land.value) + sink * constraints.maxHeight,
+              0,
+              1,
+            )
             ..rotateY(0.22 * sin(swayAngle) * (1 - settle))
             ..rotateX(0.08 * sin(2 * swayAngle) * (1 - settle))
             ..scaleByDouble(push, push, 1, 1),
@@ -407,7 +434,10 @@ class _PackRevealScreenState extends State<PackRevealScreen> with TickerProvider
           final packAt = Offset(0, height * 0.18);
           final inside = packAt + Offset(0, height * 0.08) * push;
           final risen = packAt + Offset((i - mid) * width * 0.12, -height * 0.5) * push;
-          final slot = Offset((i - mid) * fanWidth * 0.62, (i - mid) * (i - mid) * fanWidth * 0.05 - height * 0.05);
+          final slot = Offset(
+            (i - mid) * fanWidth * 0.62,
+            (i - mid) * (i - mid) * fanWidth * 0.05 - height * 0.05,
+          );
           final at = Offset.lerp(Offset.lerp(inside, risen, e), slot, fan)!;
           final scale = push + (fanWidth / cardWidth - push) * fan;
           final turn = (i - mid) * (0.05 * e * (1 - fan) + 0.1 * fan);
@@ -420,7 +450,9 @@ class _PackRevealScreenState extends State<PackRevealScreen> with TickerProvider
             child: SizedBox(
               width: cardWidth,
               // Only the glow tells the rarity, never the card.
-              child: CollectibleCardBack(glow: _glowOf(cards[i]).withValues(alpha: (glow * pulse).clamp(0.0, 1.0))),
+              child: CollectibleCardBack(
+                glow: _glowOf(cards[i]).withValues(alpha: (glow * pulse).clamp(0.0, 1.0)),
+              ),
             ),
           );
         }
@@ -514,7 +546,9 @@ class _PackRevealScreenState extends State<PackRevealScreen> with TickerProvider
                         child: Stack(
                           clipBehavior: Clip.none,
                           children: [
-                            CollectibleCardTile(face: CardFace.ofCard(card, week: widget.weekOf(card.week))),
+                            CollectibleCardTile(
+                              face: CardFace.ofCard(card, week: widget.weekOf(card.week)),
+                            ),
                             if (widget.newCards.contains(card.id))
                               const Positioned(top: -8, right: -6, child: NewCardBadge()),
                           ],
@@ -573,7 +607,10 @@ class _CardReveal extends StatefulWidget {
 
 class _CardRevealState extends State<_CardReveal> with TickerProviderStateMixin {
   late final _flip = AnimationController(vsync: this, duration: const Duration(milliseconds: 550));
-  late final _burst = AnimationController(vsync: this, duration: const Duration(milliseconds: 1000));
+  late final _burst = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1000),
+  );
 
   /// The reveal's fanfare, once.
   bool _revealHeard = false;
@@ -652,7 +689,9 @@ class _CardRevealState extends State<_CardReveal> with TickerProviderStateMixin 
                   painter: RevealGlow(
                     color: widget.glow,
                     intensity: 0.4 + 0.4 * burst,
-                    burst: widget.animate ? Curves.easeOut.transform(const Interval(0, 0.7).transform(burst)) : 0,
+                    burst: widget.animate
+                        ? Curves.easeOut.transform(const Interval(0, 0.7).transform(burst))
+                        : 0,
                     sparkle: widget.face.frame != CardFrame.common,
                   ),
                 ),
@@ -666,7 +705,10 @@ class _CardRevealState extends State<_CardReveal> with TickerProviderStateMixin 
                     final chip = widget.isNew ? 52.0 : 0.0;
                     final width = min(
                       300.0,
-                      min(constraints.maxWidth * 0.78, (constraints.maxHeight - chip) * CollectibleCard.aspectRatio),
+                      min(
+                        constraints.maxWidth * 0.78,
+                        (constraints.maxHeight - chip) * CollectibleCard.aspectRatio,
+                      ),
                     );
                     final card = Transform(
                       alignment: Alignment.center,
@@ -774,7 +816,12 @@ class NewCardBadge extends StatelessWidget {
       ),
       child: Text(
         'NEW',
-        style: TextStyle(color: colors.onError, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.5),
+        style: TextStyle(
+          color: colors.onError,
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.5,
+        ),
       ),
     );
   }

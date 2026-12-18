@@ -8,6 +8,7 @@ Revises: c3a7e5d1f204
 Create Date: 2026-11-13 16:00:00.000000
 
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa
@@ -15,24 +16,32 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = 'd81f0c2a9e35'
-down_revision: str | Sequence[str] | None = 'c3a7e5d1f204'
+revision: str = "d81f0c2a9e35"
+down_revision: str | Sequence[str] | None = "c3a7e5d1f204"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
     """Upgrade schema."""
-    op.create_table('star_grant',
-    sa.Column('id', sa.Uuid(), nullable=False),
-    sa.Column('seat_id', sa.Uuid(), nullable=False),
-    sa.Column('reason', sa.String(length=100), nullable=False),
-    sa.Column('stars', sa.Integer(), nullable=False),
-    sa.Column('granted_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-    sa.ForeignKeyConstraint(['seat_id'], ['game.server_seat.id'], ondelete='CASCADE'),
-    sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('seat_id', 'reason'),
-    schema='game'
+    op.create_table(
+        "star_grant",
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("seat_id", sa.Uuid(), nullable=False),
+        sa.Column("reason", sa.String(length=100), nullable=False),
+        sa.Column("stars", sa.Integer(), nullable=False),
+        sa.Column(
+            "granted_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.ForeignKeyConstraint(
+            ["seat_id"], ["game.server_seat.id"], ondelete="CASCADE"
+        ),
+        sa.PrimaryKeyConstraint("id"),
+        sa.UniqueConstraint("seat_id", "reason"),
+        schema="game",
     )
     # The victory stars so far: the challenger's stars of every fight a
     # player picked the fighters for and won, as a won fight now earns.
@@ -49,4 +58,4 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Downgrade schema."""
-    op.drop_table('star_grant', schema='game')
+    op.drop_table("star_grant", schema="game")

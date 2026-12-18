@@ -32,7 +32,8 @@ void main() {
     final (tickets, stars) = (game.tickets, game.stars);
 
     // The weakest one alone, to lose more likely; the stars decide.
-    final weakest = [...available]..sort((a, b) => a.card.rarity.stars.compareTo(b.card.rarity.stars));
+    final weakest = [...available]
+      ..sort((a, b) => a.card.rarity.stars.compareTo(b.card.rarity.stars));
     await expectLater(game.fightOneMore([weakest.first]), throwsStateError, reason: 'accept first');
     await game.acceptOneMore();
     await game.declineOneMore();

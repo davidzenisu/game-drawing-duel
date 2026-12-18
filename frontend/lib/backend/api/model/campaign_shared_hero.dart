@@ -53,10 +53,11 @@ class CampaignSharedHero {
     );
   }
 
-  static List<CampaignSharedHero> listFromJson(dynamic json, {bool growable = false}) => <CampaignSharedHero>[
-    if (json is List)
-      for (final row in json) ?CampaignSharedHero.fromJson(row),
-  ].toList(growable: growable);
+  static List<CampaignSharedHero> listFromJson(dynamic json, {bool growable = false}) =>
+      <CampaignSharedHero>[
+        if (json is List)
+          for (final row in json) ?CampaignSharedHero.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'character', 'element', 'owner_position', 'upgrades'};

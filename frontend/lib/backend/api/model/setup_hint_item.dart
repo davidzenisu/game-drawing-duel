@@ -8,7 +8,12 @@
 part of '../api.dart';
 
 class SetupHintItem {
-  SetupHintItem({required this.createdAt, required this.id, required this.prompt, required this.text});
+  SetupHintItem({
+    required this.createdAt,
+    required this.id,
+    required this.prompt,
+    required this.text,
+  });
 
   DateTime createdAt;
 

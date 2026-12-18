@@ -171,7 +171,9 @@ def standard_rate_up_choice(
         return None
     pulled = (
         select(Pull.id)
-        .where(Pull.seat_id == seat.id, Pull.character_id == StandardRateUp.character_id)
+        .where(
+            Pull.seat_id == seat.id, Pull.character_id == StandardRateUp.character_id
+        )
         .exists()
     )
     row = session.execute(

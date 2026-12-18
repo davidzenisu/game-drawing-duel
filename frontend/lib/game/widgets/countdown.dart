@@ -28,7 +28,8 @@ class Countdown extends StatefulWidget {
   final Duration urgentWithin;
 
   /// "1:05 left".
-  static String minutesLeft(Duration left) => '${left.inMinutes}:${_twoDigits(left.inSeconds % 60)} left';
+  static String minutesLeft(Duration left) =>
+      '${left.inMinutes}:${_twoDigits(left.inSeconds % 60)} left';
 
   /// "6 days left" while more than a day is left (whole days, rounded down),
   /// then "Ends in 13:04:59".

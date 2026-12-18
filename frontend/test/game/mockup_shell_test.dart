@@ -11,7 +11,12 @@ import '../backend/fakes.dart';
 import '../helpers.dart';
 
 void main() {
-  Future<ApiGameSession> signedUp(WidgetTester tester, FakeBackend backend, String token, String name) async {
+  Future<ApiGameSession> signedUp(
+    WidgetTester tester,
+    FakeBackend backend,
+    String token,
+    String name,
+  ) async {
     final session = ApiGameSession(
       api: ApiClient(
         baseUrl: 'https://api.example',
@@ -42,7 +47,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('the mockup opens over the real app, keeps its bar, and exits without a trace', (tester) async {
+  testWidgets('the mockup opens over the real app, keeps its bar, and exits without a trace', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -61,8 +68,16 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Finish account'));
     await tester.pumpAndSettle();
-    expect(find.byType(ServerScreen), findsOneWidget, reason: "the mockup's, the real one is underneath");
-    expect(await adminMenuItems(tester), isNot(contains('Try the mockup')), reason: 'no mockup in the mockup');
+    expect(
+      find.byType(ServerScreen),
+      findsOneWidget,
+      reason: "the mockup's, the real one is underneath",
+    );
+    expect(
+      await adminMenuItems(tester),
+      isNot(contains('Try the mockup')),
+      reason: 'no mockup in the mockup',
+    );
 
     // Its screens open under the bar, and back goes back within the mockup.
     await openAdminMenu(tester, 'Game content');
@@ -78,10 +93,20 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 400);
     await tester.pump();
     // The content screen's body (a Center) gets the room the keyboard leaves.
-    final body = find.descendant(of: find.byType(ContentScreen), matching: find.byType(Center)).first;
+    final body = find
+        .descendant(of: find.byType(ContentScreen), matching: find.byType(Center))
+        .first;
     final keyboardTop = 900.0 - 400;
-    expect(tester.getBottomLeft(body).dy, closeTo(keyboardTop, 1), reason: 'it reaches down to the keyboard');
-    expect(tester.getSize(body).height, greaterThan(250), reason: 'the keyboard taken away once, not twice');
+    expect(
+      tester.getBottomLeft(body).dy,
+      closeTo(keyboardTop, 1),
+      reason: 'it reaches down to the keyboard',
+    );
+    expect(
+      tester.getSize(body).height,
+      greaterThan(250),
+      reason: 'the keyboard taken away once, not twice',
+    );
     tester.view.resetViewInsets();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -89,7 +114,11 @@ void main() {
     await tester.tap(find.text('Exit'));
     await tester.pumpAndSettle();
     expect(find.byType(MockupShell), findsNothing);
-    expect(await adminMenuItems(tester), contains('Try the mockup'), reason: 'back in the real app');
+    expect(
+      await adminMenuItems(tester),
+      contains('Try the mockup'),
+      reason: 'back in the real app',
+    );
     expect(admin.isMockup, isFalse);
     await tester.pumpWidget(const SizedBox());
   });

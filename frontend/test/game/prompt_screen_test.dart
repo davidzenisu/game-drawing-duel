@@ -33,7 +33,10 @@ void main() {
     await tester.pump();
     expect(find.text('+${StarRewards.leastPicked}'), findsNWidgets(game.leastPicked.length));
     for (final player in game.leastPicked) {
-      expect(find.bySemanticsLabel('${player.name}, ${StarRewards.leastPicked} star more'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('${player.name}, ${StarRewards.leastPicked} star more'),
+        findsOneWidget,
+      );
     }
     await tester.pumpWidget(const SizedBox());
   });

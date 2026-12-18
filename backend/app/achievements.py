@@ -175,7 +175,9 @@ def of(session: Session, server: Server, seat: ServerSeat) -> list[Achievement]:
         if other.id == seat.id:
             continue
         drawn = [c for c in starters if c.artist_seat_id == other.id]
-        add_set(f"artist:{other.position}", "artist", drawn, reward, position=other.position)
+        add_set(
+            f"artist:{other.position}", "artist", drawn, reward, position=other.position
+        )
     for subject in sorted(server.seats, key=lambda s: s.position):
         portraits = [c for c in starters if c.subject_seat_id == subject.id]
         add_set(
@@ -187,7 +189,9 @@ def of(session: Session, server: Server, seat: ServerSeat) -> list[Achievement]:
         )
     for rarity, rarity_reward in ACHIEVEMENT_RARITY_STARS.items():
         of_rarity = [c for c in starters if c.rarity == rarity.value]
-        add_set(f"rarity:{rarity.value}", "rarity", of_rarity, rarity_reward, rarity=rarity)
+        add_set(
+            f"rarity:{rarity.value}", "rarity", of_rarity, rarity_reward, rarity=rarity
+        )
     tally = _fight_tally(session, seat)
     max_goal = ACHIEVEMENT_SPEED_MAX_GOAL if server.mode == speed.SPEED else None
     for kind, goals, progress in (

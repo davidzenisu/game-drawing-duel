@@ -20,7 +20,11 @@ class ThemedBackground extends StatelessWidget {
         RepaintBoundary(
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 800),
-            child: CustomPaint(key: ValueKey(theme), painter: _SceneryPainter(theme), size: Size.infinite),
+            child: CustomPaint(
+              key: ValueKey(theme),
+              painter: _SceneryPainter(theme),
+              size: Size.infinite,
+            ),
           ),
         ),
         child,
@@ -74,7 +78,10 @@ class _SceneryPainter extends CustomPainter {
       final phase = random.nextDouble() * pi * 2;
       final path = Path()..moveTo(0, size.height);
       for (var x = 0.0; x <= size.width; x += 8) {
-        final y = baseY + sin(x / size.width * pi * (2 + i) + phase) * amplitude + sin(x / 23 + phase) * 2;
+        final y =
+            baseY +
+            sin(x / size.width * pi * (2 + i) + phase) * amplitude +
+            sin(x / 23 + phase) * 2;
         path.lineTo(x, y);
       }
       path
@@ -90,7 +97,11 @@ class _SceneryPainter extends CustomPainter {
       for (var j = 0; j < 26; j++) {
         final x = random.nextDouble() * size.width;
         final y = baseY + amplitude + random.nextDouble() * size.height * 0.1;
-        canvas.drawLine(Offset(x, y), Offset(x + 6 + random.nextDouble() * 6, y - 8 - random.nextDouble() * 6), hatch);
+        canvas.drawLine(
+          Offset(x, y),
+          Offset(x + 6 + random.nextDouble() * 6, y - 8 - random.nextDouble() * 6),
+          hatch,
+        );
       }
     }
   }

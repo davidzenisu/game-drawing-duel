@@ -5,7 +5,13 @@ import 'themes.dart';
 
 /// Rarity tiers of the gacha, which also define how long a drawing may take.
 enum Rarity {
-  basic(stars: 1, label: 'Basic', drawTime: Duration(seconds: 30), restDays: 1, color: AppPalette.rarityBasic),
+  basic(
+    stars: 1,
+    label: 'Basic',
+    drawTime: Duration(seconds: 30),
+    restDays: 1,
+    color: AppPalette.rarityBasic,
+  ),
   adventurer(
     stars: 2,
     label: 'Adventurer',
@@ -13,7 +19,13 @@ enum Rarity {
     restDays: 2,
     color: AppPalette.rarityAdventurer,
   ),
-  hero(stars: 3, label: 'Hero', drawTime: Duration(minutes: 2), restDays: 3, color: AppPalette.rarityHero),
+  hero(
+    stars: 3,
+    label: 'Hero',
+    drawTime: Duration(minutes: 2),
+    restDays: 3,
+    color: AppPalette.rarityHero,
+  ),
   legend(stars: 4, label: 'Legend', drawTime: null, restDays: 4, color: AppPalette.rarityLegend);
 
   const Rarity({
@@ -44,7 +56,8 @@ class Player {
   final String name;
   final bool isYou;
 
-  Player copyWith({String? name, bool? isYou}) => Player(id: id, name: name ?? this.name, isYou: isYou ?? this.isYou);
+  Player copyWith({String? name, bool? isYou}) =>
+      Player(id: id, name: name ?? this.name, isYou: isYou ?? this.isYou);
 }
 
 /// Something drawn on the canvas: a [Stroke] or a [Fill]. Points are

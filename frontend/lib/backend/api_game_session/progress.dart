@@ -80,7 +80,11 @@ mixin _Progress on _ApiSessionBase {
   }
 
   @override
-  Future<PlayerStats?> playerStats(StatPeriod period, {bool refresh = false, bool reveal = false}) async {
+  Future<PlayerStats?> playerStats(
+    StatPeriod period, {
+    bool refresh = false,
+    bool reveal = false,
+  }) async {
     final server = this.server;
     if (server.isSpeed) return null;
     final json = await _ranking(
@@ -96,7 +100,12 @@ mixin _Progress on _ApiSessionBase {
       },
     );
     if (json == null) return null;
-    final stats = _read('player stats', json, api.PlayerStatsResponse.fromJson, api.PlayerStatsResponse.requiredKeys);
+    final stats = _read(
+      'player stats',
+      json,
+      api.PlayerStatsResponse.fromJson,
+      api.PlayerStatsResponse.requiredKeys,
+    );
     return PlayerStats(
       period: period,
       fromDay: stats.fromDay,
@@ -120,7 +129,10 @@ mixin _Progress on _ApiSessionBase {
               ],
             ),
       ],
-      portrayed: [for (final entry in stats.portrayed) (_seat(server, entry.playerPosition), entry.challengers)],
+      portrayed: [
+        for (final entry in stats.portrayed)
+          (_seat(server, entry.playerPosition), entry.challengers),
+      ],
       boostBalance: _boostBalanceOf(stats.boostBalance),
       boostNextWeek: stats.boostNextWeek,
     );
@@ -141,7 +153,12 @@ mixin _Progress on _ApiSessionBase {
       stillCurrent: (json, _) => _untilNextWeekIsOver(json),
     );
     if (json == null) return null;
-    final week = _read('player week', json, api.PlayerWeekResponse.fromJson, api.PlayerWeekResponse.requiredKeys);
+    final week = _read(
+      'player week',
+      json,
+      api.PlayerWeekResponse.fromJson,
+      api.PlayerWeekResponse.requiredKeys,
+    );
     return PlayerWeekDetails(
       player: player,
       fromDay: week.fromDay,
@@ -149,7 +166,11 @@ mixin _Progress on _ApiSessionBase {
       fights: [for (final fight in week.fights) await _parseFight(server, fight)],
       hurries: [
         for (final hurry in week.hurries)
-          ReceivedHurry(day: hurry.day, date: _date(hurry.date), sender: _seat(server, hurry.senderPosition)),
+          ReceivedHurry(
+            day: hurry.day,
+            date: _date(hurry.date),
+            sender: _seat(server, hurry.senderPosition),
+          ),
       ],
     );
   }
@@ -179,4 +200,5 @@ mixin _Progress on _ApiSessionBase {
   }
 }
 
-String _playerStatsKey(StatPeriod period, ServerSession server) => 'player-stats:${period.key}:${server.code}';
+String _playerStatsKey(StatPeriod period, ServerSession server) =>
+    'player-stats:${period.key}:${server.code}';

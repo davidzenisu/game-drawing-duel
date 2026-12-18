@@ -76,9 +76,11 @@ class Achievement {
 
   String get description => switch (kind) {
     AchievementKind.artist => 'Summon every starter hero ${player!.name} drew.',
-    AchievementKind.portrait => 'Summon every starter hero portraying ${player!.isYou ? 'you' : player!.name}.',
+    AchievementKind.portrait =>
+      'Summon every starter hero portraying ${player!.isYou ? 'you' : player!.name}.',
     AchievementKind.rarity => 'Summon every ${rarity!.stars} star starter hero.',
-    AchievementKind.wins => 'Win ${goal == 1 ? 'a fight' : '$goal fights'} you picked the fighters for.',
+    AchievementKind.wins =>
+      'Win ${goal == 1 ? 'a fight' : '$goal fights'} you picked the fighters for.',
     AchievementKind.streak =>
       'Win $goal of your fights in a row. A lost one starts over, and so does giving up, unless the challenger was '
           'unwinnable.',
@@ -114,7 +116,10 @@ abstract final class AchievementRewards {
 
   static int forPlayers(int players) {
     final counts = playerStars.keys;
-    return playerStars[players.clamp(counts.reduce((a, b) => a < b ? a : b), counts.reduce((a, b) => a > b ? a : b))]!;
+    return playerStars[players.clamp(
+      counts.reduce((a, b) => a < b ? a : b),
+      counts.reduce((a, b) => a > b ? a : b),
+    )]!;
   }
 
   /// Your achievements, like the backend works them out: the players' first
@@ -136,7 +141,15 @@ abstract final class AchievementRewards {
     final starters = pool.where((c) => c.day == 0).toList();
     final reward = forPlayers(players.length);
     final entries = <Achievement>[];
-    void add(String key, AchievementKind kind, int goal, int progress, int stars, {Player? player, Rarity? rarity}) {
+    void add(
+      String key,
+      AchievementKind kind,
+      int goal,
+      int progress,
+      int stars, {
+      Player? player,
+      Rarity? rarity,
+    }) {
       entries.add(
         Achievement(
           key: key,
@@ -230,7 +243,8 @@ abstract final class AchievementRewards {
       final shown = next[a.kind];
       if (shown == null ||
           (shown.collected && !a.collected) ||
-          (shown.collected == a.collected && (a.collected ? a.goal > shown.goal : a.goal < shown.goal))) {
+          (shown.collected == a.collected &&
+              (a.collected ? a.goal > shown.goal : a.goal < shown.goal))) {
         next[a.kind] = a;
       }
     }

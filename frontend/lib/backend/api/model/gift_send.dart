@@ -8,7 +8,13 @@
 part of '../api.dart';
 
 class GiftSend {
-  GiftSend({required this.message, this.positions, this.pulls = 0, this.serverCode, this.stars = 0});
+  GiftSend({
+    required this.message,
+    this.positions,
+    this.pulls = 0,
+    this.serverCode,
+    this.stars = 0,
+  });
 
   String message;
 

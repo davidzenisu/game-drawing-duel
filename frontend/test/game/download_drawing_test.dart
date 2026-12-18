@@ -13,18 +13,21 @@ import 'package:frontend/theme/palette.dart';
 
 import '../helpers.dart';
 
-CharacterCard _card({String subject = 'Kim', String title = 'Baron of the Brunch Table'}) => CharacterCard(
-  id: 'c1',
-  subject: subject,
-  title: title,
-  rarity: Rarity.basic,
-  prompt: 'Basic',
-  artist: 'Robin',
-  sketch: doodle,
-);
+CharacterCard _card({String subject = 'Kim', String title = 'Baron of the Brunch Table'}) =>
+    CharacterCard(
+      id: 'c1',
+      subject: subject,
+      title: title,
+      rarity: Rarity.basic,
+      prompt: 'Basic',
+      artist: 'Robin',
+      sketch: doodle,
+    );
 
 void main() {
-  testWidgets('the drawing renders as a PNG on its cardboard card, like in the app', (tester) async {
+  testWidgets('the drawing renders as a PNG on its cardboard card, like in the app', (
+    tester,
+  ) async {
     await tester.runAsync(() async {
       final png = await sketchPng(doodle, width: 400);
       // The PNG signature, then the image it decodes to.
@@ -51,7 +54,10 @@ void main() {
   });
 
   test('downloads are named after the character', () {
-    expect(drawingFileName('Kim', 'Baron of the Brunch Table'), 'Kim - Baron of the Brunch Table.png');
+    expect(
+      drawingFileName('Kim', 'Baron of the Brunch Table'),
+      'Kim - Baron of the Brunch Table.png',
+    );
     expect(drawingFileName('Kim', 'AC/DC: "Live"?'), 'Kim - ACDC Live.png');
   });
 
@@ -80,7 +86,8 @@ void main() {
                 title: 'Baron of the Brunch Table',
                 details: () => {'Author': 'Robin', 'Prompt author': 'Sam'},
                 available: true,
-                save: (bytes, {required name, required mimeType}) async => saved.complete((bytes, name)),
+                save: (bytes, {required name, required mimeType}) async =>
+                    saved.complete((bytes, name)),
               ),
             ],
           ),

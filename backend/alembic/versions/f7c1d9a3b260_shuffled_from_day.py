@@ -13,6 +13,7 @@ Revises: e5b2a7c41d90
 Create Date: 2026-11-17 09:00:00.000000
 
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa
@@ -20,15 +21,19 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = 'f7c1d9a3b260'
-down_revision: str | Sequence[str] | None = 'e5b2a7c41d90'
+revision: str = "f7c1d9a3b260"
+down_revision: str | Sequence[str] | None = "e5b2a7c41d90"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
     """Upgrade schema."""
-    op.add_column('server', sa.Column('shuffled_from_day', sa.Integer(), nullable=True), schema='game')
+    op.add_column(
+        "server",
+        sa.Column("shuffled_from_day", sa.Integer(), nullable=True),
+        schema="game",
+    )
     # Day 1 is the launch day (UTC); tomorrow is today's day + 1.
     op.execute(
         """
@@ -49,4 +54,4 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Downgrade schema."""
-    op.drop_column('server', 'shuffled_from_day', schema='game')
+    op.drop_column("server", "shuffled_from_day", schema="game")

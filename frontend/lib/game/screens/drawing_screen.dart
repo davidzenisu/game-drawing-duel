@@ -148,7 +148,8 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
   /// Whether the clock was started, see [DrawingScreen.startOnReady].
   late bool _started = !widget.startOnReady;
 
-  bool get _locked => widget.noBackingOut && _limit != null && _started && !_done && !(_timeUp && _pad.isEmpty);
+  bool get _locked =>
+      widget.noBackingOut && _limit != null && _started && !_done && !(_timeUp && _pad.isEmpty);
 
   /// How many of the hurries hit so far, and the time they took away.
   int _hits = 0;
@@ -173,7 +174,8 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
 
   Duration get _sinceHit => _stopwatch.elapsed - _hitAt!;
 
-  bool get _showBanner => _hitAt != null && !_over && _sinceHit < _bannerTime * max(1, _bannerMessages.length);
+  bool get _showBanner =>
+      _hitAt != null && !_over && _sinceHit < _bannerTime * max(1, _bannerMessages.length);
 
   Duration? get _limit => widget.timeLimit ?? widget.rarity.drawTime;
 
@@ -219,7 +221,8 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
   void _rebuild() => setState(() {});
 
   /// What the screen shows of the pad: its buttons and Done.
-  Object _padState() => (_pad.canUndo, _pad.canRedo, _pad.isEmpty, _pad.color, _pad.width, _pad.tool, _pad.enabled);
+  Object _padState() =>
+      (_pad.canUndo, _pad.canRedo, _pad.isEmpty, _pad.color, _pad.width, _pad.tool, _pad.enabled);
 
   late Object _shownPadState;
 
@@ -298,8 +301,14 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
           'This costs $stars ${stars == 1 ? 'star' : 'stars'}.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep this one')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: Text('Draw again for $stars ★')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep this one'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text('Draw again for $stars ★'),
+          ),
         ],
       ),
     );
@@ -384,7 +393,10 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
     _leaveGuard.disable();
     final navigator = Navigator.of(context);
     if (widget.then case final then?) {
-      navigator.pushReplacement(MaterialPageRoute<void>(builder: (_) => then(result)), result: result);
+      navigator.pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => then(result)),
+        result: result,
+      );
     } else {
       navigator.pop(result);
     }
@@ -395,7 +407,9 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
       ..hideCurrentSnackBar()
       ..showSnackBar(
         const SnackBar(
-          content: Text("The clock is running: finish your drawing and press Done. There's no starting over."),
+          content: Text(
+            "The clock is running: finish your drawing and press Done. There's no starting over.",
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -501,7 +515,12 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
                             StarRow(rarity: widget.rarity, size: 14),
                           ],
                         ),
-                        Text(widget.hint, style: textTheme.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+                        Text(
+                          widget.hint,
+                          style: textTheme.bodySmall,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ],
                     ),
             ),
@@ -540,13 +559,20 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
             Text(widget.hint, style: textTheme.bodyMedium),
           ],
         ),
-        actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Back to drawing'))],
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Back to drawing'),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _timer(BuildContext context) =>
-      ValueListenableBuilder(valueListenable: _clock, builder: (context, _, _) => _clockFace(context));
+  Widget _timer(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _clock,
+    builder: (context, _, _) => _clockFace(context),
+  );
 
   Widget _clockFace(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -563,8 +589,10 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
     final label = '${remaining.inMinutes}:${(remaining.inSeconds % 60).toString().padLeft(2, '0')}';
     return AnimatedBuilder(
       animation: _shake,
-      builder: (context, child) =>
-          Transform.translate(offset: Offset(sin(_shake.value * pi * 10) * 8 * (1 - _shake.value), 0), child: child),
+      builder: (context, child) => Transform.translate(
+        offset: Offset(sin(_shake.value * pi * 10) * 8 * (1 - _shake.value), 0),
+        child: child,
+      ),
       child: SizedBox(
         width: 48,
         height: 48,
@@ -572,7 +600,9 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
           fit: StackFit.expand,
           children: [
             CircularProgressIndicator(
-              value: total.inMilliseconds == 0 ? 0 : (seconds * 1000 / total.inMilliseconds).clamp(0.0, 1.0),
+              value: total.inMilliseconds == 0
+                  ? 0
+                  : (seconds * 1000 / total.inMilliseconds).clamp(0.0, 1.0),
               strokeWidth: 5,
               color: urgent || _hurried ? AppPalette.hurry : colors.primary,
               backgroundColor: colors.surfaceContainerHighest,
@@ -599,7 +629,10 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
     return Positioned.fill(
       // The clock and the padding around it.
       right: _limit == null ? 0 : 60,
-      child: ValueListenableBuilder(valueListenable: _clock, builder: (context, _, _) => _hurryBannerFace()),
+      child: ValueListenableBuilder(
+        valueListenable: _clock,
+        builder: (context, _, _) => _hurryBannerFace(),
+      ),
     );
   }
 
@@ -638,7 +671,10 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
     final messages = _bannerMessages;
     final shown = messages.isEmpty || _hitAt == null
         ? null
-        : messages[min(messages.length - 1, _sinceHit.inMilliseconds ~/ _bannerTime.inMilliseconds)];
+        : messages[min(
+            messages.length - 1,
+            _sinceHit.inMilliseconds ~/ _bannerTime.inMilliseconds,
+          )];
     return Material(
       elevation: 4,
       color: AppPalette.hurry,
@@ -715,7 +751,10 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
               Text(
                 _limit == null ? 'Take your time.' : 'The clock starts when you press Ready.',
                 textAlign: TextAlign.center,
-                style: textTheme.bodyMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
+                style: textTheme.bodyMedium?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ),
@@ -745,9 +784,16 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
                       children: [
                         Text(
                           _stoppedEarly ? 'Done!' : "Time's up!",
-                          style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900),
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 32,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
-                        if (_retryOffer(context) case final retry?) ...[const SizedBox(height: 12), retry],
+                        if (_retryOffer(context) case final retry?) ...[
+                          const SizedBox(height: 12),
+                          retry,
+                        ],
                       ],
                     ),
                   ),
@@ -824,7 +870,9 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
                 const SizedBox(width: 4),
                 FilledButton.icon(
                   onPressed: _canSubmit ? _finish : null,
-                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14)),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
                   icon: const Icon(Icons.check_rounded),
                   label: const Text('Done'),
                 ),
@@ -875,7 +923,10 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
       decoration: BoxDecoration(
         color: brush,
         shape: BoxShape.circle,
-        border: Border.all(color: selected ? colors.primary : colors.outline, width: selected ? 3 : 1),
+        border: Border.all(
+          color: selected ? colors.primary : colors.outline,
+          width: selected ? 3 : 1,
+        ),
       ),
       child: brush == AppPalette.eraser
           ? Icon(Icons.auto_fix_normal_rounded, size: size * 0.55, color: AppPalette.ink)
@@ -1012,9 +1063,17 @@ class _Saving extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 3)),
+                const SizedBox.square(
+                  dimension: 24,
+                  child: CircularProgressIndicator(strokeWidth: 3),
+                ),
                 const SizedBox(width: 16),
-                Flexible(child: Text('Saving your drawing…', style: Theme.of(context).textTheme.titleMedium)),
+                Flexible(
+                  child: Text(
+                    'Saving your drawing…',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
               ],
             ),
           ),

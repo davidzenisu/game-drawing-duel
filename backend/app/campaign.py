@@ -61,7 +61,9 @@ def arena_stars(ratings: list[float | None]) -> list[int]:
     `FAVOURITES` percent of the rated ones (rounded to the nearest
     challenger, a half up), by rating, ties in their order. None without a
     rating (not enough matchups), and never fewer than none."""
-    rated = sorted((i for i, r in enumerate(ratings) if r is not None), key=lambda i: -ratings[i])
+    rated = sorted(
+        (i for i, r in enumerate(ratings) if r is not None), key=lambda i: -ratings[i]
+    )
     result = [0] * len(ratings)
     for percent, stars in reversed(FAVOURITES):
         for i in rated[: math.floor(len(rated) * percent / 100 + 0.5)]:
@@ -320,14 +322,11 @@ def reachable(
             # A stage has 3 fights at least, for up to 4 heroes each.
             return True
         case Twist.HUMBLE_BEGINNINGS:
-            return any(
-                wins(i, rules.MAX_FIGHTERS, [rules.Rarity.BASIC]) for i in every
-            )
+            return any(wins(i, rules.MAX_FIGHTERS, [rules.Rarity.BASIC]) for i in every)
         case Twist.WIN_RATE_WIZARD:
             # Heroes' win-rate stars don't count against a Shield boss.
             return any(
-                bonus(fights[i]) >= 2
-                and not (i == last and ability == Ability.SHIELD)
+                bonus(fights[i]) >= 2 and not (i == last and ability == Ability.SHIELD)
                 for i in every
             )
         case Twist.NO_LEGENDS:

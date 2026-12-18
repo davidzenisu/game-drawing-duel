@@ -16,7 +16,11 @@ class PullRequest {
 
   bool topUp;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{r'banner': banner, r'count': count, r'top_up': topUp};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'banner': banner,
+    r'count': count,
+    r'top_up': topUp,
+  };
 
   /// Returns a new [PullRequest] read from [value] if it's a [Map], null
   /// otherwise.

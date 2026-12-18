@@ -19,7 +19,8 @@ class TradingPostScreen extends StatefulWidget {
   final GameSession controller;
 
   /// The pack's rate up: "Rate up: Week 3's cards · 50%".
-  static String rateUpText(int week) => "Rate up: Week $week's cards · ${(TradingPost.rateUp * 100).round()}%";
+  static String rateUpText(int week) =>
+      "Rate up: Week $week's cards · ${(TradingPost.rateUp * 100).round()}%";
 
   /// The sign in place of the calls to arms for those who can't answer
   /// them yet ([GameSession.canRaiseArmies]).
@@ -84,7 +85,8 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
           weekOf: c.weekOf,
           week: rateUpWeek == null ? null : c.weekOf(rateUpWeek),
         ),
-        transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
+        transitionsBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
       ),
     );
     if (mounted) setState(() => _cards = cards);
@@ -138,7 +140,10 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                     else
                                       const Icon(Icons.inventory_2_rounded, size: 48),
                                     const SizedBox(height: 8),
-                                    Text(TradingPostScreen.packsTitle(packs), style: text.titleLarge),
+                                    Text(
+                                      TradingPostScreen.packsTitle(packs),
+                                      style: text.titleLarge,
+                                    ),
                                     const SizedBox(height: 4),
                                     Text(
                                       packReady
@@ -152,7 +157,9 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                       const SizedBox(height: 8),
                                       Chip(
                                         avatar: const Icon(Icons.trending_up_rounded),
-                                        label: Text(TradingPostScreen.rateUpText(c.weekOf(rateUpWeek))),
+                                        label: Text(
+                                          TradingPostScreen.rateUpText(c.weekOf(rateUpWeek)),
+                                        ),
                                       ),
                                     ],
                                     if (packReady) ...[
@@ -184,9 +191,11 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                   final n => '$n cards',
                                 }),
                                 trailing: const Icon(Icons.chevron_right_rounded),
-                                onTap: () => Navigator.of(
-                                  context,
-                                ).push(MaterialPageRoute<void>(builder: (_) => CardsScreen(controller: c))),
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => CardsScreen(controller: c),
+                                  ),
+                                ),
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -213,7 +222,9 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                 child: ListTile(
                                   leading: Icon(Icons.flag_outlined),
                                   title: Text('No calls yet'),
-                                  subtitle: Text("They come with the heroes of the weeks that reach the Trading Post."),
+                                  subtitle: Text(
+                                    "They come with the heroes of the weeks that reach the Trading Post.",
+                                  ),
                                 ),
                               )
                             else
@@ -235,7 +246,9 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                                           '${call.orders.length == 1 ? 'order' : 'orders'}'}',
                                     ),
                                     trailing: Icon(
-                                      call.answered ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
+                                      call.answered
+                                          ? Icons.check_circle_rounded
+                                          : Icons.chevron_right_rounded,
                                     ),
                                     onTap: () => _answer(call, cards.cards),
                                   ),

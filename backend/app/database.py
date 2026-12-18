@@ -15,7 +15,9 @@ SCHEMA = "game"
 
 class Base(DeclarativeBase):
     # Index names leave out the schema, like they did before it.
-    metadata = MetaData(schema=SCHEMA, naming_convention={"ix": "ix_%(table_name)s_%(column_0_name)s"})
+    metadata = MetaData(
+        schema=SCHEMA, naming_convention={"ix": "ix_%(table_name)s_%(column_0_name)s"}
+    )
 
 
 def utc_now() -> datetime:

@@ -11,7 +11,8 @@ class SoundSplashFactory extends InteractiveInkFeatureFactory {
   final VoidCallback sound;
 
   /// Material 3's default splash: a ripple on the web, a sparkle elsewhere.
-  static InteractiveInkFeatureFactory get _splash => kIsWeb ? InkRipple.splashFactory : InkSparkle.splashFactory;
+  static InteractiveInkFeatureFactory get _splash =>
+      kIsWeb ? InkRipple.splashFactory : InkSparkle.splashFactory;
 
   @override
   InteractiveInkFeature create({

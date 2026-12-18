@@ -16,7 +16,11 @@ class ArenaHeroResponse {
 
   int week;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{r'character': character, r'place': place, r'week': week};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'character': character,
+    r'place': place,
+    r'week': week,
+  };
 
   /// Returns a new [ArenaHeroResponse] read from [value] if it's a [Map], null
   /// otherwise.
@@ -33,10 +37,11 @@ class ArenaHeroResponse {
     );
   }
 
-  static List<ArenaHeroResponse> listFromJson(dynamic json, {bool growable = false}) => <ArenaHeroResponse>[
-    if (json is List)
-      for (final row in json) ?ArenaHeroResponse.fromJson(row),
-  ].toList(growable: growable);
+  static List<ArenaHeroResponse> listFromJson(dynamic json, {bool growable = false}) =>
+      <ArenaHeroResponse>[
+        if (json is List)
+          for (final row in json) ?ArenaHeroResponse.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'character', 'place', 'week'};

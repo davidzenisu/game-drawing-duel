@@ -42,7 +42,9 @@ def on(banner: Banner, *rarities: Rarity) -> list[tuple[Banner, Rarity]]:
 
 class GachaStateTest(SeededTestCase):
     def test_pity_follows_from_the_pulls(self):
-        state = GachaState.after(on(STANDARD, Rarity.BASIC, Rarity.LEGEND, Rarity.BASIC))
+        state = GachaState.after(
+            on(STANDARD, Rarity.BASIC, Rarity.LEGEND, Rarity.BASIC)
+        )
         self.assertEqual(state.total_pulls, 3)
         self.assertEqual(state.pulls_since_legend, 1)
         self.assertEqual(state.pulls_until_legend, gacha.LEGEND_PITY - 1)

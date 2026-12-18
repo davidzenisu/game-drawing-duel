@@ -55,9 +55,17 @@ class _SignupScreenState extends State<SignupScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(Icons.brush_rounded, size: 48, color: Theme.of(context).colorScheme.primary),
+                      Icon(
+                        Icons.brush_rounded,
+                        size: 48,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                       const SizedBox(height: 8),
-                      Text('Drawing Duel', style: textTheme.headlineMedium, textAlign: TextAlign.center),
+                      Text(
+                        'Drawing Duel',
+                        style: textTheme.headlineMedium,
+                        textAlign: TextAlign.center,
+                      ),
                       if (widget.controller.isMockup) ...[
                         const SizedBox(height: 4),
                         Text(
@@ -83,13 +91,15 @@ class _SignupScreenState extends State<SignupScreen> {
                           helperText: 'This is how your friends will see you.',
                           border: OutlineInputBorder(),
                         ),
-                        onSubmitted: (_) =>
-                            canContinue ? runGameAction(context, () => widget.controller.signUp(_name.text)) : null,
+                        onSubmitted: (_) => canContinue
+                            ? runGameAction(context, () => widget.controller.signUp(_name.text))
+                            : null,
                       ),
                       const SizedBox(height: 24),
                       BusyButton(
                         onPressed: canContinue
-                            ? () => runGameAction(context, () => widget.controller.signUp(_name.text))
+                            ? () =>
+                                  runGameAction(context, () => widget.controller.signUp(_name.text))
                             : null,
                         icon: const Icon(Icons.arrow_forward_rounded),
                         child: const Text('Finish account'),
@@ -98,7 +108,10 @@ class _SignupScreenState extends State<SignupScreen> {
                         const SizedBox(height: 8),
                         BusyButton.outlined(
                           onPressed: canContinue
-                              ? () => runGameAction(context, () => widget.controller.startOnDayEight(_name.text))
+                              ? () => runGameAction(
+                                  context,
+                                  () => widget.controller.startOnDayEight(_name.text),
+                                )
                               : null,
                           icon: const Icon(Icons.fast_forward_rounded),
                           child: const Text('Start on day 8'),
@@ -106,7 +119,10 @@ class _SignupScreenState extends State<SignupScreen> {
                         const SizedBox(height: 8),
                         BusyButton.outlined(
                           onPressed: canContinue
-                              ? () => runGameAction(context, () => widget.controller.startOnDayFifteen(_name.text))
+                              ? () => runGameAction(
+                                  context,
+                                  () => widget.controller.startOnDayFifteen(_name.text),
+                                )
                               : null,
                           icon: const Icon(Icons.fast_forward_rounded),
                           child: const Text('Start on day 15'),
@@ -114,7 +130,10 @@ class _SignupScreenState extends State<SignupScreen> {
                         const SizedBox(height: 8),
                         BusyButton.outlined(
                           onPressed: canContinue
-                              ? () => runGameAction(context, () => widget.controller.startOnDayTwentyTwo(_name.text))
+                              ? () => runGameAction(
+                                  context,
+                                  () => widget.controller.startOnDayTwentyTwo(_name.text),
+                                )
                               : null,
                           icon: const Icon(Icons.fast_forward_rounded),
                           child: const Text('Start on day 22'),

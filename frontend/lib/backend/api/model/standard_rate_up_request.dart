@@ -25,10 +25,11 @@ class StandardRateUpRequest {
     return StandardRateUpRequest(characterId: mapValueOfType<String>(json, r'character_id')!);
   }
 
-  static List<StandardRateUpRequest> listFromJson(dynamic json, {bool growable = false}) => <StandardRateUpRequest>[
-    if (json is List)
-      for (final row in json) ?StandardRateUpRequest.fromJson(row),
-  ].toList(growable: growable);
+  static List<StandardRateUpRequest> listFromJson(dynamic json, {bool growable = false}) =>
+      <StandardRateUpRequest>[
+        if (json is List)
+          for (final row in json) ?StandardRateUpRequest.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'character_id'};

@@ -11,36 +11,41 @@ import 'package:frontend/game/widgets/sketch_canvas.dart';
 import 'package:frontend/theme/palette.dart';
 
 void main() {
-  testWidgets('with sound on, the clock ticks each second, beeps the last 10 and buzzes when time is up', (
-    tester,
-  ) async {
-    sound.setEffects(true);
-    addTearDown(() => sound.setEffects(false));
-    sound.played.clear();
-    tester.view.physicalSize = const Size(1200, 2000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: DrawingScreen(
-          subject: 'Sam',
-          prompt: '"Sauna Lord"',
-          hint: 'A challenger prompt',
-          rarity: Rarity.hero,
-          timeLimit: challengerDrawTime,
+  testWidgets(
+    'with sound on, the clock ticks each second, beeps the last 10 and buzzes when time is up',
+    (tester) async {
+      sound.setEffects(true);
+      addTearDown(() => sound.setEffects(false));
+      sound.played.clear();
+      tester.view.physicalSize = const Size(1200, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: DrawingScreen(
+            subject: 'Sam',
+            prompt: '"Sauna Lord"',
+            hint: 'A challenger prompt',
+            rarity: Rarity.hero,
+            timeLimit: challengerDrawTime,
+          ),
         ),
-      ),
-    );
-    for (var i = 0; i < 92; i++) {
-      await tester.pump(const Duration(seconds: 1));
-    }
-    final played = sound.played;
-    expect(played.where((s) => s == 'timer_tick.mp3'), hasLength(79), reason: '89 down to 11 seconds left');
-    expect(played.where((s) => s == 'timer_final.mp3'), hasLength(10), reason: '10 down to 1');
-    expect(played.where((s) => s == 'time_up.mp3'), hasLength(1));
-    expect(played.last, 'time_up.mp3');
-    await tester.pumpWidget(const SizedBox());
-  });
+      );
+      for (var i = 0; i < 92; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      final played = sound.played;
+      expect(
+        played.where((s) => s == 'timer_tick.mp3'),
+        hasLength(79),
+        reason: '89 down to 11 seconds left',
+      );
+      expect(played.where((s) => s == 'timer_final.mp3'), hasLength(10), reason: '10 down to 1');
+      expect(played.where((s) => s == 'time_up.mp3'), hasLength(1));
+      expect(played.last, 'time_up.mp3');
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('every hurry takes 5s when it hits, at its time left', (tester) async {
     tester.view.physicalSize = const Size(1200, 2000);
@@ -69,13 +74,20 @@ void main() {
     expect(find.text('Alex sent a hurry! -5s'), findsOneWidget);
     // Once the banner is in, the canvas is as big as before.
     await tester.pump(const Duration(milliseconds: 400));
-    expect(tester.getRect(find.byType(SketchPad)), canvas, reason: 'the banner floats over the top bar');
+    expect(
+      tester.getRect(find.byType(SketchPad)),
+      canvas,
+      reason: 'the banner floats over the top bar',
+    );
     // The banner goes away after a few seconds.
     await tester.pump(const Duration(seconds: 4));
     expect(
       tester
           .widget<AnimatedOpacity>(
-            find.ancestor(of: find.text('Alex sent a hurry! -5s'), matching: find.byType(AnimatedOpacity)),
+            find.ancestor(
+              of: find.text('Alex sent a hurry! -5s'),
+              matching: find.byType(AnimatedOpacity),
+            ),
           )
           .opacity,
       0,
@@ -115,7 +127,9 @@ void main() {
                   initialTitle: 'Sauna Lord',
                   titleLocked: true,
                   timeLimit: challengerDrawTime,
-                  hurries: [for (final (i, by) in senders.indexed) HurryPlan(by: by, left: hits[i])],
+                  hurries: [
+                    for (final (i, by) in senders.indexed) HurryPlan(by: by, left: hits[i]),
+                  ],
                 ),
               ),
             ),
@@ -130,7 +144,9 @@ void main() {
     await tester.dragFrom(pad.center, const Offset(80, 40));
     // Draw until under 15s are left, noting every hurry banner.
     final under15 = find.textContaining(RegExp(r'^0:(1[0-4]|0\d)$'));
-    void note() => seen.addAll([for (final text in tester.widgetList<Text>(find.textContaining(' sent '))) text.data!]);
+    void note() => seen.addAll([
+      for (final text in tester.widgetList<Text>(find.textContaining(' sent '))) text.data!,
+    ]);
     note();
     for (var i = 0; i < 300 && under15.evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 200));
@@ -152,7 +168,9 @@ void main() {
     expect(result!.hurriedBy, ['Alex', 'Sam', 'Robin', 'Kim']);
   });
 
-  testWidgets('a full day of hurries all hit before the last 15s, together if they must', (tester) async {
+  testWidgets('a full day of hurries all hit before the last 15s, together if they must', (
+    tester,
+  ) async {
     final senders = ['Alex', 'Sam', 'Robin', 'Kim', 'Jo', 'Lee', 'Max', 'Ana', 'Tom'];
     final seen = <String>{};
     final result = await drawWithHurries(tester, senders, 0.9, seen);
@@ -182,7 +200,9 @@ void main() {
     }
   });
 
-  testWidgets('once the clock runs there is no backing out, and the result lists every hurry', (tester) async {
+  testWidgets('once the clock runs there is no backing out, and the result lists every hurry', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1200, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -239,7 +259,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('the clock waits for Ready, and until then the prompt can be read and left', (tester) async {
+  testWidgets('the clock waits for Ready, and until then the prompt can be read and left', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(390, 664);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -305,174 +327,182 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('once time is up, Draw again throws the drawing away for stars and starts over, hurries and all', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    var stars = 3;
-    var retries = 0;
-    int? price() => StarRewards.challengerRetries.elementAtOrNull(retries);
-    DrawingResult? saved;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: DrawingScreen(
-          subject: 'Sam',
-          prompt: '"Sauna Lord"',
-          hint: 'A challenger prompt',
-          rarity: Rarity.hero,
-          initialTitle: 'Sauna Lord',
-          titleLocked: true,
-          timeLimit: challengerDrawTime,
-          hurries: const [HurryPlan(by: 'Alex', left: Duration(seconds: 45))],
-          noBackingOut: true,
-          save: (result) async {
-            saved = result;
-            return true;
-          },
-          then: (_) => const Scaffold(body: Text('Recap')),
-          retry: DrawingRetry(
-            stars: price,
-            starsOwned: () => stars,
-            pay: () async {
-              stars -= price()!;
-              retries++;
+  testWidgets(
+    'once time is up, Draw again throws the drawing away for stars and starts over, hurries and all',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      var stars = 3;
+      var retries = 0;
+      int? price() => StarRewards.challengerRetries.elementAtOrNull(retries);
+      DrawingResult? saved;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DrawingScreen(
+            subject: 'Sam',
+            prompt: '"Sauna Lord"',
+            hint: 'A challenger prompt',
+            rarity: Rarity.hero,
+            initialTitle: 'Sauna Lord',
+            titleLocked: true,
+            timeLimit: challengerDrawTime,
+            hurries: const [HurryPlan(by: 'Alex', left: Duration(seconds: 45))],
+            noBackingOut: true,
+            save: (result) async {
+              saved = result;
               return true;
             },
+            then: (_) => const Scaffold(body: Text('Recap')),
+            retry: DrawingRetry(
+              stars: price,
+              starsOwned: () => stars,
+              pay: () async {
+                stars -= price()!;
+                retries++;
+                return true;
+              },
+            ),
           ),
         ),
-      ),
-    );
-    final pad = find.byType(SketchPad);
-    SketchPadController controller() => tester.widget<SketchPad>(pad).controller;
-    await tester.dragFrom(tester.getRect(pad).center, const Offset(60, 30));
-    // Alex's hurry hits with 45s left.
-    await tester.pump(const Duration(milliseconds: 45200));
-    expect(find.text('Alex sent a hurry! -5s'), findsOneWidget);
-    expect(find.textContaining('Draw again'), findsNothing, reason: 'not while drawing');
+      );
+      final pad = find.byType(SketchPad);
+      SketchPadController controller() => tester.widget<SketchPad>(pad).controller;
+      await tester.dragFrom(tester.getRect(pad).center, const Offset(60, 30));
+      // Alex's hurry hits with 45s left.
+      await tester.pump(const Duration(milliseconds: 45200));
+      expect(find.text('Alex sent a hurry! -5s'), findsOneWidget);
+      expect(find.textContaining('Draw again'), findsNothing, reason: 'not while drawing');
 
-    // Time's up: 85s with the hurry.
-    await tester.pump(const Duration(seconds: 40));
-    await tester.pumpAndSettle();
-    expect(find.text("Time's up!"), findsOneWidget);
-    expect(find.text('Draw again · 1 ★'), findsOneWidget);
-    expect(find.text('Or press Done to send this one.'), findsOneWidget);
+      // Time's up: 85s with the hurry.
+      await tester.pump(const Duration(seconds: 40));
+      await tester.pumpAndSettle();
+      expect(find.text("Time's up!"), findsOneWidget);
+      expect(find.text('Draw again · 1 ★'), findsOneWidget);
+      expect(find.text('Or press Done to send this one.'), findsOneWidget);
 
-    // Keeping it changes nothing.
-    await tester.tap(find.text('Draw again · 1 ★'));
-    await tester.pumpAndSettle();
-    expect(find.text('Draw it again?'), findsOneWidget);
-    await tester.tap(find.text('Keep this one'));
-    await tester.pumpAndSettle();
-    expect((retries, controller().isEmpty), (0, false));
+      // Keeping it changes nothing.
+      await tester.tap(find.text('Draw again · 1 ★'));
+      await tester.pumpAndSettle();
+      expect(find.text('Draw it again?'), findsOneWidget);
+      await tester.tap(find.text('Keep this one'));
+      await tester.pumpAndSettle();
+      expect((retries, controller().isEmpty), (0, false));
 
-    await tester.tap(find.text('Draw again · 1 ★'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Draw again for 1 ★'));
-    await tester.pump();
-    expect((retries, stars), (1, 2));
-    expect(controller().isEmpty, isTrue, reason: 'a blank canvas');
-    expect(controller().canUndo, isFalse, reason: 'the old drawing is gone for good');
-    expect(find.text('1:30'), findsOneWidget, reason: 'the full time');
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.textContaining('Draw again'), findsNothing, reason: 'drawing again');
+      await tester.tap(find.text('Draw again · 1 ★'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Draw again for 1 ★'));
+      await tester.pump();
+      expect((retries, stars), (1, 2));
+      expect(controller().isEmpty, isTrue, reason: 'a blank canvas');
+      expect(controller().canUndo, isFalse, reason: 'the old drawing is gone for good');
+      expect(find.text('1:30'), findsOneWidget, reason: 'the full time');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.textContaining('Draw again'), findsNothing, reason: 'drawing again');
 
-    // The hurry hits again, then time's up again: the next one costs 2.
-    await tester.dragFrom(tester.getRect(pad).center, const Offset(-40, 20));
-    await tester.pump(const Duration(milliseconds: 45200));
-    expect(find.text('Alex sent a hurry! -5s'), findsOneWidget);
-    expect(find.text('0:39'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 40));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Draw again · 2 ★'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Draw again for 2 ★'));
-    await tester.pumpAndSettle();
-    expect((retries, stars), (2, 0));
+      // The hurry hits again, then time's up again: the next one costs 2.
+      await tester.dragFrom(tester.getRect(pad).center, const Offset(-40, 20));
+      await tester.pump(const Duration(milliseconds: 45200));
+      expect(find.text('Alex sent a hurry! -5s'), findsOneWidget);
+      expect(find.text('0:39'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 40));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Draw again · 2 ★'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Draw again for 2 ★'));
+      await tester.pumpAndSettle();
+      expect((retries, stars), (2, 0));
 
-    // The third costs 3 stars: not enough.
-    await tester.dragFrom(tester.getRect(pad).center, const Offset(30, 30));
-    await tester.pump(const Duration(seconds: 91));
-    await tester.pumpAndSettle();
-    final third = find.widgetWithText(FilledButton, 'Draw again · 3 ★');
-    expect(tester.widget<FilledButton>(third).onPressed, isNull, reason: 'not enough stars');
-    expect(find.text('Drawing again costs 3 stars.'), findsOneWidget);
+      // The third costs 3 stars: not enough.
+      await tester.dragFrom(tester.getRect(pad).center, const Offset(30, 30));
+      await tester.pump(const Duration(seconds: 91));
+      await tester.pumpAndSettle();
+      final third = find.widgetWithText(FilledButton, 'Draw again · 3 ★');
+      expect(tester.widget<FilledButton>(third).onPressed, isNull, reason: 'not enough stars');
+      expect(find.text('Drawing again costs 3 stars.'), findsOneWidget);
 
-    await tester.tap(find.text('Done'));
-    await tester.pumpAndSettle();
-    expect(find.text('Recap'), findsOneWidget);
-    expect(saved!.sketch.marks, hasLength(1), reason: 'only the last drawing');
-    await tester.pumpWidget(const SizedBox());
-  });
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('Recap'), findsOneWidget);
+      expect(saved!.sketch.marks, hasLength(1), reason: 'only the last drawing');
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
-  testWidgets('Done before time is up stops the clock to offer Draw again, and Done again sends it', (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    var stars = 1;
-    var retries = 0;
-    int? price() => StarRewards.challengerRetries.elementAtOrNull(retries);
-    final saved = <DrawingResult>[];
-    await tester.pumpWidget(
-      MaterialApp(
-        home: DrawingScreen(
-          subject: 'Sam',
-          prompt: '"Sauna Lord"',
-          hint: 'A challenger prompt',
-          rarity: Rarity.hero,
-          initialTitle: 'Sauna Lord',
-          titleLocked: true,
-          timeLimit: challengerDrawTime,
-          noBackingOut: true,
-          save: (result) async {
-            saved.add(result);
-            return true;
-          },
-          then: (_) => const Scaffold(body: Text('Recap')),
-          retry: DrawingRetry(
-            stars: price,
-            starsOwned: () => stars,
-            pay: () async {
-              stars -= price()!;
-              retries++;
+  testWidgets(
+    'Done before time is up stops the clock to offer Draw again, and Done again sends it',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      var stars = 1;
+      var retries = 0;
+      int? price() => StarRewards.challengerRetries.elementAtOrNull(retries);
+      final saved = <DrawingResult>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DrawingScreen(
+            subject: 'Sam',
+            prompt: '"Sauna Lord"',
+            hint: 'A challenger prompt',
+            rarity: Rarity.hero,
+            initialTitle: 'Sauna Lord',
+            titleLocked: true,
+            timeLimit: challengerDrawTime,
+            noBackingOut: true,
+            save: (result) async {
+              saved.add(result);
               return true;
             },
+            then: (_) => const Scaffold(body: Text('Recap')),
+            retry: DrawingRetry(
+              stars: price,
+              starsOwned: () => stars,
+              pay: () async {
+                stars -= price()!;
+                retries++;
+                return true;
+              },
+            ),
           ),
         ),
-      ),
-    );
-    final pad = find.byType(SketchPad);
-    await tester.dragFrom(tester.getRect(pad).center, const Offset(60, 30));
-    await tester.pump(const Duration(seconds: 20));
-    await tester.tap(find.text('Done'));
-    await tester.pumpAndSettle();
-    expect(saved, isEmpty, reason: 'not sent yet');
-    expect(find.text('Done!'), findsOneWidget);
-    expect(find.text('Draw again · 1 ★'), findsOneWidget);
-    expect(find.text('Or press Done to send this one.'), findsOneWidget);
-    final clock = tester.widget<Text>(find.textContaining(RegExp(r'^\d:\d\d$'))).data;
-    await tester.pump(const Duration(seconds: 5));
-    expect(tester.widget<Text>(find.textContaining(RegExp(r'^\d:\d\d$'))).data, clock, reason: 'the clock stopped');
+      );
+      final pad = find.byType(SketchPad);
+      await tester.dragFrom(tester.getRect(pad).center, const Offset(60, 30));
+      await tester.pump(const Duration(seconds: 20));
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(saved, isEmpty, reason: 'not sent yet');
+      expect(find.text('Done!'), findsOneWidget);
+      expect(find.text('Draw again · 1 ★'), findsOneWidget);
+      expect(find.text('Or press Done to send this one.'), findsOneWidget);
+      final clock = tester.widget<Text>(find.textContaining(RegExp(r'^\d:\d\d$'))).data;
+      await tester.pump(const Duration(seconds: 5));
+      expect(
+        tester.widget<Text>(find.textContaining(RegExp(r'^\d:\d\d$'))).data,
+        clock,
+        reason: 'the clock stopped',
+      );
 
-    await tester.tap(find.text('Draw again · 1 ★'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Draw again for 1 ★'));
-    await tester.pump();
-    expect((retries, stars), (1, 0));
-    expect(find.text('1:30'), findsOneWidget, reason: 'the full time again');
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Done!'), findsNothing);
+      await tester.tap(find.text('Draw again · 1 ★'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Draw again for 1 ★'));
+      await tester.pump();
+      expect((retries, stars), (1, 0));
+      expect(find.text('1:30'), findsOneWidget, reason: 'the full time again');
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Done!'), findsNothing);
 
-    // Without the stars for another retry, Done sends it right away.
-    await tester.dragFrom(tester.getRect(pad).center, const Offset(-40, 20));
-    await tester.pump();
-    await tester.tap(find.text('Done'));
-    await tester.pumpAndSettle();
-    expect(saved, hasLength(1));
-    expect(find.text('Recap'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-  });
+      // Without the stars for another retry, Done sends it right away.
+      await tester.dragFrom(tester.getRect(pad).center, const Offset(-40, 20));
+      await tester.pump();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(saved, hasLength(1));
+      expect(find.text('Recap'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('no Draw again once the retries are used, or without them', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -497,66 +527,67 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('a failed save keeps the drawing for Done to try again, then the next screen takes its place', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    var attempts = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => FilledButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<DrawingResult>(
-                builder: (_) => DrawingScreen(
-                  subject: 'Sam',
-                  prompt: '"Sauna Lord"',
-                  hint: 'A challenger prompt',
-                  rarity: Rarity.hero,
-                  initialTitle: 'Sauna Lord',
-                  titleLocked: true,
-                  timeLimit: challengerDrawTime,
-                  noBackingOut: true,
-                  save: (_) async {
-                    await Future<void>.delayed(const Duration(seconds: 1));
-                    return ++attempts > 1;
-                  },
-                  then: (result) => Scaffold(body: Text('Recap of ${result.title}')),
+  testWidgets(
+    'a failed save keeps the drawing for Done to try again, then the next screen takes its place',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      var attempts = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => FilledButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<DrawingResult>(
+                  builder: (_) => DrawingScreen(
+                    subject: 'Sam',
+                    prompt: '"Sauna Lord"',
+                    hint: 'A challenger prompt',
+                    rarity: Rarity.hero,
+                    initialTitle: 'Sauna Lord',
+                    titleLocked: true,
+                    timeLimit: challengerDrawTime,
+                    noBackingOut: true,
+                    save: (_) async {
+                      await Future<void>.delayed(const Duration(seconds: 1));
+                      return ++attempts > 1;
+                    },
+                    then: (result) => Scaffold(body: Text('Recap of ${result.title}')),
+                  ),
                 ),
               ),
+              child: const Text('Draw'),
             ),
-            child: const Text('Draw'),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('Draw'));
-    await tester.pumpAndSettle();
-    await tester.dragFrom(tester.getRect(find.byType(SketchPad)).center, const Offset(60, 30));
-    await tester.pump();
-    await tester.tap(find.text('Done'));
-    await tester.pump();
-    expect(find.text('Saving your drawing…'), findsOneWidget);
-    final clock = find.textContaining(RegExp(r'^\d:\d\d$'));
-    final shown = tester.widget<Text>(clock).data;
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump();
-    expect(find.text('Saving your drawing…'), findsNothing);
-    expect(find.byType(DrawingScreen), findsOneWidget, reason: 'it failed: still there');
-    expect(find.byType(BackButton), findsNothing, reason: 'still no backing out');
-    await tester.pump(const Duration(seconds: 5));
-    expect(tester.widget<Text>(clock).data, shown, reason: 'the clock stopped at Done');
+      );
+      await tester.tap(find.text('Draw'));
+      await tester.pumpAndSettle();
+      await tester.dragFrom(tester.getRect(find.byType(SketchPad)).center, const Offset(60, 30));
+      await tester.pump();
+      await tester.tap(find.text('Done'));
+      await tester.pump();
+      expect(find.text('Saving your drawing…'), findsOneWidget);
+      final clock = find.textContaining(RegExp(r'^\d:\d\d$'));
+      final shown = tester.widget<Text>(clock).data;
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(find.text('Saving your drawing…'), findsNothing);
+      expect(find.byType(DrawingScreen), findsOneWidget, reason: 'it failed: still there');
+      expect(find.byType(BackButton), findsNothing, reason: 'still no backing out');
+      await tester.pump(const Duration(seconds: 5));
+      expect(tester.widget<Text>(clock).data, shown, reason: 'the clock stopped at Done');
 
-    await tester.tap(find.text('Done'));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pumpAndSettle();
-    expect(find.byType(DrawingScreen), findsNothing);
-    expect(find.text('Recap of Sauna Lord'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox());
-  });
+      await tester.tap(find.text('Done'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.byType(DrawingScreen), findsNothing);
+      expect(find.text('Recap of Sauna Lord'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('running out of time with nothing drawn lets you leave', (tester) async {
     tester.view.physicalSize = const Size(1200, 2000);
@@ -593,7 +624,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('the recap shows the drawing, its nameplate and every hurry on one phone screen', (tester) async {
+  testWidgets('the recap shows the drawing, its nameplate and every hurry on one phone screen', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -618,14 +651,23 @@ void main() {
     );
     await tester.pump();
     expect(tester.takeException(), isNull, reason: 'it all fits one screen');
-    for (final text in ['Sam', 'Lord of the Top Sauna Bench', '3 hurries', 'Alex', 'Robin', 'Kim']) {
+    for (final text in [
+      'Sam',
+      'Lord of the Top Sauna Bench',
+      '3 hurries',
+      'Alex',
+      'Robin',
+      'Kim',
+    ]) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
     expect(find.byType(SketchView), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('the recap lists every hurry with its message, in the order they hit', (tester) async {
+  testWidgets('the recap lists every hurry with its message, in the order they hit', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -652,14 +694,17 @@ void main() {
     expect(tester.takeException(), isNull, reason: 'it all fits one screen');
     expect(find.text('3 hurries'), findsOneWidget);
     final lines = [
-      for (final text in tester.widgetList<RichText>(find.byType(RichText)).map((t) => t.text.toPlainText()))
+      for (final text
+          in tester.widgetList<RichText>(find.byType(RichText)).map((t) => t.text.toPlainText()))
         if (text.startsWith('Alex') || text.startsWith('Robin') || text.startsWith('Kim')) text,
     ];
     expect(lines, ['Alex: Tick tock ⏰', 'Robin', 'Kim: Draw faster, Sam! 🐢']);
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('a hurry shows its message as it hits, above the canvas, one after another', (tester) async {
+  testWidgets('a hurry shows its message as it hits, above the canvas, one after another', (
+    tester,
+  ) async {
     // A phone browser with its address bar showing.
     tester.view.physicalSize = const Size(390, 664);
     tester.view.devicePixelRatio = 1;
@@ -696,7 +741,11 @@ void main() {
     final banner = tester.getRect(
       find.ancestor(of: find.text('Alex: Tick tock ⏰'), matching: find.byType(Material)).first,
     );
-    expect(banner.bottom, lessThanOrEqualTo(canvas.top), reason: "the banner doesn't cover the canvas");
+    expect(
+      banner.bottom,
+      lessThanOrEqualTo(canvas.top),
+      reason: "the banner doesn't cover the canvas",
+    );
     expect(
       banner.right,
       lessThanOrEqualTo(tester.getRect(find.byType(CircularProgressIndicator)).left),
@@ -716,7 +765,10 @@ void main() {
     expect(
       tester
           .widget<AnimatedOpacity>(
-            find.ancestor(of: find.text('Alex and Robin sent hurries! -10s'), matching: find.byType(AnimatedOpacity)),
+            find.ancestor(
+              of: find.text('Alex and Robin sent hurries! -10s'),
+              matching: find.byType(AnimatedOpacity),
+            ),
           )
           .opacity,
       0,
@@ -735,8 +787,12 @@ void main() {
           builder: (context) => FilledButton(
             onPressed: () async => result = await Navigator.of(context).push<DrawingResult>(
               MaterialPageRoute(
-                builder: (_) =>
-                    const DrawingScreen(subject: 'Sam', prompt: 'Basic', hint: 'Them by day', rarity: Rarity.basic),
+                builder: (_) => const DrawingScreen(
+                  subject: 'Sam',
+                  prompt: 'Basic',
+                  hint: 'Them by day',
+                  rarity: Rarity.basic,
+                ),
               ),
             ),
             child: const Text('Draw'),
@@ -746,7 +802,11 @@ void main() {
     );
     await tester.tap(find.text('Draw'));
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsNothing, reason: 'no title field taking room from the canvas');
+    expect(
+      find.byType(TextField),
+      findsNothing,
+      reason: 'no title field taking room from the canvas',
+    );
     expect(find.text('Sam · Basic'), findsOneWidget);
     expect(find.text('Them by day'), findsOneWidget);
     expect(find.byType(BackButton), findsOneWidget);
@@ -755,7 +815,10 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save')).onPressed, isNull);
+    expect(
+      tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Save')).onPressed,
+      isNull,
+    );
     await tester.tap(find.text('Keep drawing'));
     await tester.pumpAndSettle();
     expect(find.byType(DrawingScreen), findsOneWidget);
@@ -772,13 +835,20 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('drawing and the clock repaint the pad and the clock, not the whole screen', (tester) async {
+  testWidgets('drawing and the clock repaint the pad and the clock, not the whole screen', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1200, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       const MaterialApp(
-        home: DrawingScreen(subject: 'Sam', prompt: 'Basic', hint: 'Them by day', rarity: Rarity.basic),
+        home: DrawingScreen(
+          subject: 'Sam',
+          prompt: 'Basic',
+          hint: 'Them by day',
+          rarity: Rarity.basic,
+        ),
       ),
     );
     final undo = find.widgetWithIcon(IconButton, Icons.undo_rounded);
@@ -800,13 +870,20 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('a clear takes one undo to bring the drawing back, and redo goes forward again', (tester) async {
+  testWidgets('a clear takes one undo to bring the drawing back, and redo goes forward again', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1200, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       const MaterialApp(
-        home: DrawingScreen(subject: 'Sam', prompt: 'Basic', hint: 'Them by day', rarity: Rarity.basic),
+        home: DrawingScreen(
+          subject: 'Sam',
+          prompt: 'Basic',
+          hint: 'Them by day',
+          rarity: Rarity.basic,
+        ),
       ),
     );
     final pad = tester.widget<SketchPad>(find.byType(SketchPad)).controller;
@@ -855,24 +932,36 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('the bucket fills the area tapped, the biggest brush paints behind the lines', (tester) async {
+  testWidgets('the bucket fills the area tapped, the biggest brush paints behind the lines', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       const MaterialApp(
-        home: DrawingScreen(subject: 'Sam', prompt: 'Basic', hint: 'Them by day', rarity: Rarity.basic),
+        home: DrawingScreen(
+          subject: 'Sam',
+          prompt: 'Basic',
+          hint: 'Them by day',
+          rarity: Rarity.basic,
+        ),
       ),
     );
     final pad = tester.widget<SketchPad>(find.byType(SketchPad)).controller;
     BoxBorder? ringOf(Finder icon) =>
         (tester
-                    .widget<AnimatedContainer>(find.ancestor(of: icon, matching: find.byType(AnimatedContainer)).first)
+                    .widget<AnimatedContainer>(
+                      find.ancestor(of: icon, matching: find.byType(AnimatedContainer)).first,
+                    )
                     .decoration!
                 as BoxDecoration)
             .border;
-    Matcher ringed(bool on) =>
-        isA<Border>().having((b) => b.top.color, 'color', on ? isNot(Colors.transparent) : Colors.transparent);
+    Matcher ringed(bool on) => isA<Border>().having(
+      (b) => b.top.color,
+      'color',
+      on ? isNot(Colors.transparent) : Colors.transparent,
+    );
     final bucket = find.byIcon(Icons.format_color_fill_rounded);
     expect(ringOf(bucket), ringed(false));
 
@@ -900,7 +989,11 @@ void main() {
     expect(ringOf(bucket), ringed(false));
     await tester.dragFrom(rect.center, const Offset(-40, 20));
     expect(pad.marks.last, isA<Stroke>().having((s) => s.isBackground, 'isBackground', isTrue));
-    expect(Sketch(pad.marks).layered.first, same(pad.marks.last), reason: 'painted behind the first stroke');
+    expect(
+      Sketch(pad.marks).layered.first,
+      same(pad.marks.last),
+      reason: 'painted behind the first stroke',
+    );
     expect(tester.takeException(), isNull, reason: 'the tools fit a small phone');
     await tester.pumpWidget(const SizedBox());
   });
@@ -911,26 +1004,39 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       const MaterialApp(
-        home: DrawingScreen(subject: 'Sam', prompt: 'Basic', hint: 'Them by day', rarity: Rarity.basic),
+        home: DrawingScreen(
+          subject: 'Sam',
+          prompt: 'Basic',
+          hint: 'Them by day',
+          rarity: Rarity.basic,
+        ),
       ),
     );
     final pad = tester.widget<SketchPad>(find.byType(SketchPad)).controller;
     Finder swatch(Color color) => find.byWidgetPredicate(
-      (widget) => widget is AnimatedContainer && (widget.decoration as BoxDecoration?)?.color == color,
+      (widget) =>
+          widget is AnimatedContainer && (widget.decoration as BoxDecoration?)?.color == color,
     );
     final tops = {
-      for (final brush in [...AppPalette.brushes, AppPalette.eraser]) tester.getRect(swatch(brush)).top,
+      for (final brush in [...AppPalette.brushes, AppPalette.eraser])
+        tester.getRect(swatch(brush)).top,
     };
     expect(tops, hasLength(1), reason: 'one row');
     await tester.tap(swatch(AppPalette.brushBrown));
     await tester.pump();
     expect(pad.color, AppPalette.brushBrown);
     expect(tester.takeException(), isNull, reason: 'the tools fit a small phone');
-    expect(tester.getRect(find.byType(SketchPad)).width, greaterThan(320), reason: 'the canvas still takes the width');
+    expect(
+      tester.getRect(find.byType(SketchPad)).width,
+      greaterThan(320),
+      reason: 'the canvas still takes the width',
+    );
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets("a prompt's title shows at the top only, and the tools say which width is on", (tester) async {
+  testWidgets("a prompt's title shows at the top only, and the tools say which width is on", (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -953,14 +1059,22 @@ void main() {
         (tester
                     .widget<AnimatedContainer>(
                       find
-                          .ancestor(of: find.byIcon(Icons.circle).at(i), matching: find.byType(AnimatedContainer))
+                          .ancestor(
+                            of: find.byIcon(Icons.circle).at(i),
+                            matching: find.byType(AnimatedContainer),
+                          )
                           .first,
                     )
                     .decoration!
                 as BoxDecoration)
             .border;
-    final selected = brushWidths.indexOf(tester.widget<SketchPad>(find.byType(SketchPad)).controller.width);
-    expect(ringOf(selected), isA<Border>().having((b) => b.top.color, 'color', isNot(Colors.transparent)));
+    final selected = brushWidths.indexOf(
+      tester.widget<SketchPad>(find.byType(SketchPad)).controller.width,
+    );
+    expect(
+      ringOf(selected),
+      isA<Border>().having((b) => b.top.color, 'color', isNot(Colors.transparent)),
+    );
     expect(
       ringOf((selected + 1) % brushWidths.length),
       isA<Border>().having((b) => b.top.color, 'color', Colors.transparent),
@@ -969,44 +1083,53 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('a challenger shows who and what to draw in its nameplate, and the canvas takes the width', (
-    tester,
-  ) async {
-    // A phone browser with its address bar showing.
-    tester.view.physicalSize = const Size(390, 664);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: DrawingScreen(
-          subject: 'Daniel',
-          prompt: '"the Missing Guest"',
-          hint: 'Royal Castle',
-          rarity: Rarity.hero,
-          description: 'Who is a challenger forgetting their brunch date?',
-          initialTitle: 'the Missing Guest',
-          titleLocked: true,
-          timeLimit: challengerDrawTime,
-          nameplate: true,
+  testWidgets(
+    'a challenger shows who and what to draw in its nameplate, and the canvas takes the width',
+    (tester) async {
+      // A phone browser with its address bar showing.
+      tester.view.physicalSize = const Size(390, 664);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: DrawingScreen(
+            subject: 'Daniel',
+            prompt: '"the Missing Guest"',
+            hint: 'Royal Castle',
+            rarity: Rarity.hero,
+            description: 'Who is a challenger forgetting their brunch date?',
+            initialTitle: 'the Missing Guest',
+            titleLocked: true,
+            timeLimit: challengerDrawTime,
+            nameplate: true,
+          ),
         ),
-      ),
-    );
-    await tester.pump();
-    final plate = tester.widget<Nameplate>(find.byType(Nameplate));
-    expect((plate.name, plate.title), ('Daniel', 'the Missing Guest'));
-    expect(find.text('"the Missing Guest"'), findsNothing, reason: 'the nameplate replaces the quoted title');
-    expect(find.text('Who is a challenger forgetting their brunch date?'), findsNothing, reason: 'behind the info');
-    expect(find.text('1:30'), findsOneWidget);
-    expect(tester.takeException(), isNull, reason: 'fits a phone');
-    final canvas = tester.getRect(find.byType(SketchPad));
-    expect(canvas.width, greaterThan(350), reason: 'the canvas takes the full width');
+      );
+      await tester.pump();
+      final plate = tester.widget<Nameplate>(find.byType(Nameplate));
+      expect((plate.name, plate.title), ('Daniel', 'the Missing Guest'));
+      expect(
+        find.text('"the Missing Guest"'),
+        findsNothing,
+        reason: 'the nameplate replaces the quoted title',
+      );
+      expect(
+        find.text('Who is a challenger forgetting their brunch date?'),
+        findsNothing,
+        reason: 'behind the info',
+      );
+      expect(find.text('1:30'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'fits a phone');
+      final canvas = tester.getRect(find.byType(SketchPad));
+      expect(canvas.width, greaterThan(350), reason: 'the canvas takes the full width');
 
-    await tester.tap(find.byTooltip('About this prompt'));
-    await tester.pumpAndSettle();
-    expect(find.text('Who is a challenger forgetting their brunch date?'), findsOneWidget);
-    expect(find.text('Royal Castle'), findsOneWidget);
-    await tester.tap(find.text('Back to drawing'));
-    await tester.pumpAndSettle();
-    await tester.pumpWidget(const SizedBox());
-  });
+      await tester.tap(find.byTooltip('About this prompt'));
+      await tester.pumpAndSettle();
+      expect(find.text('Who is a challenger forgetting their brunch date?'), findsOneWidget);
+      expect(find.text('Royal Castle'), findsOneWidget);
+      await tester.tap(find.text('Back to drawing'));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }

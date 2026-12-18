@@ -24,103 +24,114 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('the card is dragged toward the better one, or thrown with ← / →; "Can\'t decide" is a draw', (
-    tester,
-  ) async {
-    _phone(tester);
-    final game = MockGameSession(seed: 1, launchDate: DateTime.utc(2026, 11, 4, 9));
-    await game.startOnDayEight('Pat');
-    await tester.pumpWidget(MaterialApp(home: ArenaScreen(controller: game)));
-    await _settle(tester);
-    expect(find.text("Week 1's challengers"), findsOneWidget);
-    expect(find.text('0 of ${Arena.pack} for ${Arena.packStars} ★'), findsOneWidget);
-
-    Future<void> voted(int votes) async {
+  testWidgets(
+    'the card is dragged toward the better one, or thrown with ← / →; "Can\'t decide" is a draw',
+    (tester) async {
+      _phone(tester);
+      final game = MockGameSession(seed: 1, launchDate: DateTime.utc(2026, 11, 4, 9));
+      await game.startOnDayEight('Pat');
+      await tester.pumpWidget(MaterialApp(home: ArenaScreen(controller: game)));
       await _settle(tester);
-      expect(game.arena!.votesToday, votes);
-    }
+      expect(find.text("Week 1's challengers"), findsOneWidget);
+      expect(find.text('0 of ${Arena.pack} for ${Arena.packStars} ★'), findsOneWidget);
 
-    // An arrow by each drawing points the way that picks it: → top right,
-    // ← bottom left; the hints below say it's the card you drag.
-    final card = find.byKey(const ValueKey('arena-card'));
-    final right = find.descendant(of: card, matching: find.byKey(const ValueKey('arena-arrow-right')));
-    final left = find.descendant(of: card, matching: find.byKey(const ValueKey('arena-arrow-left')));
-    expect(right, findsOneWidget);
-    expect(left, findsOneWidget);
-    final cardCenter = tester.getCenter(card);
-    expect(tester.getCenter(right).dx, greaterThan(cardCenter.dx));
-    expect(tester.getCenter(right).dy, lessThan(cardCenter.dy));
-    expect(tester.getCenter(left).dx, lessThan(cardCenter.dx));
-    expect(tester.getCenter(left).dy, greaterThan(cardCenter.dy));
-    expect(find.text('← Drag the card'), findsOneWidget);
-    expect(find.text('Drag the card →'), findsOneWidget);
-    double opacity(Finder arrow) =>
-        tester.widget<Opacity>(find.descendant(of: arrow, matching: find.byType(Opacity)).first).opacity;
+      Future<void> voted(int votes) async {
+        await _settle(tester);
+        expect(game.arena!.votesToday, votes);
+      }
 
-    // Dragging stamps the side the card leans toward and fades the other
-    // side's arrow; a short drag goes back.
-    final gesture = await tester.startGesture(tester.getCenter(card));
-    await gesture.moveBy(const Offset(-45, 0));
-    await gesture.moveBy(const Offset(-45, 0));
-    await tester.pump();
-    expect(find.text('BETTER'), findsOneWidget);
-    expect(
-      tester.getCenter(find.text('BETTER')).dy,
-      greaterThan(tester.getCenter(card).dy),
-      reason: 'dragged left: the one bottom left',
-    );
-    expect(opacity(right), lessThan(0.5));
-    expect(opacity(left), 1);
-    await gesture.moveBy(const Offset(120, 0));
-    await tester.pump();
-    expect(
-      tester.getCenter(find.text('BETTER')).dy,
-      lessThan(tester.getCenter(card).dy),
-      reason: 'dragged right: the one top right',
-    );
-    await gesture.moveBy(const Offset(-40, 0));
-    await gesture.up();
-    await voted(0);
-    expect(find.text('BETTER'), findsNothing, reason: 'back in the middle');
+      // An arrow by each drawing points the way that picks it: → top right,
+      // ← bottom left; the hints below say it's the card you drag.
+      final card = find.byKey(const ValueKey('arena-card'));
+      final right = find.descendant(
+        of: card,
+        matching: find.byKey(const ValueKey('arena-arrow-right')),
+      );
+      final left = find.descendant(
+        of: card,
+        matching: find.byKey(const ValueKey('arena-arrow-left')),
+      );
+      expect(right, findsOneWidget);
+      expect(left, findsOneWidget);
+      final cardCenter = tester.getCenter(card);
+      expect(tester.getCenter(right).dx, greaterThan(cardCenter.dx));
+      expect(tester.getCenter(right).dy, lessThan(cardCenter.dy));
+      expect(tester.getCenter(left).dx, lessThan(cardCenter.dx));
+      expect(tester.getCenter(left).dy, greaterThan(cardCenter.dy));
+      expect(find.text('← Drag the card'), findsOneWidget);
+      expect(find.text('Drag the card →'), findsOneWidget);
+      double opacity(Finder arrow) => tester
+          .widget<Opacity>(find.descendant(of: arrow, matching: find.byType(Opacity)).first)
+          .opacity;
 
-    // Not far enough, even flicked, it springs back: a short flick, or a
-    // drag of a quarter of the card's width.
-    await tester.fling(card, const Offset(-45, 0), 1500);
-    await voted(0);
-    await tester.drag(card, const Offset(100, 0));
-    await voted(0);
+      // Dragging stamps the side the card leans toward and fades the other
+      // side's arrow; a short drag goes back.
+      final gesture = await tester.startGesture(tester.getCenter(card));
+      await gesture.moveBy(const Offset(-45, 0));
+      await gesture.moveBy(const Offset(-45, 0));
+      await tester.pump();
+      expect(find.text('BETTER'), findsOneWidget);
+      expect(
+        tester.getCenter(find.text('BETTER')).dy,
+        greaterThan(tester.getCenter(card).dy),
+        reason: 'dragged left: the one bottom left',
+      );
+      expect(opacity(right), lessThan(0.5));
+      expect(opacity(left), 1);
+      await gesture.moveBy(const Offset(120, 0));
+      await tester.pump();
+      expect(
+        tester.getCenter(find.text('BETTER')).dy,
+        lessThan(tester.getCenter(card).dy),
+        reason: 'dragged right: the one top right',
+      );
+      await gesture.moveBy(const Offset(-40, 0));
+      await gesture.up();
+      await voted(0);
+      expect(find.text('BETTER'), findsNothing, reason: 'back in the middle');
 
-    // Far enough, it flies off: a vote for the left one.
-    await tester.drag(card, const Offset(-200, 0));
-    await voted(1);
-    await tester.drag(card, const Offset(200, 0));
-    await voted(2);
-    // Flicked, half as far does.
-    await tester.fling(card, const Offset(90, 0), 1500);
-    await voted(3);
-    // → and ← throw it too.
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    await voted(4);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-    await voted(5);
-    // A draw.
-    await tester.tap(find.text("Can't decide"));
-    await voted(6);
+      // Not far enough, even flicked, it springs back: a short flick, or a
+      // drag of a quarter of the card's width.
+      await tester.fling(card, const Offset(-45, 0), 1500);
+      await voted(0);
+      await tester.drag(card, const Offset(100, 0));
+      await voted(0);
 
-    final stars = game.stars;
-    while (game.arena!.votesToday < Arena.pack) {
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await _settle(tester);
-    }
-    expect(game.stars, stars + Arena.packStars);
-    expect(find.textContaining('${Arena.packStars} ★ earned'), findsOneWidget);
-    expect(find.text("Can't decide"), findsOneWidget, reason: 'voting goes on');
-  });
+      // Far enough, it flies off: a vote for the left one.
+      await tester.drag(card, const Offset(-200, 0));
+      await voted(1);
+      await tester.drag(card, const Offset(200, 0));
+      await voted(2);
+      // Flicked, half as far does.
+      await tester.fling(card, const Offset(90, 0), 1500);
+      await voted(3);
+      // → and ← throw it too.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await voted(4);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await voted(5);
+      // A draw.
+      await tester.tap(find.text("Can't decide"));
+      await voted(6);
+
+      final stars = game.stars;
+      while (game.arena!.votesToday < Arena.pack) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await _settle(tester);
+      }
+      expect(game.stars, stars + Arena.packStars);
+      expect(find.textContaining('${Arena.packStars} ★ earned'), findsOneWidget);
+      expect(find.text("Can't decide"), findsOneWidget, reason: 'voting goes on');
+    },
+  );
 
   testWidgets('the drawings take up the screen, on a phone and on a computer', (tester) async {
     final game = MockGameSession(seed: 1, launchDate: DateTime.utc(2026, 11, 4, 9));
     await game.startOnDayEight('Pat');
-    for (final (size, minWidth) in [(const Size(400, 900), 190.0), (const Size(1400, 900), 200.0)]) {
+    for (final (size, minWidth) in [
+      (const Size(400, 900), 190.0),
+      (const Size(1400, 900), 200.0),
+    ]) {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       await tester.pumpWidget(
@@ -146,7 +157,9 @@ void main() {
     expect(find.text('The Arena opens next week'), findsOneWidget);
   });
 
-  testWidgets("the week ranking's Arena view: this week's Arena, then the latest decided one", (tester) async {
+  testWidgets("the week ranking's Arena view: this week's Arena, then the latest decided one", (
+    tester,
+  ) async {
     _phone(tester);
     final game = MockGameSession(seed: 1, launchDate: DateTime.utc(2026, 11, 4, 9));
     await game.startOnDayEight('Pat');
@@ -204,12 +217,20 @@ void main() {
     expect(find.byType(ArenaDetailScreen), findsOneWidget);
     final shown = tester.widget<ArenaDetailScreen>(find.byType(ArenaDetailScreen)).entry;
     final author = shown.promptAuthor!;
-    Finder details(Finder finder) => find.descendant(of: find.byType(ArenaDetailScreen), matching: finder);
+    Finder details(Finder finder) =>
+        find.descendant(of: find.byType(ArenaDetailScreen), matching: finder);
     expect(details(find.text(shown.card.artist)), findsWidgets);
     expect(details(find.text('Day ${shown.card.day}')), findsOneWidget);
     expect(details(find.text('Theme')), findsOneWidget);
-    expect(details(find.text(shown.card.scenery.label)), findsOneWidget, reason: 'the theme of its prompt');
-    expect(details(find.text(shown.defaultPrompt ? '${author.name} (default)' : author.name)), findsOneWidget);
+    expect(
+      details(find.text(shown.card.scenery.label)),
+      findsOneWidget,
+      reason: 'the theme of its prompt',
+    );
+    expect(
+      details(find.text(shown.defaultPrompt ? '${author.name} (default)' : author.name)),
+      findsOneWidget,
+    );
     expect(details(find.text(shown.beatsAverageText)), findsOneWidget);
     await tester.scrollUntilVisible(
       details(find.text('won ${shown.opponentsPercent}%')),
@@ -225,12 +246,18 @@ void main() {
 
     expect(unranked.first.opponentsPercent, isNotNull, reason: 'known, just not shown');
     expect(unranked, isNotEmpty, reason: 'the demo has a few without enough matchups');
-    expect(ranking.challengers.skipWhile((c) => c.qualified).every((c) => !c.qualified), isTrue, reason: 'last');
+    expect(
+      ranking.challengers.skipWhile((c) => c.qualified).every((c) => !c.qualified),
+      isTrue,
+      reason: 'last',
+    );
     await tester.scrollUntilVisible(find.text('Not enough matchups'), 200);
     expect(find.text('${unranked.first.matchups} of ${Arena.minMatchups} matchups'), findsWidgets);
   });
 
-  testWidgets("the week ranking's Arena view shows your own ranking from your votes too", (tester) async {
+  testWidgets("the week ranking's Arena view shows your own ranking from your votes too", (
+    tester,
+  ) async {
     _phone(tester);
     final game = MockGameSession(seed: 1, launchDate: DateTime.utc(2026, 11, 4, 9));
     await game.startOnDayEight('Pat');
@@ -264,16 +291,27 @@ void main() {
     expect(find.textContaining('Everyone:'), findsNothing, reason: 'secret this week');
     final mine = (await game.arenaRanking(mine: true, thisWeek: true))!;
     expect(mine.challengers.first.card.id, second.id);
-    expect(mine.challengers.where((c) => c.card.artist == game.you.name), isEmpty, reason: 'your drawings left out');
+    expect(
+      mine.challengers.where((c) => c.card.artist == game.you.name),
+      isEmpty,
+      reason: 'your drawings left out',
+    );
 
     await tester.tap(find.text('Picked 1 of 1'));
     await _settle(tester);
-    Finder details(Finder finder) => find.descendant(of: find.byType(ArenaDetailScreen), matching: finder);
+    Finder details(Finder finder) =>
+        find.descendant(of: find.byType(ArenaDetailScreen), matching: finder);
     expect(details(find.text('Place 1 by your votes')), findsOneWidget);
     expect(details(find.text('Secret until the Arena is decided on Monday')), findsOneWidget);
     final picked = mine.challengers.first;
-    expect(details(find.text('#1 · beats an average drawing ${picked.beatsAverageText}')), findsOneWidget);
-    expect(details(find.text('Rating ${picked.ratingText} · you picked it 1 of 1 times')), findsOneWidget);
+    expect(
+      details(find.text('#1 · beats an average drawing ${picked.beatsAverageText}')),
+      findsOneWidget,
+    );
+    expect(
+      details(find.text('Rating ${picked.ratingText} · you picked it 1 of 1 times')),
+      findsOneWidget,
+    );
     await tester.pageBack();
     await _settle(tester);
 
@@ -299,14 +337,23 @@ void main() {
     final top = decided.challengers.first;
     expect(top.card.id, second.id);
     expect(
-      find.text(top.everyone!.qualified ? 'Everyone: #${top.everyone!.place}' : 'Everyone: not ranked'),
+      find.text(
+        top.everyone!.qualified ? 'Everyone: #${top.everyone!.place}' : 'Everyone: not ranked',
+      ),
       findsWidgets,
     );
     expect(find.textContaining('Everyone: #'), findsWidgets);
     await tester.tap(find.text('Picked 1 of 1'));
     await _settle(tester);
-    expect(details(find.text(top.everyone!.ratingText)), findsOneWidget, reason: "everyone's details");
-    expect(details(find.text('#1 · beats an average drawing ${top.beatsAverageText}')), findsOneWidget);
+    expect(
+      details(find.text(top.everyone!.ratingText)),
+      findsOneWidget,
+      reason: "everyone's details",
+    );
+    expect(
+      details(find.text('#1 · beats an average drawing ${top.beatsAverageText}')),
+      findsOneWidget,
+    );
     await tester.pageBack();
     await _settle(tester);
 

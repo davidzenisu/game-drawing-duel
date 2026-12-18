@@ -12,8 +12,16 @@ mixin _Editing on _ApiSessionBase {
   );
 
   ContentAddResult _contentAdded(Object? json) {
-    final added = _read('content response', json, api.ContentAdded.fromJson, api.ContentAdded.requiredKeys);
-    return ContentAddResult(added: [for (final entry in added.added) _contentEntry(entry)], skipped: added.skipped);
+    final added = _read(
+      'content response',
+      json,
+      api.ContentAdded.fromJson,
+      api.ContentAdded.requiredKeys,
+    );
+    return ContentAddResult(
+      added: [for (final entry in added.added) _contentEntry(entry)],
+      skipped: added.skipped,
+    );
   }
 
   @override
@@ -42,7 +50,8 @@ mixin _Editing on _ApiSessionBase {
   Future<ContentAddResult> addContentBatch(List<ThemedHintDraft> hints) async {
     final json = await _post('/content/hints/batch', {
       'hints': [
-        for (final hint in hints) {'theme': hint.theme.name, 'text': hint.text, 'premade_title': hint.premadeTitle},
+        for (final hint in hints)
+          {'theme': hint.theme.name, 'text': hint.text, 'premade_title': hint.premadeTitle},
       ],
     });
     return _contentAdded(json);
@@ -54,8 +63,16 @@ mixin _Editing on _ApiSessionBase {
   }
 
   SetupHintAddResult _setupHintsAdded(Object? json) {
-    final added = _read('starter prompts response', json, api.SetupHintAdded.fromJson, api.SetupHintAdded.requiredKeys);
-    return SetupHintAddResult(added: [for (final entry in added.added) _setupHintEntry(entry)], skipped: added.skipped);
+    final added = _read(
+      'starter prompts response',
+      json,
+      api.SetupHintAdded.fromJson,
+      api.SetupHintAdded.requiredKeys,
+    );
+    return SetupHintAddResult(
+      added: [for (final entry in added.added) _setupHintEntry(entry)],
+      skipped: added.skipped,
+    );
   }
 
   @override
@@ -126,9 +143,12 @@ mixin _Editing on _ApiSessionBase {
   }
 
   @override
-  Future<Suggestion> setSuggestionStatus(Suggestion suggestion, SuggestionStatus status) async => _parseSuggestion(
-    await _put('/servers/${server.code}/suggestions/${suggestion.id}/status', {'status': status.apiName}),
-  );
+  Future<Suggestion> setSuggestionStatus(Suggestion suggestion, SuggestionStatus status) async =>
+      _parseSuggestion(
+        await _put('/servers/${server.code}/suggestions/${suggestion.id}/status', {
+          'status': status.apiName,
+        }),
+      );
 
   @override
   Future<List<SuggestionComment>> suggestionComments(Suggestion suggestion) async => [
@@ -145,7 +165,9 @@ mixin _Editing on _ApiSessionBase {
   Future<SuggestionComment> commentOn(Suggestion suggestion, String text) async => _comment(
     _read(
       'comment',
-      await _post('/servers/${server.code}/suggestions/${suggestion.id}/comments', {'text': text.trim()}),
+      await _post('/servers/${server.code}/suggestions/${suggestion.id}/comments', {
+        'text': text.trim(),
+      }),
       api.SuggestionCommentResponse.fromJson,
       api.SuggestionCommentResponse.requiredKeys,
     ),
@@ -159,7 +181,9 @@ mixin _Editing on _ApiSessionBase {
   @override
   Future<Suggestion> confirmFixed(Suggestion suggestion) async {
     final code = server.code;
-    final confirmed = _parseSuggestion(await _post('/servers/$code/suggestions/${suggestion.id}/fixed'));
+    final confirmed = _parseSuggestion(
+      await _post('/servers/$code/suggestions/${suggestion.id}/fixed'),
+    );
     // Its gift waits on the notification board, once the game runs.
     try {
       _gifts = _parseGifts(await _get('/servers/$code/gifts'));
@@ -201,7 +225,8 @@ mixin _Editing on _ApiSessionBase {
   }
 
   @override
-  Future<Sketch> drawingSketch(String id) async => _sketches[id] ??= await _sketch(id, '/manage/characters/$id/sketch');
+  Future<Sketch> drawingSketch(String id) async =>
+      _sketches[id] ??= await _sketch(id, '/manage/characters/$id/sketch');
 
   @override
   Future<List<GiftServer>> giftServers() async => [
@@ -216,7 +241,8 @@ mixin _Editing on _ApiSessionBase {
         speed: server.speed,
         launched: server.launched,
         players: [
-          for (final player in server.players) (position: player.position, name: player.name, joined: player.joined),
+          for (final player in server.players)
+            (position: player.position, name: player.name, joined: player.joined),
         ],
       ),
   ];
@@ -236,7 +262,12 @@ mixin _Editing on _ApiSessionBase {
       'server_code': ?serverCode,
       'positions': ?positions,
     });
-    final sent = _read('gift response', json, api.GiftSent.fromJson, api.GiftSent.requiredKeys).recipients;
+    final sent = _read(
+      'gift response',
+      json,
+      api.GiftSent.fromJson,
+      api.GiftSent.requiredKeys,
+    ).recipients;
     // You may be one of them.
     if (_phase == GamePhase.daily) await refreshDay();
     return sent;
@@ -277,5 +308,6 @@ SuggestionComment _comment(api.SuggestionCommentResponse comment) => SuggestionC
   removable: comment.removable,
 );
 
-Suggestion _parseSuggestion(Object? json) =>
-    _suggestion(_read('suggestion', json, api.SuggestionResponse.fromJson, api.SuggestionResponse.requiredKeys));
+Suggestion _parseSuggestion(Object? json) => _suggestion(
+  _read('suggestion', json, api.SuggestionResponse.fromJson, api.SuggestionResponse.requiredKeys),
+);

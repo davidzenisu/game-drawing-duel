@@ -146,10 +146,11 @@ class AlbumEntryResponse {
     );
   }
 
-  static List<AlbumEntryResponse> listFromJson(dynamic json, {bool growable = false}) => <AlbumEntryResponse>[
-    if (json is List)
-      for (final row in json) ?AlbumEntryResponse.fromJson(row),
-  ].toList(growable: growable);
+  static List<AlbumEntryResponse> listFromJson(dynamic json, {bool growable = false}) =>
+      <AlbumEntryResponse>[
+        if (json is List)
+          for (final row in json) ?AlbumEntryResponse.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{

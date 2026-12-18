@@ -26,7 +26,10 @@ class ChallengersScreen extends StatelessWidget {
               ? const Center(
                   child: Padding(
                     padding: EdgeInsets.all(24),
-                    child: Text('No challengers yet. The ones you draw show here.', textAlign: TextAlign.center),
+                    child: Text(
+                      'No challengers yet. The ones you draw show here.',
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                 )
               : GridView.builder(
@@ -41,8 +44,10 @@ class ChallengersScreen extends StatelessWidget {
                   itemCount: challengers.length,
                   itemBuilder: (context, index) => _ChallengerTile(
                     record: challengers[index],
-                    onCollect: () =>
-                        runGameAction(context, () => controller.collectChallengerStars(challengers[index])),
+                    onCollect: () => runGameAction(
+                      context,
+                      () => controller.collectChallengerStars(challengers[index]),
+                    ),
                   ),
                 ),
         );
@@ -74,7 +79,11 @@ class _ChallengerTile extends StatelessWidget {
         Nameplate(name: card.subject, title: card.title, rarity: card.rarity, compact: true),
         const SizedBox(height: 4),
         Text(recordLabel(record), style: text.labelMedium, textAlign: TextAlign.center),
-        Text('Day ${card.day} · by ${card.artist}', style: text.labelSmall, textAlign: TextAlign.center),
+        Text(
+          'Day ${card.day} · by ${card.artist}',
+          style: text.labelSmall,
+          textAlign: TextAlign.center,
+        ),
         const SizedBox(height: 4),
         if (record.starsToCollect > 0)
           FittedBox(

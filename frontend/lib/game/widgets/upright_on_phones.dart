@@ -54,7 +54,11 @@ class _TurnUpright extends StatelessWidget {
               children: [
                 Icon(Icons.screen_rotation_rounded, size: 56, color: theme.colorScheme.primary),
                 const SizedBox(height: 16),
-                Text('Turn your phone upright', style: theme.textTheme.titleLarge, textAlign: TextAlign.center),
+                Text(
+                  'Turn your phone upright',
+                  style: theme.textTheme.titleLarge,
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 8),
                 Text(
                   'Drawing Duel is made for playing upright.',

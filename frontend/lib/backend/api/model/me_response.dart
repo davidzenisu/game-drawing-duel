@@ -64,5 +64,11 @@ class MeResponse {
   ].toList(growable: growable);
 
   /// The keys a JSON object must have.
-  static const requiredKeys = <String>{'can_edit_content', 'created_at', 'first_name', 'id', 'tutorials_seen'};
+  static const requiredKeys = <String>{
+    'can_edit_content',
+    'created_at',
+    'first_name',
+    'id',
+    'tutorials_seen',
+  };
 }

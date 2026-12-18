@@ -47,12 +47,19 @@ class HurryButton extends StatelessWidget {
       builder: (_) => HurryMessageDialog(target: target),
     );
     if (message == null || !context.mounted) return;
-    final sent = await runGameQuery(context, () => controller.sendHurry(target, message: message), sends: true);
+    final sent = await runGameQuery(
+      context,
+      () => controller.sendHurry(target, message: message),
+      sends: true,
+    );
     if (sent == true && context.mounted) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(content: Text('${target.name} will have to hurry. Shh!'), behavior: SnackBarBehavior.floating),
+          SnackBar(
+            content: Text('${target.name} will have to hurry. Shh!'),
+            behavior: SnackBarBehavior.floating,
+          ),
         );
     }
   }
@@ -85,7 +92,9 @@ class HurryButton extends StatelessWidget {
                 children: [
                   Icon(
                     sent ? Icons.check_circle_rounded : Icons.bolt_rounded,
-                    color: sent ? AppPalette.victory : (enabled ? AppPalette.hurry : colors.outline),
+                    color: sent
+                        ? AppPalette.victory
+                        : (enabled ? AppPalette.hurry : colors.outline),
                   ),
                   const SizedBox(width: 8),
                   Flexible(
@@ -93,7 +102,9 @@ class HurryButton extends StatelessWidget {
                       sent ? 'Hurry sent' : 'Send a hurry',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
@@ -181,7 +192,11 @@ class _HurryMessageDialogState extends State<HurryMessageDialog> {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-        FilledButton.icon(onPressed: _send, icon: const Icon(Icons.bolt_rounded), label: const Text('Send')),
+        FilledButton.icon(
+          onPressed: _send,
+          icon: const Icon(Icons.bolt_rounded),
+          label: const Text('Send'),
+        ),
       ],
     );
   }

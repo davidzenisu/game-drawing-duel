@@ -75,6 +75,7 @@ NAMES = {
     "most-prompted": "Prompt Engineer",
 }
 
+
 @dataclass(frozen=True)
 class Placed:
     seat: ServerSeat
