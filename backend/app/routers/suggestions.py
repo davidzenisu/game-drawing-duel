@@ -4,7 +4,11 @@ their own; server admins (`auth.ADMIN_PERMISSION`) remove any.
 
 Server admins also set a suggestion's status: open (the default), in
 progress, rejected or in review. Once in review, its author confirms it's
-fixed: it's done, and they get a pull as a gift (`app.gifts`)."""
+fixed: it's done, and they get a pull as a gift (`app.gifts`).
+
+Players comment on suggestions to add to them, while they're open, in
+progress or in review: a flat list, oldest first. Comments aren't edited;
+their authors remove their own, and server admins any."""
 
 import uuid
 
@@ -15,8 +19,16 @@ from sqlalchemy.orm import Session, selectinload
 from app import gifts
 from app.auth import ADMIN_PERMISSION, CurrentPlayer, TokenClaims
 from app.deps import Code, DbSession, load_server, your_seat
-from app.models import Server, ServerSeat, Suggestion, SuggestionVote
+from app.models import (
+    Server,
+    ServerSeat,
+    Suggestion,
+    SuggestionComment,
+    SuggestionVote,
+)
 from app.schemas import (
+    SuggestionCommentResponse,
+    SuggestionCommentSubmit,
     SuggestionResponse,
     SuggestionStatusChange,
     SuggestionSubmit,
@@ -26,6 +38,9 @@ router = APIRouter(prefix="/servers", tags=["suggestions"])
 
 # The pulls its author gets once they confirm their suggestion is fixed.
 FIXED_REWARD_PULLS = 1
+
+# The statuses a suggestion takes new comments in: not once rejected or done.
+COMMENTABLE = ("open", "in_progress", "in_review")
 
 
 def fixed_message(title: str) -> str:
@@ -46,16 +61,33 @@ def _response(
         author=names.get(suggestion.author_seat_id, "?"),
         created_at=suggestion.created_at,
         votes=len(suggestion.votes),
+        comments=len(suggestion.comments),
         voted=any(v.seat_id == seat.id for v in suggestion.votes),
         yours=suggestion.author_seat_id == seat.id,
         removable=_can_remove(suggestion, seat, claims),
     )
 
 
-def _can_remove(suggestion: Suggestion, seat: ServerSeat, claims: TokenClaims) -> bool:
-    """Its author can remove it, and server admins any."""
+def _comment_response(
+    comment: SuggestionComment, server: Server, seat: ServerSeat, claims: TokenClaims
+) -> SuggestionCommentResponse:
+    names = {s.id: s.name for s in server.seats}
+    return SuggestionCommentResponse(
+        id=comment.id,
+        author=names.get(comment.author_seat_id, "?"),
+        text=comment.text,
+        created_at=comment.created_at,
+        yours=comment.author_seat_id == seat.id,
+        removable=_can_remove(comment, seat, claims),
+    )
+
+
+def _can_remove(
+    item: Suggestion | SuggestionComment, seat: ServerSeat, claims: TokenClaims
+) -> bool:
+    """Its author can remove a suggestion or a comment, and server admins any."""
     return (
-        suggestion.author_seat_id == seat.id
+        item.author_seat_id == seat.id
         or ADMIN_PERMISSION in claims["permissions"]
     )
 
@@ -70,7 +102,7 @@ def _suggestion(session: Session, server: Server, suggestion_id: uuid.UUID) -> S
     suggestion = session.scalar(
         select(Suggestion)
         .where(Suggestion.id == suggestion_id, Suggestion.server_id == server.id)
-        .options(selectinload(Suggestion.votes))
+        .options(selectinload(Suggestion.votes), selectinload(Suggestion.comments))
     )
     if suggestion is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="No such suggestion")
@@ -86,7 +118,7 @@ def get_suggestions(
     suggestions = session.scalars(
         select(Suggestion)
         .where(Suggestion.server_id == server.id)
-        .options(selectinload(Suggestion.votes))
+        .options(selectinload(Suggestion.votes), selectinload(Suggestion.comments))
     ).all()
     ranked = sorted(
         suggestions, key=lambda s: (len(s.votes), s.created_at), reverse=True
@@ -255,3 +287,74 @@ def confirm_fixed(
     )
     session.expire_all()
     return _response(_suggestion(session, server, suggestion_id), server, seat, claims)
+
+
+@router.get(
+    "/{code}/suggestions/{suggestion_id}/comments",
+    response_model=list[SuggestionCommentResponse],
+)
+def get_comments(
+    code: Code,
+    suggestion_id: uuid.UUID,
+    player: CurrentPlayer,
+    claims: TokenClaims,
+    session: DbSession,
+) -> list[SuggestionCommentResponse]:
+    """A suggestion's comments, oldest first."""
+    server, seat = _board(code, player, session)
+    suggestion = _suggestion(session, server, suggestion_id)
+    return [_comment_response(c, server, seat, claims) for c in suggestion.comments]
+
+
+@router.post(
+    "/{code}/suggestions/{suggestion_id}/comments",
+    response_model=SuggestionCommentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def post_comment(
+    code: Code,
+    suggestion_id: uuid.UUID,
+    body: SuggestionCommentSubmit,
+    player: CurrentPlayer,
+    claims: TokenClaims,
+    session: DbSession,
+) -> SuggestionCommentResponse:
+    """Comments on a suggestion, while it's open, in progress or in review."""
+    server, seat = _board(code, player, session)
+    suggestion = _suggestion(session, server, suggestion_id)
+    if suggestion.status not in COMMENTABLE:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail="This suggestion takes no more comments",
+        )
+    comment = SuggestionComment(author_seat_id=seat.id, text=body.text)
+    suggestion.comments.append(comment)
+    session.commit()
+    return _comment_response(comment, server, seat, claims)
+
+
+@router.delete(
+    "/{code}/suggestions/{suggestion_id}/comments/{comment_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def remove_comment(
+    code: Code,
+    suggestion_id: uuid.UUID,
+    comment_id: uuid.UUID,
+    player: CurrentPlayer,
+    claims: TokenClaims,
+    session: DbSession,
+) -> None:
+    """Removes a comment: your own, or any for server admins."""
+    server, seat = _board(code, player, session)
+    suggestion = _suggestion(session, server, suggestion_id)
+    comment = next((c for c in suggestion.comments if c.id == comment_id), None)
+    if comment is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="No such comment")
+    if not _can_remove(comment, seat, claims):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            detail="Only its author or a server admin can remove a comment",
+        )
+    suggestion.comments.remove(comment)
+    session.commit()

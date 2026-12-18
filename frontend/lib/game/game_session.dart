@@ -175,7 +175,8 @@ enum SuggestionStatus {
   /// The statuses server admins can pick.
   static const settable = [open, inProgress, inReview, rejected];
 
-  /// The ones the board shows unless you ask for all.
+  /// The ones the board shows unless you ask for all, and the ones that
+  /// take new comments.
   bool get active => this == open || this == inProgress || this == inReview;
 
   static SuggestionStatus fromApi(String name) => values.firstWhere((s) => s.apiName == name);
@@ -196,6 +197,7 @@ class Suggestion {
     required this.yours,
     this.removable = false,
     this.status = SuggestionStatus.open,
+    this.comments = 0,
   });
 
   final String id;
@@ -220,12 +222,63 @@ class Suggestion {
   /// Where it stands; open until a server admin sets it.
   final SuggestionStatus status;
 
+  /// How many comments it has ([GameSession.suggestionComments]).
+  final int comments;
+
   /// Whether you can confirm it's fixed: your own, in review.
   bool get confirmable => yours && status == SuggestionStatus.inReview;
+
+  /// Whether it takes new comments: not once rejected or done.
+  bool get commentable => status.active;
+
+  /// The same suggestion, with [comments] comments.
+  Suggestion withComments(int comments) => Suggestion(
+    id: id,
+    kind: kind,
+    title: title,
+    description: description,
+    author: author,
+    createdAt: createdAt,
+    votes: votes,
+    voted: voted,
+    yours: yours,
+    removable: removable,
+    status: status,
+    comments: comments,
+  );
 
   /// The most a title and a description can hold, as the backend allows.
   static const maxTitleLength = 80;
   static const maxDescriptionLength = 2000;
+}
+
+/// A player's comment on a [Suggestion], to add to it. Never edited; its
+/// author or a server admin removes it.
+class SuggestionComment {
+  const SuggestionComment({
+    required this.id,
+    required this.author,
+    required this.text,
+    required this.createdAt,
+    required this.yours,
+    this.removable = false,
+  });
+
+  final String id;
+
+  /// Who wrote it: their name on the server.
+  final String author;
+  final String text;
+  final DateTime createdAt;
+
+  /// Whether you wrote it.
+  final bool yours;
+
+  /// Whether you can remove it: your own, or any for server admins.
+  final bool removable;
+
+  /// The most a comment can hold, as the backend allows.
+  static const maxLength = 500;
 }
 
 /// A server a gift can go to, with its players, for the admin's gift form.
@@ -1004,6 +1057,17 @@ abstract class GameSession extends ChangeNotifier {
   /// Completes with it updated.
   Future<Suggestion> setSuggestionStatus(Suggestion suggestion, SuggestionStatus status) =>
       Future.error(UnsupportedError("Only server admins can set a suggestion's status."));
+
+  /// [suggestion]'s comments, oldest first. Loaded on demand.
+  Future<List<SuggestionComment>> suggestionComments(Suggestion suggestion);
+
+  /// Comments on [suggestion], while it takes comments
+  /// ([Suggestion.commentable]); completes with the comment.
+  Future<SuggestionComment> commentOn(Suggestion suggestion, String text);
+
+  /// Removes [comment] from [suggestion]: your own, or any for server admins
+  /// (see [SuggestionComment.removable]).
+  Future<void> removeComment(Suggestion suggestion, SuggestionComment comment);
 
   /// Confirms your [suggestion] in review is fixed ([Suggestion.confirmable]):
   /// it's done, and you get a pull as a gift to accept. Completes with it

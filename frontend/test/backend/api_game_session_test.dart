@@ -690,6 +690,46 @@ void main() {
       expect(await admin.suggestions(), isEmpty);
     });
 
+    test("the server's players comment on suggestions, while they take comments", () async {
+      await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
+      final sam = await signedUp('sam', 'Sam');
+      await sam.joinServer(await sam.previewServer('123456'), (await sam.previewServer('123456')).players[1]);
+      final idea = await sam.suggest(kind: SuggestionKind.idea, title: 'Dark mode', description: 'For night owls.');
+      expect(idea.comments, 0);
+      expect(await admin.suggestionComments(idea), isEmpty);
+
+      final comment = await admin.commentOn(idea, ' Same here, on my phone. ');
+      expect(
+        (comment.author, comment.text, comment.yours, comment.removable),
+        ('Alex', 'Same here, on my phone.', true, true),
+      );
+      expect(
+        backend.requests.any(
+          (r) => r.method == 'POST' && r.url.path == '/servers/123456/suggestions/${idea.id}/comments',
+        ),
+        isTrue,
+      );
+      await sam.commentOn(idea, 'Only at night, though.');
+      expect(
+        [for (final c in await sam.suggestionComments(idea)) (c.author, c.yours, c.removable)],
+        [('Alex', false, false), ('Sam', true, true)],
+        reason: 'oldest first',
+      );
+      expect((await sam.suggestions()).single.comments, 2);
+
+      // Authors remove their own; server admins any.
+      await expectLater(sam.removeComment(idea, comment), throwsA(isA<ApiException>()));
+      await admin.removeComment(idea, comment);
+      backend.serverManagers.add('alex');
+      await admin.removeComment(idea, (await admin.suggestionComments(idea)).single);
+      expect(await sam.suggestionComments(idea), isEmpty);
+
+      // Rejected ones take no more.
+      final rejected = await admin.setSuggestionStatus(idea, SuggestionStatus.rejected);
+      expect(rejected.commentable, isFalse);
+      await expectLater(sam.commentOn(rejected, 'But why?'), throwsA(isA<ApiException>()));
+    });
+
     test('server admins set a status; the author confirms it fixed and gets a pull as a gift', () async {
       await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
       final sam = await signedUp('sam', 'Sam');

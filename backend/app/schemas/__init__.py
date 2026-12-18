@@ -108,6 +108,8 @@ from app.schemas.server import (
     ServerResponse,
 )
 from app.schemas.suggestion import (
+    SuggestionCommentResponse,
+    SuggestionCommentSubmit,
     SuggestionResponse,
     SuggestionStatusChange,
     SuggestionSubmit,
@@ -219,6 +221,8 @@ __all__ = [
     "SketchData",
     "StandardRateUpRequest",
     "StreakResponse",
+    "SuggestionCommentResponse",
+    "SuggestionCommentSubmit",
     "SuggestionResponse",
     "SuggestionStatusChange",
     "SuggestionSubmit",

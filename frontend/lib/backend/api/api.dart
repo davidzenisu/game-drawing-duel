@@ -119,6 +119,8 @@ part 'model/standard_rate_up_request.dart';
 part 'model/streak_response.dart';
 part 'model/stroke_data.dart';
 part 'model/strokes_inner.dart';
+part 'model/suggestion_comment_response.dart';
+part 'model/suggestion_comment_submit.dart';
 part 'model/suggestion_response.dart';
 part 'model/suggestion_status_change.dart';
 part 'model/suggestion_submit.dart';

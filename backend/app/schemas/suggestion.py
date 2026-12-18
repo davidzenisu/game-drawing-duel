@@ -24,6 +24,14 @@ class SuggestionSubmit(BaseModel):
     ]
 
 
+class SuggestionCommentSubmit(BaseModel):
+    """A comment on a suggestion, to add to it."""
+
+    text: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
+    ]
+
+
 class SuggestionStatusChange(BaseModel):
     """A server admin's new status for a suggestion."""
 
@@ -42,9 +50,25 @@ class SuggestionResponse(BaseModel):
     author: str
     created_at: datetime
     votes: int
+    # How many comments it has.
+    comments: int
     # Whether you upvoted it.
     voted: bool
     # Whether you wrote it: you can't upvote your own.
+    yours: bool
+    # Whether you can remove it: your own, or any for server admins.
+    removable: bool
+
+
+class SuggestionCommentResponse(BaseModel):
+    """A comment on a suggestion, as you see it."""
+
+    id: uuid.UUID
+    # The author's name on the server.
+    author: str
+    text: str
+    created_at: datetime
+    # Whether you wrote it.
     yours: bool
     # Whether you can remove it: your own, or any for server admins.
     removable: bool

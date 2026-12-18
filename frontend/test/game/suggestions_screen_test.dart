@@ -108,4 +108,70 @@ void main() {
     expect(find.text('Done'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('comments: read them, add yours, remove it; rejected ones take no more', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame();
+    await tester.pumpWidget(MaterialApp(home: SuggestionsScreen(session: game)));
+    await tester.pumpAndSettle();
+    final idea = find.ancestor(of: find.text('A dark mode for the canvas'), matching: find.byType(ListTile));
+    Finder commentCount(Finder tile, int count) => find.descendant(
+      of: tile,
+      matching: find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == '$count ${count == 1 ? 'comment' : 'comments'}',
+      ),
+    );
+    expect(find.descendant(of: idea, matching: find.byIcon(Icons.chat_bubble_outline_rounded)), findsOneWidget);
+    expect(commentCount(idea, 1), findsOneWidget, reason: '1 comment');
+
+    // The friend's comment, and yours.
+    await tester.tap(find.text('A dark mode for the canvas'));
+    await tester.pumpAndSettle();
+    expect(find.text('Comments (1)'), findsOneWidget);
+    expect(find.textContaining('Maybe the colors could stay the same'), findsOneWidget);
+    final send = find.byTooltip('Send');
+    expect(
+      tester
+          .widget<IconButton>(find.ancestor(of: find.byIcon(Icons.send_rounded), matching: find.byType(IconButton)))
+          .onPressed,
+      isNull,
+    );
+    await tester.enterText(find.widgetWithText(TextField, 'Add a comment'), 'Or a dark mode for everything!');
+    await tester.pump();
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(find.text('Or a dark mode for everything!'), findsOneWidget);
+    expect(find.text('Comments (2)'), findsOneWidget);
+    expect(find.textContaining('You · today'), findsOneWidget);
+    expect((await game.suggestions()).firstWhere((s) => s.title == 'A dark mode for the canvas').comments, 2);
+
+    // Remove yours, once confirmed.
+    await tester.tap(find.byTooltip('Remove comment').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Remove this comment?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+    await tester.pumpAndSettle();
+    expect(find.text('Or a dark mode for everything!'), findsNothing);
+    expect(find.text('Comments (1)'), findsOneWidget);
+    await tester.tapAt(const Offset(195, 20));
+    await tester.pumpAndSettle();
+    expect(commentCount(idea, 1), findsOneWidget, reason: 'the board counts them too');
+
+    // A rejected one shows its comments but takes no more.
+    final bug = (await game.suggestions()).firstWhere((s) => s.title == 'Undo removes two strokes');
+    await game.commentOn(bug, 'Only on the big canvas.');
+    await game.setSuggestionStatus(bug, SuggestionStatus.rejected);
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show all'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Undo removes two strokes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Only on the big canvas.'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Add a comment'), findsNothing);
+    expect(find.text("It's rejected: it takes no more comments."), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

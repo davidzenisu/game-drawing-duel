@@ -8,6 +8,7 @@ import '../widgets/game_action.dart';
 /// details, and upvote the ones you'd like to see done (not your own).
 /// Open, in progress and in review ones show; a toggle shows them all.
 /// Server admins set their status; their authors confirm them fixed.
+/// Players comment on the open, in progress and in review ones.
 class SuggestionsScreen extends StatefulWidget {
   const SuggestionsScreen({super.key, required this.session});
 
@@ -142,6 +143,37 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
     return true;
   }
 
+  Future<List<SuggestionComment>?> _loadComments(Suggestion suggestion) =>
+      runGameQuery(context, () => widget.session.suggestionComments(suggestion));
+
+  Future<SuggestionComment?> _comment(Suggestion suggestion, String text) =>
+      runGameQuery(context, () => widget.session.commentOn(suggestion, text), sends: true);
+
+  /// Removes [comment] once confirmed; completes with whether it's gone.
+  Future<bool> _removeComment(Suggestion suggestion, SuggestionComment comment) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remove this comment?'),
+        content: Text(
+          comment.yours
+              ? 'Your comment is removed for everyone.'
+              : "${comment.author}'s comment is removed for everyone.",
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep it')),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return false;
+    return runGameAction(context, () => widget.session.removeComment(suggestion, comment));
+  }
+
   Future<void> _open(Suggestion suggestion) => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -153,6 +185,10 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       onRemove: _remove,
       onSetStatus: _setStatus,
       onConfirmFixed: _confirmFixed,
+      onLoadComments: _loadComments,
+      onComment: _comment,
+      onRemoveComment: _removeComment,
+      onChanged: _replace,
     ),
   );
 
@@ -348,7 +384,26 @@ class _SuggestionTile extends StatelessWidget {
               '${suggestion.kind.label} · ${suggestion.yours ? 'by you' : 'by ${suggestion.author}'} · ${_ago(suggestion.createdAt)}',
             ),
             const SizedBox(height: 4),
-            _StatusBadge(suggestion.status),
+            Row(
+              children: [
+                _StatusBadge(suggestion.status),
+                if (suggestion.comments > 0) ...[
+                  const SizedBox(width: 12),
+                  Semantics(
+                    label: '${suggestion.comments} ${suggestion.comments == 1 ? 'comment' : 'comments'}',
+                    excludeSemantics: true,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.chat_bubble_outline_rounded, size: 16),
+                        const SizedBox(width: 4),
+                        Text('${suggestion.comments}'),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ],
         ),
         trailing: _VoteButton(suggestion: suggestion, onVote: onVote),
@@ -397,7 +452,8 @@ class _VoteButton extends StatelessWidget {
 }
 
 /// A suggestion's details, with its upvote button, its status (to set, for
-/// server admins) and, for its author once in review, "It's fixed now".
+/// server admins), for its author once in review "It's fixed now", and its
+/// comments, to add to while it takes them.
 class _SuggestionDetails extends StatefulWidget {
   const _SuggestionDetails({
     required this.suggestion,
@@ -406,6 +462,10 @@ class _SuggestionDetails extends StatefulWidget {
     required this.onRemove,
     required this.onSetStatus,
     required this.onConfirmFixed,
+    required this.onLoadComments,
+    required this.onComment,
+    required this.onRemoveComment,
+    required this.onChanged,
   });
 
   final Suggestion suggestion;
@@ -419,6 +479,16 @@ class _SuggestionDetails extends StatefulWidget {
   /// Asks first; completes with whether it was removed.
   final Future<bool> Function(Suggestion) onRemove;
 
+  /// Its comments, or null if they didn't load.
+  final Future<List<SuggestionComment>?> Function(Suggestion) onLoadComments;
+  final Future<SuggestionComment?> Function(Suggestion, String) onComment;
+
+  /// Asks first; completes with whether it was removed.
+  final Future<bool> Function(Suggestion, SuggestionComment) onRemoveComment;
+
+  /// Shows the suggestion, with its new comment count, on the board.
+  final void Function(Suggestion) onChanged;
+
   @override
   State<_SuggestionDetails> createState() => _SuggestionDetailsState();
 }
@@ -426,6 +496,70 @@ class _SuggestionDetails extends StatefulWidget {
 class _SuggestionDetailsState extends State<_SuggestionDetails> {
   late Suggestion _suggestion = widget.suggestion;
   bool _voting = false;
+
+  /// Its comments, oldest first, once loaded.
+  List<SuggestionComment>? _comments;
+  bool _commentsFailed = false;
+  final _draft = TextEditingController();
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadComments();
+  }
+
+  @override
+  void dispose() {
+    _draft.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadComments() async {
+    setState(() => _commentsFailed = false);
+    final comments = await widget.onLoadComments(_suggestion);
+    if (!mounted) return;
+    setState(() {
+      _commentsFailed = comments == null;
+      _comments = comments ?? _comments;
+    });
+    if (comments != null) _countComments();
+  }
+
+  /// Shows how many comments it has now, here and on the board.
+  void _countComments() {
+    final count = _comments?.length ?? _suggestion.comments;
+    if (count == _suggestion.comments) return;
+    setState(() => _suggestion = _suggestion.withComments(count));
+    widget.onChanged(_suggestion);
+  }
+
+  Future<void> _send() async {
+    final text = _draft.text.trim();
+    if (text.isEmpty || _sending) return;
+    setState(() => _sending = true);
+    final posted = await widget.onComment(_suggestion, text);
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      if (posted != null) {
+        _draft.clear();
+        _comments = [...?_comments, posted];
+      }
+    });
+    _countComments();
+  }
+
+  Future<void> _removeComment(SuggestionComment comment) async {
+    if (!await widget.onRemoveComment(_suggestion, comment) || !mounted) return;
+    setState(
+      () => _comments = [
+        for (final c in _comments ?? const <SuggestionComment>[])
+          if (c.id != comment.id) c,
+      ],
+    );
+    _countComments();
+  }
 
   Future<void> _remove() async {
     if (await widget.onRemove(_suggestion) && mounted) Navigator.of(context).pop();
@@ -451,6 +585,65 @@ class _SuggestionDetailsState extends State<_SuggestionDetails> {
     });
   }
 
+  Widget _commentsSection(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final comments = _comments;
+    final s = _suggestion;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(s.comments > 0 ? 'Comments (${s.comments})' : 'Comments', style: textTheme.titleMedium),
+        const SizedBox(height: 8),
+        switch (comments) {
+          null when _commentsFailed => Row(
+            children: [
+              const Expanded(child: Text("The comments didn't load.")),
+              TextButton(onPressed: _loadComments, child: const Text('Try again')),
+            ],
+          ),
+          null => const Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
+          ),
+          [] => Text(s.commentable ? 'No comments yet. Anything to add?' : 'No comments.', style: textTheme.bodyMedium),
+          _ => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final comment in comments)
+                _CommentTile(
+                  key: ValueKey(comment.id),
+                  comment: comment,
+                  onRemove: comment.removable ? () => _removeComment(comment) : null,
+                ),
+            ],
+          ),
+        },
+        const SizedBox(height: 12),
+        if (s.commentable)
+          TextField(
+            controller: _draft,
+            enabled: !_sending,
+            minLines: 1,
+            maxLines: 5,
+            maxLength: SuggestionComment.maxLength,
+            textCapitalization: TextCapitalization.sentences,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'Add a comment',
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                onPressed: _draft.text.trim().isEmpty || _sending ? null : _send,
+                tooltip: 'Send',
+                icon: const Icon(Icons.send_rounded),
+              ),
+            ),
+          )
+        else
+          Text("It's ${s.status.label.toLowerCase()}: it takes no more comments.", style: textTheme.bodySmall),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -458,7 +651,8 @@ class _SuggestionDetailsState extends State<_SuggestionDetails> {
     final votes = '${s.votes} ${s.votes == 1 ? 'upvote' : 'upvotes'}';
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        // Above the keyboard, while you write a comment.
+        padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + MediaQuery.viewInsetsOf(context).bottom),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -518,6 +712,8 @@ class _SuggestionDetailsState extends State<_SuggestionDetails> {
                       icon: const Icon(Icons.thumb_up_alt_outlined),
                       label: Text('Upvote · $votes'),
                     ),
+            const SizedBox(height: 24),
+            _commentsSection(context),
             if (s.removable) ...[
               const SizedBox(height: 16),
               TextButton.icon(
@@ -529,6 +725,48 @@ class _SuggestionDetailsState extends State<_SuggestionDetails> {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A comment: who wrote it, when, and its text; a button to remove it, if
+/// you can.
+class _CommentTile extends StatelessWidget {
+  const _CommentTile({super.key, required this.comment, this.onRemove});
+
+  final SuggestionComment comment;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${comment.yours ? 'You' : comment.author} · ${_ago(comment.createdAt)}',
+                  style: textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 2),
+                SelectableText(comment.text, style: textTheme.bodyMedium),
+              ],
+            ),
+          ),
+          if (onRemove != null)
+            IconButton(
+              onPressed: onRemove,
+              tooltip: 'Remove comment',
+              visualDensity: VisualDensity.compact,
+              icon: Icon(Icons.delete_outline_rounded, color: Theme.of(context).colorScheme.error),
+            ),
+        ],
       ),
     );
   }
