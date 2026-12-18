@@ -551,9 +551,42 @@ abstract class GameSession extends ChangeNotifier {
   /// crowns some.
   Set<String> get arenaRateUp;
 
-  /// The rate-up characters' ids of [banner]: none on the standard banner.
+  /// The id of the starter legend you rate up on the standard banner
+  /// ([chooseStandardRateUp]), or null: then every legend is equally
+  /// likely. It holds until you pull it.
+  String? get standardRateUp;
+
+  /// The id of the legend you chose and pulled since, which used your
+  /// standard rate-up up; null until then.
+  String? get standardRateUpPulled;
+
+  /// Whether you can still choose the standard banner's rate-up: once,
+  /// never in speed mode.
+  bool get canChooseStandardRateUp;
+
+  /// The legends you can rate up on the standard banner: the starter
+  /// heroes, drawn during the setup, that you don't own yet.
+  List<CharacterCard> get starterLegends {
+    final owned = {
+      for (final o in collection)
+        if (o.copies > 0) o.card.id,
+    };
+    return [
+      for (final card in pool)
+        if (card.day == 0 && card.rarity == Rarity.legend && !owned.contains(card.id)) card,
+    ];
+  }
+
+  /// Rates up [legend], one of the [starterLegends] you don't own yet, on
+  /// your standard banner until you pull it: when a standard pull lands on a
+  /// legend, it's that one [GachaMachine.rateUp] percent of the time. Once,
+  /// with no second choice.
+  Future<void> chooseStandardRateUp(CharacterCard legend);
+
+  /// The rate-up characters' ids of [banner]: on the standard banner, the
+  /// legend you chose, until you pull it.
   Set<String> rateUpOf(GachaBanner banner) => switch (banner) {
-    GachaBanner.standard => const {},
+    GachaBanner.standard => {?standardRateUp},
     GachaBanner.weekly => rateUp,
     GachaBanner.arena => arenaRateUp,
   };

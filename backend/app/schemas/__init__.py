@@ -77,6 +77,7 @@ from app.schemas.gacha import (
     PullOutcomeResponse,
     PullRequest,
     PullsResponse,
+    StandardRateUpRequest,
     UpgradeRequest,
 )
 from app.schemas.gift import (
@@ -216,6 +217,7 @@ __all__ = [
     "SetupHintDraft",
     "SetupHintItem",
     "SketchData",
+    "StandardRateUpRequest",
     "StreakResponse",
     "SuggestionResponse",
     "SuggestionStatusChange",

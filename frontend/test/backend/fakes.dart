@@ -127,6 +127,10 @@ class FakeBackend {
   /// Pulled character ids by server code and player id; everyone gets
   /// [launchBonus] pulls at the launch.
   final Map<(String, String), List<String>> pulls = {};
+
+  /// The starter legend each player chose to rate up on the standard
+  /// banner, by server and player: once, until they pull it.
+  final Map<(String, String), String> standardRateUps = {};
   static const launchBonus = 10;
 
   /// The banner of every pull request, in order.
@@ -1044,6 +1048,22 @@ class FakeBackend {
       if (request.method == 'GET' && path.length == 3 && path[2] == 'gacha') {
         return _json(200, _gacha(code, myId));
       }
+      if (request.method == 'PUT' && path.length == 4 && path[2] == 'gacha' && path[3] == 'standard-rate-up') {
+        final id = body!['character_id'] as String;
+        final legend = _characters(code).where((c) => c.id == id).firstOrNull;
+        if (legend == null) return _json(404, {'detail': 'No such character'});
+        if (legend.rarity != 'legend' || legend.day != null) {
+          return _json(409, {'detail': 'Only a starter legend can be rated up'});
+        }
+        if ((_copies(code, myId)[id] ?? 0) > 0) {
+          return _json(409, {'detail': "Only a legend you don't own yet can be rated up"});
+        }
+        if (standardRateUps.containsKey((code, myId))) {
+          return _json(409, {'detail': 'You already chose your rate-up'});
+        }
+        standardRateUps[(code, myId)] = id;
+        return _json(200, _gacha(code, myId));
+      }
       if (request.method == 'POST' && path.length == 3 && path[2] == 'pulls') {
         final count = body!['count'] as int;
         final banner = body['banner'] as String? ?? 'standard';
@@ -1583,10 +1603,17 @@ class FakeBackend {
       beginnerPullsLeft: total < 10 ? 10 - total : null,
       rateUp: _rateUp(code),
       arenaRateUp: [for (final winner in arenaWinners[code] ?? const <api.ArenaHeroResponse>[]) winner.character.id],
+      standardRateUp: _standardRateUpPulled(code, playerId) ? null : standardRateUps[(code, playerId)],
+      standardRateUpPulled: _standardRateUpPulled(code, playerId) ? standardRateUps[(code, playerId)] : null,
+      canChooseStandardRateUp: !standardRateUps.containsKey((code, playerId)),
       stars: _stars(code, playerId),
       victoryStars: _stars(code, playerId),
     );
   }
+
+  /// Like the real API: the chosen legend's rate-up is used up once pulled.
+  bool _standardRateUpPulled(String code, String playerId) =>
+      (pulls[(code, playerId)] ?? const <String>[]).contains(standardRateUps[(code, playerId)]);
 
   /// Like the real API: the latest finale's heroes.
   List<String> _rateUp(String code) => [

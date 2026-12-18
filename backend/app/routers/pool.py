@@ -32,6 +32,7 @@ from app.schemas import (
     PullRequest,
     PullsResponse,
     RarityProgressResponse,
+    StandardRateUpRequest,
     UpgradeRequest,
 )
 
@@ -81,6 +82,27 @@ def get_pool(
 def get_gacha(code: Code, player: CurrentPlayer, session: DbSession) -> GachaResponse:
     """Your pulls left, pity progress and this week's rate-up characters."""
     _, seat = running_game(session, code, player.id)
+    return gacha_response(session, seat)
+
+
+@router.put("/{code}/gacha/standard-rate-up", response_model=GachaResponse)
+def choose_standard_rate_up(
+    code: Code, body: StandardRateUpRequest, player: CurrentPlayer, session: DbSession
+) -> GachaResponse:
+    """Rates up one of the setup legends (the starter heroes) you don't own
+    yet on your standard banner, until you pull it: when a standard pull
+    lands on a legend, it's that one `gacha.RATE_UP` percent of the time.
+    Chosen once, never in speed mode."""
+    _, seat = running_game(session, code, player.id)
+    character = session.get(Character, body.character_id)
+    if character is None or character.server_id != seat.server_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="No such character")
+    try:
+        pulls.choose_standard_rate_up(session, seat, character)
+    except pulls.CantChooseRateUp as error:
+        session.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(error)) from error
+    session.commit()
     return gacha_response(session, seat)
 
 

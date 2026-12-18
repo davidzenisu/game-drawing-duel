@@ -22,7 +22,7 @@ class GachaStatus {
 enum GachaBanner {
   /// Always there: the whole pool (the setup drawings, the weekly heroes and
   /// the Arena winners), with a legend guaranteed within the first pulls on
-  /// it.
+  /// it, and the starter legend the player chose this week rated up.
   standard('Standard'),
 
   /// From the first finale on: the same pool, with this week's rate-up,
@@ -91,8 +91,8 @@ class GachaMachine {
       GachaStatus(totalPulls: totalPulls, pullsUntilLegend: pullsUntilLegend, beginnerPullsLeft: beginnerPullsLeft);
 
   /// Pulls a character on [banner] from [pool], the whole pool; the ids in
-  /// [rateUp] are the banner's rate-up characters (none on the standard
-  /// banner).
+  /// [rateUp] are the banner's rate-up characters (on the standard banner,
+  /// the legend the player chose this week, if any).
   CharacterCard pull(
     List<CharacterCard> pool, {
     GachaBanner banner = GachaBanner.standard,
@@ -103,11 +103,7 @@ class GachaMachine {
 
     final (rarity, guaranteed) = _rollRarity(banner);
     final tier = closestAvailableTier({for (final card in candidates) card.rarity}, rarity, preferHigher: guaranteed);
-    final card = pickCharacter(
-      candidates.where((card) => card.rarity == tier).toList(),
-      banner == GachaBanner.standard ? const {} : rateUp,
-      _random,
-    );
+    final card = pickCharacter(candidates.where((card) => card.rarity == tier).toList(), rateUp, _random);
 
     _totalPulls++;
     _pullsSinceLegend = card.rarity == Rarity.legend ? 0 : _pullsSinceLegend + 1;

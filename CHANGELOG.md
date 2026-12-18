@@ -9,6 +9,15 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.88.0] - 2026-12-18
+
+### Added
+- **Choose your rate-up** on the standard banner: pick one of the starter
+  legends you don't own yet, and when a standard pull lands on a legend,
+  it's that one 50% of the time. It takes the legend's place on the banner
+  and lasts until you pull it, then every legend is equally likely again.
+  You choose only once. Not in speed mode.
+
 ## [0.87.0] - 2026-12-18
 
 ### Changed

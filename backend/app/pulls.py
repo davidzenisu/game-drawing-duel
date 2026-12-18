@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app import randomness, stars
+from app import randomness, speed, stars
 from app.gacha import LAUNCH_BONUS, Banner, GachaState, pick_character, pull_rarity
 from app.models import (
     ArenaHero,
@@ -17,6 +17,7 @@ from app.models import (
     PullGrant,
     Recruit,
     ServerSeat,
+    StandardRateUp,
     WeeklyHero,
 )
 from app.rules import Rarity
@@ -152,14 +153,82 @@ def arena_rate_up(session: Session, server_id: uuid.UUID) -> set[uuid.UUID]:
     )
 
 
-def featured(session: Session, server_id: uuid.UUID, banner: Banner) -> set[uuid.UUID]:
-    """The rate-up characters of `banner`: none on the standard one."""
+@dataclass(frozen=True)
+class StandardRateUpChoice:
+    """The legend a seat chose to rate up on the standard banner, and
+    whether it pulled it since, which used the rate-up up."""
+
+    character_id: uuid.UUID
+    pulled: bool
+
+
+def standard_rate_up_choice(
+    session: Session, seat: ServerSeat
+) -> StandardRateUpChoice | None:
+    """The seat's standard rate-up choice (`choose_standard_rate_up`), used
+    up or not; None before it chose one, and always in speed mode."""
+    if speed.is_speed(seat.server):
+        return None
+    pulled = (
+        select(Pull.id)
+        .where(Pull.seat_id == seat.id, Pull.character_id == StandardRateUp.character_id)
+        .exists()
+    )
+    row = session.execute(
+        select(StandardRateUp.character_id, pulled).where(
+            StandardRateUp.seat_id == seat.id
+        )
+    ).first()
+    return StandardRateUpChoice(*row) if row else None
+
+
+def standard_rate_up(session: Session, seat: ServerSeat) -> uuid.UUID | None:
+    """The legend the seat rates up on the standard banner, or None: then
+    every legend is equally likely. It holds until the seat pulls it, on any
+    banner."""
+    choice = standard_rate_up_choice(session, seat)
+    return choice.character_id if choice and not choice.pulled else None
+
+
+class CantChooseRateUp(Exception):
+    pass
+
+
+def choose_standard_rate_up(
+    session: Session, seat: ServerSeat, character: Character
+) -> None:
+    """Rates up `character` on the seat's standard banner until the seat
+    pulls it: one of the setup legends (the starter heroes) the seat doesn't
+    own yet. Chosen once, with no second choice, even once it's used up.
+    Raises `CantChooseRateUp` otherwise, or in speed mode. Locks the seat, so
+    two choices at once can't both count; the caller commits."""
+    if speed.is_speed(seat.server):
+        raise CantChooseRateUp("Speed sessions have no standard rate-up")
+    if (
+        character.server_id != seat.server_id
+        or character.assignment_id is None
+        or character.rarity != Rarity.LEGEND.value
+    ):
+        raise CantChooseRateUp("Only a starter legend can be rated up")
+    lock(session, seat.id)
+    if copies(session, seat)[character.id]:
+        raise CantChooseRateUp("Only a legend you don't own yet can be rated up")
+    if standard_rate_up_choice(session, seat) is not None:
+        raise CantChooseRateUp("You already chose your rate-up")
+    session.add(StandardRateUp(seat_id=seat.id, character_id=character.id))
+    session.flush()
+
+
+def featured(session: Session, seat: ServerSeat, banner: Banner) -> set[uuid.UUID]:
+    """The rate-up characters of `banner`: on the standard one, the legend
+    the seat chose, until it pulls it."""
     match banner:
         case Banner.WEEKLY:
-            return rate_up(session, server_id)
+            return rate_up(session, seat.server_id)
         case Banner.ARENA:
-            return arena_rate_up(session, server_id)
-    return set()
+            return arena_rate_up(session, seat.server_id)
+    chosen = standard_rate_up(session, seat)
+    return {chosen} if chosen else set()
 
 
 class NotEnoughPulls(Exception):
@@ -187,9 +256,11 @@ def pull(
     top_up: bool = False,
 ) -> list[Outcome]:
     """Spends `count` of the seat's grants on characters of `banner`: both
-    pull from the whole pool (`in_pool`), the weekly one with this week's
-    rate-up. With `top_up`, stars buy the pulls the seat is short of first
-    (`stars.buy_pulls`, which raises `stars.CantBuyPull` without enough).
+    pull from the whole pool (`in_pool`), the weekly and Arena ones with
+    their rate-up, the standard one with the legend the seat chose
+    (`standard_rate_up`), until a pull lands on it. With `top_up`, stars
+    buy the pulls the seat is short of first (`stars.buy_pulls`, which
+    raises `stars.CantBuyPull` without enough).
 
     Locks the seat, so the same player pulling twice at once waits instead of
     spending the same grants (or stars); the caller commits, or rolls back
@@ -204,7 +275,7 @@ def pull(
     ).all()
     if len(grants) < count:
         raise NotEnoughPulls
-    rate_up_ids = featured(session, seat.server_id, banner)
+    rate_up_ids = featured(session, seat, banner)
     if banner is not Banner.STANDARD and not rate_up_ids:
         raise BannerClosed
     by_rarity: dict[Rarity, list[Character]] = defaultdict(list)
@@ -227,6 +298,9 @@ def pull(
         )
         pulled.append((banner, rarity))
         owned[character.id] += 1
+        if banner is Banner.STANDARD and character.id in rate_up_ids:
+            # Pulled: the chosen legend's rate-up is used up.
+            rate_up_ids.clear()
         session.add(
             Pull(
                 seat_id=seat.id,
