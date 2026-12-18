@@ -358,8 +358,8 @@ enum Tutorial {
         icon: Icons.flag_rounded,
         title: 'Raise an army (coming soon)',
         text:
-            "Soon, each week's heroes send a call to arms: ${Army.sizes[2]} to ${Army.sizes[4]} cards, one per theme, "
-            "whose stars add up to its target, led by a boss, with its two wanted cards from the hero's week and "
+            "Soon, each week's heroes send a call to arms: ${Army.sizes[2]} to ${Army.sizes[4]} cards of the hero's "
+            'own week, one per theme, whose stars add up to its target, led by a boss, with its two wanted cards and '
             'its orders met. Send the army, its cards are used up, and the hero joins you, once per call.',
       ),
     ],

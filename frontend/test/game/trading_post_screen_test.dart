@@ -764,7 +764,16 @@ void main() {
     await tester.tap(find.text(title));
     await tester.pumpAndSettle();
     expect(find.byType(CallToArmsScreen), findsOneWidget);
-    expect(find.text('${call.size} cards, one per theme'), findsOneWidget);
+    expect(find.text("${call.size} cards of the hero's week, one per theme"), findsOneWidget);
+    expect(find.text('Your cards of week ${game.weekOf(call.week)}'), findsOneWidget);
+    final cards = (await game.tradingPostCards()).cards;
+    for (final card in cards) {
+      expect(
+        find.byKey(ValueKey('army-card-${card.card.id}'), skipOffstage: false),
+        card.week == call.week ? findsOneWidget : findsNothing,
+        reason: "only the hero's week's cards join its army",
+      );
+    }
     expect(find.text('0 / ${call.target} ★'), findsOneWidget);
     expect(find.text('Wanted'), findsNWidgets(call.wanted.length), reason: 'named silhouettes');
     for (final order in call.orders) {

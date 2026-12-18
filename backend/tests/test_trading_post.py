@@ -1,6 +1,7 @@
 import json
 import random
 import uuid
+from dataclasses import replace
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -303,6 +304,19 @@ class ArmyRuleTests(SeededTestCase):
         other = armies.Call(hero_stars=2, size=5, target=31, wanted=("w1", "w3"))
         self.assertEqual(armies.problems(other, self.army()), ["wanted"])
 
+    def test_an_army_takes_its_hero_s_week_s_cards_only(self) -> None:
+        call = armies.Call(hero_stars=2, size=5, target=31, wanted=("w1", "w2"), week=7)
+        of_week_7 = [replace(c, week=7) for c in self.army()]
+        self.assertEqual(armies.problems(call, of_week_7), [])
+        one_newer = [*of_week_7[:4], replace(of_week_7[4], week=14)]
+        self.assertEqual(armies.problems(call, one_newer), ["week"])
+        hero = armies.Hero(id="hero", stars=2, subject="s1", artist="s0")
+        week = [replace(c, week=7) for c in self.pool(5)]
+        call = armies.draw(hero, week, [], random.Random(1), week=7)
+        self.assertEqual(call.week, 7)
+        self.assertIsNotNone(armies.solve(call, week))
+        self.assertIsNone(armies.draw(hero, [replace(c, week=14) for c in week], [], random.Random(1), week=7))
+
     def test_orders(self) -> None:
         Order, ArmyOrder = armies.Order, armies.ArmyOrder
 
@@ -360,7 +374,7 @@ class ArmyRuleTests(SeededTestCase):
             rates = [campaign.WinRate(player="s2", against="s1", matchups=9, wins=9, voters=5)]
             for stars in (2, 3, 4):
                 hero = armies.Hero(id="hero", stars=stars, subject="s1", artist="s0")
-                call = armies.draw(hero, week, week, rates, random.Random(f"{players}:{stars}"))
+                call = armies.draw(hero, week, rates, random.Random(f"{players}:{stars}"))
                 self.assertIsNotNone(call, (players, stars))
                 self.assertEqual(call.size, rules.ARMY_SIZES[stars])
                 self.assertEqual(call.target, armies.target(stars, [c.stars for c in week]))
@@ -376,7 +390,7 @@ class ArmyRuleTests(SeededTestCase):
         hero = armies.Hero(id="hero", stars=4, subject="s1", artist="s0")
         kinds = set()
         for seed in range(40):
-            call = armies.draw(hero, week, week, [], random.Random(seed))
+            call = armies.draw(hero, week, [], random.Random(seed))
             kinds |= {o.kind for o in call.orders}
         self.assertNotIn(armies.Order.RIVAL, kinds)
         self.assertNotIn(armies.Order.SETTLE_THE_SCORE, kinds)
@@ -389,7 +403,7 @@ class ArmyRuleTests(SeededTestCase):
         ]
         orders = {}
         for seed in range(40):
-            for o in armies.draw(hero, week, week, rates, random.Random(seed)).orders:
+            for o in armies.draw(hero, week, rates, random.Random(seed)).orders:
                 orders[o.kind] = o
         self.assertEqual(orders[armies.Order.RIVAL].seats, ("s2",), "only a clear lead")
         self.assertEqual(orders[armies.Order.SETTLE_THE_SCORE].seats, ("s3",))
@@ -400,7 +414,7 @@ class ArmyRuleTests(SeededTestCase):
     def test_fewer_cards_while_the_cards_have_fewer_themes(self) -> None:
         week = [c for c in self.pool(5) if c.theme in THEMES[3:]]
         hero = armies.Hero(id="hero", stars=4, subject="s1", artist="s0")
-        call = armies.draw(hero, week, week, [], random.Random(1))
+        call = armies.draw(hero, week, [], random.Random(1))
         self.assertEqual(call.size, 4)
         self.assertLessEqual(call.target, armies.target(4, [c.stars for c in week], 4))
         self.assertIsNotNone(armies.solve(call, week))
@@ -413,7 +427,7 @@ class ArmyRuleTests(SeededTestCase):
         ]
         hero = armies.Hero(id="hero", stars=4, subject="s0", artist="s1")
         for seed in range(10):
-            call = armies.draw(hero, week, week, [], random.Random(seed))
+            call = armies.draw(hero, week, [], random.Random(seed))
             self.assertIsNotNone(call)
             self.assertNotIn(armies.Order.MANY_FACES, {o.kind for o in call.orders})
             self.assertIsNotNone(armies.solve(call, week))
@@ -486,6 +500,21 @@ class ArmyApiTests(TradingPostApiTests):
                 self.assertEqual(wanted["stars"], foes[id].total)
             self.assertLessEqual(len(call["orders"]), rules.ARMY_ORDERS[stars])
         self.assertEqual(self.trading_post()["calls"], calls, "frozen")
+
+    def test_each_call_can_be_answered_with_its_own_week_s_cards(self) -> None:
+        self.to_the_first_world()
+        self.go_to_day(22)
+        calls = self.trading_post()["calls"]
+        self.assertTrue(calls)
+        with self.session_factory() as session:
+            worlds = trading_post.open_worlds(session, self.server(session), 22)
+            cards, _ = armies._cards(session, worlds)
+            for call in calls:
+                parsed = armies.call_of(session.get(CallToArms, uuid.UUID(call["id"])))
+                self.assertEqual(parsed.week, call["week"])
+                week = cards[call["week"]]
+                self.assertTrue(all(c.week == call["week"] for c in week))
+                self.assertIsNotNone(armies.solve(parsed, week), call["week"])
 
     def test_answering_a_call_with_an_army(self) -> None:
         self.to_the_first_world()
@@ -581,6 +610,7 @@ class SharedArmyRulesTests(SeededTestCase):
                     armies.ArmyOrder(armies.Order(o["kind"]), count=o["count"], seats=tuple(o["seats"]))
                     for o in call["orders"]
                 ),
+                week=call.get("week"),
             )
             army = [
                 armies.ArmyCard(
@@ -590,6 +620,7 @@ class SharedArmyRulesTests(SeededTestCase):
                     stars=c["stars"],
                     subject=c["subject"],
                     artist=c["artist"],
+                    week=c.get("week", 0),
                 )
                 for c in cards
             ]

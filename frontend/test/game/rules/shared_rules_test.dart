@@ -119,7 +119,8 @@ void main() {
       expect(Stars.isUnwinnable(boostStars), unwinnable, reason: '$boostStars boost stars');
     }
     expect(Stars.victoryMax, fights['victory_stars_max']);
-    for (final [int fighterTotal, int challengerTotal, int stars] in (fights['victory_stars_cases'] as List).cast<List>()) {
+    for (final [int fighterTotal, int challengerTotal, int stars]
+        in (fights['victory_stars_cases'] as List).cast<List>()) {
       expect(Stars.victory(fighterTotal, challengerTotal), stars, reason: '$fighterTotal ★ against $challengerTotal ★');
     }
     expect({for (final rarity in Rarity.values) rarity.name: rarity.restDays}, fights['rest_days']);
@@ -322,6 +323,7 @@ void main() {
     test('an army meets every rule of its call', () {
       for (final [Map call, List cards, List problems] in armies['cases'] as List) {
         final unmet = armyProblems(
+          week: call['week'] as int?,
           size: call['size'] as int,
           target: call['target'] as int,
           wanted: (call['wanted'] as List).cast<String>(),
@@ -342,6 +344,7 @@ void main() {
                 stars: c['stars'] as int,
                 subject: c['subject'] as String,
                 artist: c['artist'] as String,
+                week: c['week'] as int? ?? 0,
               ),
           ],
         );

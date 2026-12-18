@@ -361,7 +361,7 @@ String _either(List<String> players) => switch (players) {
 };
 
 /// A card as an army sees it: by its challenger ([id]), with who it
-/// portrays and who drew it.
+/// portrays and who drew it, and its [week].
 class ArmyCard {
   const ArmyCard({
     required this.id,
@@ -370,6 +370,7 @@ class ArmyCard {
     required this.stars,
     required this.subject,
     required this.artist,
+    this.week = 0,
   });
 
   ArmyCard.of(TradingCard card)
@@ -380,6 +381,7 @@ class ArmyCard {
         stars: card.stars,
         subject: card.card.subject,
         artist: card.card.artist,
+        week: card.week,
       );
 
   final String id;
@@ -388,12 +390,16 @@ class ArmyCard {
   final int stars;
   final String subject;
   final String artist;
+
+  /// The week of its challenger's world (its last day).
+  final int week;
 }
 
 /// A rule an army must meet, as [CallToArms.problems] names the unmet ones
 /// (an order's by its kind).
 enum ArmyRule {
   size('size'),
+  week('week'),
   themes('themes'),
   stars('stars'),
   boss('boss'),
@@ -454,10 +460,12 @@ class CallToArms {
   /// You answered it: each player answers a call once.
   final bool answered;
 
-  /// The rules [cards] don't meet as an army, in order: the size, one per
-  /// theme, the star target, a boss, the wanted cards, then each unmet
-  /// order (by its kind's key). None: it can be sent.
+  /// The rules [cards] don't meet as an army, in order: the size, the
+  /// hero's [week]'s cards only, one per theme, the star target, a boss, the
+  /// wanted cards, then each unmet order (by its kind's key). None: it can
+  /// be sent.
   List<String> problems(List<ArmyCard> cards) => armyProblems(
+    week: week,
     size: size,
     target: target,
     wanted: [for (final w in wanted) w.card.id],
@@ -468,6 +476,7 @@ class CallToArms {
 
 /// The rules [cards] don't meet as an army, see [CallToArms.problems].
 List<String> armyProblems({
+  int? week,
   required int size,
   required int target,
   required List<String> wanted,
@@ -475,6 +484,7 @@ List<String> armyProblems({
   required List<ArmyCard> cards,
 }) => [
   if (cards.length != size) ArmyRule.size.key,
+  if (week != null && cards.any((c) => c.week != week)) ArmyRule.week.key,
   if ({for (final c in cards) c.theme}.length != cards.length) ArmyRule.themes.key,
   if (cards.fold(0, (sum, c) => sum + c.stars) < target) ArmyRule.stars.key,
   if (!cards.any((c) => c.role == CardRole.boss)) ArmyRule.boss.key,
