@@ -77,6 +77,16 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      # After `flutter pub get`: without the packages, dart format can't read
+      # analysis_options.yaml (it includes flutter_lints) and falls back to
+      # width 80 instead of the configured 100.
+      - name: Check formatting
+        run: |
+          if ! dart format --output=none --set-exit-if-changed lib test tool; then
+            echo "::error::These files aren't formatted. Run 'dart format lib test tool' in frontend/, then 'flutter analyze', and commit the result."
+            exit 1
+          fi
+
       - name: Analyze
         run: flutter analyze
 
@@ -142,6 +152,13 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --locked
+
+      - name: Check formatting
+        run: |
+          if ! uv run ruff format --check; then
+            echo "::error::These files aren't formatted. Run 'uv run ruff format' in backend/ and commit the result."
+            exit 1
+          fi
 
       - name: Lint
         run: uv run ruff check
