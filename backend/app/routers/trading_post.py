@@ -1,8 +1,7 @@
 """The Trading Post (`app.trading_post`): its status today, your cards,
 the packs waiting for you, the calls to arms (`app.armies`) and trades with
-other players (`app.trades`). The calls to arms and trades are for now only
-for accounts that manage servers, while they're tried out
-(`armies_open`)."""
+other players (`app.trades`). The calls to arms are for now only for
+accounts that manage servers, while they're tried out (`armies_open`)."""
 
 import uuid
 from typing import Annotated
@@ -51,9 +50,9 @@ router = APIRouter(prefix="/servers", tags=["trading-post"])
 
 
 def armies_open(claims: TokenClaims) -> bool:
-    """Whether you may answer the calls to arms and trade with other
-    players: for now only accounts with the admin permission, while they're
-    tried out; the others see neither."""
+    """Whether you may answer the calls to arms: for now only accounts
+    with the admin permission, while they're tried out; the others don't
+    see them."""
     return ADMIN_PERMISSION in claims["permissions"]
 
 
@@ -65,10 +64,8 @@ def trading_post_status(
     server: Server,
     seat: ServerSeat,
     day: int,
-    armies_open: bool = False,
 ) -> TradingPostStatus:
-    """The Trading Post today, with the trade offers waiting for you if
-    you may trade (`armies_open`)."""
+    """The Trading Post today, with the open trades you can accept."""
     opens_on = trading_post.first_day(server)
     waiting = trading_post.waiting_packs(session, server, seat, day)
     return TradingPostStatus(
@@ -85,9 +82,7 @@ def trading_post_status(
             if (week := trading_post.rate_up_week(session, server, pack_day))
             is not None
         ],
-        trade_offers=(
-            trades.acceptable(session, server, seat, utc_now()) if armies_open else 0
-        ),
+        trade_offers=trades.acceptable(session, server, seat, utc_now()),
     )
 
 
@@ -213,7 +208,7 @@ def _response(
     day = days.current_day(server)
     entries = _album_cards(session, server)
     return TradingPostResponse(
-        status=trading_post_status(session, server, seat, day, armies_open),
+        status=trading_post_status(session, server, seat, day),
         cards=_cards(session, server, trading_post.cards_of(session, seat), entries),
         opened=_cards(session, server, opened, entries),
         calls=_calls(session, server, seat) if armies_open else [],
@@ -223,13 +218,12 @@ def _response(
 
 @router.get("/{code}/trading-post/status", response_model=TradingPostStatus)
 def get_status(
-    code: Code, player: CurrentPlayer, session: DbSession, armies: ArmiesOpen
+    code: Code, player: CurrentPlayer, session: DbSession
 ) -> TradingPostStatus:
     """Whether the Trading Post is open, the packs there to open and the
-    trade offers waiting for your answer (for now only for accounts that
-    manage servers): cheap, for the hub, without your cards."""
+    open trades you can accept: cheap, for the hub, without your cards."""
     server, seat = _game(session, code, player.id)
-    return trading_post_status(session, server, seat, days.current_day(server), armies)
+    return trading_post_status(session, server, seat, days.current_day(server))
 
 
 @router.get("/{code}/trading-post", response_model=TradingPostResponse)
@@ -358,8 +352,6 @@ def _trade_action(session: Session, action) -> None:
 @router.get(
     "/{code}/trading-post/trades",
     response_model=TradesResponse,
-    # For now only for accounts that manage servers, see `armies_open`.
-    dependencies=[Depends(require_server_admin)],
 )
 def get_trades(code: Code, player: CurrentPlayer, session: DbSession) -> TradesResponse:
     """The trades of your server: every open one, and yours closed in the
@@ -371,7 +363,6 @@ def get_trades(code: Code, player: CurrentPlayer, session: DbSession) -> TradesR
 @router.post(
     "/{code}/trading-post/trades",
     response_model=TradesResponse,
-    dependencies=[Depends(require_server_admin)],
 )
 def offer_trade(
     code: Code, body: TradeRequest, player: CurrentPlayer, session: DbSession
@@ -401,7 +392,6 @@ def _answer(code: str, trade_id: uuid.UUID, player_id, session: Session, answer)
 @router.post(
     "/{code}/trading-post/trades/{trade_id}/accept",
     response_model=TradesResponse,
-    dependencies=[Depends(require_server_admin)],
 )
 def accept_trade(
     code: Code, trade_id: uuid.UUID, player: CurrentPlayer, session: DbSession
@@ -415,7 +405,6 @@ def accept_trade(
 @router.post(
     "/{code}/trading-post/trades/{trade_id}/withdraw",
     response_model=TradesResponse,
-    dependencies=[Depends(require_server_admin)],
 )
 def withdraw_trade(
     code: Code, trade_id: uuid.UUID, player: CurrentPlayer, session: DbSession

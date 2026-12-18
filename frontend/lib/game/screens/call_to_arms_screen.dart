@@ -160,16 +160,15 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
                     _StarBar(stars: stars, target: _call.target),
                     const SizedBox(height: 12),
                     _Rules(call: _call, army: army, problems: problems),
-                    if (widget.controller.canTrade)
-                      for (final wanted in _call.wanted)
-                        if (!_cards.any((c) => c.card.id == wanted.card.id)) ...[
-                          const SizedBox(height: 8),
-                          OutlinedButton.icon(
-                            onPressed: () => _trade(wanted),
-                            icon: const Icon(Icons.swap_horiz_rounded),
-                            label: Text('Missing ${wanted.card.title}? Put up a trade for it'),
-                          ),
-                        ],
+                    for (final wanted in _call.wanted)
+                      if (!_cards.any((c) => c.card.id == wanted.card.id)) ...[
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: () => _trade(wanted),
+                          icon: const Icon(Icons.swap_horiz_rounded),
+                          label: Text('Missing ${wanted.card.title}? Put up a trade for it'),
+                        ),
+                      ],
                     const SizedBox(height: 12),
                     FilledButton.icon(
                       onPressed: problems.isEmpty ? _send : null,

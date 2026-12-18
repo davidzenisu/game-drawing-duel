@@ -34,7 +34,6 @@ Future<MockGameSession> _tradingGame({
 void main() {
   test('in the mockup, your friends put up trades and accept yours', () async {
     final game = await _tradingGame();
-    expect(game.canTrade, isTrue);
     var board = await game.trades();
     expect(board.tradesLeft, TradingPost.tradesPerDay);
     expect(board.cards, hasLength(TradingPost.packSize));
@@ -127,11 +126,17 @@ void main() {
     final wanted = album.firstWhere((e) => e.kind == AlbumKind.card && !e.owned);
     final tile = find.byKey(ValueKey('album-${wanted.id}'));
     await tester.scrollUntilVisible(tile, 200, scrollable: find.byType(Scrollable).first);
+    expect(
+      find.descendant(of: tile, matching: find.text('${wanted.stars}')),
+      findsOneWidget,
+      reason: "a card you don't have shows its stars, to know what to give for it",
+    );
     await tester.tap(tile);
     await tester.pumpAndSettle();
 
     expect(find.byType(TradeOfferScreen), findsOneWidget);
     expect(find.text('Pick a card below'), findsOneWidget);
+    expect(find.byKey(const ValueKey('blank-stars')), findsOneWidget, reason: 'You want');
     FilledButton put() => tester.widget<FilledButton>(find.byType(FilledButton).last);
     expect(put().onPressed, isNull, reason: 'nothing picked yet');
     final given = board.cards.first;
@@ -208,14 +213,13 @@ void main() {
     expect(find.byType(TradesScreen), findsOneWidget);
   });
 
-  testWidgets('accounts that don\'t manage servers can\'t trade yet', (tester) async {
+  testWidgets('every player trades, while calls to arms are coming soon', (tester) async {
     tester.view.physicalSize = const Size(400, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final game = await _tradingGame(create: _NoAdmin.new);
-    expect(game.canTrade, isFalse);
-    expect(game.tradingPost!.tradeOffers, 0);
-    await expectLater(game.trades(), throwsStateError);
+    final board = await game.trades();
+    expect(game.tradingPost!.tradeOffers, board.forYou.length);
     await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
@@ -223,7 +227,10 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Trades'), findsNothing);
+    expect(find.text('Trades'), findsOneWidget);
+    await tester.tap(find.text('Trades'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TradesScreen), findsOneWidget);
   });
 
   testWidgets('a call to arms puts up a trade for a wanted card you miss', (tester) async {

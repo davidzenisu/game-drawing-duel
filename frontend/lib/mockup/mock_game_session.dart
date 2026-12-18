@@ -2121,7 +2121,7 @@ class MockGameSession extends GameSession {
           rateUpWeek: _rateUpWeekOn(_day),
           packRateUpWeeks: [for (final day in _waitingPacks) ?_rateUpWeekOn(day)],
           // Like online, only for those who may trade.
-          tradeOffers: canTrade ? _tradeOffers : 0,
+          tradeOffers: _tradeOffers,
         );
 
   TradingPostCards _tradingPostCards([
@@ -2683,7 +2683,6 @@ class MockGameSession extends GameSession {
   @override
   Future<TradeBoard> trades() async {
     if (tradingPost == null) throw StateError('No Trading Post here.');
-    if (!canTrade) throw StateError('Trading is coming soon.');
     _tradeOffers;
     _friendsAccept();
     notifyListeners();
@@ -2692,7 +2691,6 @@ class MockGameSession extends GameSession {
 
   @override
   Future<TradeBoard> offerTrade(TradingCard offered, AlbumEntry wanted) async {
-    if (!canTrade) throw StateError('Trading is coming soon.');
     _tradeOffers;
     if (!_tradingCards.any((c) => c.id == offered.id)) {
       throw StateError("That isn't your card any more.");

@@ -5101,7 +5101,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.89.0"
+    "version": "0.90.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -9871,7 +9871,7 @@
     },
     "/servers/{code}/trading-post/status": {
       "get": {
-        "description": "Whether the Trading Post is open, the packs there to open and the\ntrade offers waiting for your answer (for now only for accounts that\nmanage servers): cheap, for the hub, without your cards.",
+        "description": "Whether the Trading Post is open, the packs there to open and the\nopen trades you can accept: cheap, for the hub, without your cards.",
         "operationId": "get_status_servers__code__trading_post_status_get",
         "parameters": [
           {

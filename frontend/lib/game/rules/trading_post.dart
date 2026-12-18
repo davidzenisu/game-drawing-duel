@@ -202,8 +202,7 @@ class TradingPostStatus {
   int? packRateUpWeek(int index) => index < packRateUpWeeks.length ? packRateUpWeeks[index] : null;
 
   /// Other players' open trades you can accept: you have the card they
-  /// want ([Trade]); for now only for those who may trade
-  /// ([GameSession.canTrade]).
+  /// want ([Trade]).
   final int tradeOffers;
 
   /// This, with [tradeOffers] offers waiting.

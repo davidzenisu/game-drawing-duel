@@ -35,9 +35,8 @@ class NotificationBoardButton extends StatelessWidget {
   }
 }
 
-/// The other players' trades you can accept, if you may trade.
-int _tradeOffers(GameSession session) =>
-    session.canTrade ? session.tradingPost?.tradeOffers ?? 0 : 0;
+/// The other players' trades you can accept.
+int _tradeOffers(GameSession session) => session.tradingPost?.tradeOffers ?? 0;
 
 /// What's new for you: the other players' trades you can accept (the way
 /// to them), and the gifts waiting to be accepted, each with its message,

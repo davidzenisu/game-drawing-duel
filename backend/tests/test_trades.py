@@ -11,7 +11,13 @@ from tests import test_trading_post as tp
 from tests.helpers import bearer, make_token
 from tests.test_arena import ArenaTestCase
 from tests.test_fights import ADMIN, ROBIN
-from tests.test_trading_post import manager, trading_post_cards
+from tests.test_trading_post import trading_post_cards
+
+
+def player(subject: str) -> dict:
+    """The headers of a player who doesn't manage servers: every player
+    trades."""
+    return bearer(make_token(subject))
 
 
 class TradeApiTests(ArenaTestCase):
@@ -44,7 +50,7 @@ class TradeApiTests(ArenaTestCase):
 
     def trades(self, subject: str = ADMIN) -> dict:
         response = self.client.get(
-            f"/servers/{self.code}/trading-post/trades", headers=manager(subject)
+            f"/servers/{self.code}/trading-post/trades", headers=player(subject)
         )
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()
@@ -52,7 +58,7 @@ class TradeApiTests(ArenaTestCase):
     def put_up(self, card_id: str, wanted_id: str, subject: str = ADMIN):
         return self.client.post(
             f"/servers/{self.code}/trading-post/trades",
-            headers=manager(subject),
+            headers=player(subject),
             json={"card_id": card_id, "wanted_id": wanted_id},
         )
 
@@ -65,7 +71,7 @@ class TradeApiTests(ArenaTestCase):
     def answer(self, trade_id: str, verb: str = "accept", subject: str = ROBIN):
         return self.client.post(
             f"/servers/{self.code}/trading-post/trades/{trade_id}/{verb}",
-            headers=manager(subject),
+            headers=player(subject),
         )
 
     def owner(self, card_id: str) -> uuid.UUID:
@@ -76,25 +82,15 @@ class TradeApiTests(ArenaTestCase):
         with self.session_factory() as session:
             return self.seat_of(session, subject).id
 
-    def test_only_for_accounts_that_manage_servers_for_now(self) -> None:
-        player = bearer(make_token(ROBIN))
-        response = self.client.get(
-            f"/servers/{self.code}/trading-post/trades", headers=player
-        )
-        self.assertEqual(response.status_code, 403)
-        response = self.client.post(
-            f"/servers/{self.code}/trading-post/trades",
-            headers=player,
-            json={"card_id": str(uuid.uuid4()), "wanted_id": str(uuid.uuid4())},
-        )
-        self.assertEqual(response.status_code, 403)
+    def test_for_every_player(self) -> None:
         self.give(ROBIN, self.pool[1:2])
         self.trade(self.give(ADMIN, self.pool[:1])[0], self.pool[1])
         response = self.client.get(
-            f"/servers/{self.code}/trading-post/status", headers=player
+            f"/servers/{self.code}/trading-post/status", headers=player(ROBIN)
         )
-        self.assertEqual(response.json()["trade_offers"], 0, "not told")
-        self.assertEqual(self.status(ROBIN)["trade_offers"], 1)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["trade_offers"], 1, "one Robin can accept")
+        self.assertEqual(len(self.trades(ROBIN)["trades"]), 1)
 
     def test_a_card_for_a_copy_of_the_one_you_want(self) -> None:
         self.assertEqual(self.open_pack().status_code, 200)
