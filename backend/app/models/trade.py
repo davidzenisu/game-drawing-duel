@@ -3,7 +3,6 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
-    Boolean,
     DateTime,
     ForeignKey,
     Integer,
@@ -11,31 +10,31 @@ from sqlalchemy import (
     Uuid,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base, utc_now
 from app.randomness import new_id
 
 
 class TradeStatus(enum.StrEnum):
-    # Waiting for its receiver's answer.
+    # Waiting for someone to accept it.
     OPEN = "open"
     # Its cards changed hands.
     ACCEPTED = "accepted"
-    DECLINED = "declined"
-    # Taken back by its sender.
+    # Taken back by the player who put it up.
     WITHDRAWN = "withdrawn"
-    # Not answered in time (`rules.TRADE_OFFER_DAYS`).
+    # Not accepted in time (`rules.TRADE_HOURS`).
     EXPIRED = "expired"
-    # One of its cards went elsewhere: in another trade or an army.
+    # Its card went elsewhere: in an army.
     CANCELLED = "cancelled"
 
 
 class Trade(Base):
-    """A trade one player offered another of the same server
-    (`app.trades`): the cards its sender gives and those it asks for in
-    return (`TradeCard`), either side empty (a gift, or a request), sent on
-    `day` and answered (`status`) on `answered_day`."""
+    """A trade a player put up on their server (`app.trades`): one of their
+    cards (`card_id`) for a copy of the challenger they want
+    (`wanted_id`), for anyone to accept who has one. Put up on `day`, open
+    until `expires_at`; once accepted, `receiver_id` is who accepted it,
+    with the card they gave (`received_card_id`), on `answered_day`."""
 
     __tablename__ = "trade"
 
@@ -46,38 +45,29 @@ class Trade(Base):
     sender_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    receiver_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False, index=True
+    card_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("card.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    wanted_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("character.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    receiver_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("server_seat.id", ondelete="CASCADE"), index=True
+    )
+    received_card_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("card.id", ondelete="CASCADE"), index=True
     )
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, default=TradeStatus.OPEN.value
     )
     day: Mapped[int] = mapped_column(Integer, nullable=False)
     answered_day: Mapped[int | None] = mapped_column(Integer)
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
         default=utc_now,
         server_default=func.now(),
     )
-
-    cards: Mapped[list[TradeCard]] = relationship(
-        back_populates="trade", cascade="all, delete-orphan"
-    )
-
-
-class TradeCard(Base):
-    """A card of a trade: one its sender gives, or one it asks for
-    (`asked`)."""
-
-    __tablename__ = "trade_card"
-
-    trade_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("trade.id", ondelete="CASCADE"), primary_key=True
-    )
-    card_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("card.id", ondelete="CASCADE"), primary_key=True, index=True
-    )
-    asked: Mapped[bool] = mapped_column(Boolean, nullable=False)
-
-    trade: Mapped[Trade] = relationship(back_populates="cards")

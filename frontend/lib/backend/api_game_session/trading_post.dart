@@ -81,71 +81,64 @@ mixin _TradingPost on _ApiSessionBase {
       api.AlbumResponse.fromJson,
       api.AlbumResponse.requiredKeys,
     );
-    return [
-      for (final entry in album.entries)
-        AlbumEntry(
-          season: entry.season,
-          number: entry.number,
-          kind: AlbumKind.values.byName(entry.kind),
-          day: entry.day,
-          week: entry.week,
-          title: entry.title,
-          subject: _seat(server, entry.subjectPosition).name,
-          theme: switch (entry.theme) {
-            final name? => _theme(name),
-            null => null,
-          },
-          copies: entry.copies,
-          card: switch (entry.character) {
-            final character? => await _card(server, character),
-            null => null,
-          },
-          role: switch (entry.role) {
-            final role? => CardRole.values.byName(role),
-            null => null,
-          },
-          stars: entry.stars,
-          cardRarity: entry.kind == 'card' ? CardRarity.values.byName(entry.rarity) : null,
-          rarity: entry.kind == 'card' ? null : Rarity.values.byName(entry.rarity),
-          promptAuthor: switch (entry.promptAuthorPosition) {
-            final position? => _seat(server, position).name,
-            null => null,
-          },
-          defaultPrompt: entry.defaultPrompt,
-          boostStars: entry.boostStars,
-          arenaStars: entry.arenaStars,
-          crown: switch (entry.crown) {
-            final crown? => AlbumCrown.values.byName(crown),
-            null => null,
-          },
-          crownPlace: entry.crownPlace,
-          arena: _albumStanding(entry.arena),
-          arenaMine: _albumStanding(entry.arenaMine),
-          arenaTotal: entry.arenaTotal,
-          arenaMineTotal: entry.arenaMineTotal,
-          own: entry.own,
-        ),
-    ];
+    return [for (final entry in album.entries) await _albumEntry(server, entry)];
   }
+
+  Future<AlbumEntry> _albumEntry(ServerSession server, api.AlbumEntryResponse entry) async =>
+      AlbumEntry(
+        season: entry.season,
+        number: entry.number,
+        id: entry.id,
+        kind: AlbumKind.values.byName(entry.kind),
+        day: entry.day,
+        week: entry.week,
+        title: entry.title,
+        subject: _seat(server, entry.subjectPosition).name,
+        theme: switch (entry.theme) {
+          final name? => _theme(name),
+          null => null,
+        },
+        copies: entry.copies,
+        card: switch (entry.character) {
+          final character? => await _card(server, character),
+          null => null,
+        },
+        role: switch (entry.role) {
+          final role? => CardRole.values.byName(role),
+          null => null,
+        },
+        stars: entry.stars,
+        cardRarity: entry.kind == 'card' ? CardRarity.values.byName(entry.rarity) : null,
+        rarity: entry.kind == 'card' ? null : Rarity.values.byName(entry.rarity),
+        promptAuthor: switch (entry.promptAuthorPosition) {
+          final position? => _seat(server, position).name,
+          null => null,
+        },
+        defaultPrompt: entry.defaultPrompt,
+        boostStars: entry.boostStars,
+        arenaStars: entry.arenaStars,
+        crown: switch (entry.crown) {
+          final crown? => AlbumCrown.values.byName(crown),
+          null => null,
+        },
+        crownPlace: entry.crownPlace,
+        arena: _albumStanding(entry.arena),
+        arenaMine: _albumStanding(entry.arenaMine),
+        arenaTotal: entry.arenaTotal,
+        arenaMineTotal: entry.arenaMineTotal,
+        own: entry.own,
+      );
 
   @override
   Future<TradeBoard> trades() async =>
       _tradeBoard(server, await _get('/servers/${server.code}/trading-post/trades'));
 
   @override
-  Future<TradeBoard> offerTrade(
-    Trader trader, {
-    required List<TradingCard> offered,
-    required List<TradingCard> asked,
-  }) async => _tradeBoard(
+  Future<TradeBoard> offerTrade(TradingCard offered, AlbumEntry wanted) async => _tradeBoard(
     server,
     await _post(
       '/servers/${server.code}/trading-post/trades',
-      api.TradeRequest(
-        receiverPosition: _positionOf(trader.player),
-        offered: [for (final card in offered) card.id],
-        asked: [for (final card in asked) card.id],
-      ).toJson(),
+      api.TradeRequest(cardId: offered.id, wantedId: wanted.id).toJson(),
     ),
   );
 
@@ -155,8 +148,8 @@ mixin _TradingPost on _ApiSessionBase {
     await _post('/servers/${server.code}/trading-post/trades/${trade.id}/${answer.name}'),
   );
 
-  /// Your trades, with the offers waiting for you counted for the
-  /// notification board.
+  /// The trades, with those you can accept counted for the notification
+  /// board.
   Future<TradeBoard> _tradeBoard(ServerSession server, Object? json) async {
     final response = _read(
       'trades',
@@ -164,36 +157,33 @@ mixin _TradingPost on _ApiSessionBase {
       api.TradesResponse.fromJson,
       api.TradesResponse.requiredKeys,
     );
-    final you = _positionOf(server.players.firstWhere((p) => p.isYou));
-    Future<List<TradingCard>> cards(List<api.TradingCardResponse> cards) async => [
-      for (final card in cards) await _tradingCard(server, card),
-    ];
     final board = TradeBoard(
       tradesLeft: response.tradesLeft,
       trades: [
         for (final trade in response.trades)
           Trade(
             id: trade.id,
-            incoming: trade.receiverPosition == you,
-            partner: _seat(
-              server,
-              trade.receiverPosition == you ? trade.senderPosition : trade.receiverPosition,
-            ),
-            offered: await cards(trade.offered),
-            asked: await cards(trade.asked),
+            owner: _seat(server, trade.senderPosition),
+            mine: trade.mine,
+            offered: await _tradingCard(server, trade.offered),
+            wanted: await _albumEntry(server, trade.wanted),
             status: TradeStatus.values.byName(trade.status),
-            day: trade.day,
-            expiresOn: trade.expiresOn,
+            expiresAt: trade.expiresAt,
+            canAccept: trade.canAccept,
+            receiver: switch (trade.receiverPosition) {
+              final position? => _seat(server, position),
+              null => null,
+            },
+            received: switch (trade.received) {
+              final card? => await _tradingCard(server, card),
+              null => null,
+            },
             answeredDay: trade.answeredDay,
           ),
       ],
-      cards: await cards(response.cards),
-      traders: [
-        for (final trader in response.traders)
-          Trader(player: _seat(server, trader.position), cards: await cards(trader.cards)),
-      ],
+      cards: [for (final card in response.cards) await _tradingCard(server, card)],
     );
-    _tradingPost = _tradingPost?.withTradeOffers(board.offersForYou.length);
+    _tradingPost = _tradingPost?.withTradeOffers(board.forYou.length);
     notifyListeners();
     return board;
   }

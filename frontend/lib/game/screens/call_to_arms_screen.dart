@@ -6,12 +6,12 @@ import '../rules/trading_post.dart';
 import '../widgets/card_art.dart';
 import '../widgets/game_action.dart';
 import '../widgets/trading_card_tile.dart';
-import 'trades_screen.dart';
+import 'trade_offer_screen.dart';
 
 /// A crowned hero's call to arms (`docs/concept/trading-post.md`): a slot
 /// for each card its army takes, the stars they add up to, the rules and
-/// orders it sets, and your cards by theme to fill the slots, with the way
-/// to trades for the wanted cards you're missing. Pops with your cards once
+/// orders it sets, and your cards by theme to fill the slots, with a trade
+/// to put up for each wanted card you're missing. Pops with your cards once
 /// the army is sent.
 class CallToArmsScreen extends StatefulWidget {
   const CallToArmsScreen({
@@ -40,13 +40,21 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
   /// Your cards: [CallToArmsScreen.cards], then as trades left them.
   late List<TradingCard> _cards = widget.cards;
 
-  /// Trades for the wanted cards you're missing; your cards load again
-  /// after.
-  Future<void> _trade() async {
-    await Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => TradesScreen(controller: widget.controller)));
-    if (!mounted) return;
+  /// Puts up a trade for [wanted], a wanted card you're missing; your
+  /// cards load again after.
+  Future<void> _trade(WantedCard wanted) async {
+    final c = widget.controller;
+    final loaded = await runGameQuery(context, () async => (await c.cardAlbum(), await c.trades()));
+    if (!mounted || loaded == null) return;
+    final (album, board) = loaded;
+    final entry = album.where((e) => e.id == wanted.card.id).firstOrNull;
+    if (entry == null) return;
+    final sent = await Navigator.of(context).push(
+      MaterialPageRoute<TradeBoard>(
+        builder: (_) => TradeOfferScreen(controller: c, board: board, wanted: entry),
+      ),
+    );
+    if (!mounted || sent == null) return;
     final cards = await runGameQuery(context, widget.controller.tradingPostCards);
     if (!mounted || cards == null) return;
     setState(() {
@@ -152,15 +160,16 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
                     _StarBar(stars: stars, target: _call.target),
                     const SizedBox(height: 12),
                     _Rules(call: _call, army: army, problems: problems),
-                    if (widget.controller.canTrade &&
-                        _call.wanted.any((w) => !_cards.any((c) => c.card.id == w.card.id))) ...[
-                      const SizedBox(height: 8),
-                      OutlinedButton.icon(
-                        onPressed: _trade,
-                        icon: const Icon(Icons.swap_horiz_rounded),
-                        label: const Text('Missing a wanted card? Trade for it'),
-                      ),
-                    ],
+                    if (widget.controller.canTrade)
+                      for (final wanted in _call.wanted)
+                        if (!_cards.any((c) => c.card.id == wanted.card.id)) ...[
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: () => _trade(wanted),
+                            icon: const Icon(Icons.swap_horiz_rounded),
+                            label: Text('Missing ${wanted.card.title}? Put up a trade for it'),
+                          ),
+                        ],
                     const SizedBox(height: 12),
                     FilledButton.icon(
                       onPressed: problems.isEmpty ? _send : null,

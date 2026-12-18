@@ -6,7 +6,7 @@ repo:
 title: trading-post
 category: concept
 ---
-*Cards, their daily pack and the album are built, for every player. Raising an army and trading cards with other players are built too, for now only for accounts that manage servers (`manage:servers`), while they're tried out: the server lists the calls to arms and trades to no one else and takes armies and offers from no one else, and the app shows everyone else a **Coming soon** sign in their place.* The mockup's **Start on day 22**, on the sign-up screen, starts with it open.
+*Cards, their daily pack and the album are built, for every player. Raising an army and trading cards with other players are built too, for now only for accounts that manage servers (`manage:servers`), while they're tried out: the server lists the calls to arms and trades to no one else and takes armies and trades from no one else, and the app shows everyone else a **Coming soon** sign in their place.* The mockup's **Start on day 22**, on the sign-up screen, starts with it open.
 
 The Trading Post is the fourth and last phase of a week's drawings. A week's challengers go through four weeks:
 
@@ -115,7 +115,7 @@ At the Trading Post, below your cards, **Calls to arms** lists every call, the n
 - **Send the army**, only once every rule is met;
 - **Your cards of week 3**, the hero's week, by theme ("No cards of week 3 yet: they come in the Trading Post's packs." when you have none), each character once with its copies, the strongest first: tapping one puts it in the army, in place of the one of its theme.
 
-With a wanted card you don't have, **Missing a wanted card? Trade for it** below the rules opens your trades (see below); your cards load again when you come back.
+For each wanted card you don't have, **Missing Pirate Toad? Put up a trade for it** below the rules opens a new trade for that card (see below); your cards load again when you come back.
 
 **Send the army** asks first ("Send the army?", its cards are used up and the hero joins you, once per call), then the hero greets you ("Pirate Toad joins you!") and the call shows as answered. The Trading Post's intro has a page on raising an army, marked as coming soon ("Raise an army (coming soon)").
 
@@ -123,18 +123,20 @@ The hero comes as a copy: a new hero for the roster, or a duplicate that counts 
 
 ## Trading cards
 
-Players trade cards with each other, for the cards they miss in a call to arms. A player **offers** another of the same server some of their cards and **asks** for some of the other's in return, up to **10 cards each way**, any number on either side: one side can be empty, for a **gift** or a **request**. Any card you have and haven't used up in an army trades, your last copy of a challenger too. The receiver **accepts** or **declines**; on accept, the cards change hands at once, if both players still have them. The sender can **withdraw** an offer while it waits, and an offer **expires** after **3 days** unanswered (one sent on day 22 can be accepted up to day 24). A card sits in one of your open offers at a time; once a card goes elsewhere (in another trade or an army), the open offers holding it are **cancelled**. Several players can ask for the same card: its owner chooses.
+Players trade cards with each other, for the cards they miss in a call to arms, **one card for one**. A player picks a card they want in the album, then one of their own to give for it, and **puts up the trade**: it joins the server's **open trades**, which every player of the server sees. Any other player who has a copy of the wanted card can **accept** it: the two cards change hands at once, the accepter giving their newest unused copy. Any card you have and haven't used up in an army trades, your last copy of a challenger too; the wanted card is any card of the Trading Post's open worlds, but not the one you give. A trade stays open **24 hours**, then **expires**; its sender can **withdraw** it before that. A card is up in one of your open trades at a time, and a copy up in one of your trades isn't the one you give when accepting another; once it goes into an army, the trade holding it is **cancelled**.
 
-Each player takes part in up to **3 trades a day**, so packs keep their pull: an offer counts the day it's sent, for its sender (answered or not, withdrawn too), and the day it's accepted, for its receiver. A traded card keeps its pack: it counts as opened for whoever opened it, never for whoever got it.
+Each player takes part in up to **3 trades a day**, so packs keep their pull: a trade counts the day it's put up, for its sender (accepted or not, withdrawn too), and the day it's accepted, for the player accepting it. A traded card keeps its pack: it counts as opened for whoever opened it, never for whoever got it.
 
-In the app, the Trading Post has **Trades** below your cards, with a badge and "2 offers for you" while offers wait for your answer; the notification board shows them too ("A trade offer for you", leading to them) and counts them in its badge. **Trades** shows how many trades are left today ("2 of 3 trades left today"), then:
+In the app, the Trading Post has **Trades** below your cards, with a badge and "2 trades you can accept" while open trades want a card you have; the notification board shows them too ("A trade you can accept", leading to them) and counts them in its badge. **Trades** shows how many trades are left today ("2 of 3 trades left today") and "One card for one. A trade stays open 24 hours.", then the trades as tiles in a grid that fills the screen's width, each with its player, when it expires ("Expires in 23 h"), the card it **Gives** and the one it **Wants** side by side:
 
-- **Offers for you**: from whom, **You get** and **You give** (their cards reduced, or "Nothing"), when it expires ("Expires in 2 days"), with **Decline** and **Accept**;
-- **Your offers**: to whom, the same, with **Withdraw**;
-- **Trade with**: every other player with how many cards they have; tapping one opens **Trade with Robin**: their cards and yours by album number, tapped to pick (their cards you don't have yet marked **New**, yours in another offer of yours greyed out, "In an offer"), "You give 2 · You get 1", and **Send offer**;
-- **Lately**: the trades answered in the last 3 days, with how they ended (accepted, declined, withdrawn, expired, or "Cancelled: a card went elsewhere").
+- **You can accept**: other players' trades wanting a card you have, with **Accept**;
+- **Your trades**: your open ones, with **Withdraw**;
+- **Open trades**: other players' trades wanting a card you don't have ("You don't have this card");
+- **Lately**: the trades you took part in over the last 3 days, with how they ended (accepted, withdrawn, expired, or "Cancelled: its card went into an army").
 
-The Trading Post's intro has a page on trading, marked as coming soon ("Trade cards (coming soon)"). In the mockup, your friends open their packs every day like you, one of them offers you a trade a day (one of their cards for one of yours, a duplicate if you have one), and they answer your offers once you look at your trades again: accepting when the cards they get have at least the stars of those they give.
+**New trade** (greyed out with no trades left today) opens the album, titled **Pick the card you want**, where only cards can be tapped; tapping one opens **Give a card for it**: **You give** and **You want** side by side (beside your cards on wide screens), your cards below in a grid (those up in another trade of yours greyed out, "Up for trade"), tapped to pick, and **Put up trade**. It then shows your trades again.
+
+The Trading Post's intro has a page on trading, marked as coming soon ("Trade cards (coming soon)"). In the mockup, your friends open their packs every day like you and two of them put up a trade a day, often for a card you have; they accept your open trades once you look at your trades again, when one of them has the card you want, and a day stands for the 24 hours, so open trades of an earlier day expire.
 
 ## Open ideas
 

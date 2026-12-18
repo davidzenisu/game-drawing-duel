@@ -7,8 +7,7 @@ import 'game_action.dart';
 import 'ticket_chip.dart';
 
 /// App bar button opening the notification board; its badge counts the
-/// gifts waiting to be accepted and the trade offers waiting for your
-/// answer.
+/// gifts waiting to be accepted and the trades you can accept.
 class NotificationBoardButton extends StatelessWidget {
   const NotificationBoardButton({super.key, required this.session});
 
@@ -36,11 +35,11 @@ class NotificationBoardButton extends StatelessWidget {
   }
 }
 
-/// The trade offers waiting for your answer, if you may trade.
+/// The other players' trades you can accept, if you may trade.
 int _tradeOffers(GameSession session) =>
     session.canTrade ? session.tradingPost?.tradeOffers ?? 0 : 0;
 
-/// What's new for you: the trade offers waiting for your answer (the way
+/// What's new for you: the other players' trades you can accept (the way
 /// to them), and the gifts waiting to be accepted, each with its message,
 /// pulls and stars (or just a message, to mark as read). Their pulls and
 /// stars count once accepted.
@@ -96,9 +95,9 @@ class NotificationBoard extends StatelessWidget {
                           child: const Icon(Icons.swap_horiz_rounded),
                         ),
                         title: Text(
-                          offers == 1 ? 'A trade offer for you' : '$offers trade offers for you',
+                          offers == 1 ? 'A trade you can accept' : '$offers trades you can accept',
                         ),
-                        subtitle: const Text('Accept or decline them in the Trading Post.'),
+                        subtitle: const Text('Someone wants a card you have.'),
                         trailing: const Icon(Icons.chevron_right_rounded),
                         onTap: () {
                           final navigator = Navigator.of(context)..pop();

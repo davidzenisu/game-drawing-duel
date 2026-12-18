@@ -13,7 +13,7 @@ from app.models.server import Server, ServerSeat
 from app.models.setup import SetupAssignment, SetupHint
 from app.models.suggestion import Suggestion, SuggestionComment, SuggestionVote
 from app.models.theme import ThemeHint
-from app.models.trade import Trade, TradeCard, TradeStatus
+from app.models.trade import Trade, TradeStatus
 from app.models.upgrade import Upgrade
 
 __all__ = [
@@ -51,7 +51,6 @@ __all__ = [
     "SuggestionVote",
     "ThemeHint",
     "Trade",
-    "TradeCard",
     "TradeStatus",
     "Trophy",
     "TutorialSeen",

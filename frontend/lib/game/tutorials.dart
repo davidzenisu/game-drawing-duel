@@ -367,9 +367,9 @@ enum Tutorial {
         icon: Icons.swap_horiz_rounded,
         title: 'Trade cards (coming soon)',
         text:
-            "Soon you can trade cards with the other players: offer some of yours for some of theirs, or give "
-            'them away. An offer waits ${TradingPost.tradeOfferDays} days for an answer, and each player makes '
-            'up to ${TradingPost.tradesPerDay} trades a day.',
+            'Soon you can trade cards with the other players, one for one: pick a card you want in the '
+            'album and put up one of yours for it. Anyone who has the card can accept within '
+            '${TradingPost.tradeHours} hours. Each player makes up to ${TradingPost.tradesPerDay} trades a day.',
       ),
     ],
   };

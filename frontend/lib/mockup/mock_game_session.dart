@@ -2121,7 +2121,7 @@ class MockGameSession extends GameSession {
           rateUpWeek: _rateUpWeekOn(_day),
           packRateUpWeeks: [for (final day in _waitingPacks) ?_rateUpWeekOn(day)],
           // Like online, only for those who may trade.
-          tradeOffers: canTrade ? _offersForYou : 0,
+          tradeOffers: canTrade ? _tradeOffers : 0,
         );
 
   TradingPostCards _tradingPostCards([
@@ -2202,6 +2202,7 @@ class MockGameSession extends GameSession {
         AlbumEntry(
           season: 0,
           number: i + 1,
+          id: card.id,
           kind: AlbumKind.starter,
           day: 0,
           week: 0,
@@ -2237,6 +2238,7 @@ class MockGameSession extends GameSession {
           AlbumEntry(
             season: season,
             number: 0,
+            id: card.card.id,
             kind: AlbumKind.card,
             day: day,
             week: week,
@@ -2272,6 +2274,7 @@ class MockGameSession extends GameSession {
           AlbumEntry(
             season: season,
             number: 0,
+            id: id,
             kind: AlbumKind.hero,
             day: day,
             week: week,
@@ -2498,16 +2501,16 @@ class MockGameSession extends GameSession {
 
   // Trades between players ----------------------------------------------------
 
-  /// Your trades, newest first.
-  final List<Trade> _trades = [];
+  /// Every trade put up on the server, newest first.
+  final List<_MockTrade> _trades = [];
 
   /// Your friends' cards, by player id, and the day through which their
   /// packs are opened: each opens every day's pack the day it comes.
   final Map<String, List<TradingCard>> _friendCards = {};
   final Map<String, int> _friendPacksThrough = {};
 
-  /// The days a friend sent you an offer: one a day at most.
-  final Set<int> _friendOfferDays = {};
+  /// The days your friends put up their trades: a couple a day.
+  final Set<int> _friendTradeDays = {};
 
   List<Player> get _friends => [
     for (final p in server.players)
@@ -2532,143 +2535,148 @@ class MockGameSession extends GameSession {
     }
   }
 
-  /// Marks the open offers that weren't answered in time as expired.
+  /// The cards of [owner] (null for you) up in their open trades.
+  Set<String> _upForTrade(Player? owner) => {
+    for (final t in _trades)
+      if (t.isOpen && t.owner.id == (owner ?? you).id) t.offered.id,
+  };
+
+  /// The card [owner] (null for you) would give for a trade wanting
+  /// [wantedId]: a copy not up in a trade of theirs.
+  TradingCard? _copyToGive(Player? owner, String wantedId) {
+    final up = _upForTrade(owner);
+    final cards = owner == null ? _tradingCards : _friendCards[owner.id] ?? const [];
+    return cards.where((c) => c.card.id == wantedId && !up.contains(c.id)).firstOrNull;
+  }
+
+  /// A day in the mockup stands for the trades' 24 hours: the open trades
+  /// of earlier days expire.
   void _expireTrades() {
-    for (final (i, t) in _trades.indexed) {
-      if (t.isOpen && _day >= t.expiresOn) {
-        _trades[i] = t.answered(TradeStatus.expired, _day);
-      }
+    for (final t in _trades) {
+      if (t.isOpen && t.day < _day) t.close(TradeStatus.expired, _day);
     }
   }
 
-  /// Your friends answer your open offers once you look at your trades
-  /// again: a friend accepts when the cards they get have at least the
-  /// stars of those they give.
-  void _friendsAnswer() {
-    for (final (i, t) in _trades.indexed) {
-      if (!t.isOpen || t.incoming) continue;
-      int stars(List<TradingCard> cards) => cards.fold(0, (sum, c) => sum + c.stars);
-      final fair = stars(t.offered) >= stars(t.asked);
-      if (fair && _holds(t)) {
-        _swap(t);
-        _trades[i] = t.answered(TradeStatus.accepted, _day);
-      } else {
-        _trades[i] = t.answered(TradeStatus.declined, _day);
-      }
-    }
-  }
-
-  /// A friend offers you one of their cards for one of yours, once a day,
-  /// asking for a card you have twice when you do.
-  void _friendOffers() {
-    if (_friendOfferDays.contains(_day) || _tradingCards.isEmpty) return;
-    final friends = _friends.where((f) => (_friendCards[f.id] ?? const []).isNotEmpty).toList();
-    if (friends.isEmpty) return;
-    _friendOfferDays.add(_day);
+  /// A couple of friends put up a trade each, once a day: one of their
+  /// cards for a card of the album, often one you have.
+  void _friendTrades() {
+    if (_friendTradeDays.contains(_day)) return;
+    _friendTradeDays.add(_day);
+    final album = [
+      for (final e in _album().$1)
+        if (e.kind == AlbumKind.card) e,
+    ];
+    if (album.isEmpty) return;
     final rng = Random(_day * 31);
-    final friend = friends[rng.nextInt(friends.length)];
-    final theirs = _friendCards[friend.id]!;
-    final counts = <String, int>{};
-    for (final c in _tradingCards) {
-      counts[c.card.id] = (counts[c.card.id] ?? 0) + 1;
+    final friends = _friends.where((f) => (_friendCards[f.id] ?? const []).isNotEmpty).toList()
+      ..shuffle(rng);
+    for (final friend in friends.take(2)) {
+      final up = _upForTrade(friend);
+      final theirs = _friendCards[friend.id]!.where((c) => !up.contains(c.id)).toList();
+      if (theirs.isEmpty) continue;
+      final offered = theirs[rng.nextInt(theirs.length)];
+      final owned = album.where((e) => e.owned && e.id != offered.card.id).toList();
+      final any = album.where((e) => e.id != offered.card.id).toList();
+      final from = owned.isNotEmpty && rng.nextBool() ? owned : any;
+      if (from.isEmpty) continue;
+      _trades.insert(
+        0,
+        _MockTrade(
+          id: 'trade-${_trades.length + 1}',
+          owner: friend,
+          offered: offered,
+          wantedId: from[rng.nextInt(from.length)].id,
+          day: _day,
+        ),
+      );
     }
-    final spares = _tradingCards.where((c) => counts[c.card.id]! > 1).toList();
-    final asked = (spares.isNotEmpty
-        ? spares
-        : _tradingCards)[rng.nextInt(spares.isNotEmpty ? spares.length : _tradingCards.length)];
-    _trades.insert(
-      0,
-      Trade(
-        id: 'trade-${_trades.length + 1}',
-        partner: friend,
-        incoming: true,
-        offered: [theirs[rng.nextInt(theirs.length)]],
-        asked: [asked],
-        status: TradeStatus.open,
-        day: _day,
-        expiresOn: _day + TradingPost.tradeOfferDays,
-      ),
-    );
   }
 
-  int get _offersForYou {
+  /// Your friends accept your open trades once you look at the trades
+  /// again, when one of them has a copy of the card you want.
+  void _friendsAccept() {
+    for (final t in _trades) {
+      if (!t.isOpen || t.owner.id != you.id) continue;
+      for (final friend in _friends) {
+        final copy = _copyToGive(friend, t.wantedId);
+        if (copy == null) continue;
+        _swap(t, accepter: friend, given: copy);
+        break;
+      }
+    }
+  }
+
+  /// [trade]'s cards change hands: [accepter] gives [given] for its card.
+  void _swap(_MockTrade trade, {required Player accepter, required TradingCard given}) {
+    List<TradingCard> cardsOf(Player p) => p.id == you.id ? _tradingCards : _friendCards[p.id]!;
+    cardsOf(trade.owner)
+      ..removeWhere((c) => c.id == trade.offered.id)
+      ..insert(0, given);
+    cardsOf(accepter)
+      ..removeWhere((c) => c.id == given.id)
+      ..insert(0, trade.offered);
+    trade.close(TradeStatus.accepted, _day, receiver: accepter, received: given);
+  }
+
+  /// The other players' open trades you can accept.
+  int get _tradeOffers {
     if (server.isSpeed || _day < _tradingPostOpensOn) return 0;
     _openFriendPacks();
     _expireTrades();
-    _friendOffers();
-    return _trades.where((t) => t.incoming && t.isOpen).length;
+    _friendTrades();
+    return _tradeBoard().forYou.length;
   }
 
-  /// Whether both sides still have the cards of [trade].
-  bool _holds(Trade trade) {
-    final sender = trade.incoming ? _friendCards[trade.partner.id]! : _tradingCards;
-    final receiver = trade.incoming ? _tradingCards : _friendCards[trade.partner.id]!;
-    bool has(List<TradingCard> cards, List<TradingCard> wanted) =>
-        wanted.every((w) => cards.any((c) => c.id == w.id));
-    return has(sender, trade.offered) && has(receiver, trade.asked);
-  }
-
-  /// The cards of [trade] change hands, and the offers holding them go.
-  void _swap(Trade trade) {
-    final friend = _friendCards[trade.partner.id]!;
-    final give = {for (final c in trade.youGive) c.id};
-    final get = {for (final c in trade.youGet) c.id};
-    final got = friend.where((c) => get.contains(c.id)).toList();
-    final given = _tradingCards.where((c) => give.contains(c.id)).toList();
-    friend
-      ..removeWhere((c) => get.contains(c.id))
-      ..insertAll(0, given);
-    _tradingCards
-      ..removeWhere((c) => give.contains(c.id))
-      ..insertAll(0, got);
-    _cancelTradesHolding({...give, ...get}, keep: trade.id);
-  }
-
-  void _cancelTradesHolding(Set<String> ids, {String? keep}) {
-    for (final (i, t) in _trades.indexed) {
-      if (!t.isOpen || t.id == keep) continue;
-      if ([...t.offered, ...t.asked].any((c) => ids.contains(c.id))) {
-        _trades[i] = t.answered(TradeStatus.cancelled, _day);
-      }
-    }
-  }
-
-  /// The trades you may still take part in today: an offer counts the day
-  /// it's sent, for its sender, and the day it's accepted, for its
-  /// receiver.
+  /// The trades you may still take part in today: a trade counts the day
+  /// it's put up, for the player who put it up, and the day it's accepted,
+  /// for the one who accepts it.
   int get _tradesLeft => max(
     0,
     TradingPost.tradesPerDay -
         _trades
             .where(
               (t) =>
-                  (!t.incoming && t.day == _day) ||
-                  (t.incoming && t.status == TradeStatus.accepted && t.answeredDay == _day),
+                  (t.owner.id == you.id && t.day == _day) ||
+                  (t.receiver?.id == you.id && t.answeredDay == _day),
             )
             .length,
   );
 
   TradeBoard _tradeBoard() {
-    final numbers = _album().$2;
-    List<TradingCard> numbered(List<TradingCard> cards) => [
-      for (final c in cards)
-        switch (numbers[c.card.id]) {
-          (final season, final number) => c.numbered(season, number),
-          null => c,
-        },
-    ];
+    final (album, numbers) = _album();
+    final entries = {for (final e in album) e.id: e};
+    TradingCard numbered(TradingCard c) => switch (numbers[c.card.id]) {
+      (final season, final number) => c.numbered(season, number),
+      null => c,
+    };
+    final up = _upForTrade(null);
     return TradeBoard(
       tradesLeft: _tradesLeft,
       trades: [
         for (final t in _trades)
-          if (t.isOpen || t.answeredDay! > _day - TradingPost.tradeOfferDays)
-            t.withCards(offered: numbered(t.offered), asked: numbered(t.asked)),
+          if (t.isOpen ||
+              ((t.owner.id == you.id || t.receiver?.id == you.id) && t.answeredDay! > _day - 3))
+            Trade(
+              id: t.id,
+              owner: t.owner,
+              mine: t.owner.id == you.id,
+              offered: numbered(t.offered),
+              wanted: entries[t.wantedId]!,
+              status: t.status,
+              expiresAt: t.expiresAt,
+              canAccept:
+                  t.isOpen &&
+                  t.owner.id != you.id &&
+                  _tradingCards.any((c) => c.card.id == t.wantedId && !up.contains(c.id)),
+              receiver: t.receiver,
+              received: switch (t.received) {
+                final card? => numbered(card),
+                null => null,
+              },
+              answeredDay: t.answeredDay,
+            ),
       ],
-      cards: numbered(_tradingCards),
-      traders: [
-        for (final friend in _friends)
-          Trader(player: friend, cards: numbered(_friendCards[friend.id] ?? const [])),
-      ],
+      cards: [for (final c in _tradingCards) numbered(c)],
     );
   }
 
@@ -2676,72 +2684,68 @@ class MockGameSession extends GameSession {
   Future<TradeBoard> trades() async {
     if (tradingPost == null) throw StateError('No Trading Post here.');
     if (!canTrade) throw StateError('Trading is coming soon.');
-    _offersForYou;
-    _friendsAnswer();
+    _tradeOffers;
+    _friendsAccept();
     notifyListeners();
     return _tradeBoard();
   }
 
   @override
-  Future<TradeBoard> offerTrade(
-    Trader trader, {
-    required List<TradingCard> offered,
-    required List<TradingCard> asked,
-  }) async {
+  Future<TradeBoard> offerTrade(TradingCard offered, AlbumEntry wanted) async {
     if (!canTrade) throw StateError('Trading is coming soon.');
-    _offersForYou;
-    if (offered.isEmpty && asked.isEmpty) throw StateError('Pick at least one card.');
-    if (max(offered.length, asked.length) > TradingPost.tradeMaxCards) {
-      throw StateError('At most ${TradingPost.tradeMaxCards} cards each way.');
+    _tradeOffers;
+    if (!_tradingCards.any((c) => c.id == offered.id)) {
+      throw StateError("That isn't your card any more.");
     }
+    if (_upForTrade(null).contains(offered.id)) {
+      throw StateError('That card is up in another trade of yours.');
+    }
+    if (wanted.kind != AlbumKind.card) throw StateError('No such card at the Trading Post.');
+    if (wanted.id == offered.card.id) throw StateError("That's the same card.");
     if (_tradesLeft == 0) {
       throw StateError("You've made your ${TradingPost.tradesPerDay} trades for today.");
     }
-    final held = _tradeBoard().inYourOffers;
-    if (offered.any((c) => held.contains(c.id))) {
-      throw StateError('One of those cards is in another offer of yours.');
-    }
-    final trade = Trade(
-      id: 'trade-${_trades.length + 1}',
-      partner: trader.player,
-      incoming: false,
-      offered: offered,
-      asked: asked,
-      status: TradeStatus.open,
-      day: _day,
-      expiresOn: _day + TradingPost.tradeOfferDays,
+    _trades.insert(
+      0,
+      _MockTrade(
+        id: 'trade-${_trades.length + 1}',
+        owner: you,
+        offered: offered,
+        wantedId: wanted.id,
+        day: _day,
+      ),
     );
-    if (!_holds(trade)) throw StateError("Those aren't all your cards and theirs any more.");
-    _trades.insert(0, trade);
     notifyListeners();
     return _tradeBoard();
   }
 
   @override
   Future<TradeBoard> answerTrade(Trade trade, TradeAnswer answer) async {
-    _offersForYou;
-    final i = _trades.indexWhere((t) => t.id == trade.id);
-    if (i < 0 || !_trades[i].isOpen) throw StateError('That offer was answered already.');
-    final t = _trades[i];
+    _tradeOffers;
+    final t = _trades.where((t) => t.id == trade.id).firstOrNull;
+    if (t == null || !t.isOpen) throw StateError("That trade isn't open any more.");
     switch (answer) {
-      case TradeAnswer.accept || TradeAnswer.decline when !t.incoming:
-        throw StateError("That offer isn't for you.");
-      case TradeAnswer.withdraw when t.incoming:
-        throw StateError("That offer isn't yours.");
       case TradeAnswer.accept:
+        if (t.owner.id == you.id) throw StateError("That's your own trade.");
         if (_tradesLeft == 0) {
           throw StateError("You've made your ${TradingPost.tradesPerDay} trades for today.");
         }
-        if (!_holds(t)) throw StateError("Those cards aren't all there any more.");
-        _swap(t);
-        _trades[i] = t.answered(TradeStatus.accepted, _day);
-      case TradeAnswer.decline:
-        _trades[i] = t.answered(TradeStatus.declined, _day);
+        final given =
+            _copyToGive(null, t.wantedId) ??
+            (throw StateError("You don't have that card to give."));
+        _swap(t, accepter: you, given: given);
       case TradeAnswer.withdraw:
-        _trades[i] = t.answered(TradeStatus.withdrawn, _day);
+        if (t.owner.id != you.id) throw StateError("That trade isn't yours.");
+        t.close(TradeStatus.withdrawn, _day);
     }
     notifyListeners();
     return _tradeBoard();
+  }
+
+  void _cancelTradesHolding(Set<String> ids) {
+    for (final t in _trades) {
+      if (t.isOpen && ids.contains(t.offered.id)) t.close(TradeStatus.cancelled, _day);
+    }
   }
 
   @override
@@ -3603,4 +3607,37 @@ class _MockComment {
   final String author;
   final String text;
   final DateTime createdAt;
+}
+
+/// A trade put up in the mockup ([MockGameSession.trades]).
+class _MockTrade {
+  _MockTrade({
+    required this.id,
+    required this.owner,
+    required this.offered,
+    required this.wantedId,
+    required this.day,
+  }) : expiresAt = DateTime.now().add(const Duration(hours: TradingPost.tradeHours));
+
+  final String id;
+  final Player owner;
+  final TradingCard offered;
+  final String wantedId;
+
+  /// The day it was put up; it expires the next.
+  final int day;
+  final DateTime expiresAt;
+  TradeStatus status = TradeStatus.open;
+  Player? receiver;
+  TradingCard? received;
+  int? answeredDay;
+
+  bool get isOpen => status == TradeStatus.open;
+
+  void close(TradeStatus status, int day, {Player? receiver, TradingCard? received}) {
+    this.status = status;
+    answeredDay = day;
+    this.receiver = receiver;
+    this.received = received;
+  }
 }

@@ -323,6 +323,11 @@
             "title": "Default Prompt",
             "type": "boolean"
           },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
           "kind": {
             "title": "Kind",
             "type": "string"
@@ -404,6 +409,7 @@
         "required": [
           "season",
           "number",
+          "id",
           "kind",
           "day",
           "week",
@@ -4496,39 +4502,28 @@
         "type": "object"
       },
       "TradeRequest": {
-        "description": "A trade offer: your cards you give, and theirs you ask for, by card\nid.",
+        "description": "A trade to put up: your card, for a copy of the card you want (its\nalbum entry's id).",
         "properties": {
-          "asked": {
-            "default": [],
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Asked",
-            "type": "array"
+          "card_id": {
+            "format": "uuid",
+            "title": "Card Id",
+            "type": "string"
           },
-          "offered": {
-            "default": [],
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Offered",
-            "type": "array"
-          },
-          "receiver_position": {
-            "title": "Receiver Position",
-            "type": "integer"
+          "wanted_id": {
+            "format": "uuid",
+            "title": "Wanted Id",
+            "type": "string"
           }
         },
         "required": [
-          "receiver_position"
+          "card_id",
+          "wanted_id"
         ],
         "title": "TradeRequest",
         "type": "object"
       },
       "TradeResponse": {
-        "description": "A trade between two players (`app.trades`): the cards its sender\ngives and those it asks for in return, either side empty.",
+        "description": "A trade a player put up (`app.trades`): one of their cards for a\ncopy of a card they want, for anyone who has one to accept.",
         "properties": {
           "answered_day": {
             "anyOf": [
@@ -4541,36 +4536,48 @@
             ],
             "title": "Answered Day"
           },
-          "asked": {
-            "items": {
-              "$ref": "#/components/schemas/TradingCardResponse"
-            },
-            "title": "Asked",
-            "type": "array"
+          "can_accept": {
+            "default": false,
+            "title": "Can Accept",
+            "type": "boolean"
           },
-          "day": {
-            "title": "Day",
-            "type": "integer"
-          },
-          "expires_on": {
-            "title": "Expires On",
-            "type": "integer"
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
           },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
           },
+          "mine": {
+            "title": "Mine",
+            "type": "boolean"
+          },
           "offered": {
-            "items": {
-              "$ref": "#/components/schemas/TradingCardResponse"
-            },
-            "title": "Offered",
-            "type": "array"
+            "$ref": "#/components/schemas/TradingCardResponse"
+          },
+          "received": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradingCardResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "receiver_position": {
-            "title": "Receiver Position",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receiver Position"
           },
           "sender_position": {
             "title": "Sender Position",
@@ -4579,58 +4586,31 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "wanted": {
+            "$ref": "#/components/schemas/AlbumEntryResponse"
           }
         },
         "required": [
           "id",
           "sender_position",
-          "receiver_position",
+          "mine",
           "offered",
-          "asked",
+          "wanted",
           "status",
-          "day",
-          "expires_on"
+          "expires_at"
         ],
         "title": "TradeResponse",
         "type": "object"
       },
-      "TraderResponse": {
-        "description": "A player you can trade with, and the cards they have.",
-        "properties": {
-          "cards": {
-            "items": {
-              "$ref": "#/components/schemas/TradingCardResponse"
-            },
-            "title": "Cards",
-            "type": "array"
-          },
-          "position": {
-            "title": "Position",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "position",
-          "cards"
-        ],
-        "title": "TraderResponse",
-        "type": "object"
-      },
       "TradesResponse": {
-        "description": "Your trades with other players (`app.trades`).",
+        "description": "The trades of your server (`app.trades`).",
         "properties": {
           "cards": {
             "items": {
               "$ref": "#/components/schemas/TradingCardResponse"
             },
             "title": "Cards",
-            "type": "array"
-          },
-          "traders": {
-            "items": {
-              "$ref": "#/components/schemas/TraderResponse"
-            },
-            "title": "Traders",
             "type": "array"
           },
           "trades": {
@@ -4648,8 +4628,7 @@
         "required": [
           "trades_left",
           "trades",
-          "cards",
-          "traders"
+          "cards"
         ],
         "title": "TradesResponse",
         "type": "object"
@@ -9941,7 +9920,7 @@
     },
     "/servers/{code}/trading-post/trades": {
       "get": {
-        "description": "Your trades with other players: the open offers you made or got, and\nthose answered in the last few days; your cards and those of everyone\nyou can trade with.",
+        "description": "The trades of your server: every open one, and yours closed in the\nlast few days; and your cards, to put one up.",
         "operationId": "get_trades_servers__code__trading_post_trades_get",
         "parameters": [
           {
@@ -9988,7 +9967,7 @@
         ]
       },
       "post": {
-        "description": "Offers another player a trade: your cards for theirs, either side\nempty (a gift, or a request). A few trades a day at most.",
+        "description": "Puts up one of your cards for a copy of a card you want, for anyone\nwho has one to accept within a day. A few trades a day at most.",
         "operationId": "offer_trade_servers__code__trading_post_trades_post",
         "parameters": [
           {
@@ -10047,7 +10026,7 @@
     },
     "/servers/{code}/trading-post/trades/{trade_id}/accept": {
       "post": {
-        "description": "Accepts a trade offered to you: its cards change hands at once, if\nyou both still have them. Counts as one of your trades of the day.",
+        "description": "Accepts another player's trade: you give a copy of the card they\nwant and get theirs, at once. Counts as one of your trades of the\nday.",
         "operationId": "accept_trade_servers__code__trading_post_trades__trade_id__accept_post",
         "parameters": [
           {
@@ -10104,68 +10083,9 @@
         ]
       }
     },
-    "/servers/{code}/trading-post/trades/{trade_id}/decline": {
-      "post": {
-        "description": "Declines a trade offered to you.",
-        "operationId": "decline_trade_servers__code__trading_post_trades__trade_id__decline_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "code",
-            "required": true,
-            "schema": {
-              "pattern": "^\\d{6}$",
-              "title": "Code",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "trade_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Trade Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TradesResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Decline Trade",
-        "tags": [
-          "trading-post"
-        ]
-      }
-    },
     "/servers/{code}/trading-post/trades/{trade_id}/withdraw": {
       "post": {
-        "description": "Takes back a trade you offered, while it's unanswered.",
+        "description": "Takes back a trade you put up, while it's open.",
         "operationId": "withdraw_trade_servers__code__trading_post_trades__trade_id__withdraw_post",
         "parameters": [
           {

@@ -1849,69 +1849,77 @@ void main() {
           reason: 'the hero joins you',
         );
 
-        // Trades with other players: positions become players, and the
-        // offers for you count for the notification board.
-        final you = admin.server.players.firstWhere((p) => p.isYou);
+        // Trades: positions become players, the wanted card an album
+        // entry, and the trades you can accept count for the notification
+        // board.
         final robin = admin.server.players.firstWhere((p) => p.name == 'Robin');
-        int position(Player p) => int.parse(p.id.substring('seat-'.length));
+        final robinPosition = int.parse(robin.id.substring('seat-'.length));
+        final wanted = api.AlbumEntryResponse(
+          season: 1,
+          number: 4,
+          id: b.id,
+          kind: 'card',
+          day: 9,
+          week: 7,
+          subjectPosition: b.subjectPosition,
+          title: b.title,
+          copies: 0,
+          role: 'dud',
+          stars: 3,
+          rarity: 'common',
+        );
+        final expires = DateTime.utc(2026, 10, 27, 9);
         backend.trades['123456'] = api.TradesResponse(
           tradesLeft: 2,
           trades: [
             api.TradeResponse(
               id: 'trade-1',
-              senderPosition: position(robin),
-              receiverPosition: position(you),
-              offered: [opened.first],
+              senderPosition: robinPosition,
+              mine: false,
+              offered: opened.first,
+              wanted: wanted,
               status: 'open',
-              day: 22,
-              expiresOn: 25,
+              expiresAt: expires,
+              canAccept: true,
             ),
             api.TradeResponse(
               id: 'trade-2',
-              senderPosition: position(you),
-              receiverPosition: position(robin),
-              asked: [opened.last],
-              status: 'declined',
-              day: 21,
-              expiresOn: 24,
+              senderPosition: robinPosition,
+              mine: false,
+              offered: opened.last,
+              wanted: wanted,
+              status: 'accepted',
+              expiresAt: expires,
+              receiverPosition: robinPosition,
+              received: opened.first,
               answeredDay: 22,
             ),
           ],
           cards: [opened.last],
-          traders: [
-            api.TraderResponse(position: position(robin), cards: [opened.first]),
-          ],
         );
         final board = await admin.trades();
         expect(backend.requests.last.url.path, '/servers/123456/trading-post/trades');
         expect(board.tradesLeft, 2);
-        final [offer, declined] = board.trades;
-        expect(
-          (offer.incoming, offer.partner.name, offer.status),
-          (true, 'Robin', TradeStatus.open),
-        );
-        expect(offer.youGet.single.id, 'c1');
-        expect(offer.youGive, isEmpty);
-        expect((offer.expiresOn, declined.answeredDay), (25, 22));
-        expect((declined.incoming, declined.status), (false, TradeStatus.declined));
-        expect(board.offersForYou, [offer]);
-        expect(board.traders.single.player.name, 'Robin');
-        expect(board.traders.single.cards.single.id, 'c1');
+        final [open, accepted] = board.trades;
+        expect((open.owner.name, open.mine, open.status), ('Robin', false, TradeStatus.open));
+        expect((open.offered.id, open.wanted.id, open.wanted.owned), ('c1', b.id, false));
+        expect(open.wanted.label, '#1-4');
+        expect((open.expiresAt, open.canAccept), (expires, true));
+        expect((accepted.receiver?.name, accepted.received?.id), ('Robin', 'c1'));
+        expect(accepted.answeredDay, 22);
+        expect(board.forYou, [open]);
+        expect(board.lately, [accepted]);
         expect(board.cards.single.id, 'c2');
         expect(admin.tradingPost!.tradeOffers, 1, reason: 'for the notification board');
 
-        await admin.offerTrade(board.traders.single, offered: board.cards, asked: const []);
-        final offered = backend.requests.last;
-        expect((offered.method, offered.url.path), ('POST', '/servers/123456/trading-post/trades'));
-        expect(jsonDecode(offered.body), {
-          'receiver_position': position(robin),
-          'offered': ['c2'],
-          'asked': <String>[],
-        });
-        await admin.answerTrade(offer, TradeAnswer.accept);
-        final accepted = backend.requests.last;
+        await admin.offerTrade(board.cards.single, open.wanted);
+        final put = backend.requests.last;
+        expect((put.method, put.url.path), ('POST', '/servers/123456/trading-post/trades'));
+        expect(jsonDecode(put.body), {'card_id': 'c2', 'wanted_id': b.id});
+        await admin.answerTrade(open, TradeAnswer.accept);
+        final accept = backend.requests.last;
         expect(
-          (accepted.method, accepted.url.path),
+          (accept.method, accept.url.path),
           ('POST', '/servers/123456/trading-post/trades/trade-1/accept'),
         );
 
@@ -1922,6 +1930,7 @@ void main() {
             api.AlbumEntryResponse(
               season: 0,
               number: 1,
+              id: 'entry-0-1',
               kind: 'starter',
               day: 0,
               week: 0,
@@ -1935,6 +1944,7 @@ void main() {
             api.AlbumEntryResponse(
               season: 1,
               number: 2,
+              id: 'entry-1-2',
               kind: 'hero',
               day: 9,
               week: 7,
@@ -1968,6 +1978,7 @@ void main() {
             api.AlbumEntryResponse(
               season: 1,
               number: 3,
+              id: 'entry-1-3',
               kind: 'card',
               day: 9,
               week: 7,
@@ -1985,6 +1996,7 @@ void main() {
             api.AlbumEntryResponse(
               season: 1,
               number: 1,
+              id: 'entry-1-1',
               kind: 'card',
               day: 9,
               week: 7,

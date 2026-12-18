@@ -26,8 +26,9 @@ from app import (
     trading_post,
 )
 from app.auth import ADMIN_PERMISSION, CurrentPlayer, TokenClaims, require_server_admin
+from app.database import utc_now
 from app.deps import Code, DbSession, running_game
-from app.models import Card, Character, Server, ServerSeat
+from app.models import Card, Character, Server, ServerSeat, TradeStatus
 from app.responses import character_response
 from app.schemas import (
     AlbumEntryResponse,
@@ -39,7 +40,6 @@ from app.schemas import (
     CharacterResponse,
     TradeRequest,
     TradeResponse,
-    TraderResponse,
     TradesResponse,
     TradingCardResponse,
     TradingPostResponse,
@@ -85,7 +85,9 @@ def trading_post_status(
             if (week := trading_post.rate_up_week(session, server, pack_day))
             is not None
         ],
-        trade_offers=trades.incoming(session, seat, day) if armies_open else 0,
+        trade_offers=(
+            trades.acceptable(session, server, seat, utc_now()) if armies_open else 0
+        ),
     )
 
 
@@ -295,47 +297,51 @@ def send_army(
 
 def _trades(session: Session, server: Server, seat: ServerSeat) -> TradesResponse:
     day = days.current_day(server)
-    rows = trades.of(session, seat, day)
-    partners = trades.partners(session, server, seat)
-    held = trades.cards_of(session, [seat, *partners])
-    in_trades = [session.get(Card, c.card_id) for row in rows for c in row.cards]
+    rows = trades.of(session, server, seat, day)
+    yours = trading_post.cards_of(session, seat)
+    ids = {r.card_id for r in rows} | {
+        r.received_card_id for r in rows if r.received_card_id
+    }
+    in_trades = (
+        list(session.scalars(select(Card).where(Card.id.in_(ids)))) if ids else []
+    )
     entries = _album_cards(session, server)
-    every = [c for cs in held.values() for c in cs] + [c for c in in_trades if c]
-    unique = list({c.id: c for c in every}.values())
+    unique = list({c.id: c for c in [*yours, *in_trades]}.values())
     described = {r.id: r for r in _cards(session, server, unique, entries)}
     positions = {s.id: s.position for s in server.seats}
+    wanted = _AlbumEntries(session, server, seat)
+    held = trades.in_open_trades(session, seat)
+    giving = {
+        c.character_id for c in yours if c.id not in held
+    }  # Copies you could give.
 
-    def cards(ids: list[uuid.UUID]) -> list[TradingCardResponse]:
-        return [described[id] for id in ids if id in described]
+    def response(row) -> TradeResponse:
+        open_ = row.status == TradeStatus.OPEN.value
+        return TradeResponse(
+            id=row.id,
+            sender_position=positions[row.sender_id],
+            mine=row.sender_id == seat.id,
+            offered=described[row.card_id],
+            wanted=wanted.response(entries[row.wanted_id]),
+            status=row.status,
+            expires_at=row.expires_at,
+            can_accept=open_ and row.sender_id != seat.id and row.wanted_id in giving,
+            receiver_position=positions.get(row.receiver_id),
+            received=described.get(row.received_card_id),
+            answered_day=row.answered_day,
+        )
 
     return TradesResponse(
         trades_left=trades.trades_left(session, seat, day),
-        trades=[
-            TradeResponse(
-                id=row.id,
-                sender_position=positions[row.sender_id],
-                receiver_position=positions[row.receiver_id],
-                offered=cards([c.card_id for c in row.cards if not c.asked]),
-                asked=cards([c.card_id for c in row.cards if c.asked]),
-                status=row.status,
-                day=row.day,
-                expires_on=trades.expires_on(row),
-                answered_day=row.answered_day,
-            )
-            for row in rows
-        ],
-        cards=cards([c.id for c in held[seat.id]]),
-        traders=[
-            TraderResponse(position=s.position, cards=cards([c.id for c in held[s.id]]))
-            for s in partners
-        ],
+        trades=[response(row) for row in rows],
+        cards=[described[c.id] for c in yours],
     )
 
 
 def _trade_game(session: Session, code: str, player_id) -> tuple[Server, ServerSeat]:
-    """`_game`, with the offers nobody answered in time expired."""
+    """`_game`, with the trades nobody accepted in time expired."""
     server, seat = _game(session, code, player_id)
-    trades.expire(session, server, days.current_day(server))
+    trades.expire(session, server, days.current_day(server), utc_now())
     session.commit()
     return server, seat
 
@@ -356,9 +362,8 @@ def _trade_action(session: Session, action) -> None:
     dependencies=[Depends(require_server_admin)],
 )
 def get_trades(code: Code, player: CurrentPlayer, session: DbSession) -> TradesResponse:
-    """Your trades with other players: the open offers you made or got, and
-    those answered in the last few days; your cards and those of everyone
-    you can trade with."""
+    """The trades of your server: every open one, and yours closed in the
+    last few days; and your cards, to put one up."""
     server, seat = _trade_game(session, code, player.id)
     return _trades(session, server, seat)
 
@@ -371,20 +376,14 @@ def get_trades(code: Code, player: CurrentPlayer, session: DbSession) -> TradesR
 def offer_trade(
     code: Code, body: TradeRequest, player: CurrentPlayer, session: DbSession
 ) -> TradesResponse:
-    """Offers another player a trade: your cards for theirs, either side
-    empty (a gift, or a request). A few trades a day at most."""
+    """Puts up one of your cards for a copy of a card you want, for anyone
+    who has one to accept within a day. A few trades a day at most."""
     server, seat = _trade_game(session, code, player.id)
     day = days.current_day(server)
     _trade_action(
         session,
         lambda: trades.offer(
-            session,
-            server,
-            seat,
-            body.receiver_position,
-            body.offered,
-            body.asked,
-            day,
+            session, server, seat, body.card_id, body.wanted_id, day, utc_now()
         ),
     )
     return _trades(session, server, seat)
@@ -393,7 +392,9 @@ def offer_trade(
 def _answer(code: str, trade_id: uuid.UUID, player_id, session: Session, answer):
     server, seat = _trade_game(session, code, player_id)
     day = days.current_day(server)
-    _trade_action(session, lambda: answer(session, server, seat, trade_id, day))
+    _trade_action(
+        session, lambda: answer(session, server, seat, trade_id, day, utc_now())
+    )
     return _trades(session, server, seat)
 
 
@@ -405,21 +406,10 @@ def _answer(code: str, trade_id: uuid.UUID, player_id, session: Session, answer)
 def accept_trade(
     code: Code, trade_id: uuid.UUID, player: CurrentPlayer, session: DbSession
 ) -> TradesResponse:
-    """Accepts a trade offered to you: its cards change hands at once, if
-    you both still have them. Counts as one of your trades of the day."""
+    """Accepts another player's trade: you give a copy of the card they
+    want and get theirs, at once. Counts as one of your trades of the
+    day."""
     return _answer(code, trade_id, player.id, session, trades.accept)
-
-
-@router.post(
-    "/{code}/trading-post/trades/{trade_id}/decline",
-    response_model=TradesResponse,
-    dependencies=[Depends(require_server_admin)],
-)
-def decline_trade(
-    code: Code, trade_id: uuid.UUID, player: CurrentPlayer, session: DbSession
-) -> TradesResponse:
-    """Declines a trade offered to you."""
-    return _answer(code, trade_id, player.id, session, trades.decline)
 
 
 @router.post(
@@ -430,51 +420,61 @@ def decline_trade(
 def withdraw_trade(
     code: Code, trade_id: uuid.UUID, player: CurrentPlayer, session: DbSession
 ) -> TradesResponse:
-    """Takes back a trade you offered, while it's unanswered."""
+    """Takes back a trade you put up, while it's open."""
     return _answer(code, trade_id, player.id, session, trades.withdraw)
 
 
-@router.get("/{code}/trading-post/album", response_model=AlbumResponse)
-def get_album(code: Code, player: CurrentPlayer, session: DbSession) -> AlbumResponse:
-    """The card album: every card, crowned hero and setup drawing, each
-    numbered by season; the ones you have with their drawing and details
-    (its prompt's author, its stars, its crown, its Arena standing), the
-    others only by name."""
-    server, seat = _game(session, code, player.id)
-    cards, copies = album.owned(session, seat)
-    entries = [
-        (entry, album.copies_of(entry, cards, copies))
-        for entry in album.entries(session, server, days.current_day(server))
-    ]
-    held = [e.character for e, n in entries if n and e.kind != album.Kind.STARTER]
-    authors = days.prompt_authors(session, server, held)
-    # Each week's decided Arena, everyone's ranking and yours, by challenger.
-    arenas: dict[int, tuple[dict, dict]] = {}
+class _AlbumEntries:
+    """Album entries as `seat` sees them: those they have with their
+    drawing and details, the others only by name."""
 
-    def standings(week: int) -> tuple[dict, dict]:
-        if week not in arenas:
+    def __init__(self, session: Session, server: Server, seat: ServerSeat) -> None:
+        self.session = session
+        self.server = server
+        self.seat = seat
+        self.cards, self.copies = album.owned(session, seat)
+        self._authors: dict | None = None
+        # Each week's decided Arena, everyone's ranking and yours, by
+        # challenger.
+        self._arenas: dict[int, tuple[dict, dict]] = {}
+
+    def authors(self, entries: list[album.Entry]) -> None:
+        """Looks up the prompt authors of `entries`' you have at once."""
+        held = [
+            e.character
+            for e in entries
+            if album.copies_of(e, self.cards, self.copies)
+            and e.kind != album.Kind.STARTER
+        ]
+        self._authors = days.prompt_authors(self.session, self.server, held)
+
+    def standings(self, week: int) -> tuple[dict, dict]:
+        if week not in self._arenas:
+            session, server = self.session, self.server
             entries_ = arena.challengers(session, server, week)
             votes = arena.votes_of(session, server, week)
             everyone = arena.ranking(
                 session, server, week, entries=entries_, votes=votes
             )
-            mine = arena.personal_standings(entries_, votes, seat)
-            arenas[week] = tuple(
+            mine = arena.personal_standings(entries_, votes, self.seat)
+            self._arenas[week] = tuple(
                 {
                     s.challenger.id: _standing(place, s)
                     for place, s in enumerate(ranked, 1)
                 }
                 for ranked in (everyone, mine)
             )
-        return arenas[week]
+        return self._arenas[week]
 
-    result = []
-    for entry, n in entries:
+    def response(self, entry: album.Entry) -> AlbumEntryResponse:
         c = entry.character
+        n = album.copies_of(entry, self.cards, self.copies)
         details: dict = {}
         if n and entry.kind != album.Kind.STARTER:
-            author, premade = authors.get(c.id, (None, True))
-            everyone, mine = standings(entry.week)
+            if self._authors is None or c.id not in self._authors:
+                self.authors([entry])
+            author, premade = self._authors.get(c.id, (None, True))
+            everyone, mine = self.standings(entry.week)
             details = {
                 "prompt_author_position": author,
                 "default_prompt": premade,
@@ -486,33 +486,44 @@ def get_album(code: Code, player: CurrentPlayer, session: DbSession) -> AlbumRes
                 "arena_mine": mine.get(c.id),
                 "arena_total": len(everyone) if c.id in everyone else None,
                 "arena_mine_total": len(mine) if c.id in mine else None,
-                "own": c.artist_seat_id == seat.id,
+                "own": c.artist_seat_id == self.seat.id,
             }
         elif n:
-            details = {"own": c.artist_seat_id == seat.id}
-        result.append(
-            AlbumEntryResponse(
-                season=entry.season,
-                number=entry.number,
-                kind=entry.kind.value,
-                day=entry.day,
-                week=entry.week,
-                subject_position=c.subject.position,
-                title=c.title,
-                theme=c.theme,
-                copies=n,
-                character=character_response(c) if n else None,
-                role=entry.role.value if entry.role else None,
-                stars=entry.stars,
-                rarity=(
-                    rules.card_tier(entry.stars).value
-                    if entry.stars is not None
-                    else rules.card_rarity(c.rarity)
-                ),
-                **details,
-            )
+            details = {"own": c.artist_seat_id == self.seat.id}
+        return AlbumEntryResponse(
+            season=entry.season,
+            number=entry.number,
+            id=c.id,
+            kind=entry.kind.value,
+            day=entry.day,
+            week=entry.week,
+            subject_position=c.subject.position,
+            title=c.title,
+            theme=c.theme,
+            copies=n,
+            character=character_response(c) if n else None,
+            role=entry.role.value if entry.role else None,
+            stars=entry.stars,
+            rarity=(
+                rules.card_tier(entry.stars).value
+                if entry.stars is not None
+                else rules.card_rarity(c.rarity)
+            ),
+            **details,
         )
-    return AlbumResponse(entries=result)
+
+
+@router.get("/{code}/trading-post/album", response_model=AlbumResponse)
+def get_album(code: Code, player: CurrentPlayer, session: DbSession) -> AlbumResponse:
+    """The card album: every card, crowned hero and setup drawing, each
+    numbered by season; the ones you have with their drawing and details
+    (its prompt's author, its stars, its crown, its Arena standing), the
+    others only by name."""
+    server, seat = _game(session, code, player.id)
+    entries = album.entries(session, server, days.current_day(server))
+    builder = _AlbumEntries(session, server, seat)
+    builder.authors(entries)
+    return AlbumResponse(entries=[builder.response(e) for e in entries])
 
 
 def _standing(place: int, s: arena.Standing) -> ArenaStanding:

@@ -1,12 +1,12 @@
 """trades
 
 Trades between players (#561): the seat that has a card now
-(`card.owner_id`), the one that opened it until it's traded, and the trades
-with their cards.
+(`card.owner_id`), the one that opened it until it's traded, and the
+trades: a card put up for a copy of a wanted one.
 
-Revision ID: 012e233814de
+Revision ID: b38f56927bb4
 Revises: d4bd732ffcb4
-Create Date: 2026-12-18 17:41:31.453896
+Create Date: 2026-12-18 18:42:11.336665
 
 """
 
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = "012e233814de"
+revision: str = "b38f56927bb4"
 down_revision: str | Sequence[str] | None = "d4bd732ffcb4"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
@@ -31,15 +31,23 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("server_id", sa.Uuid(), nullable=False),
         sa.Column("sender_id", sa.Uuid(), nullable=False),
-        sa.Column("receiver_id", sa.Uuid(), nullable=False),
+        sa.Column("card_id", sa.Uuid(), nullable=False),
+        sa.Column("wanted_id", sa.Uuid(), nullable=False),
+        sa.Column("receiver_id", sa.Uuid(), nullable=True),
+        sa.Column("received_card_id", sa.Uuid(), nullable=True),
         sa.Column("status", sa.String(length=16), nullable=False),
         sa.Column("day", sa.Integer(), nullable=False),
         sa.Column("answered_day", sa.Integer(), nullable=True),
+        sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
             server_default=sa.text("now()"),
             nullable=False,
+        ),
+        sa.ForeignKeyConstraint(["card_id"], ["game.card.id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(
+            ["received_card_id"], ["game.card.id"], ondelete="CASCADE"
         ),
         sa.ForeignKeyConstraint(
             ["receiver_id"], ["game.server_seat.id"], ondelete="CASCADE"
@@ -48,7 +56,20 @@ def upgrade() -> None:
             ["sender_id"], ["game.server_seat.id"], ondelete="CASCADE"
         ),
         sa.ForeignKeyConstraint(["server_id"], ["game.server.id"], ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(
+            ["wanted_id"], ["game.character.id"], ondelete="CASCADE"
+        ),
         sa.PrimaryKeyConstraint("id"),
+        schema="game",
+    )
+    op.create_index(
+        op.f("ix_trade_card_id"), "trade", ["card_id"], unique=False, schema="game"
+    )
+    op.create_index(
+        op.f("ix_trade_received_card_id"),
+        "trade",
+        ["received_card_id"],
+        unique=False,
         schema="game",
     )
     op.create_index(
@@ -64,22 +85,8 @@ def upgrade() -> None:
     op.create_index(
         op.f("ix_trade_server_id"), "trade", ["server_id"], unique=False, schema="game"
     )
-    op.create_table(
-        "trade_card",
-        sa.Column("trade_id", sa.Uuid(), nullable=False),
-        sa.Column("card_id", sa.Uuid(), nullable=False),
-        sa.Column("asked", sa.Boolean(), nullable=False),
-        sa.ForeignKeyConstraint(["card_id"], ["game.card.id"], ondelete="CASCADE"),
-        sa.ForeignKeyConstraint(["trade_id"], ["game.trade.id"], ondelete="CASCADE"),
-        sa.PrimaryKeyConstraint("trade_id", "card_id"),
-        schema="game",
-    )
     op.create_index(
-        op.f("ix_trade_card_card_id"),
-        "trade_card",
-        ["card_id"],
-        unique=False,
-        schema="game",
+        op.f("ix_trade_wanted_id"), "trade", ["wanted_id"], unique=False, schema="game"
     )
     # Every card is still its opener's.
     op.add_column(
@@ -110,10 +117,11 @@ def downgrade() -> None:
     op.drop_constraint("card_owner_id_fkey", "card", schema="game", type_="foreignkey")
     op.drop_index(op.f("ix_card_owner_id"), table_name="card", schema="game")
     op.drop_column("card", "owner_id", schema="game")
-    op.drop_index(op.f("ix_trade_card_card_id"), table_name="trade_card", schema="game")
-    op.drop_table("trade_card", schema="game")
+    op.drop_index(op.f("ix_trade_wanted_id"), table_name="trade", schema="game")
     op.drop_index(op.f("ix_trade_server_id"), table_name="trade", schema="game")
     op.drop_index(op.f("ix_trade_sender_id"), table_name="trade", schema="game")
     op.drop_index(op.f("ix_trade_receiver_id"), table_name="trade", schema="game")
+    op.drop_index(op.f("ix_trade_received_card_id"), table_name="trade", schema="game")
+    op.drop_index(op.f("ix_trade_card_id"), table_name="trade", schema="game")
     op.drop_table("trade", schema="game")
     # ### end Alembic commands ###

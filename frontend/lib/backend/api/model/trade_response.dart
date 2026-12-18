@@ -10,44 +10,52 @@ part of '../api.dart';
 class TradeResponse {
   TradeResponse({
     this.answeredDay,
-    this.asked = const [],
-    required this.day,
-    required this.expiresOn,
+    this.canAccept = false,
+    required this.expiresAt,
     required this.id,
-    this.offered = const [],
-    required this.receiverPosition,
+    required this.mine,
+    required this.offered,
+    this.received,
+    this.receiverPosition,
     required this.senderPosition,
     required this.status,
+    required this.wanted,
   });
 
   int? answeredDay;
 
-  List<TradingCardResponse> asked;
+  bool canAccept;
 
-  int day;
-
-  int expiresOn;
+  DateTime expiresAt;
 
   String id;
 
-  List<TradingCardResponse> offered;
+  bool mine;
 
-  int receiverPosition;
+  TradingCardResponse offered;
+
+  TradingCardResponse? received;
+
+  int? receiverPosition;
 
   int senderPosition;
 
   String status;
 
+  AlbumEntryResponse wanted;
+
   Map<String, dynamic> toJson() => <String, dynamic>{
     r'answered_day': answeredDay,
-    r'asked': asked,
-    r'day': day,
-    r'expires_on': expiresOn,
+    r'can_accept': canAccept,
+    r'expires_at': expiresAt.toUtc().toIso8601String(),
     r'id': id,
+    r'mine': mine,
     r'offered': offered,
+    r'received': received,
     r'receiver_position': receiverPosition,
     r'sender_position': senderPosition,
     r'status': status,
+    r'wanted': wanted,
   };
 
   /// Returns a new [TradeResponse] read from [value] if it's a [Map], null
@@ -60,14 +68,16 @@ class TradeResponse {
     final json = value.cast<String, dynamic>();
     return TradeResponse(
       answeredDay: mapValueOfType<int>(json, r'answered_day'),
-      asked: TradingCardResponse.listFromJson(json[r'asked']),
-      day: mapValueOfType<int>(json, r'day')!,
-      expiresOn: mapValueOfType<int>(json, r'expires_on')!,
+      canAccept: mapValueOfType<bool>(json, r'can_accept') ?? false,
+      expiresAt: mapDateTime(json, r'expires_at')!,
       id: mapValueOfType<String>(json, r'id')!,
-      offered: TradingCardResponse.listFromJson(json[r'offered']),
-      receiverPosition: mapValueOfType<int>(json, r'receiver_position')!,
+      mine: mapValueOfType<bool>(json, r'mine')!,
+      offered: TradingCardResponse.fromJson(json[r'offered'])!,
+      received: TradingCardResponse.fromJson(json[r'received']),
+      receiverPosition: mapValueOfType<int>(json, r'receiver_position'),
       senderPosition: mapValueOfType<int>(json, r'sender_position')!,
       status: mapValueOfType<String>(json, r'status')!,
+      wanted: AlbumEntryResponse.fromJson(json[r'wanted'])!,
     );
   }
 
@@ -78,13 +88,12 @@ class TradeResponse {
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{
-    'asked',
-    'day',
-    'expires_on',
+    'expires_at',
     'id',
+    'mine',
     'offered',
-    'receiver_position',
     'sender_position',
     'status',
+    'wanted',
   };
 }

@@ -28,11 +28,11 @@ class TradingPostScreen extends StatefulWidget {
   /// can't use them yet ([GameSession.canRaiseArmies]).
   static const comingSoon = 'Coming soon';
 
-  /// The trades tile's subtitle: the offers waiting for your answer.
+  /// The trades tile's subtitle: the trades you can accept.
   static String tradesText(int offers) => switch (offers) {
-    0 => 'Trade cards with the other players',
-    1 => '1 offer for you',
-    final n => '$n offers for you',
+    0 => 'Trade cards with the other players, one for one',
+    1 => '1 trade you can accept',
+    final n => '$n trades you can accept',
   };
 
   /// The packs waiting: "Today's pack" while there's one at most, else

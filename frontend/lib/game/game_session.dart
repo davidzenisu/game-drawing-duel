@@ -794,20 +794,17 @@ abstract class GameSession extends ChangeNotifier {
   /// arms ([canRaiseArmies]), for now only accounts that manage servers.
   bool get canTrade => canRaiseArmies;
 
-  /// Loads your trades with other players, your cards and theirs.
+  /// Loads the trades of your server, and your cards.
   Future<TradeBoard> trades() => Future.error(UnsupportedError(_noTradingPost));
 
-  /// Offers [trader] your cards [offered] for theirs [asked], either side
-  /// empty (a gift, or a request); completes with your trades.
-  Future<TradeBoard> offerTrade(
-    Trader trader, {
-    required List<TradingCard> offered,
-    required List<TradingCard> asked,
-  }) => Future.error(UnsupportedError(_noTradingPost));
+  /// Puts up your card [offered] for a copy of [wanted], a card of the
+  /// album; completes with the trades.
+  Future<TradeBoard> offerTrade(TradingCard offered, AlbumEntry wanted) =>
+      Future.error(UnsupportedError(_noTradingPost));
 
-  /// Accepts or declines an offer made to you, or withdraws one of yours
-  /// ([answer]); completes with your trades. On accept, the cards change
-  /// hands at once.
+  /// Accepts another player's trade, giving a copy of the card they want
+  /// for theirs at once, or withdraws one of yours ([answer]); completes
+  /// with the trades.
   Future<TradeBoard> answerTrade(Trade trade, TradeAnswer answer) =>
       Future.error(UnsupportedError(_noTradingPost));
 
@@ -1240,6 +1237,6 @@ abstract class GameSession extends ChangeNotifier {
 /// "back in 3 days".
 String backIn(int days) => days <= 1 ? 'back tomorrow' : 'back in $days days';
 
-/// Your answer to a trade ([GameSession.answerTrade]): accept or decline
-/// one offered to you, or withdraw one you offered.
-enum TradeAnswer { accept, decline, withdraw }
+/// Your answer to a trade ([GameSession.answerTrade]): accept another
+/// player's, or withdraw one you put up.
+enum TradeAnswer { accept, withdraw }

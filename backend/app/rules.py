@@ -78,13 +78,11 @@ CARD_PACKS_KEPT = 5
 # (`app.trading_post.open_pack`).
 CARD_RATE_UP = 0.5
 # Trades between players (`app.trades`): each player takes part in up to
-# this many a day (an offer counts the day it's sent, for its sender, and
-# the day it's accepted, for its receiver); an offer waits this many days
-# to be answered, the day it's sent included; and it holds at most this
-# many cards each way.
+# this many a day (a trade counts the day it's put up, for the player who
+# put it up, and the day it's accepted, for the one who accepts it); and a
+# trade stays open this many hours.
 TRADES_PER_DAY = 3
-TRADE_OFFER_DAYS = 3
-TRADE_MAX_CARDS = 10
+TRADE_HOURS = 24
 
 
 # A crowned hero's call to arms (`app.armies`), by the stars it was crowned

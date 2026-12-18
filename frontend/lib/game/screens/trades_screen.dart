@@ -5,12 +5,14 @@ import '../rules/trading_post.dart';
 import '../widgets/game_action.dart';
 import '../widgets/session_builder.dart';
 import '../widgets/trading_card_tile.dart';
+import 'cards_screen.dart';
 import 'trade_offer_screen.dart';
 
-/// Trades with other players (`docs/concept/trading-post.md`): the offers
-/// made to you, to accept or decline; yours, to withdraw while they wait;
-/// the players to make one to, with their cards; and the trades answered
-/// lately.
+/// Trades between players (`docs/concept/trading-post.md`): every open
+/// trade of the server, a card put up for a copy of a card wanted, one for
+/// one. The ones you can accept come first, then yours to withdraw, the
+/// others', and yours closed lately. **New trade** picks the card you want
+/// in the album, then the card you give.
 class TradesScreen extends StatefulWidget {
   const TradesScreen({super.key, required this.controller});
 
@@ -20,11 +22,15 @@ class TradesScreen extends StatefulWidget {
   static String tradesLeftText(int left) =>
       '$left of ${TradingPost.tradesPerDay} trades left today';
 
-  /// "Expires tomorrow", "Expires in 2 days", for an offer on [day].
-  static String expiresText(Trade trade, int day) => switch (trade.expiresOn - day) {
-    <= 1 => 'Expires tomorrow',
-    final n => 'Expires in $n days',
-  };
+  /// "Expires in 23 h", "Expires in 40 min".
+  static String expiresText(DateTime expiresAt, DateTime now) {
+    final left = expiresAt.difference(now);
+    if (left.inHours >= 1) return 'Expires in ${left.inHours} h';
+    return 'Expires in ${left.inMinutes.clamp(1, 59)} min';
+  }
+
+  /// The widest a trade's tile gets in the grid.
+  static const maxTileWidth = 380.0;
 
   @override
   State<TradesScreen> createState() => _TradesScreenState();
@@ -59,11 +65,23 @@ class _TradesScreenState extends State<TradesScreen> {
     setState(() => _board = board);
   }
 
-  Future<void> _offer(TradeBoard board, Trader trader) async {
+  /// A new trade: the card you want, picked in the album, then the card
+  /// you give.
+  Future<void> _newTrade(TradeBoard board) async {
+    final c = widget.controller;
     final sent = await Navigator.of(context).push(
       MaterialPageRoute<TradeBoard>(
-        builder: (_) =>
-            TradeOfferScreen(controller: widget.controller, board: board, trader: trader),
+        builder: (_) => CardsScreen(
+          controller: c,
+          onPick: (context, wanted) async {
+            final sent = await Navigator.of(context).push(
+              MaterialPageRoute<TradeBoard>(
+                builder: (_) => TradeOfferScreen(controller: c, board: board, wanted: wanted),
+              ),
+            );
+            if (sent != null && context.mounted) Navigator.of(context).pop(sent);
+          },
+        ),
       ),
     );
     if (!mounted || sent == null) return;
@@ -78,8 +96,65 @@ class _TradesScreenState extends State<TradesScreen> {
       builder: (context) {
         final board = _board;
         final text = Theme.of(context).textTheme;
+        final now = DateTime.now();
+        List<Widget> section(String title, String? note, List<Trade> trades) => [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('$title (${trades.length})', style: text.titleMedium),
+                  if (note != null) Text(note, style: text.bodySmall),
+                ],
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            sliver: SliverGrid.builder(
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: TradesScreen.maxTileWidth,
+                mainAxisExtent: TradeTile.height,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+              ),
+              itemCount: trades.length,
+              itemBuilder: (context, i) {
+                final trade = trades[i];
+                return TradeTile(
+                  key: ValueKey('trade-${trade.id}'),
+                  trade: trade,
+                  now: now,
+                  weekOf: c.weekOf,
+                  action: switch (trade) {
+                    Trade(isOpen: false) => null,
+                    Trade(mine: true) => BusyButton.text(
+                      onPressed: () => _answer(trade, TradeAnswer.withdraw),
+                      child: const Text('Withdraw'),
+                    ),
+                    Trade(canAccept: true) => BusyButton(
+                      onPressed: board!.tradesLeft == 0
+                          ? null
+                          : () => _answer(trade, TradeAnswer.accept),
+                      child: const Text('Accept'),
+                    ),
+                    _ => null,
+                  },
+                );
+              },
+            ),
+          ),
+        ];
         return Scaffold(
           appBar: AppBar(title: const Text('Trades')),
+          floatingActionButton: board == null
+              ? null
+              : FloatingActionButton.extended(
+                  onPressed: board.tradesLeft == 0 ? null : () => _newTrade(board),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('New trade'),
+                ),
           body: _loading && board == null
               ? const Center(child: CircularProgressIndicator())
               : board == null
@@ -92,22 +167,18 @@ class _TradesScreenState extends State<TradesScreen> {
                 )
               : RefreshIndicator(
                   onRefresh: _load,
-                  child: ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 640),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                  child: CustomScrollView(
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                        sliver: SliverToBoxAdapter(
+                          child: Wrap(
+                            spacing: 16,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Text(
-                                'Trade your cards with the other players: offer some of yours for some '
-                                'of theirs, or give them away. An offer waits '
-                                '${TradingPost.tradeOfferDays} days for an answer.',
-                              ),
-                              const SizedBox(height: 8),
                               Row(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
                                   const Icon(Icons.swap_horiz_rounded, size: 20),
                                   const SizedBox(width: 6),
@@ -117,76 +188,41 @@ class _TradesScreenState extends State<TradesScreen> {
                                   ),
                                 ],
                               ),
-                              if (board.offersForYou.isNotEmpty) ...[
-                                const SizedBox(height: 16),
-                                Text('Offers for you', style: text.titleMedium),
-                                for (final trade in board.offersForYou)
-                                  _TradeCard(
-                                    trade: trade,
-                                    day: c.day,
-                                    weekOf: c.weekOf,
-                                    actions: [
-                                      BusyButton.text(
-                                        onPressed: () => _answer(trade, TradeAnswer.decline),
-                                        child: const Text('Decline'),
-                                      ),
-                                      BusyButton(
-                                        onPressed: board.tradesLeft == 0
-                                            ? null
-                                            : () => _answer(trade, TradeAnswer.accept),
-                                        child: const Text('Accept'),
-                                      ),
-                                    ],
-                                  ),
-                              ],
-                              if (board.yourOffers.isNotEmpty) ...[
-                                const SizedBox(height: 16),
-                                Text('Your offers', style: text.titleMedium),
-                                for (final trade in board.yourOffers)
-                                  _TradeCard(
-                                    trade: trade,
-                                    day: c.day,
-                                    weekOf: c.weekOf,
-                                    actions: [
-                                      BusyButton.text(
-                                        onPressed: () => _answer(trade, TradeAnswer.withdraw),
-                                        child: const Text('Withdraw'),
-                                      ),
-                                    ],
-                                  ),
-                              ],
-                              const SizedBox(height: 16),
-                              Text('Trade with', style: text.titleMedium),
-                              if (board.traders.isEmpty)
-                                const Card(
-                                  child: ListTile(title: Text('Nobody to trade with yet')),
-                                ),
-                              for (final trader in board.traders)
-                                Card(
-                                  child: ListTile(
-                                    leading: CircleAvatar(
-                                      child: Text(trader.player.name.characters.first),
-                                    ),
-                                    title: Text(trader.player.name),
-                                    subtitle: Text(switch (trader.cards.length) {
-                                      0 => 'No cards yet',
-                                      1 => '1 card',
-                                      final n => '$n cards',
-                                    }),
-                                    trailing: const Icon(Icons.chevron_right_rounded),
-                                    onTap: () => _offer(board, trader),
-                                  ),
-                                ),
-                              if (board.answered.isNotEmpty) ...[
-                                const SizedBox(height: 16),
-                                Text('Lately', style: text.titleMedium),
-                                for (final trade in board.answered)
-                                  _TradeCard(trade: trade, day: c.day, weekOf: c.weekOf),
-                              ],
+                              Text(
+                                'One card for one. A trade stays open '
+                                '${TradingPost.tradeHours} hours.',
+                                style: text.bodyMedium,
+                              ),
                             ],
                           ),
                         ),
                       ),
+                      if (board.trades.isEmpty)
+                        const SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(32),
+                              child: Text(
+                                'No trades yet. Put one up: pick a card you want in the album, '
+                                'then a card of yours to give for it.',
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (board.forYou.isNotEmpty)
+                        ...section('You can accept', 'You have the card they want.', board.forYou),
+                      if (board.yours.isNotEmpty) ...section('Your trades', null, board.yours),
+                      if (board.others.isNotEmpty)
+                        ...section(
+                          'Open trades',
+                          "You don't have the cards they want yet.",
+                          board.others,
+                        ),
+                      if (board.lately.isNotEmpty) ...section('Lately', null, board.lately),
+                      // Room for the button.
+                      const SliverToBoxAdapter(child: SizedBox(height: 96)),
                     ],
                   ),
                 ),
@@ -196,45 +232,97 @@ class _TradesScreenState extends State<TradesScreen> {
   }
 }
 
-/// A trade: who it's with, the cards you get and those you give, where it
-/// stands, and what you can do with it.
-class _TradeCard extends StatelessWidget {
-  const _TradeCard({
+/// A trade: who put it up and when it expires (or how it ended), the card
+/// they give and the card they want side by side, and what you can do
+/// with it.
+class TradeTile extends StatelessWidget {
+  const TradeTile({
+    super.key,
     required this.trade,
-    required this.day,
+    required this.now,
     required this.weekOf,
-    this.actions = const [],
+    this.action,
   });
 
   final Trade trade;
-  final int day;
+  final DateTime now;
   final int Function(int day) weekOf;
-  final List<Widget> actions;
+  final Widget? action;
+
+  /// Its height in the grid.
+  static const height = 340.0;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final name = trade.partner.name;
+    final scheme = Theme.of(context).colorScheme;
+    final owner = trade.mine ? 'You' : trade.owner.name;
+    final status = switch (trade) {
+      Trade(isOpen: true) => TradesScreen.expiresText(trade.expiresAt, now),
+      Trade(status: TradeStatus.accepted, :final receiver?) =>
+        trade.mine ? 'Accepted by ${receiver.name}' : 'You accepted it',
+      _ => trade.status.label,
+    };
     return Card(
-      key: ValueKey('trade-${trade.id}'),
+      margin: EdgeInsets.zero,
+      color: trade.canAccept ? scheme.primaryContainer : null,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(trade.incoming ? 'From $name' : 'To $name', style: text.titleSmall),
-            Text(
-              trade.isOpen ? TradesScreen.expiresText(trade, day) : trade.status.label,
-              style: text.bodySmall,
+            Row(
+              children: [
+                CircleAvatar(radius: 14, child: Text(owner.characters.first)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    owner,
+                    style: text.titleSmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Text(status, style: text.bodySmall),
+              ],
             ),
             const SizedBox(height: 8),
-            _Side(label: 'You get', cards: trade.youGet, weekOf: weekOf),
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _Side(
+                      label: trade.mine ? 'You give' : 'Gives',
+                      child: TradingCardTile(card: trade.offered, week: weekOf(trade.offered.week)),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Icon(Icons.swap_horiz_rounded, color: scheme.primary),
+                  ),
+                  Expanded(
+                    child: _Side(
+                      label: trade.mine ? 'You want' : 'Wants',
+                      child: AlbumTile(entry: trade.wanted, week: weekOf(trade.wanted.week)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: 8),
-            _Side(label: 'You give', cards: trade.youGive, weekOf: weekOf),
-            if (actions.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Wrap(alignment: WrapAlignment.end, spacing: 8, children: actions),
-            ],
+            SizedBox(
+              height: 40,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child:
+                    action ??
+                    Text(
+                      trade.isOpen && !trade.mine ? "You don't have this card" : '',
+                      style: text.bodySmall,
+                    ),
+              ),
+            ),
           ],
         ),
       ),
@@ -242,37 +330,21 @@ class _TradeCard extends StatelessWidget {
   }
 }
 
-/// One side of a trade: its cards, small, or "Nothing" (the other side
-/// is a gift, or a request).
+/// A side of a trade: a label over its card.
 class _Side extends StatelessWidget {
-  const _Side({required this.label, required this.cards, required this.weekOf});
+  const _Side({required this.label, required this.child});
 
   final String label;
-  final List<TradingCard> cards;
-  final int Function(int day) weekOf;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(label, style: text.labelLarge),
+        Text(label, style: Theme.of(context).textTheme.labelMedium, textAlign: TextAlign.center),
         const SizedBox(height: 4),
-        if (cards.isEmpty)
-          Text('Nothing', style: text.bodySmall)
-        else
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final card in cards)
-                SizedBox(
-                  width: 84,
-                  child: TradingCardTile(card: card, week: weekOf(card.week)),
-                ),
-            ],
-          ),
+        Expanded(child: Center(child: child)),
       ],
     );
   }

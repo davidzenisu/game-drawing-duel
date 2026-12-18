@@ -8,19 +8,13 @@
 part of '../api.dart';
 
 class TradeRequest {
-  TradeRequest({this.asked = const [], this.offered = const [], required this.receiverPosition});
+  TradeRequest({required this.cardId, required this.wantedId});
 
-  List<String> asked;
+  String cardId;
 
-  List<String> offered;
+  String wantedId;
 
-  int receiverPosition;
-
-  Map<String, dynamic> toJson() => <String, dynamic>{
-    r'asked': asked,
-    r'offered': offered,
-    r'receiver_position': receiverPosition,
-  };
+  Map<String, dynamic> toJson() => <String, dynamic>{r'card_id': cardId, r'wanted_id': wantedId};
 
   /// Returns a new [TradeRequest] read from [value] if it's a [Map], null
   /// otherwise.
@@ -31,13 +25,8 @@ class TradeRequest {
     }
     final json = value.cast<String, dynamic>();
     return TradeRequest(
-      asked: json[r'asked'] is Iterable
-          ? (json[r'asked'] as Iterable).cast<String>().toList(growable: false)
-          : const [],
-      offered: json[r'offered'] is Iterable
-          ? (json[r'offered'] as Iterable).cast<String>().toList(growable: false)
-          : const [],
-      receiverPosition: mapValueOfType<int>(json, r'receiver_position')!,
+      cardId: mapValueOfType<String>(json, r'card_id')!,
+      wantedId: mapValueOfType<String>(json, r'wanted_id')!,
     );
   }
 
@@ -47,5 +36,5 @@ class TradeRequest {
   ].toList(growable: growable);
 
   /// The keys a JSON object must have.
-  static const requiredKeys = <String>{'receiver_position'};
+  static const requiredKeys = <String>{'card_id', 'wanted_id'};
 }

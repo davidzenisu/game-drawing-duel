@@ -129,7 +129,6 @@ part 'model/themed_hint_draft.dart';
 part 'model/today_response.dart';
 part 'model/trade_request.dart';
 part 'model/trade_response.dart';
-part 'model/trader_response.dart';
 part 'model/trades_response.dart';
 part 'model/trading_card_response.dart';
 part 'model/trading_post_response.dart';

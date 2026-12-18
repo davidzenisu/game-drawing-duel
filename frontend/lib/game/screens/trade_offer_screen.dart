@@ -4,53 +4,37 @@ import '../game_session.dart';
 import '../rules/trading_post.dart';
 import '../widgets/game_action.dart';
 import '../widgets/trading_card_tile.dart';
+import 'cards_screen.dart';
 
-/// Making a trade offer to another player ([trader]): their cards you ask
-/// for and yours you give, either side empty (a request, or a gift). Pops
-/// with your trades once it's sent.
+/// Putting up a trade: the card you want ([wanted], picked in the album),
+/// and one of your cards to give for it, one for one. Pops with the trades
+/// once it's up.
 class TradeOfferScreen extends StatefulWidget {
   const TradeOfferScreen({
     super.key,
     required this.controller,
     required this.board,
-    required this.trader,
+    required this.wanted,
   });
 
   final GameSession controller;
   final TradeBoard board;
-  final Trader trader;
+  final AlbumEntry wanted;
 
-  /// "You give 2 · You get 1".
-  static String summary({required int give, required int get}) => 'You give $give · You get $get';
+  /// The widest one of your cards gets in the grid.
+  static const maxTileWidth = 170.0;
 
   @override
   State<TradeOfferScreen> createState() => _TradeOfferScreenState();
 }
 
 class _TradeOfferScreenState extends State<TradeOfferScreen> {
-  final _asked = <String>{};
-  final _offered = <String>{};
+  TradingCard? _given;
 
-  void _toggle(Set<String> side, TradingCard card) {
-    setState(() {
-      if (!side.remove(card.id) && side.length < TradingPost.tradeMaxCards) side.add(card.id);
-    });
-  }
-
-  Future<void> _send() async {
+  Future<void> _send(TradingCard given) async {
     TradeBoard? sent;
     await runGameAction(context, () async {
-      sent = await widget.controller.offerTrade(
-        widget.trader,
-        offered: [
-          for (final c in widget.board.cards)
-            if (_offered.contains(c.id)) c,
-        ],
-        asked: [
-          for (final c in widget.trader.cards)
-            if (_asked.contains(c.id)) c,
-        ],
-      );
+      sent = await widget.controller.offerTrade(given, widget.wanted);
     });
     if (!mounted || sent == null) return;
     Navigator.of(context).pop(sent);
@@ -60,64 +44,128 @@ class _TradeOfferScreenState extends State<TradeOfferScreen> {
   Widget build(BuildContext context) {
     final c = widget.controller;
     final board = widget.board;
-    final name = widget.trader.player.name;
+    final wanted = widget.wanted;
     final text = Theme.of(context).textTheme;
-    final yours = {for (final card in board.cards) card.card.id};
-    final held = board.inYourOffers;
-    final canSend = (_asked.isNotEmpty || _offered.isNotEmpty) && board.tradesLeft > 0;
+    final scheme = Theme.of(context).colorScheme;
+    final up = board.upForTrade;
+    // By album number, so copies sit together; not the card you want.
+    final cards = [
+      for (final card in board.cards)
+        if (card.card.id != wanted.id) card,
+    ]..sort((a, b) => a.season != b.season ? a.season - b.season : a.number - b.number);
+    final given = _given;
     return Scaffold(
-      appBar: AppBar(title: Text('Trade with $name')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    "Pick $name's cards you'd like, and yours you give in return: up to "
-                    '${TradingPost.tradeMaxCards} each way. Pick none on one side for a gift or a request.',
+      appBar: AppBar(title: const Text('Give a card for it')),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 720;
+          final summary = _Summary(wanted: wanted, given: given, weekOf: c.weekOf, vertical: wide);
+          final grid = CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                sliver: SliverToBoxAdapter(
+                  child: Text(
+                    cards.isEmpty
+                        ? 'No cards to give yet: they come in the Trading Post\'s packs.'
+                        : 'Your cards: pick the one you give.',
+                    style: text.titleMedium,
                   ),
-                  if (board.tradesLeft == 0) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      "You've made your ${TradingPost.tradesPerDay} trades for today. Come back tomorrow.",
-                      style: text.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.error),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  Text("$name's cards", style: text.titleMedium),
-                  const SizedBox(height: 8),
-                  _Picker(
-                    keyPrefix: 'theirs',
-                    cards: widget.trader.cards,
-                    picked: _asked,
-                    weekOf: c.weekOf,
-                    empty: '$name has no cards yet.',
-                    // Those you don't have yet.
-                    isNew: (card) => !yours.contains(card.card.id),
-                    onTap: (card) => _toggle(_asked, card),
-                  ),
-                  const SizedBox(height: 16),
-                  Text('Your cards', style: text.titleMedium),
-                  const SizedBox(height: 8),
-                  _Picker(
-                    keyPrefix: 'yours',
-                    cards: board.cards,
-                    picked: _offered,
-                    weekOf: c.weekOf,
-                    empty: 'No cards yet: they come in the Trading Post\'s packs.',
-                    // Those in another offer of yours can't go in this one.
-                    held: held,
-                    onTap: (card) => _toggle(_offered, card),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
-        ],
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                sliver: SliverGrid.builder(
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: TradeOfferScreen.maxTileWidth,
+                    childAspectRatio: 0.68,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                  ),
+                  itemCount: cards.length,
+                  itemBuilder: (context, i) {
+                    final card = cards[i];
+                    final isUp = up.contains(card.id);
+                    final picked = given?.id == card.id;
+                    return Opacity(
+                      key: ValueKey('yours-${card.id}'),
+                      opacity: isUp ? 0.4 : 1,
+                      child: InkWell(
+                        onTap: isUp ? null : () => setState(() => _given = picked ? null : card),
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: picked ? scheme.primary : Colors.transparent,
+                              width: 3,
+                            ),
+                          ),
+                          padding: const EdgeInsets.all(2),
+                          child: Stack(
+                            children: [
+                              Center(
+                                child: TradingCardTile(card: card, week: c.weekOf(card.week)),
+                              ),
+                              if (picked)
+                                Positioned(
+                                  right: -2,
+                                  top: -2,
+                                  child: Icon(
+                                    Icons.check_circle_rounded,
+                                    color: scheme.primary,
+                                    semanticLabel: 'Picked',
+                                  ),
+                                ),
+                              if (isUp)
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  bottom: 8,
+                                  child: Center(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: scheme.surfaceContainerHighest,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        'Up for trade',
+                                        style: Theme.of(context).textTheme.labelSmall,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          );
+          return wide
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(width: 320, child: summary),
+                    const VerticalDivider(width: 1),
+                    Expanded(child: grid),
+                  ],
+                )
+              : Column(
+                  children: [
+                    summary,
+                    const Divider(height: 1),
+                    Expanded(child: grid),
+                  ],
+                );
+        },
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
@@ -126,14 +174,16 @@ class _TradeOfferScreenState extends State<TradeOfferScreen> {
             children: [
               Expanded(
                 child: Text(
-                  TradeOfferScreen.summary(give: _offered.length, get: _asked.length),
-                  style: text.labelLarge,
+                  board.tradesLeft == 0
+                      ? "You've made your ${TradingPost.tradesPerDay} trades for today."
+                      : 'Open to everyone for ${TradingPost.tradeHours} hours.',
+                  style: text.bodyMedium,
                 ),
               ),
               BusyButton(
-                onPressed: canSend ? _send : null,
-                icon: const Icon(Icons.send_rounded),
-                child: const Text('Send offer'),
+                onPressed: given == null || board.tradesLeft == 0 ? null : () => _send(given),
+                icon: const Icon(Icons.storefront_rounded),
+                child: const Text('Put up trade'),
               ),
             ],
           ),
@@ -143,97 +193,64 @@ class _TradeOfferScreenState extends State<TradeOfferScreen> {
   }
 }
 
-/// Cards to pick from, each tile marked once picked.
-class _Picker extends StatelessWidget {
-  const _Picker({
-    required this.keyPrefix,
-    required this.cards,
-    required this.picked,
+/// The trade so far: the card you give for the card you want.
+class _Summary extends StatelessWidget {
+  const _Summary({
+    required this.wanted,
+    required this.given,
     required this.weekOf,
-    required this.empty,
-    required this.onTap,
-    this.held = const {},
-    this.isNew,
+    required this.vertical,
   });
 
-  final String keyPrefix;
-  final List<TradingCard> cards;
-  final Set<String> picked;
+  final AlbumEntry wanted;
+  final TradingCard? given;
   final int Function(int day) weekOf;
-  final String empty;
-  final void Function(TradingCard card) onTap;
 
-  /// Cards that can't be picked: in another offer of yours.
-  final Set<String> held;
-
-  /// Cards to mark as new for you.
-  final bool Function(TradingCard card)? isNew;
+  /// Stacked, in a side panel, rather than side by side.
+  final bool vertical;
 
   @override
   Widget build(BuildContext context) {
-    if (cards.isEmpty) return Text(empty);
-    final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    // By album number, so copies sit together.
-    final sorted = [...cards]
-      ..sort((a, b) => a.season != b.season ? a.season - b.season : a.number - b.number);
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+    final scheme = Theme.of(context).colorScheme;
+    Widget side(String label, Widget card) => Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        for (final card in sorted)
-          switch ((picked.contains(card.id), held.contains(card.id))) {
-            (final on, final inOffer) => Opacity(
-              key: ValueKey('$keyPrefix-${card.id}'),
-              opacity: inOffer ? 0.4 : 1,
-              child: InkWell(
-                onTap: inOffer ? null : () => onTap(card),
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  width: 110,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: on ? scheme.primary : Colors.transparent, width: 3),
-                  ),
-                  child: Stack(
-                    children: [
-                      TradingCardTile(card: card, week: weekOf(card.week)),
-                      if (on)
-                        Positioned(
-                          left: 4,
-                          top: 4,
-                          child: Icon(
-                            Icons.check_circle_rounded,
-                            color: scheme.primary,
-                            semanticLabel: 'Picked',
-                          ),
-                        ),
-                      if (inOffer || (isNew?.call(card) ?? false))
-                        Positioned(
-                          right: 4,
-                          top: 4,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: inOffer ? scheme.surfaceContainerHighest : scheme.tertiary,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              inOffer ? 'In an offer' : 'New',
-                              style: text.labelSmall?.copyWith(
-                                color: inOffer ? scheme.onSurface : scheme.onTertiary,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          },
+        Text(label, style: text.labelLarge),
+        const SizedBox(height: 6),
+        SizedBox(width: 130, height: 190, child: card),
       ],
+    );
+    final children = [
+      side('You give', switch (given) {
+        final card? => Center(
+          child: TradingCardTile(card: card, week: weekOf(card.week)),
+        ),
+        null => DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: scheme.outline, width: 1.5),
+          ),
+          child: Center(
+            child: Text('Pick a card below', style: text.bodySmall, textAlign: TextAlign.center),
+          ),
+        ),
+      }),
+      Padding(
+        padding: const EdgeInsets.all(12),
+        child: Icon(
+          vertical ? Icons.swap_vert_rounded : Icons.swap_horiz_rounded,
+          size: 32,
+          color: scheme.primary,
+        ),
+      ),
+      side('You want', AlbumTile(entry: wanted, week: weekOf(wanted.week))),
+    ];
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: vertical
+          ? Column(mainAxisAlignment: MainAxisAlignment.center, children: children)
+          : Row(mainAxisAlignment: MainAxisAlignment.center, children: children),
     );
   }
 }

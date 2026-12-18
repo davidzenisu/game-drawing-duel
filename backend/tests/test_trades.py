@@ -1,8 +1,11 @@
 import uuid
+from datetime import timedelta
+from unittest import mock
 
 from sqlalchemy import select
 
 from app import armies, rules
+from app.database import utc_now
 from app.models import CallToArms, Card, Trade
 from tests import test_trading_post as tp
 from tests.helpers import bearer, make_token
@@ -29,6 +32,11 @@ class TradeApiTests(ArenaTestCase):
         super().setUp()
         self.to_the_first_world()
         self.go_to_day(22)
+        with self.session_factory() as session:
+            # The challengers of the week that reached the Trading Post.
+            self.pool = [
+                c.id for c in trading_post_cards(session, self.server(session))
+            ]
 
     def position(self, subject: str) -> int:
         with self.session_factory() as session:
@@ -41,30 +49,20 @@ class TradeApiTests(ArenaTestCase):
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()
 
-    def offer(
-        self,
-        offered: list[str],
-        asked: list[str],
-        subject: str = ADMIN,
-        to: str = ROBIN,
-    ):
+    def put_up(self, card_id: str, wanted_id: str, subject: str = ADMIN):
         return self.client.post(
             f"/servers/{self.code}/trading-post/trades",
             headers=manager(subject),
-            json={
-                "receiver_position": self.position(to),
-                "offered": offered,
-                "asked": asked,
-            },
+            json={"card_id": card_id, "wanted_id": wanted_id},
         )
 
-    def offered(self, offered: list[str], asked: list[str], **kwargs) -> dict:
-        """Offers a trade and returns it."""
-        response = self.offer(offered, asked, **kwargs)
+    def trade(self, card_id: str, wanted_id: str, subject: str = ADMIN) -> dict:
+        """Puts up a trade and returns it."""
+        response = self.put_up(card_id, wanted_id, subject)
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()["trades"][0]
 
-    def answer(self, trade_id: str, verb: str, subject: str = ROBIN):
+    def answer(self, trade_id: str, verb: str = "accept", subject: str = ROBIN):
         return self.client.post(
             f"/servers/{self.code}/trading-post/trades/{trade_id}/{verb}",
             headers=manager(subject),
@@ -74,12 +72,9 @@ class TradeApiTests(ArenaTestCase):
         with self.session_factory() as session:
             return session.get(Card, uuid.UUID(card_id)).owner_id
 
-    def some_cards(self, subject: str, n: int) -> list[str]:
-        """`n` cards for `subject`, of the week that reached the Trading
-        Post."""
+    def seat_id(self, subject: str) -> uuid.UUID:
         with self.session_factory() as session:
-            pool = trading_post_cards(session, self.server(session))
-        return self.give(subject, [c.id for c in pool[:n]])
+            return self.seat_of(session, subject).id
 
     def test_only_for_accounts_that_manage_servers_for_now(self) -> None:
         player = bearer(make_token(ROBIN))
@@ -90,180 +85,157 @@ class TradeApiTests(ArenaTestCase):
         response = self.client.post(
             f"/servers/{self.code}/trading-post/trades",
             headers=player,
-            json={"receiver_position": self.position(ADMIN)},
+            json={"card_id": str(uuid.uuid4()), "wanted_id": str(uuid.uuid4())},
         )
         self.assertEqual(response.status_code, 403)
-        self.offered(self.some_cards(ADMIN, 1), [])
+        self.give(ROBIN, self.pool[1:2])
+        self.trade(self.give(ADMIN, self.pool[:1])[0], self.pool[1])
         response = self.client.get(
             f"/servers/{self.code}/trading-post/status", headers=player
         )
         self.assertEqual(response.json()["trade_offers"], 0, "not told")
         self.assertEqual(self.status(ROBIN)["trade_offers"], 1)
 
-    def test_everyone_s_cards_to_pick_from(self) -> None:
-        mine = self.some_cards(ADMIN, 2)
-        robins = self.some_cards(ROBIN, 1)
-        board = self.trades()
-        self.assertEqual(board["trades_left"], rules.TRADES_PER_DAY)
-        self.assertEqual(board["trades"], [])
-        self.assertEqual({c["id"] for c in board["cards"]}, set(mine))
-        traders = {t["position"]: t for t in board["traders"]}
-        self.assertNotIn(self.position(ADMIN), traders, "not yourself")
-        self.assertEqual(
-            [c["id"] for c in traders[self.position(ROBIN)]["cards"]], robins
-        )
-
-    def test_a_trade_swaps_the_cards_once_accepted(self) -> None:
+    def test_a_card_for_a_copy_of_the_one_you_want(self) -> None:
         self.assertEqual(self.open_pack().status_code, 200)
-        mine = [c["id"] for c in self.trading_post()["cards"]]
-        robins = self.some_cards(ROBIN, 1)
-        trade = self.offered(mine[:2], robins)
+        mine = self.trading_post()["cards"][0]
+        wanted = next(id for id in self.pool if id != mine["character"]["id"])
+        trade = self.trade(mine["id"], wanted)
         self.assertEqual(trade["status"], "open")
+        self.assertTrue(trade["mine"])
+        self.assertFalse(trade["can_accept"], "your own")
         self.assertEqual(trade["sender_position"], self.position(ADMIN))
-        self.assertEqual(trade["receiver_position"], self.position(ROBIN))
-        self.assertEqual({c["id"] for c in trade["offered"]}, set(mine[:2]))
-        self.assertEqual([c["id"] for c in trade["asked"]], robins)
-        self.assertEqual(trade["expires_on"], 22 + rules.TRADE_OFFER_DAYS)
-        self.assertEqual(self.status(ROBIN)["trade_offers"], 1)
-        self.assertEqual(self.status()["trade_offers"], 0, "the sender's own")
-        self.assertEqual(self.owner(mine[0]), self.owner(mine[2]), "not yet")
+        self.assertEqual(trade["offered"]["id"], mine["id"])
+        self.assertEqual(trade["wanted"]["id"], wanted)
+        self.assertIsNone(trade["wanted"]["character"], "as the album shows it")
+        self.assertEqual(self.trades()["trades_left"], rules.TRADES_PER_DAY - 1)
 
-        self.assertEqual(self.answer(trade["id"], "accept", ADMIN).status_code, 409)
-        response = self.answer(trade["id"], "accept")
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["trades"][0]["status"], "accepted")
-        self.assertEqual(response.json()["trades"][0]["answered_day"], 22)
-        self.assertEqual(
-            {c["id"] for c in self.trading_post(ROBIN)["cards"]}, set(mine[:2])
-        )
-        self.assertEqual(
-            {c["id"] for c in self.trading_post()["cards"]}, {mine[2], *robins}
-        )
+        seen = self.trades(ROBIN)["trades"][0]
+        self.assertFalse(seen["mine"])
+        self.assertFalse(seen["can_accept"], "Robin has no copy")
         self.assertEqual(self.status(ROBIN)["trade_offers"], 0)
+        response = self.answer(trade["id"])
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("don't have that card", response.json()["detail"])
+
+        robins = self.give(ROBIN, [wanted, wanted])
+        self.assertTrue(self.trades(ROBIN)["trades"][0]["can_accept"])
+        self.assertEqual(self.status(ROBIN)["trade_offers"], 1)
+        self.assertEqual(self.status()["trade_offers"], 0, "not your own")
+        self.assertEqual(self.answer(trade["id"], subject=ADMIN).status_code, 409)
+
+        response = self.answer(trade["id"])
+        self.assertEqual(response.status_code, 200, response.text)
+        done = response.json()["trades"][0]
+        self.assertEqual(done["status"], "accepted")
+        self.assertEqual(done["receiver_position"], self.position(ROBIN))
+        self.assertIn(done["received"]["id"], robins)
+        self.assertEqual(done["answered_day"], 22)
+        self.assertEqual(self.owner(mine["id"]), self.seat_id(ROBIN))
+        self.assertEqual(self.owner(done["received"]["id"]), self.seat_id(ADMIN))
+        self.assertEqual(len(self.trading_post(ROBIN)["cards"]), 2, "one for one")
+        self.assertEqual(self.trades(ROBIN)["trades_left"], rules.TRADES_PER_DAY - 1)
         self.assertEqual(self.status()["packs"], 0, "your pack stays opened")
-        self.assertEqual(
-            self.status(ROBIN)["packs"], 1, "Robin's own still waits to be opened"
-        )
-        self.assertEqual(self.open_pack(ROBIN).status_code, 200)
-        self.assertEqual(self.answer(trade["id"], "accept").status_code, 409, "once")
+        self.assertEqual(self.status(ROBIN)["packs"], 1, "Robin's still waits")
+        self.assertEqual(self.answer(trade["id"]).status_code, 409, "once")
 
-    def test_gifts_and_requests(self) -> None:
-        gift = self.some_cards(ADMIN, 1)
-        trade = self.offered(gift, [])
-        self.assertEqual(self.answer(trade["id"], "accept").status_code, 200)
-        self.assertEqual(self.owner(gift[0]), self.owner(self.some_cards(ROBIN, 1)[0]))
-        trade = self.offered([], gift)
-        self.assertEqual(self.answer(trade["id"], "accept").status_code, 200)
-        self.assertEqual(self.owner(gift[0]), self.owner(self.some_cards(ADMIN, 1)[0]))
-
-    def test_what_can_be_offered(self) -> None:
-        mine = self.some_cards(ADMIN, 2)
-        robins = self.some_cards(ROBIN, 1)
-        for offered, asked, why in [
-            ([], [], "Pick at least one card"),
-            (robins, [], "aren't all"),
-            ([], mine, "aren't all"),
-            ([mine[0], mine[0]], [], "only be traded once"),
-            ([str(uuid.uuid4())], [], "aren't all"),
+    def test_what_can_be_put_up(self) -> None:
+        mine = self.give(ADMIN, self.pool[:2])
+        robins = self.give(ROBIN, self.pool[2:3])
+        for card, wanted, why in [
+            (robins[0], self.pool[3], "isn't your card"),
+            (str(uuid.uuid4()), self.pool[3], "isn't your card"),
+            (mine[0], str(uuid.uuid4()), "No such card"),
+            (mine[0], self.pool[0], "same card"),
         ]:
-            response = self.offer(offered, asked)
+            response = self.put_up(card, wanted)
             self.assertEqual(response.status_code, 409, why)
             self.assertIn(why, response.json()["detail"])
-        response = self.offer(mine, [], to=ADMIN)
-        self.assertEqual(response.status_code, 409, "not with yourself")
-        self.assertIn("No such player", response.json()["detail"])
+        with self.session_factory() as session:
+            hero = session.get(
+                CallToArms, uuid.UUID(self.trading_post()["calls"][0]["id"])
+            )
+            hero_id = str(hero.character_id)
+        response = self.put_up(mine[0], hero_id)
+        self.assertEqual(response.status_code, 409, "a crowned hero isn't a card")
 
-        self.offered(mine[:1], [])
-        response = self.offer(mine, [])
+        self.trade(mine[0], self.pool[3])
+        response = self.put_up(mine[0], self.pool[4])
         self.assertEqual(response.status_code, 409)
-        self.assertIn("in another offer", response.json()["detail"])
-        self.offered([], robins)
-        self.offered([], robins)  # Asked for twice: Robin chooses.
+        self.assertIn("another trade", response.json()["detail"])
 
-        cards = self.some_cards(ADMIN, 1) * (rules.TRADE_MAX_CARDS + 1)
-        response = self.offer([], [str(uuid.uuid4()) for _ in cards])
-        self.assertEqual(response.status_code, 409)
-        self.assertIn(f"At most {rules.TRADE_MAX_CARDS}", response.json()["detail"])
+    def test_a_card_up_in_your_trade_isn_t_the_one_you_give(self) -> None:
+        wanted = self.pool[0]
+        mine = self.give(ADMIN, [wanted])
+        self.trade(mine[0], self.pool[1])
+        robins = self.trade(self.give(ROBIN, self.pool[2:3])[0], wanted, ROBIN)
+        self.assertFalse(self.trades()["trades"][0]["can_accept"])
+        response = self.answer(robins["id"], subject=ADMIN)
+        self.assertEqual(response.status_code, 409, "your copy is up already")
+        again = self.give(ADMIN, [wanted])
+        self.assertEqual(self.answer(robins["id"], subject=ADMIN).status_code, 200)
+        self.assertEqual(self.owner(again[0]), self.seat_id(ROBIN))
+        self.assertEqual(self.owner(mine[0]), self.seat_id(ADMIN))
 
-    def test_a_few_trades_a_day(self) -> None:
-        cards = self.some_cards(ADMIN, rules.TRADES_PER_DAY + 1)
-        trades = [self.offered([c], []) for c in cards[: rules.TRADES_PER_DAY]]
+    def test_three_trades_a_day(self) -> None:
+        cards = self.give(ADMIN, self.pool[: rules.TRADES_PER_DAY + 1])
+        trades = [self.trade(c, self.pool[-1]) for c in cards[: rules.TRADES_PER_DAY]]
         self.assertEqual(self.trades()["trades_left"], 0)
         self.assertEqual(
             self.answer(trades[0]["id"], "withdraw", ADMIN).status_code, 200
         )
-        response = self.offer(cards[-1:], [])
-        self.assertEqual(response.status_code, 409, "a withdrawn offer counts too")
+        response = self.put_up(cards[-1], self.pool[-1])
+        self.assertEqual(response.status_code, 409, "a withdrawn trade counts too")
         self.assertIn("trades for today", response.json()["detail"])
 
+        robins = self.give(ROBIN, [self.pool[-1]] * rules.TRADES_PER_DAY)
         for trade in trades[1:]:
-            self.assertEqual(self.answer(trade["id"], "accept").status_code, 200)
+            self.assertEqual(self.answer(trade["id"]).status_code, 200)
         self.assertEqual(self.trades(ROBIN)["trades_left"], rules.TRADES_PER_DAY - 2)
+        # The most recent copies went first.
+        self.trade(robins[0], self.pool[0], ROBIN)
+        self.assertEqual(self.trades(ROBIN)["trades_left"], 0)
 
         self.next_day()
         self.assertEqual(self.trades()["trades_left"], rules.TRADES_PER_DAY)
-        self.offered(cards[-1:], [])
+        self.trade(cards[-1], self.pool[-1])
 
-    def test_receiving_counts_once_accepted(self) -> None:
-        robins = self.some_cards(ROBIN, rules.TRADES_PER_DAY)
-        self.next_day()
-        trades = [self.offered([], [c]) for c in robins]
-        for trade in trades[:-1]:
-            self.assertEqual(self.answer(trade["id"], "decline").status_code, 200)
-        self.assertEqual(self.trades(ROBIN)["trades_left"], rules.TRADES_PER_DAY)
-        cards = self.some_cards(ROBIN, rules.TRADES_PER_DAY)
-        for card in cards:
-            self.offered([card], [], subject=ROBIN, to=ADMIN)
-        response = self.answer(trades[-1]["id"], "accept")
-        self.assertEqual(response.status_code, 409)
-        self.assertIn("trades for today", response.json()["detail"])
+    def test_a_trade_stays_open_a_day(self) -> None:
+        trade = self.trade(self.give(ADMIN, self.pool[:1])[0], self.pool[1])
+        self.give(ROBIN, self.pool[1:2])
+        later = utc_now() + timedelta(hours=rules.TRADE_HOURS - 1)
+        with mock.patch("app.routers.trading_post.utc_now", return_value=later):
+            self.assertEqual(self.status(ROBIN)["trade_offers"], 1)
+        later = utc_now() + timedelta(hours=rules.TRADE_HOURS + 1)
+        with mock.patch("app.routers.trading_post.utc_now", return_value=later):
+            self.assertEqual(self.status(ROBIN)["trade_offers"], 0)
+            response = self.answer(trade["id"])
+            self.assertEqual(response.status_code, 409)
+            self.assertIn("isn't open", response.json()["detail"])
+            self.assertEqual(self.trades()["trades"][0]["status"], "expired")
+            self.assertEqual(self.trades(ROBIN)["trades"], [], "only yours stay")
 
-    def test_declined_and_withdrawn(self) -> None:
-        card = self.some_cards(ADMIN, 1)
-        trade = self.offered(card, [])
+    def test_withdrawn(self) -> None:
+        card = self.give(ADMIN, self.pool[:1])
+        self.give(ROBIN, self.pool[1:2])
+        trade = self.trade(card[0], self.pool[1])
         self.assertEqual(self.answer(trade["id"], "withdraw").status_code, 409)
-        self.assertEqual(self.answer(trade["id"], "decline", ADMIN).status_code, 409)
-        response = self.answer(trade["id"], "decline")
+        response = self.answer(trade["id"], "withdraw", ADMIN)
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["trades"][0]["status"], "declined")
-        self.assertEqual(self.answer(trade["id"], "withdraw", ADMIN).status_code, 409)
-        self.assertEqual(self.answer(trade["id"], "accept").status_code, 409)
+        self.assertEqual(response.json()["trades"][0]["status"], "withdrawn")
+        self.assertEqual(self.answer(trade["id"]).status_code, 409)
+        self.assertEqual(self.owner(card[0]), self.seat_id(ADMIN))
+        self.assertEqual(self.answer(str(uuid.uuid4())).status_code, 409)
 
-        trade = self.offered(card, [])
-        self.assertEqual(self.answer(trade["id"], "withdraw", ADMIN).status_code, 200)
-        self.assertEqual(self.answer(trade["id"], "accept").status_code, 409)
-        self.assertEqual(self.owner(card[0]), self.owner(self.some_cards(ADMIN, 1)[0]))
-        self.assertEqual(self.answer(str(uuid.uuid4()), "accept").status_code, 409)
-
-    def test_an_offer_expires_after_a_few_days(self) -> None:
-        trade = self.offered(self.some_cards(ADMIN, 1), [])
-        self.go_to_day(22 + rules.TRADE_OFFER_DAYS - 1)
-        self.assertEqual(self.status(ROBIN)["trade_offers"], 1)
-        self.go_to_day(22 + rules.TRADE_OFFER_DAYS)
-        self.assertEqual(self.status(ROBIN)["trade_offers"], 0)
-        response = self.answer(trade["id"], "accept")
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(self.trades(ROBIN)["trades"][0]["status"], "expired")
-        self.go_to_day(22 + 2 * rules.TRADE_OFFER_DAYS)
-        self.assertEqual(self.trades(ROBIN)["trades"], [], "gone after a few days")
-
-    def test_a_card_that_goes_elsewhere_cancels_its_offers(self) -> None:
-        card = self.some_cards(ADMIN, 1)
-        asked = self.offered([], card, subject=ROBIN, to=ADMIN)
-        given = self.offered(card, [])
-        self.assertEqual(self.answer(given["id"], "accept").status_code, 200)
-        statuses = {t["id"]: t["status"] for t in self.trades()["trades"]}
-        self.assertEqual(statuses[asked["id"]], "cancelled")
-        self.assertEqual(statuses[given["id"]], "accepted")
-
-    def test_a_card_sent_in_an_army_cancels_its_offers(self) -> None:
+    def test_a_card_sent_in_an_army_cancels_its_trade(self) -> None:
         call = self.trading_post()["calls"][0]
         with self.session_factory() as session:
             row = session.get(CallToArms, uuid.UUID(call["id"]))
             pool = trading_post_cards(session, self.server(session))
             army = armies.solve(armies.call_of(row), pool)
         cards = self.give(ADMIN, [c.id for c in army])
-        trade = self.offered(cards[:1], [])
+        wanted = next(id for id in self.pool if id != army[0].id)
+        trade = self.trade(cards[0], wanted)
         self.assertEqual(self.send(call["id"], cards).status_code, 200)
         with self.session_factory() as session:
             self.assertEqual(
@@ -272,4 +244,5 @@ class TradeApiTests(ArenaTestCase):
                 ),
                 "cancelled",
             )
-        self.assertEqual(self.answer(trade["id"], "accept").status_code, 409)
+        self.give(ROBIN, [wanted])
+        self.assertEqual(self.answer(trade["id"]).status_code, 409)
