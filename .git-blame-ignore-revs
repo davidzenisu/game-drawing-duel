@@ -1,0 +1,5 @@
+# Commits that only reformat code, skipped by git blame (GitHub reads this
+# file; locally: git config blame.ignoreRevsFile .git-blame-ignore-revs).
+
+# Format all source files (#566)
+4e76d4de81462b7b5a4ae014417fa28ed2138020

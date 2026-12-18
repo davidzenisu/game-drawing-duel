@@ -33,6 +33,22 @@ same file and shows it under **What's new** in the account menu.
   `backend/openapi.json`, via `uv run python -m app.openapi`) equal to the
   latest one; tests check it.
 
+## Formatting
+
+Every source file is formatted, and CI fails a pull request that leaves
+one unformatted. Format what you change before committing:
+
+- Frontend: `dart format lib test tool` in `frontend/` (width 100, from
+  `analysis_options.yaml`; run `flutter pub get` first, or it falls back
+  to 80), then `flutter analyze`: an `if` that formatting splits over two
+  lines needs braces (`dart fix --apply` adds them).
+- Backend: `uv run ruff format` in `backend/` (line length 88, from
+  `pyproject.toml`), then `uv run ruff check`.
+- Other Python (`.github/scripts/`, `frontend/tool/`): `ruff format` too.
+- Since the tree is already formatted, the formatter should only touch
+  the files you changed. If it touches others, leave them out of the
+  commit and say so.
+
 ## GitHub issues
 
 Every change, bugfix or feature, is tracked by a GitHub issue.
