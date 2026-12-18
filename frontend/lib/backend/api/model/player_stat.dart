@@ -16,7 +16,11 @@ class PlayerStat {
 
   bool secret;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{r'key': key, r'players': players, r'secret': secret};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'key': key,
+    r'players': players,
+    r'secret': secret,
+  };
 
   /// Returns a new [PlayerStat] read from [value] if it's a [Map], null
   /// otherwise.

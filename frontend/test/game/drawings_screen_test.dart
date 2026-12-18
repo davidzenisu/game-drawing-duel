@@ -66,7 +66,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets("admins download all of a server's drawings as a zip, and one with its details", (tester) async {
+  testWidgets("admins download all of a server's drawings as a zip, and one with its details", (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -105,7 +107,10 @@ void main() {
     final archive = ZipDecoder().decodeBytes(zip);
     expect(archive.files.where((f) => f.name.endsWith('.png')), hasLength(drawings.length));
     final json = jsonDecode(utf8.decode(archive.findFile('drawings.json')!.content)) as Map;
-    expect([for (final d in json['drawings'] as List) (d as Map)['id']], [for (final d in drawings) d.id]);
+    expect(
+      [for (final d in json['drawings'] as List) (d as Map)['id']],
+      [for (final d in drawings) d.id],
+    );
 
     // One drawing on its own, with the same details.
     next = Completer();
@@ -116,7 +121,9 @@ void main() {
     final setup = drawings.firstWhere((d) => d.day == null);
     await tester.tap(find.widgetWithText(InputDecorator, 'Drawing'));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('${setup.subject}: ${setup.title} (by ${setup.artist})').last);
+    await tester.tap(
+      find.textContaining('${setup.subject}: ${setup.title} (by ${setup.artist})').last,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Download drawing'));
     await saving(tester, next);

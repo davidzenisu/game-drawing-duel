@@ -29,11 +29,18 @@ GameSession _backendSession() {
     if (_apiUrl.trim().isEmpty) 'API_URL',
   ];
   final session = missing.isNotEmpty
-      ? ApiGameSession(api: null, signInProblem: 'Sign-in is not configured (missing ${missing.join(', ')}).')
+      ? ApiGameSession(
+          api: null,
+          signInProblem: 'Sign-in is not configured (missing ${missing.join(', ')}).',
+        )
       : ApiGameSession(
           api: ApiClient(
             baseUrl: _apiUrl,
-            auth: Auth0AuthClient(domain: _auth0Domain, clientId: _auth0ClientId, audience: _auth0Audience),
+            auth: Auth0AuthClient(
+              domain: _auth0Domain,
+              clientId: _auth0ClientId,
+              audience: _auth0Audience,
+            ),
           ),
         );
   session.start();

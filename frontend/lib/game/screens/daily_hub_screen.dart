@@ -126,7 +126,9 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
           'All ${_controller.pool.length} characters are in the pool.'
           '${_controller.tickets > 0 ? ' Here are ${_controller.tickets} pulls to get you started.' : ''}',
         ),
-        actions: [FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text("Let's go"))],
+        actions: [
+          FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text("Let's go")),
+        ],
       ),
     );
   }
@@ -166,13 +168,15 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
           noBackingOut: true,
           nameplate: true,
           startOnReady: true,
-          save: (result) => runGameAction(context, () => _controller.submitChallenger(result.sketch)),
+          save: (result) =>
+              runGameAction(context, () => _controller.submitChallenger(result.sketch)),
           retry: DrawingRetry(
             stars: () => _controller.challengerRetryStars,
             starsOwned: () => _controller.stars,
             pay: () => runGameAction(context, _controller.retryChallenger),
           ),
-          then: (result) => DrawingRecapScreen(subject: prompt.subject.name, result: result, theme: prompt.theme),
+          then: (result) =>
+              DrawingRecapScreen(subject: prompt.subject.name, result: result, theme: prompt.theme),
         ),
       ),
     );
@@ -186,8 +190,14 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
           title: const Text('Skip the rest of today?'),
           content: const Text("You haven't finished all of today's steps yet."),
           actions: [
-            TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Stay')),
-            FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Next day')),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Stay'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Next day'),
+            ),
           ],
         ),
       );
@@ -207,8 +217,14 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
           title: const Text('End your day?'),
           content: const Text("You haven't finished all of today's steps yet."),
           actions: [
-            TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Stay')),
-            FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('End my day')),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Stay'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('End my day'),
+            ),
           ],
         ),
       );
@@ -228,7 +244,9 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
     return Card(
       child: ListTile(
         leading: const Icon(Icons.bedtime_rounded),
-        title: Text(ended.isEmpty ? 'Nobody ended the day yet' : 'Ended today: ${ended.join(', ')}'),
+        title: Text(
+          ended.isEmpty ? 'Nobody ended the day yet' : 'Ended today: ${ended.join(', ')}',
+        ),
         subtitle: const Text('The next day starts once everyone ended theirs.'),
         trailing: IconButton(
           onPressed: () => runGameAction(context, c.refreshDay),
@@ -278,14 +296,17 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
         unavailable: Unavailable.boost(c),
         badge: c.canBoost ? c.boostStarsLeft : 0,
         // Boosts can be moved all day, even once all stars are given.
-        onTap: !over && c.boostTargets.isNotEmpty ? () => _openStep(BoostScreen(controller: c), Tutorial.boost) : null,
+        onTap: !over && c.boostTargets.isNotEmpty
+            ? () => _openStep(BoostScreen(controller: c), Tutorial.boost)
+            : null,
       ),
       HubTile(
         icon: Icons.groups_rounded,
         title: 'Pick your fighters',
         done: fight != null,
         unavailable: Unavailable.fight(c),
-        onTap: !over && c.fightChallenger != null && (fight != null || c.availableFighters.isNotEmpty)
+        onTap:
+            !over && c.fightChallenger != null && (fight != null || c.availableFighters.isNotEmpty)
             ? () => _openStep(FightSetupScreen(controller: c), Tutorial.fight)
             : null,
       ),
@@ -304,7 +325,9 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
       done: arena != null && arena.rewarded,
       badge: arena?.packLeft ?? 0,
       unavailable: Unavailable.arena(c),
-      onTap: arena != null && !c.sessionOver ? () => _open(ArenaScreen(controller: c), Tutorial.arena) : null,
+      onTap: arena != null && !c.sessionOver
+          ? () => _open(ArenaScreen(controller: c), Tutorial.arena)
+          : null,
     );
   }
 
@@ -331,8 +354,11 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
                   icon: const Icon(Icons.skip_next_rounded),
                 ),
               IconButton(
-                onPressed: () =>
-                    _open(HowToPlayScreen(hidden: {if (_controller.tradingPost == null) Tutorial.tradingPost})),
+                onPressed: () => _open(
+                  HowToPlayScreen(
+                    hidden: {if (_controller.tradingPost == null) Tutorial.tradingPost},
+                  ),
+                ),
                 tooltip: 'How to play',
                 icon: const Icon(Icons.help_outline_rounded),
               ),
@@ -347,7 +373,9 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
               ? FloatingActionButton.extended(
                   onPressed: _controller.dayEnded.contains(_controller.you.id) ? null : _endDay,
                   icon: const Icon(Icons.bedtime_rounded),
-                  label: Text(_controller.dayEnded.contains(_controller.you.id) ? 'Day ended' : 'End my day'),
+                  label: Text(
+                    _controller.dayEnded.contains(_controller.you.id) ? 'Day ended' : 'End my day',
+                  ),
                 )
               : _controller.canAdvanceDay
               ? FloatingActionButton.extended(
@@ -380,7 +408,10 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
                                   // Speed mode has no weeks, so no seasons.
                                   season: _controller.server.isSpeed
                                       ? null
-                                      : (_controller.seasonOf(_controller.day), _controller.weekOf(_controller.day)),
+                                      : (
+                                          _controller.seasonOf(_controller.day),
+                                          _controller.weekOf(_controller.day),
+                                        ),
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -401,8 +432,13 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
                               child: ListTile(
                                 leading: const Icon(Icons.flag_rounded),
                                 title: const Text('The speed session is over'),
-                                subtitle: const Text('Every challenger had its fight. See how they ranked!'),
-                                trailing: const Icon(Icons.emoji_events_rounded, color: AppPalette.rarityLegend),
+                                subtitle: const Text(
+                                  'Every challenger had its fight. See how they ranked!',
+                                ),
+                                trailing: const Icon(
+                                  Icons.emoji_events_rounded,
+                                  color: AppPalette.rarityLegend,
+                                ),
                                 onTap: _openFinale,
                               ),
                             ),
@@ -429,7 +465,8 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
                               icon: Icons.map_rounded,
                               title: 'Campaign',
                               height: 112,
-                              onTap: () => _open(CampaignScreen(controller: _controller), Tutorial.campaign),
+                              onTap: () =>
+                                  _open(CampaignScreen(controller: _controller), Tutorial.campaign),
                             ),
                           ],
                           if (_controller.tradingPost case final post?) ...[
@@ -442,7 +479,10 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
                               badge: post.packs,
                               unavailable: Unavailable.tradingPost(_controller),
                               onTap: post.open && !_controller.sessionOver
-                                  ? () => _open(TradingPostScreen(controller: _controller), Tutorial.tradingPost)
+                                  ? () => _open(
+                                      TradingPostScreen(controller: _controller),
+                                      Tutorial.tradingPost,
+                                    )
                                   : null,
                             ),
                           ],
@@ -477,14 +517,19 @@ class _DayHeader extends StatelessWidget {
     const shadow = [Shadow(color: Colors.black26, blurRadius: 4)];
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 400),
-      layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+      layoutBuilder: (current, previous) =>
+          Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
       child: Column(
         key: ValueKey(day),
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'Day $day',
-            style: textTheme.headlineMedium?.copyWith(color: color, fontWeight: FontWeight.w900, shadows: shadow),
+            style: textTheme.headlineMedium?.copyWith(
+              color: color,
+              fontWeight: FontWeight.w900,
+              shadows: shadow,
+            ),
           ),
           Text(switch (season) {
             (final season, final week) => 'Season $season · Week $week · ${theme.label}',

@@ -58,15 +58,18 @@ class SoundOutput {
     if (_audio case final context?) _resume(context);
   }
 
-  Future<web.AudioBuffer?> _load(web.AudioContext context, String file) => _buffers.putIfAbsent(file, () async {
-    try {
-      final data = await rootBundle.load('assets/sounds/$file');
-      final bytes = Uint8List.fromList(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
-      return await context.decodeAudioData(bytes.buffer.toJS).toDart;
-    } catch (_) {
-      return null;
-    }
-  });
+  Future<web.AudioBuffer?> _load(web.AudioContext context, String file) =>
+      _buffers.putIfAbsent(file, () async {
+        try {
+          final data = await rootBundle.load('assets/sounds/$file');
+          final bytes = Uint8List.fromList(
+            data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+          );
+          return await context.decodeAudioData(bytes.buffer.toJS).toDart;
+        } catch (_) {
+          return null;
+        }
+      });
 
   void preload(Iterable<String> files) {
     final context = _audio;

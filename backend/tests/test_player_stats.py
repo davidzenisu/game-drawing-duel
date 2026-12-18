@@ -613,14 +613,21 @@ class AddictRoundTests(PlayerStatsTestCase):
 
     def date_of(self, day: int) -> str:
         with self.session_factory() as session:
-            server = session.scalars(select(Server).where(Server.code == self.code)).one()
+            server = session.scalars(
+                select(Server).where(Server.code == self.code)
+            ).one()
             return days.calendar_date(server, day).isoformat()
 
     def test_rounds_follow_the_week_numbers(self) -> None:
         with self.session_factory() as session:
-            server = session.scalars(select(Server).where(Server.code == self.code)).one()
+            server = session.scalars(
+                select(Server).where(Server.code == self.code)
+            ).one()
             # Day 1 is a Monday: weeks 1 to 4 are days 1 to 28.
-            starts = {day: player_stats.round_start(server, day) for day in (1, 28, 29, 56, 57)}
+            starts = {
+                day: player_stats.round_start(server, day)
+                for day in (1, 28, 29, 56, 57)
+            }
         self.assertEqual(starts, {1: 1, 28: 1, 29: 29, 56: 29, 57: 57})
 
     def test_it_starts_over_with_each_round_and_the_longest_stays(self) -> None:
@@ -644,7 +651,9 @@ class AddictRoundTests(PlayerStatsTestCase):
             self.next_day()
             self.do_all()
             week = self.stats()
-            self.assertEqual(self.stat(week, "busy-streak")[0], (0, 2, 1), "days 8 and 9")
+            self.assertEqual(
+                self.stat(week, "busy-streak")[0], (0, 2, 1), "days 8 and 9"
+            )
             self.assertEqual(self.streak()["current"], 2)
             self.assertEqual(self.streak()["longest"], 4)
             # Someone who never did all their steps has neither.

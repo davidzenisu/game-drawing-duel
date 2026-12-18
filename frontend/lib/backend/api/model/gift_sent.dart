@@ -24,7 +24,10 @@ class GiftSent {
       return null;
     }
     final json = value.cast<String, dynamic>();
-    return GiftSent(id: mapValueOfType<String>(json, r'id')!, recipients: mapValueOfType<int>(json, r'recipients')!);
+    return GiftSent(
+      id: mapValueOfType<String>(json, r'id')!,
+      recipients: mapValueOfType<int>(json, r'recipients')!,
+    );
   }
 
   static List<GiftSent> listFromJson(dynamic json, {bool growable = false}) => <GiftSent>[

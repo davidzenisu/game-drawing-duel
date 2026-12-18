@@ -12,13 +12,17 @@ abstract final class PngText {
   /// `tEXt` for plain ASCII values, `iTXt` (UTF-8) for others. Keywords are
   /// 1 to 79 printable ASCII characters; empty values are left out.
   static Uint8List write(Uint8List png, Map<String, String> fields) {
-    final end = _chunks(
-      png,
-    ).lastWhere((c) => c.type == 'IEND', orElse: () => throw const FormatException('No IEND chunk.'));
+    final end = _chunks(png).lastWhere(
+      (c) => c.type == 'IEND',
+      orElse: () => throw const FormatException('No IEND chunk.'),
+    );
     final out = BytesBuilder(copy: false)..add(Uint8List.sublistView(png, 0, end.start));
     for (final MapEntry(:key, :value) in fields.entries) {
       if (value.isEmpty) continue;
-      if (key.isEmpty || key.length > 79 || key.codeUnits.any((c) => c < 0x20 || c > 0x7E) || key.trim() != key) {
+      if (key.isEmpty ||
+          key.length > 79 ||
+          key.codeUnits.any((c) => c < 0x20 || c > 0x7E) ||
+          key.trim() != key) {
         throw ArgumentError.value(key, 'fields', 'Not a PNG keyword');
       }
       final ascii = value.codeUnits.every((c) => c == 0x0A || (c >= 0x20 && c <= 0x7E));
@@ -58,7 +62,8 @@ abstract final class PngText {
 
   static List<_Chunk> _chunks(Uint8List png) {
     for (var i = 0; i < _signature.length; i++) {
-      if (png.length <= i || png[i] != _signature[i]) throw const FormatException('Not a PNG file.');
+      if (png.length <= i || png[i] != _signature[i])
+        throw const FormatException('Not a PNG file.');
     }
     final view = ByteData.sublistView(png);
     final chunks = <_Chunk>[];

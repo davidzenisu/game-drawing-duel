@@ -69,12 +69,17 @@ class LobbyScreen extends StatelessWidget {
                           const SizedBox(height: 4),
                           SelectableText(
                             server.code,
-                            style: textTheme.displaySmall?.copyWith(fontFamily: 'monospace', letterSpacing: 10),
+                            style: textTheme.displaySmall?.copyWith(
+                              fontFamily: 'monospace',
+                              letterSpacing: 10,
+                            ),
                           ),
                           TextButton.icon(
                             onPressed: () {
                               Clipboard.setData(ClipboardData(text: server.code));
-                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Code copied')));
+                              ScaffoldMessenger.of(
+                                context,
+                              ).showSnackBar(const SnackBar(content: Text('Code copied')));
                             },
                             icon: const Icon(Icons.copy_rounded),
                             label: const Text('Share with friends'),
@@ -84,7 +89,10 @@ class LobbyScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text('Players ${server.joined.length}/${server.players.length}', style: textTheme.titleMedium),
+                  Text(
+                    'Players ${server.joined.length}/${server.players.length}',
+                    style: textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 8),
                   for (final player in server.players)
                     AnimatedSwitcher(
@@ -102,7 +110,9 @@ class LobbyScreen extends StatelessWidget {
                             )
                           : ListTile(
                               key: ValueKey('${player.id}-out'),
-                              leading: const CircleAvatar(child: Icon(Icons.hourglass_empty_rounded, size: 18)),
+                              leading: const CircleAvatar(
+                                child: Icon(Icons.hourglass_empty_rounded, size: 18),
+                              ),
                               title: Text(player.name, style: TextStyle(color: colors.outline)),
                               subtitle: const Text('Waiting to join…'),
                             ),
@@ -120,7 +130,9 @@ class LobbyScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   BusyButton(
-                    onPressed: server.canStart ? () => runGameAction(context, controller.startSetup) : null,
+                    onPressed: server.canStart
+                        ? () => runGameAction(context, controller.startSetup)
+                        : null,
                     icon: const Icon(Icons.draw_rounded),
                     child: Text(switch (server) {
                       ServerSession(canStart: true) => 'Start drawing',

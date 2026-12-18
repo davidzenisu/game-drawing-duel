@@ -86,13 +86,21 @@ mixin _Servers on _ApiSessionBase {
       case api.ServerResponsePhaseEnum.running || api.ServerResponsePhaseEnum.finished:
         await _loadPool(server);
         _server = server;
-        _entered(response.phase == api.ServerResponsePhaseEnum.finished ? ServerPhase.finished : ServerPhase.running);
+        _entered(
+          response.phase == api.ServerResponsePhaseEnum.finished
+              ? ServerPhase.finished
+              : ServerPhase.running,
+        );
         _setPhase(GamePhase.daily);
       case api.ServerResponsePhaseEnum.cancelled:
         // Seen: from now on it's no longer one of your servers.
         await _post('/servers/${server.code}/dismiss');
         final by = response.cancelledBy;
-        _leaveServer(by != null ? '$by cancelled server ${server.code}.' : 'Server ${server.code} was cancelled.');
+        _leaveServer(
+          by != null
+              ? '$by cancelled server ${server.code}.'
+              : 'Server ${server.code} was cancelled.',
+        );
       default:
         throw FormatException('Unexpected server phase ${response.phase}.');
     }
@@ -234,13 +242,18 @@ mixin _Servers on _ApiSessionBase {
 
   @override
   Future<void> submitSetupDrawing(DrawingAssignment assignment, Sketch sketch, String title) async {
-    final json = await _put('/servers/${server.code}/assignments/${_assignmentKey(assignment)}/drawing', {
-      'title': title.trim(),
-      'sketch': SketchJson.encode(sketch),
-    });
+    final json = await _put(
+      '/servers/${server.code}/assignments/${_assignmentKey(assignment)}/drawing',
+      {'title': title.trim(), 'sketch': SketchJson.encode(sketch)},
+    );
     _setupDrawings[assignment.id] = await _loadCharacter(
       server,
-      _read('character response', json, api.CharacterResponse.fromJson, api.CharacterResponse.requiredKeys),
+      _read(
+        'character response',
+        json,
+        api.CharacterResponse.fromJson,
+        api.CharacterResponse.requiredKeys,
+      ),
       known: sketch,
     );
     notifyListeners();
@@ -256,8 +269,12 @@ mixin _Servers on _ApiSessionBase {
 api.ServerResponse _serverResponse(Object? json) =>
     _read('server response', json, api.ServerResponse.fromJson, api.ServerResponse.requiredKeys);
 
-List<api.ServerResponse> _servers(Object? json) =>
-    _readList('server response', json, api.ServerResponse.fromJson, api.ServerResponse.requiredKeys);
+List<api.ServerResponse> _servers(Object? json) => _readList(
+  'server response',
+  json,
+  api.ServerResponse.fromJson,
+  api.ServerResponse.requiredKeys,
+);
 
 /// Where the code of the server this device was on last is kept.
 const _lastServerKey = 'last-server';
@@ -283,7 +300,11 @@ ServerSession _parseServer(api.ServerResponse server) {
   final joined = <String>{};
   final setupDone = <String>{};
   for (final seat in server.seats) {
-    final player = Player(id: _seatId(seat.position), name: seat.name, isYou: seat.position == server.yourPosition);
+    final player = Player(
+      id: _seatId(seat.position),
+      name: seat.name,
+      isYou: seat.position == server.yourPosition,
+    );
     players.add(player);
     if (seat.joined) joined.add(player.id);
     if (seat.setupDone) setupDone.add(player.id);
@@ -303,4 +324,5 @@ ServerSession _parseServer(api.ServerResponse server) {
 String _assignmentId(String id) => 'assignment-$id';
 
 /// The API's id of [assignment].
-String _assignmentKey(DrawingAssignment assignment) => assignment.id.substring('assignment-'.length);
+String _assignmentKey(DrawingAssignment assignment) =>
+    assignment.id.substring('assignment-'.length);

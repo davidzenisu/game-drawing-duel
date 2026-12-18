@@ -27,7 +27,11 @@ void main() {
     await tester.tap(find.text('Collect ${reached.stars}').first);
     await tester.pumpAndSettle();
     expect(game.stars, before + reached.stars);
-    await tester.scrollUntilVisible(find.text('First win'), 200, scrollable: find.byType(Scrollable).last);
+    await tester.scrollUntilVisible(
+      find.text('First win'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('0/1'), findsWidgets);
     expect(tester.takeException(), isNull, reason: 'fits a phone');
     await tester.pumpWidget(const SizedBox());

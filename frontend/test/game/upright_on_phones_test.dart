@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/widgets/upright_on_phones.dart';
 
 void main() {
-  testWidgets('a phone held sideways is asked to turn upright, the game kept underneath', (tester) async {
+  testWidgets('a phone held sideways is asked to turn upright, the game kept underneath', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     var taps = 0;
@@ -43,9 +45,21 @@ void main() {
     const sideways = Size(915, 412);
     expect(UprightOnPhones.sideways(sideways, TargetPlatform.android), isTrue);
     expect(UprightOnPhones.sideways(sideways, TargetPlatform.iOS), isTrue);
-    expect(UprightOnPhones.sideways(const Size(412, 915), TargetPlatform.android), isFalse, reason: 'upright');
-    expect(UprightOnPhones.sideways(const Size(1280, 800), TargetPlatform.android), isFalse, reason: 'a tablet');
-    expect(UprightOnPhones.sideways(sideways, TargetPlatform.windows), isFalse, reason: 'a short browser window');
+    expect(
+      UprightOnPhones.sideways(const Size(412, 915), TargetPlatform.android),
+      isFalse,
+      reason: 'upright',
+    );
+    expect(
+      UprightOnPhones.sideways(const Size(1280, 800), TargetPlatform.android),
+      isFalse,
+      reason: 'a tablet',
+    );
+    expect(
+      UprightOnPhones.sideways(sideways, TargetPlatform.windows),
+      isFalse,
+      reason: 'a short browser window',
+    );
     expect(UprightOnPhones.sideways(sideways, TargetPlatform.macOS), isFalse);
   });
 }

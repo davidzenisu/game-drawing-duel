@@ -61,10 +61,11 @@ class OutcomeResponse {
     );
   }
 
-  static List<OutcomeResponse> listFromJson(dynamic json, {bool growable = false}) => <OutcomeResponse>[
-    if (json is List)
-      for (final row in json) ?OutcomeResponse.fromJson(row),
-  ].toList(growable: growable);
+  static List<OutcomeResponse> listFromJson(dynamic json, {bool growable = false}) =>
+      <OutcomeResponse>[
+        if (json is List)
+          for (final row in json) ?OutcomeResponse.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{

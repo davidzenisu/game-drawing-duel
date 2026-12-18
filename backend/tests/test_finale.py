@@ -226,10 +226,7 @@ class FinaleTests(FinaleTestCase):
             session.commit()
         self.next_day()
         self.assertEqual(
-            [
-                (h["character"]["id"], h["place"])
-                for h in self.today()["weekly_heroes"]
-            ],
+            [(h["character"]["id"], h["place"]) for h in self.today()["weekly_heroes"]],
             [(c, place) for place, c in enumerate(ranked[:3], 1)],
             "settling again leaves them as they are",
         )

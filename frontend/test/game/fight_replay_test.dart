@@ -19,19 +19,26 @@ CharacterCard _card(String id, Rarity rarity) => CharacterCard(
 );
 
 /// Two adventurers (4 ★) against a challenger: they win without boosts.
-FightSetup _fight({int boostStars = 0, List<int> fighterExtraStars = const [0, 0], int challengerExtraStars = 0}) =>
-    FightSetup(
-      id: 'fight-$boostStars',
-      owner: const Player(id: 'p', name: 'Pat', isYou: true),
-      challenger: _card('c', Rarity.basic),
-      fighters: [
-        FighterEntry(card: _card('a', Rarity.adventurer), element: ElementKind.fire, extraStars: fighterExtraStars[0]),
-        FighterEntry(card: _card('b', Rarity.adventurer), extraStars: fighterExtraStars[1]),
-      ],
-      day: 4,
-      boostStars: boostStars,
-      challengerExtraStars: challengerExtraStars,
-    );
+FightSetup _fight({
+  int boostStars = 0,
+  List<int> fighterExtraStars = const [0, 0],
+  int challengerExtraStars = 0,
+}) => FightSetup(
+  id: 'fight-$boostStars',
+  owner: const Player(id: 'p', name: 'Pat', isYou: true),
+  challenger: _card('c', Rarity.basic),
+  fighters: [
+    FighterEntry(
+      card: _card('a', Rarity.adventurer),
+      element: ElementKind.fire,
+      extraStars: fighterExtraStars[0],
+    ),
+    FighterEntry(card: _card('b', Rarity.adventurer), extraStars: fighterExtraStars[1]),
+  ],
+  day: 4,
+  boostStars: boostStars,
+  challengerExtraStars: challengerExtraStars,
+);
 
 Future<void> _open(WidgetTester tester, FightSetup fight, {int? rewardPulls}) async {
   tester.view.physicalSize = const Size(400, 800);
@@ -54,27 +61,35 @@ Future<void> _skipToReveal(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('with sound effects on, the entrance, every swing and blow, the K.O. and the verdict are heard', (
+  testWidgets(
+    'with sound effects on, the entrance, every swing and blow, the K.O. and the verdict are heard',
+    (tester) async {
+      sound.setEffects(true);
+      addTearDown(() => sound.setEffects(false));
+      sound.played.clear();
+      await _open(tester, _fight(), rewardPulls: 1);
+      for (var i = 0; i < 400 && !sound.played.contains('fight_win.mp3'); i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      final played = sound.played;
+      expect(played.take(4), [
+        'fight_drop.mp3',
+        'fight_rise.mp3',
+        'fight_rise.mp3',
+        'fight_call.mp3',
+      ]);
+      final swings = played.where((s) => s == 'fight_swing.mp3').length;
+      final blows = played.where((s) => s.startsWith('fight_hit') || s == 'fight_ko.mp3').length;
+      expect(swings, greaterThan(1));
+      expect(blows, swings, reason: 'every swing lands a blow');
+      expect(played.skip(played.length - 2), ['fight_ko.mp3', 'fight_win.mp3']);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('the fighters enter, knock the challenger out and the stars reveal the winner', (
     tester,
   ) async {
-    sound.setEffects(true);
-    addTearDown(() => sound.setEffects(false));
-    sound.played.clear();
-    await _open(tester, _fight(), rewardPulls: 1);
-    for (var i = 0; i < 400 && !sound.played.contains('fight_win.mp3'); i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    final played = sound.played;
-    expect(played.take(4), ['fight_drop.mp3', 'fight_rise.mp3', 'fight_rise.mp3', 'fight_call.mp3']);
-    final swings = played.where((s) => s == 'fight_swing.mp3').length;
-    final blows = played.where((s) => s.startsWith('fight_hit') || s == 'fight_ko.mp3').length;
-    expect(swings, greaterThan(1));
-    expect(blows, swings, reason: 'every swing lands a blow');
-    expect(played.skip(played.length - 2), ['fight_ko.mp3', 'fight_win.mp3']);
-    await tester.pumpWidget(const SizedBox());
-  });
-
-  testWidgets('the fighters enter, knock the challenger out and the stars reveal the winner', (tester) async {
     final fight = _fight();
     await _open(tester, fight);
     // The challenger drops in, then the fighters rise one by one.
@@ -154,7 +169,10 @@ void main() {
     // In speed mode, a pull per challenger star.
     await _open(tester, win, rewardPulls: win.challengerStars);
     await _skipToReveal(tester);
-    expect(find.text('+${win.challengerStars} pulls · +${win.victoryStars} victory ★'), findsOneWidget);
+    expect(
+      find.text('+${win.challengerStars} pulls · +${win.victoryStars} victory ★'),
+      findsOneWidget,
+    );
     await tester.pumpWidget(const SizedBox());
 
     // A loss earns nothing, and replays never show it again.

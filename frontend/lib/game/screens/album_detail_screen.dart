@@ -12,7 +12,12 @@ import 'ranking_detail_screen.dart' show DetailLine;
 /// each with all its details ([AlbumDetails]). The arrows, swiping and the
 /// ← → keys step to the one before or after, in the album's order.
 class AlbumDetailScreen extends StatefulWidget {
-  const AlbumDetailScreen({super.key, required this.entries, required this.initial, required this.weekOf});
+  const AlbumDetailScreen({
+    super.key,
+    required this.entries,
+    required this.initial,
+    required this.weekOf,
+  });
 
   /// The entries that open ([AlbumEntry.opens]), in the album's order.
   final List<AlbumEntry> entries;
@@ -72,7 +77,8 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
             controller: _pages,
             itemCount: widget.entries.length,
             onPageChanged: (index) => setState(() => _index = index),
-            itemBuilder: (context, index) => AlbumDetails(entry: widget.entries[index], weekOf: widget.weekOf),
+            itemBuilder: (context, index) =>
+                AlbumDetails(entry: widget.entries[index], weekOf: widget.weekOf),
           ),
         ),
       ),
@@ -101,7 +107,8 @@ class AlbumDetails extends StatelessWidget {
       if (entry.role case final role?) role.label,
     ].join(' · '),
     AlbumKind.hero => switch (entry.crown) {
-      AlbumCrown.arena => 'Arena winner, ${_ordinal(entry.crownPlace ?? 1)} (${entry.rarity?.label})',
+      AlbumCrown.arena =>
+        'Arena winner, ${_ordinal(entry.crownPlace ?? 1)} (${entry.rarity?.label})',
       AlbumCrown.week => 'Weekly hero (${entry.rarity?.label})',
       null => 'Crowned hero (${entry.rarity?.label})',
     },
@@ -143,7 +150,8 @@ class AlbumDetails extends StatelessWidget {
       (AlbumCrown.arena, final everyone?) =>
         'Arena winner (${entry.rarity?.label}) · ${_of(everyone.place, entry.arenaTotal)}',
       (AlbumCrown.arena, null) => 'Arena winner (${entry.rarity?.label})',
-      (_, final everyone?) when everyone.qualified => 'Place ${_of(everyone.place, entry.arenaTotal)}',
+      (_, final everyone?) when everyone.qualified =>
+        'Place ${_of(everyone.place, entry.arenaTotal)}',
       (_, final everyone?) =>
         'Not ranked · ${_of(everyone.place, entry.arenaTotal)} '
             '(${everyone.matchups} of ${Arena.minMatchups} matchups)',
@@ -183,7 +191,10 @@ class AlbumDetails extends StatelessWidget {
                     constraints: const BoxConstraints(maxWidth: 380),
                     child: GestureDetector(
                       onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => FullScreenCard(face: face)),
+                        MaterialPageRoute<void>(
+                          fullscreenDialog: true,
+                          builder: (_) => FullScreenCard(face: face),
+                        ),
                       ),
                       child: Semantics(
                         button: true,
@@ -200,7 +211,11 @@ class AlbumDetails extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
-                DetailLine(icon: Icons.brush_rounded, label: 'Drawn by', value: entry.own ? 'You' : card.artist),
+                DetailLine(
+                  icon: Icons.brush_rounded,
+                  label: 'Drawn by',
+                  value: entry.own ? 'You' : card.artist,
+                ),
                 if (!starter) ...[
                   DetailLine(
                     icon: Icons.calendar_today_rounded,
@@ -212,7 +227,11 @@ class AlbumDetails extends StatelessWidget {
                     label: 'Season',
                     value: 'Season ${entry.season} · Week ${weekOf(entry.week)}',
                   ),
-                  DetailLine(icon: Icons.landscape_rounded, label: 'Theme', value: (entry.theme ?? card.scenery).label),
+                  DetailLine(
+                    icon: Icons.landscape_rounded,
+                    label: 'Theme',
+                    value: (entry.theme ?? card.scenery).label,
+                  ),
                   DetailLine(
                     icon: Icons.edit_note_rounded,
                     label: 'Prompt by',
@@ -226,9 +245,17 @@ class AlbumDetails extends StatelessWidget {
                 DetailLine(icon: Icons.style_rounded, label: 'Rarity', value: rarityText(entry)),
                 DetailLine(icon: Icons.category_rounded, label: 'Type', value: typeText(entry)),
                 if (!starter) ...[
-                  DetailLine(icon: Icons.emoji_events_rounded, label: 'Arena', value: arenaText(entry)),
+                  DetailLine(
+                    icon: Icons.emoji_events_rounded,
+                    label: 'Arena',
+                    value: arenaText(entry),
+                  ),
                   if (entry.arena != null)
-                    DetailLine(icon: Icons.person_rounded, label: 'Your votes', value: yourVotesText(entry)),
+                    DetailLine(
+                      icon: Icons.person_rounded,
+                      label: 'Your votes',
+                      value: yourVotesText(entry),
+                    ),
                 ],
                 DetailLine(
                   icon: Icons.collections_bookmark_rounded,

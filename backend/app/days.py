@@ -177,7 +177,9 @@ def _hand_out_day(
     return drawers
 
 
-def _lone_swap(server: Server, prompt_day: int, skippers: list[ServerSeat]) -> ServerSeat:
+def _lone_swap(
+    server: Server, prompt_day: int, skippers: list[ServerSeat]
+) -> ServerSeat:
     """The player who wrote no prompt on `prompt_day` and draws the only
     one written, picked by chance among `skippers` (see `_drawers`)."""
     return random.Random(f"{server.id}:{prompt_day}:lone-drawer").choice(skippers)
@@ -491,9 +493,7 @@ def _premade_drawer(
     (`_drawers`): the author themselves, except the skipper who draws a
     lone written prompt and hands theirs to its author."""
     seats = active_seats(server)
-    writers = [
-        s for s in seats if s.id in prompts and not prompts[s.id].premade
-    ]
+    writers = [s for s in seats if s.id in prompts and not prompts[s.id].premade]
     if len(writers) == 1:
         skippers = [s for s in seats if s.id != writers[0].id]
         if _lone_swap(server, day, skippers).id == author.id:

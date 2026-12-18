@@ -49,7 +49,10 @@ void main() {
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () async => answers.add(
-              await showDialog<bool>(context: context, builder: (_) => const PullConfirmDialog(count: 10, buy: 0)),
+              await showDialog<bool>(
+                context: context,
+                builder: (_) => const PullConfirmDialog(count: 10, buy: 0),
+              ),
             ),
             child: const Text('open'),
           ),

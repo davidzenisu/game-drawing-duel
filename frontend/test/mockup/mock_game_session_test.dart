@@ -40,7 +40,10 @@ void main() {
     expect((trophy.pulls, trophy.stars), (0, StarRewards.weekStat));
     final last = (await game.playerStats(StatPeriod.lastWeek))!;
     final addict = last.stats.firstWhere((s) => s.kind == PlayerStatKind.busyStreak);
-    expect(addict.players.firstWhere((p) => p.player.isYou), isA<PlacedPlayer>().having((p) => p.first, 'first', true));
+    expect(
+      addict.players.firstWhere((p) => p.player.isYou),
+      isA<PlacedPlayer>().having((p) => p.first, 'first', true),
+    );
     final stars = game.stars;
     await game.acceptGift(trophy);
     expect(game.stars, stars + StarRewards.weekStat);
@@ -67,8 +70,11 @@ void main() {
     }
     final last = (await game.playerStats(StatPeriod.lastWeek))!;
     final ranking = (await game.weekRanking())!;
-    int count(PlayerStatKind kind, Player player) =>
-        last.stats.firstWhere((s) => s.kind == kind).players.firstWhere((p) => p.player.id == player.id).value!;
+    int count(PlayerStatKind kind, Player player) => last.stats
+        .firstWhere((s) => s.kind == kind)
+        .players
+        .firstWhere((p) => p.player.id == player.id)
+        .value!;
     var fights = 0;
     var lost = 0;
     var byChance = 0;
@@ -84,10 +90,16 @@ void main() {
       expect([for (final f in week.fights) f.day], [for (final f in week.fights) f.day]..sort());
       expect(week.fights.every((f) => f.day >= week.fromDay && f.day <= week.toDay), isTrue);
       expect(week.hurries.length, count(PlayerStatKind.mostHurried, player));
-      expect(week.hurries.every((h) => h.sender.id != player.id), isTrue, reason: 'nobody hurries themselves');
+      expect(
+        week.hurries.every((h) => h.sender.id != player.id),
+        isTrue,
+        reason: 'nobody hurries themselves',
+      );
       expect([for (final h in week.hurries) h.day], [for (final h in week.hurries) h.day]..sort());
       expect(
-        ranking.challengers.where((c) => c.card.artist == player.name).fold(0, (sum, c) => sum + c.boostStars),
+        ranking.challengers
+            .where((c) => c.card.artist == player.name)
+            .fold(0, (sum, c) => sum + c.boostStars),
         count(PlayerStatKind.mostBoosted, player),
       );
       expect(
@@ -107,51 +119,58 @@ void main() {
     expect(hurries, greaterThan(0));
   });
 
-  test("the Arena: last week's challengers, the pack's stars, then its winners on the Arena banner", () async {
-    final game = MockGameSession(seed: 1, launchDate: DateTime.utc(2026, 11, 4, 9));
-    await game.startOnDayEight('Pat');
-    final heroes = {for (final h in game.weeklyHeroes) h.card.id};
-    final status = game.arena!;
-    expect((status.week, status.endsOn, status.votesToday, status.pack), (7, 14, 0, Arena.pack));
-    expect(game.bannerOpen(GachaBanner.arena), isFalse, reason: 'no Arena decided yet');
+  test(
+    "the Arena: last week's challengers, the pack's stars, then its winners on the Arena banner",
+    () async {
+      final game = MockGameSession(seed: 1, launchDate: DateTime.utc(2026, 11, 4, 9));
+      await game.startOnDayEight('Pat');
+      final heroes = {for (final h in game.weeklyHeroes) h.card.id};
+      final status = game.arena!;
+      expect((status.week, status.endsOn, status.votesToday, status.pack), (7, 14, 0, Arena.pack));
+      expect(game.bannerOpen(GachaBanner.arena), isFalse, reason: 'no Arena decided yet');
 
-    final stars = game.stars;
-    var round = await game.arenaRound();
-    expect(round.next, isNotNull, reason: 'the next matchup comes along, to show below');
-    expect(samePair(round.matchup, round.next), isFalse);
-    final seen = <String>{};
-    for (var vote = 1; vote <= Arena.pack; vote++) {
-      final (first, second) = round.matchup!;
-      expect(heroes.intersection({first.id, second.id}), isEmpty, reason: 'not the weekly heroes');
-      expect([first.artist, second.artist], isNot(contains('Pat')), reason: 'never your own');
-      final pair = ([first.id, second.id]..sort()).join();
-      expect(seen.add(pair), isTrue, reason: 'each pair once');
-      round = await game.arenaVote(first, second, winner: vote.isEven ? first : null);
-      expect(game.stars, stars + (vote == Arena.pack ? Arena.packStars : 0));
-    }
-    expect(round.status!.rewarded, isTrue);
-    expect(game.arena!.packLeft, 0);
+      final stars = game.stars;
+      var round = await game.arenaRound();
+      expect(round.next, isNotNull, reason: 'the next matchup comes along, to show below');
+      expect(samePair(round.matchup, round.next), isFalse);
+      final seen = <String>{};
+      for (var vote = 1; vote <= Arena.pack; vote++) {
+        final (first, second) = round.matchup!;
+        expect(
+          heroes.intersection({first.id, second.id}),
+          isEmpty,
+          reason: 'not the weekly heroes',
+        );
+        expect([first.artist, second.artist], isNot(contains('Pat')), reason: 'never your own');
+        final pair = ([first.id, second.id]..sort()).join();
+        expect(seen.add(pair), isTrue, reason: 'each pair once');
+        round = await game.arenaVote(first, second, winner: vote.isEven ? first : null);
+        expect(game.stars, stars + (vote == Arena.pack ? Arena.packStars : 0));
+      }
+      expect(round.status!.rewarded, isTrue);
+      expect(game.arena!.packLeft, 0);
 
-    // The Arena is decided the Monday after its week of votes.
-    while (game.day < 15) {
-      await game.advanceDay();
-    }
-    final winners = game.arenaWinners;
-    expect(
-      [for (final w in winners) (w.place, w.card.rarity, w.week)],
-      [(1, Rarity.legend, 7), (2, Rarity.hero, 7), (3, Rarity.adventurer, 7)],
-    );
-    expect(heroes.intersection({for (final w in winners) w.card.id}), isEmpty);
-    expect(game.pool.map((c) => c.id), containsAll(winners.map((w) => w.card.id)));
-    expect(game.arenaRateUp, {for (final w in winners) w.card.id});
-    expect(game.bannerOpen(GachaBanner.arena), isTrue);
-    final ranking = (await game.arenaRanking())!;
-    expect([for (final r in ranking.winners) r.card.id], [for (final w in winners) w.card.id]);
-    expect(game.arena!.week, 14, reason: "this week's Arena holds last week's challengers");
+      // The Arena is decided the Monday after its week of votes.
+      while (game.day < 15) {
+        await game.advanceDay();
+      }
+      final winners = game.arenaWinners;
+      expect(
+        [for (final w in winners) (w.place, w.card.rarity, w.week)],
+        [(1, Rarity.legend, 7), (2, Rarity.hero, 7), (3, Rarity.adventurer, 7)],
+      );
+      expect(heroes.intersection({for (final w in winners) w.card.id}), isEmpty);
+      expect(game.pool.map((c) => c.id), containsAll(winners.map((w) => w.card.id)));
+      expect(game.arenaRateUp, {for (final w in winners) w.card.id});
+      expect(game.bannerOpen(GachaBanner.arena), isTrue);
+      final ranking = (await game.arenaRanking())!;
+      expect([for (final r in ranking.winners) r.card.id], [for (final w in winners) w.card.id]);
+      expect(game.arena!.week, 14, reason: "this week's Arena holds last week's challengers");
 
-    final pulled = await game.pull(1, banner: GachaBanner.arena, topUp: true);
-    expect(pulled, hasLength(1));
-  });
+      final pulled = await game.pull(1, banner: GachaBanner.arena, topUp: true);
+      expect(pulled, hasLength(1));
+    },
+  );
 
   test('you can go by another name on a server, and rename your account', () async {
     final game = MockGameSession(seed: 1);
@@ -204,7 +223,11 @@ void main() {
     expect(game.server.everyoneJoined, isTrue);
     expect(game.phase, GamePhase.setup);
     expect(game.assignments, hasLength(SetupPlan.drawingsPerPlayer(game.server.players.length)));
-    expect(game.assignments.map((a) => a.hint), everyElement(isNotNull), reason: 'a starter prompt each');
+    expect(
+      game.assignments.map((a) => a.hint),
+      everyElement(isNotNull),
+      reason: 'a starter prompt each',
+    );
   });
 
   test('a test session sets up the players who joined with the short prompts', () async {
@@ -222,7 +245,11 @@ void main() {
       await game.submitSetupDrawing(assignment, doodle, 'Title');
     }
     await game.launch();
-    expect(game.pool, hasLength(2 * SetupPlan.testPrompts.length), reason: 'only Pat and Alex drew');
+    expect(
+      game.pool,
+      hasLength(2 * SetupPlan.testPrompts.length),
+      reason: 'only Pat and Alex drew',
+    );
   });
 
   test('the mockup adds content in batches, whole or not at all', () async {
@@ -233,7 +260,10 @@ void main() {
       ThemedHintDraft(theme: DailyTheme.snow, text: ' a skier ', premadeTitle: 'Slope Lord'),
       ThemedHintDraft(theme: DailyTheme.volcano, text: 'a skier', premadeTitle: 'Lava Skier'),
     ]);
-    expect(added.added.map((e) => (e.theme, e.text)), [(DailyTheme.snow, 'a skier'), (DailyTheme.volcano, 'a skier')]);
+    expect(added.added.map((e) => (e.theme, e.text)), [
+      (DailyTheme.snow, 'a skier'),
+      (DailyTheme.volcano, 'a skier'),
+    ]);
     expect(await game.contentEntries(DailyTheme.snow), hasLength(before + 1));
     await expectLater(
       game.addContentBatch([
@@ -270,7 +300,10 @@ void main() {
     for (final entry in basics) {
       await game.retireSetupHint(entry);
     }
-    final added = await game.addSetupHints(SetupPrompt.basic, const [' them on a Sunday ', 'Them on a Sunday']);
+    final added = await game.addSetupHints(SetupPrompt.basic, const [
+      ' them on a Sunday ',
+      'Them on a Sunday',
+    ]);
     expect(added.added.single.text, 'them on a Sunday');
     expect(added.skipped, ['Them on a Sunday']);
     expect((await game.setupHints(SetupPrompt.basic)).map((e) => e.text), ['them on a Sunday']);
@@ -298,19 +331,29 @@ void main() {
     await game.launch();
     expect(await game.weekRanking(), isNull, reason: 'not before the session is over');
     expect(await game.winRates(), isNull, reason: 'speed mode has no win rates');
-    expect(game.collection.map((o) => o.card.rarity), everyElement(Rarity.basic), reason: 'you keep your basic one');
+    expect(
+      game.collection.map((o) => o.card.rarity),
+      everyElement(Rarity.basic),
+      reason: 'you keep your basic one',
+    );
     expect(game.pool, hasLength(10));
 
     for (var day = 1; day <= SpeedMode.days.length; day++) {
       expect(game.day, day);
       expect(game.promptsToday, day <= SpeedMode.lastPromptDay, reason: 'day $day');
-      expect(game.canSendHurry, day <= SpeedMode.lastPromptDay, reason: 'day $day: a drawing tomorrow');
+      expect(
+        game.canSendHurry,
+        day <= SpeedMode.lastPromptDay,
+        reason: 'day $day: a drawing tomorrow',
+      );
       if (!game.promptsToday) {
         await expectLater(game.submitPrompt('Late', game.promptCandidates.first), throwsStateError);
       }
       expect(game.sessionOver, isFalse);
       // Your basic one rests the day after its fight, and you pull nothing.
-      if (game.fightChallenger != null && game.yourFight == null && game.availableFighters.isNotEmpty) {
+      if (game.fightChallenger != null &&
+          game.yourFight == null &&
+          game.availableFighters.isNotEmpty) {
         final tickets = game.tickets;
         await game.submitFighters([game.availableFighters.first]);
         final fight = game.yourFight!;
@@ -412,7 +455,10 @@ void main() {
     expect(game.tickets, GachaMachine.launchBonus);
     expect(game.pool, hasLength(launchPool));
     // Your own setup drawings land in your roster.
-    expect(game.collection.map((o) => o.card.id), unorderedEquals(game.assignments.map((a) => a.id)));
+    expect(
+      game.collection.map((o) => o.card.id),
+      unorderedEquals(game.assignments.map((a) => a.id)),
+    );
   });
 
   test('day 1 only unlocks the prompt step', () async {
@@ -493,7 +539,11 @@ void main() {
       expect(target.challenger.artist, isNot(you.name));
       expect(target.stars, 0);
     }
-    expect(targets.first.challenger.title, 'Sunburnt', reason: 'a friend drew your prompt from day 1');
+    expect(
+      targets.first.challenger.title,
+      'Sunburnt',
+      reason: 'a friend drew your prompt from day 1',
+    );
     expect((game.canBoost, game.boostStarsLeft), (true, Boost.stars));
     await game.setBoosts({targets.first.challenger.id: 2});
     expect(game.boostTargets.first.stars, 2);
@@ -631,7 +681,10 @@ void main() {
     }, reason: 'they rest from tomorrow on: a day more');
 
     await game.advanceDay();
-    expect(game.restDays, {rare.card.id: rare.card.rarity.restDays, basic.card.id: 1}, reason: 'a new week too');
+    expect(game.restDays, {
+      rare.card.id: rare.card.rarity.restDays,
+      basic.card.id: 1,
+    }, reason: 'a new week too');
     expect(game.restDaysLeft(basic), 1);
     expect(game.availableFighters, isNot(contains(basic)));
     await expectLater(game.submitFighters([basic]), throwsArgumentError);
@@ -645,31 +698,36 @@ void main() {
     expect(game.restDays, isEmpty);
   });
 
-  test("the fighters of a team each portray a different player, none of them the challenger's", () async {
-    final game = await launchedGame(launchDate: firstMonday);
-    for (var day = 1; day < LoopStep.fight; day++) {
-      await game.advanceDay();
-    }
-    final ready = game.availableFighters;
-    final first = ready.firstWhere((o) => ready.where((t) => t.card.subject == o.card.subject).length > 1);
-    final twin = ready.firstWhere((o) => o != first && o.card.subject == first.card.subject);
-    await expectLater(game.submitFighters([first, twin]), throwsArgumentError);
-    final theirs = game.collection.firstWhere(game.portraysChallenger);
-    expect(game.availableFighters, isNot(contains(theirs)));
-    await expectLater(game.submitFighters([theirs]), throwsArgumentError);
-    expect(game.yourFight, isNull);
-    await game.submitFighters(oneEach(game.availableFighters));
-
-    // Friends' and chance's teams too, over a few weeks.
-    for (var day = LoopStep.fight; day < 22; day++) {
-      await game.advanceDay();
-      for (final fight in await game.fightsOn(game.day - 1)) {
-        final subjects = [for (final f in fight.fighters) f.card.subject];
-        expect(subjects.toSet(), hasLength(subjects.length), reason: 'day ${fight.day}');
-        expect(subjects, isNot(contains(fight.challenger.subject)), reason: 'day ${fight.day}');
+  test(
+    "the fighters of a team each portray a different player, none of them the challenger's",
+    () async {
+      final game = await launchedGame(launchDate: firstMonday);
+      for (var day = 1; day < LoopStep.fight; day++) {
+        await game.advanceDay();
       }
-    }
-  });
+      final ready = game.availableFighters;
+      final first = ready.firstWhere(
+        (o) => ready.where((t) => t.card.subject == o.card.subject).length > 1,
+      );
+      final twin = ready.firstWhere((o) => o != first && o.card.subject == first.card.subject);
+      await expectLater(game.submitFighters([first, twin]), throwsArgumentError);
+      final theirs = game.collection.firstWhere(game.portraysChallenger);
+      expect(game.availableFighters, isNot(contains(theirs)));
+      await expectLater(game.submitFighters([theirs]), throwsArgumentError);
+      expect(game.yourFight, isNull);
+      await game.submitFighters(oneEach(game.availableFighters));
+
+      // Friends' and chance's teams too, over a few weeks.
+      for (var day = LoopStep.fight; day < 22; day++) {
+        await game.advanceDay();
+        for (final fight in await game.fightsOn(game.day - 1)) {
+          final subjects = [for (final f in fight.fighters) f.card.subject];
+          expect(subjects.toSet(), hasLength(subjects.length), reason: 'day ${fight.day}');
+          expect(subjects, isNot(contains(fight.challenger.subject)), reason: 'day ${fight.day}');
+        }
+      }
+    },
+  );
 
   test("today's description is one of the theme's hints", () async {
     // A Monday: prompts are written for Thursday's snow on day 1.
@@ -692,7 +750,10 @@ void main() {
       HintDraft(text: ' a chili lover ', premadeTitle: ' The Chili King '),
       HintDraft(text: 'A Chili Lover', premadeTitle: 'Another'),
     ]);
-    expect((hints.added.single.text, hints.added.single.premadeTitle), ('a chili lover', 'The Chili King'));
+    expect(
+      (hints.added.single.text, hints.added.single.premadeTitle),
+      ('a chili lover', 'The Chili King'),
+    );
     expect(hints.skipped, ['A Chili Lover']);
     await expectLater(
       game.addContent(DailyTheme.snow, [HintDraft(text: 'long', premadeTitle: 'x' * 61)]),
@@ -711,7 +772,11 @@ void main() {
     // A Friday: the misty jungle, then space on Saturday and the castle on Sunday.
     final game = await launchedGame(launchDate: DateTime.utc(2026, 10, 9, 12));
     expect(game.theme, DailyTheme.jungle);
-    expect(game.promptTheme, DailyTheme.forest, reason: "Monday's, when today's challengers are fought");
+    expect(
+      game.promptTheme,
+      DailyTheme.forest,
+      reason: "Monday's, when today's challengers are fought",
+    );
     expect(game.promptHint, isNotNull);
     final themes = <DailyTheme>[];
     for (var i = 0; i < 3; i++) {
@@ -723,10 +788,18 @@ void main() {
 
   test('pulls turn duplicates into upgrade points', () async {
     final game = await launchedGame();
-    await expectLater(game.pull(1, banner: GachaBanner.weekly), throwsStateError, reason: 'opens with the finale');
+    await expectLater(
+      game.pull(1, banner: GachaBanner.weekly),
+      throwsStateError,
+      reason: 'opens with the finale',
+    );
     final outcomes = await game.pull(10);
     expect(outcomes, hasLength(10));
-    expect(outcomes.any((o) => o.card.rarity == Rarity.legend), isTrue, reason: 'the beginner guarantee');
+    expect(
+      outcomes.any((o) => o.card.rarity == Rarity.legend),
+      isTrue,
+      reason: 'the beginner guarantee',
+    );
     expect(game.tickets, 0);
     await expectLater(game.pull(1), throwsStateError);
 
@@ -747,7 +820,11 @@ void main() {
     while (owned.nextUpgrade != UpgradeEffect.element) {
       await game.unlockNextUpgrade(owned);
     }
-    await expectLater(game.unlockNextUpgrade(owned), throwsArgumentError, reason: 'the element needs a choice');
+    await expectLater(
+      game.unlockNextUpgrade(owned),
+      throwsArgumentError,
+      reason: 'the element needs a choice',
+    );
     await game.unlockNextUpgrade(owned, element: ElementKind.storm);
     while (owned.nextUpgrade != null) {
       await game.unlockNextUpgrade(owned);
@@ -758,65 +835,85 @@ void main() {
     expect(game.upgradesAvailable, 0);
   });
 
-  test('the feedback board starts with two of the friends\' suggestions, to upvote and add to', () async {
-    final game = await launchedGame();
-    final board = await game.suggestions();
-    expect(board, hasLength(2));
-    expect(board.first.votes, 1, reason: 'the upvoted one first');
-    expect(board.every((s) => !s.yours && s.author != game.you.name), isTrue);
+  test(
+    'the feedback board starts with two of the friends\' suggestions, to upvote and add to',
+    () async {
+      final game = await launchedGame();
+      final board = await game.suggestions();
+      expect(board, hasLength(2));
+      expect(board.first.votes, 1, reason: 'the upvoted one first');
+      expect(board.every((s) => !s.yours && s.author != game.you.name), isTrue);
 
-    final voted = await game.voteOn(board.last, up: true);
-    expect((voted.votes, voted.voted), (1, true));
-    final mine = await game.suggest(kind: SuggestionKind.bug, title: 'Oops', description: 'Something broke.');
-    expect((mine.yours, mine.author), (true, game.you.name));
-    expect((await game.suggestions()).map((s) => s.title), contains('Oops'));
-    await expectLater(game.voteOn(mine, up: true), throwsArgumentError, reason: 'not your own');
-    // Like a server admin, you can remove any in the mockup.
-    expect((await game.suggestions()).every((s) => s.removable), isTrue);
-    await game.removeSuggestion(mine);
-    expect((await game.suggestions()).map((s) => s.title), isNot(contains('Oops')));
-  });
+      final voted = await game.voteOn(board.last, up: true);
+      expect((voted.votes, voted.voted), (1, true));
+      final mine = await game.suggest(
+        kind: SuggestionKind.bug,
+        title: 'Oops',
+        description: 'Something broke.',
+      );
+      expect((mine.yours, mine.author), (true, game.you.name));
+      expect((await game.suggestions()).map((s) => s.title), contains('Oops'));
+      await expectLater(game.voteOn(mine, up: true), throwsArgumentError, reason: 'not your own');
+      // Like a server admin, you can remove any in the mockup.
+      expect((await game.suggestions()).every((s) => s.removable), isTrue);
+      await game.removeSuggestion(mine);
+      expect((await game.suggestions()).map((s) => s.title), isNot(contains('Oops')));
+    },
+  );
 
-  test("a friend commented on their upvoted suggestion; you comment, and remove any like a server admin", () async {
-    final game = await launchedGame();
-    final board = await game.suggestions();
-    expect(board.map((s) => s.comments), [1, 0]);
-    final sample = (await game.suggestionComments(board.first)).single;
-    expect((sample.yours, sample.removable), (false, true));
+  test(
+    "a friend commented on their upvoted suggestion; you comment, and remove any like a server admin",
+    () async {
+      final game = await launchedGame();
+      final board = await game.suggestions();
+      expect(board.map((s) => s.comments), [1, 0]);
+      final sample = (await game.suggestionComments(board.first)).single;
+      expect((sample.yours, sample.removable), (false, true));
 
-    final mine = await game.commentOn(board.last, ' Happens to me too. ');
-    expect((mine.text, mine.author, mine.yours), ('Happens to me too.', game.you.name, true));
-    await expectLater(game.commentOn(board.last, ' '), throwsArgumentError);
-    expect((await game.suggestions()).map((s) => s.comments), [1, 1]);
-    await game.removeComment(board.first, sample);
-    expect(await game.suggestionComments(board.first), isEmpty);
+      final mine = await game.commentOn(board.last, ' Happens to me too. ');
+      expect((mine.text, mine.author, mine.yours), ('Happens to me too.', game.you.name, true));
+      await expectLater(game.commentOn(board.last, ' '), throwsArgumentError);
+      expect((await game.suggestions()).map((s) => s.comments), [1, 1]);
+      await game.removeComment(board.first, sample);
+      expect(await game.suggestionComments(board.first), isEmpty);
 
-    await game.setSuggestionStatus(board.last, SuggestionStatus.rejected);
-    await expectLater(game.commentOn(board.last, 'Why?'), throwsStateError, reason: 'rejected');
-    expect(await game.suggestionComments(board.last), hasLength(1), reason: 'they stay');
-  });
+      await game.setSuggestionStatus(board.last, SuggestionStatus.rejected);
+      await expectLater(game.commentOn(board.last, 'Why?'), throwsStateError, reason: 'rejected');
+      expect(await game.suggestionComments(board.last), hasLength(1), reason: 'they stay');
+    },
+  );
 
-  test('in the mockup you set statuses like a server admin, and confirm your own fixed for a pull', () async {
-    final game = await launchedGame();
-    final board = await game.suggestions();
-    expect(board.map((s) => s.status), [SuggestionStatus.open, SuggestionStatus.inProgress]);
-    final mine = await game.suggest(kind: SuggestionKind.bug, title: 'Oops', description: 'Something broke.');
-    expect(mine.confirmable, isFalse);
-    await expectLater(game.confirmFixed(mine), throwsStateError, reason: 'not in review yet');
-    await expectLater(game.setSuggestionStatus(mine, SuggestionStatus.done), throwsArgumentError);
-    final inReview = await game.setSuggestionStatus(mine, SuggestionStatus.inReview);
-    expect(inReview.confirmable, isTrue);
-    final giftsBefore = game.gifts.length;
-    final done = await game.confirmFixed(inReview);
-    expect(done.status, SuggestionStatus.done);
-    expect(game.gifts, hasLength(giftsBefore + 1));
-    expect((game.gifts.last.message, game.gifts.last.pulls), ('Oops has been fixed. Thank you for reporting it.', 1));
-    await expectLater(
-      game.setSuggestionStatus(done, SuggestionStatus.open),
-      throwsStateError,
-      reason: 'done stays done',
-    );
-  });
+  test(
+    'in the mockup you set statuses like a server admin, and confirm your own fixed for a pull',
+    () async {
+      final game = await launchedGame();
+      final board = await game.suggestions();
+      expect(board.map((s) => s.status), [SuggestionStatus.open, SuggestionStatus.inProgress]);
+      final mine = await game.suggest(
+        kind: SuggestionKind.bug,
+        title: 'Oops',
+        description: 'Something broke.',
+      );
+      expect(mine.confirmable, isFalse);
+      await expectLater(game.confirmFixed(mine), throwsStateError, reason: 'not in review yet');
+      await expectLater(game.setSuggestionStatus(mine, SuggestionStatus.done), throwsArgumentError);
+      final inReview = await game.setSuggestionStatus(mine, SuggestionStatus.inReview);
+      expect(inReview.confirmable, isTrue);
+      final giftsBefore = game.gifts.length;
+      final done = await game.confirmFixed(inReview);
+      expect(done.status, SuggestionStatus.done);
+      expect(game.gifts, hasLength(giftsBefore + 1));
+      expect(
+        (game.gifts.last.message, game.gifts.last.pulls),
+        ('Oops has been fixed. Thank you for reporting it.', 1),
+      );
+      await expectLater(
+        game.setSuggestionStatus(done, SuggestionStatus.open),
+        throwsStateError,
+        reason: 'done stays done',
+      );
+    },
+  );
 
   test('your challenger that won its fight has its stars for you to collect, once', () async {
     // Day 2's challenger is fought on day 4; the mockup's challengers of day 2 win.
@@ -824,7 +921,11 @@ void main() {
     await game.submitChallenger(doodle);
     await game.advanceDay();
     await game.advanceDay();
-    expect(game.challengers.firstWhere((r) => r.card.day == 2).starsToCollect, 0, reason: 'fought today');
+    expect(
+      game.challengers.firstWhere((r) => r.card.day == 2).starsToCollect,
+      0,
+      reason: 'fought today',
+    );
     await game.advanceDay();
     final record = game.challengers.firstWhere((r) => r.card.day == 2);
     expect(record.wins, 1);
@@ -877,54 +978,70 @@ void main() {
     expect(game.hurryMessage, isNull, reason: 'a new day');
   });
 
-  test('once a week is over, its challengers are ranked and the 1st joins the pool as a hero', () async {
-    // A Monday: day 7 is the Sunday the week ends on.
-    final game = await launchedGame(launchDate: DateTime.utc(2026, 10, 5, 12));
-    for (var day = 1; day <= 7; day++) {
-      expect(game.weeklyHeroes, isEmpty);
-      expect(await game.weekRanking(), isNull);
-      await game.advanceDay();
-    }
-    final ranking = (await game.weekRanking())!;
-    expect(ranking.day, 7);
-    final ranked = ranking.challengers;
-    expect(ranked, isNotEmpty);
-    // The ones fought that week: drawn on days 2 to 5 (nobody draws on day
-    // 1); day 6's are fought on Monday, next week.
-    expect(ranked.map((r) => r.card.day).toSet(), {2, 3, 4, 5});
-    expect([for (final r in ranked) r.stars], [...ranked.map((r) => r.stars)]..sort((a, b) => b.compareTo(a)));
-    // Ranked like online: ties go to artists not ranked yet, then by the
-    // artist's boost stars, the win rate and the latest day.
-    expect(Finale.order([for (final r in ranked) r.rankedBy]), [for (var i = 0; i < ranked.length; i++) i]);
-    expect([for (final r in ranked) r.place], [for (var i = 1; i <= ranked.length; i++) i]);
-    for (final r in ranked) {
+  test(
+    'once a week is over, its challengers are ranked and the 1st joins the pool as a hero',
+    () async {
+      // A Monday: day 7 is the Sunday the week ends on.
+      final game = await launchedGame(launchDate: DateTime.utc(2026, 10, 5, 12));
+      for (var day = 1; day <= 7; day++) {
+        expect(game.weeklyHeroes, isEmpty);
+        expect(await game.weekRanking(), isNull);
+        await game.advanceDay();
+      }
+      final ranking = (await game.weekRanking())!;
+      expect(ranking.day, 7);
+      final ranked = ranking.challengers;
+      expect(ranked, isNotEmpty);
+      // The ones fought that week: drawn on days 2 to 5 (nobody draws on day
+      // 1); day 6's are fought on Monday, next week.
+      expect(ranked.map((r) => r.card.day).toSet(), {2, 3, 4, 5});
+      expect([
+        for (final r in ranked) r.stars,
+      ], [...ranked.map((r) => r.stars)]..sort((a, b) => b.compareTo(a)));
+      // Ranked like online: ties go to artists not ranked yet, then by the
+      // artist's boost stars, the win rate and the latest day.
+      expect(Finale.order([for (final r in ranked) r.rankedBy]), [
+        for (var i = 0; i < ranked.length; i++) i,
+      ]);
+      expect([for (final r in ranked) r.place], [for (var i = 1; i <= ranked.length; i++) i]);
+      for (final r in ranked) {
+        expect(
+          r.artistBoostStars,
+          ranked
+              .where((o) => o.card.artist == r.card.artist)
+              .fold(0, (sum, o) => sum + o.boostStars),
+        );
+      }
       expect(
-        r.artistBoostStars,
-        ranked.where((o) => o.card.artist == r.card.artist).fold(0, (sum, o) => sum + o.boostStars),
+        ranked.first.stars,
+        greaterThan(Stars.challengerBase),
+        reason: 'everyone spreads their stars',
       );
-    }
-    expect(ranked.first.stars, greaterThan(Stars.challengerBase), reason: 'everyone spreads their stars');
 
-    // The 1st place is crowned, a hero.
-    final heroes = game.weeklyHeroes;
-    expect(
-      [for (final h in heroes) (h.card.id, h.day, h.stars, h.place, h.card.rarity)],
-      [(ranked[0].card.id, 7, 11, 1, Rarity.hero)],
-    );
-    expect([for (final r in ranking.heroes) (r.card.id, r.heroRarity)], [(ranked[0].card.id, Rarity.hero)]);
-    expect(ranked.skip(1).every((r) => !r.isWeeklyHero), isTrue);
-    final pool = {for (final c in game.pool) c.id: c.rarity};
-    expect(pool[ranked[0].card.id], Rarity.hero, reason: 'pulled as a hero');
-    expect(pool.keys, isNot(contains(ranked[1].card.id)), reason: 'the 2nd stays out');
-    // Rate-up: the hero and the legends of the player it portrays.
-    expect(game.rateUp, {
-      ranked[0].card.id,
-      for (final c in game.pool)
-        if (c.rarity == Rarity.legend && c.subject == ranked[0].card.subject) c.id,
-    });
-    expect(game.rateUp.length, greaterThan(1));
-    expect(pool.keys, isNot(contains(ranked.last.card.id)));
-  });
+      // The 1st place is crowned, a hero.
+      final heroes = game.weeklyHeroes;
+      expect(
+        [for (final h in heroes) (h.card.id, h.day, h.stars, h.place, h.card.rarity)],
+        [(ranked[0].card.id, 7, 11, 1, Rarity.hero)],
+      );
+      expect(
+        [for (final r in ranking.heroes) (r.card.id, r.heroRarity)],
+        [(ranked[0].card.id, Rarity.hero)],
+      );
+      expect(ranked.skip(1).every((r) => !r.isWeeklyHero), isTrue);
+      final pool = {for (final c in game.pool) c.id: c.rarity};
+      expect(pool[ranked[0].card.id], Rarity.hero, reason: 'pulled as a hero');
+      expect(pool.keys, isNot(contains(ranked[1].card.id)), reason: 'the 2nd stays out');
+      // Rate-up: the hero and the legends of the player it portrays.
+      expect(game.rateUp, {
+        ranked[0].card.id,
+        for (final c in game.pool)
+          if (c.rarity == Rarity.legend && c.subject == ranked[0].card.subject) c.id,
+      });
+      expect(game.rateUp.length, greaterThan(1));
+      expect(pool.keys, isNot(contains(ranked.last.card.id)));
+    },
+  );
 
   test("from the third week, the first Arena's win rates give extra stars", () async {
     // A Monday: days 1 to 7 are the first week, the Arena of its
@@ -941,7 +1058,11 @@ void main() {
     final rates = (await game.winRates())!;
     expect((rates.fromDay, rates.toDay), (8, 14));
     expect(rates.rates.where((r) => r.extraStars > 0), isNotEmpty);
-    expect(rates.rates.where((r) => r.player.isYou || r.against.isYou), isNotEmpty, reason: 'you are in it');
+    expect(
+      rates.rates.where((r) => r.player.isYou || r.against.isYou),
+      isNotEmpty,
+      reason: 'you are in it',
+    );
 
     // Your fight gets them, each side against the other's player.
     final against = game.fightChallenger!.subject;
@@ -957,22 +1078,29 @@ void main() {
     );
   });
 
-  test('three to boost every day from day 3, and one to fight from day 4, never one you boosted', () async {
-    final game = await launchedGame();
-    var boosted = <String>{};
-    for (var day = 1; day < 9; day++) {
-      expect(game.boostForfeited, isFalse, reason: 'day $day: you drew yesterday');
-      expect(game.boostTargets, hasLength(day >= LoopStep.boost ? Boost.challengers : 0), reason: 'day $day');
-      expect(game.fightChallenger == null, day < LoopStep.fight, reason: 'day $day');
-      if (game.fightChallenger case final challenger?) {
-        expect(challenger.artist, isNot(game.you.name));
-        expect(boosted, isNot(contains(challenger.id)), reason: 'day $day: not one you boosted');
+  test(
+    'three to boost every day from day 3, and one to fight from day 4, never one you boosted',
+    () async {
+      final game = await launchedGame();
+      var boosted = <String>{};
+      for (var day = 1; day < 9; day++) {
+        expect(game.boostForfeited, isFalse, reason: 'day $day: you drew yesterday');
+        expect(
+          game.boostTargets,
+          hasLength(day >= LoopStep.boost ? Boost.challengers : 0),
+          reason: 'day $day',
+        );
+        expect(game.fightChallenger == null, day < LoopStep.fight, reason: 'day $day');
+        if (game.fightChallenger case final challenger?) {
+          expect(challenger.artist, isNot(game.you.name));
+          expect(boosted, isNot(contains(challenger.id)), reason: 'day $day: not one you boosted');
+        }
+        boosted = {for (final t in game.boostTargets) t.challenger.id};
+        if (game.promptToDraw != null) await game.submitChallenger(doodle);
+        await game.advanceDay();
       }
-      boosted = {for (final t in game.boostTargets) t.challenger.id};
-      if (game.promptToDraw != null) await game.submitChallenger(doodle);
-      await game.advanceDay();
-    }
-  });
+    },
+  );
 
   test(
     'the heroes won about two in three of the first week up to Saturday, so the second keeps its boost stars from Sunday',
@@ -1003,7 +1131,11 @@ void main() {
       expect(game.boostNextWeek, isFalse);
       expect(game.boostStars, 3);
       final monday = (await game.playerStats(StatPeriod.week))!;
-      expect((monday.boostBalance!.stars, monday.boostNextWeek), (3, false), reason: 'the week ranking shows it');
+      expect(
+        (monday.boostBalance!.stars, monday.boostNextWeek),
+        (3, false),
+        reason: 'the week ranking shows it',
+      );
     },
   );
 
@@ -1032,7 +1164,11 @@ void main() {
       await game.advanceDay();
     }
     final streak = game.addictStreak!;
-    expect((streak.current, streak.longest), (2, 28), reason: 'days 29 and 30; all of the first round');
+    expect(
+      (streak.current, streak.longest),
+      (2, 28),
+      reason: 'days 29 and 30; all of the first round',
+    );
     expect(streak.startsOverOn.weekday, DateTime.monday);
     final week = (await game.playerStats(StatPeriod.week))!;
     final addict = week.stats.firstWhere((s) => s.kind == PlayerStatKind.busyStreak);
@@ -1047,7 +1183,13 @@ void main() {
 
   test('the Addict round starts on the Monday every 4 weeks, day 1 for the first', () {
     // Launched on a Wednesday: the launch week starts on day -1.
-    int start(int day) => addictRoundStart(day, weekStart: day - (day + 1) % 7, launchWeekStart: -1);
-    expect([for (final day in [1, 26, 27, 54, 55]) start(day)], [1, 1, 27, 27, 55]);
+    int start(int day) =>
+        addictRoundStart(day, weekStart: day - (day + 1) % 7, launchWeekStart: -1);
+    expect(
+      [
+        for (final day in [1, 26, 27, 54, 55]) start(day),
+      ],
+      [1, 1, 27, 27, 55],
+    );
   });
 }

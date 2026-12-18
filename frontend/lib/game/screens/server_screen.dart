@@ -53,7 +53,10 @@ class ServerScreen extends StatelessWidget {
             if (controller.serverNotice case final notice?)
               Material(
                 color: Theme.of(context).colorScheme.secondaryContainer,
-                child: ListTile(leading: const Icon(Icons.info_outline_rounded), title: Text(notice)),
+                child: ListTile(
+                  leading: const Icon(Icons.info_outline_rounded),
+                  title: Text(notice),
+                ),
               ),
             if (controller.atServerLimit)
               Material(
@@ -66,7 +69,8 @@ class ServerScreen extends StatelessWidget {
                   ),
                 ),
               ),
-            if (!controller.tutorialsSeen.contains(ServerScreen.introKey)) _IntroNote(controller: controller),
+            if (!controller.tutorialsSeen.contains(ServerScreen.introKey))
+              _IntroNote(controller: controller),
             Expanded(
               child: TabBarView(
                 children: [
@@ -115,7 +119,8 @@ class _IntroNote extends StatelessWidget {
                               'collect the drawings and send them into fights. ',
                         ),
                         TextSpan(
-                          text: 'Everything is explained step by step once you join or create a server.',
+                          text:
+                              'Everything is explained step by step once you join or create a server.',
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ],
@@ -232,7 +237,10 @@ class _CreateServerState extends State<_CreateServer> {
           decoration: InputDecoration(
             labelText: 'Add a player',
             border: const OutlineInputBorder(),
-            suffixIcon: IconButton(onPressed: _add, icon: const Icon(Icons.person_add_alt_1_rounded)),
+            suffixIcon: IconButton(
+              onPressed: _add,
+              icon: const Icon(Icons.person_add_alt_1_rounded),
+            ),
           ),
           onSubmitted: (_) => _add(),
         ),
@@ -240,7 +248,11 @@ class _CreateServerState extends State<_CreateServer> {
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 250),
           child: valid
-              ? _PlanSummary(key: ValueKey((_playerCount, _speed)), playerCount: _playerCount, speed: _speed)
+              ? _PlanSummary(
+                  key: ValueKey((_playerCount, _speed)),
+                  playerCount: _playerCount,
+                  speed: _speed,
+                )
               : Text(
                   'You need between ${SetupPlan.minPlayers} and ${SetupPlan.maxPlayers} players.',
                   style: textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.error),
@@ -304,7 +316,9 @@ class _PlanSummary extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('$playerCount players · ${speed ? 2 : SetupPlan.drawingsPerPlayer(playerCount)} drawings each'),
+            Text(
+              '$playerCount players · ${speed ? 2 : SetupPlan.drawingsPerPlayer(playerCount)} drawings each',
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 12,
@@ -409,7 +423,10 @@ class _JoinServerState extends State<_JoinServer> {
                     BusyButton(
                       onPressed: _seat == null
                           ? null
-                          : () => runGameAction(context, () => widget.controller.joinServer(_preview!, _seat!)),
+                          : () => runGameAction(
+                              context,
+                              () => widget.controller.joinServer(_preview!, _seat!),
+                            ),
                       icon: const Icon(Icons.group_add_rounded),
                       child: const Text('Join server'),
                     ),

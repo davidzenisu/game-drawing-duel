@@ -56,7 +56,11 @@ void main() {
     expect(find.text('Boost challengers 1/${targets.length}'), findsOneWidget);
     expect(find.text(targets.first.challenger.title), findsOneWidget);
     expect(find.textContaining('3 of 3 left'), findsOneWidget);
-    expect(find.textContaining("Next week's balance"), findsNothing, reason: "not Sunday: this week's stars");
+    expect(
+      find.textContaining("Next week's balance"),
+      findsNothing,
+      reason: "not Sunday: this week's stars",
+    );
     expect(tester.takeException(), isNull, reason: 'fits a phone');
     // Every challenger shows its own stars; boost stars go below them.
     final ownStars = find.descendant(
@@ -79,7 +83,8 @@ void main() {
     }
 
     Finder trayStar() => find.byTooltip('Give a star').hitTestable().first;
-    Finder given(int target, int slot) => find.byKey(ValueKey('${targets[target].challenger.id}-$slot'));
+    Finder given(int target, int slot) =>
+        find.byKey(ValueKey('${targets[target].challenger.id}-$slot'));
 
     // Drag two stars from the tray onto the first challenger.
     final first = find.text(targets.first.challenger.title);
@@ -126,7 +131,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('leaving with boosts not saved asks first: keep boosting, discard or save', (tester) async {
+  testWidgets('leaving with boosts not saved asks first: keep boosting, discard or save', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -201,7 +208,9 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: BoostScreen(controller: controller)));
     await tester.pumpAndSettle();
     expect(
-      find.text("Next week's balance: ${controller.boostStars} ★, as these challengers are fought on Monday."),
+      find.text(
+        "Next week's balance: ${controller.boostStars} ★, as these challengers are fought on Monday.",
+      ),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull, reason: 'fits a phone');

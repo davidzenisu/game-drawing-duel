@@ -115,11 +115,13 @@ class _RankingScreenState extends State<RankingScreen> {
 
   /// Last week's challengers (or this week's, revealed) come from the week
   /// ranking, everything else from the player stats.
-  bool get _showsRanking => _view == RankingView.challengers && (_period == StatPeriod.lastWeek || _revealing);
+  bool get _showsRanking =>
+      _view == RankingView.challengers && (_period == StatPeriod.lastWeek || _revealing);
 
   /// The latest decided Arena (or the open one, revealed); this week's
   /// Arena otherwise comes with the day.
-  bool get _showsArena => _view == RankingView.arena && (_period == StatPeriod.lastWeek || _revealing);
+  bool get _showsArena =>
+      _view == RankingView.arena && (_period == StatPeriod.lastWeek || _revealing);
 
   /// Your own ranking of the Arena, this week's or last week's.
   bool get _showsMyArena => _view == RankingView.arena && _arenaOf == ArenaRankingOf.mine;
@@ -149,8 +151,12 @@ class _RankingScreenState extends State<RankingScreen> {
     if (_showsMyArena) {
       final arena = await runGameQuery(
         context,
-        () =>
-            controller.arenaRanking(refresh: refresh, reveal: reveal, mine: true, thisWeek: period == StatPeriod.week),
+        () => controller.arenaRanking(
+          refresh: refresh,
+          reveal: reveal,
+          mine: true,
+          thisWeek: period == StatPeriod.week,
+        ),
       );
       if (!mounted) return;
       setState(() {
@@ -159,20 +165,29 @@ class _RankingScreenState extends State<RankingScreen> {
       });
     } else if (_view == RankingView.arena) {
       if (_showsArena) {
-        final arena = await runGameQuery(context, () => controller.arenaRanking(refresh: refresh, reveal: reveal));
+        final arena = await runGameQuery(
+          context,
+          () => controller.arenaRanking(refresh: refresh, reveal: reveal),
+        );
         if (!mounted) return;
         keep(_arenas, arena);
       }
       setState(() => _loading = false);
     } else if (_showsRanking) {
-      final ranking = await runGameQuery(context, () => controller.weekRanking(refresh: refresh, reveal: reveal));
+      final ranking = await runGameQuery(
+        context,
+        () => controller.weekRanking(refresh: refresh, reveal: reveal),
+      );
       if (!mounted) return;
       setState(() {
         keep(_rankings, ranking);
         _loading = false;
       });
     } else {
-      final stats = await runGameQuery(context, () => controller.playerStats(period, refresh: refresh, reveal: reveal));
+      final stats = await runGameQuery(
+        context,
+        () => controller.playerStats(period, refresh: refresh, reveal: reveal),
+      );
       if (!mounted) return;
       setState(() {
         keep(_stats, stats);
@@ -245,7 +260,8 @@ class _RankingScreenState extends State<RankingScreen> {
                   const SizedBox(height: 8),
                   SegmentedButton<StatPeriod>(
                     segments: [
-                      for (final period in StatPeriod.values) ButtonSegment(value: period, label: Text(period.label)),
+                      for (final period in StatPeriod.values)
+                        ButtonSegment(value: period, label: Text(period.label)),
                     ],
                     selected: {_period},
                     showSelectedIcon: false,
@@ -275,9 +291,12 @@ class _RankingScreenState extends State<RankingScreen> {
                     const SizedBox(height: 8),
                     Center(
                       child: FilterChip(
-                        avatar: Icon(_reveal ? Icons.visibility_rounded : Icons.visibility_off_outlined),
+                        avatar: Icon(
+                          _reveal ? Icons.visibility_rounded : Icons.visibility_off_outlined,
+                        ),
                         label: const Text('Reveal secrets (admin)'),
-                        tooltip: "Show what stays secret until the week is over, to debug. Only server admins can.",
+                        tooltip:
+                            "Show what stays secret until the week is over, to debug. Only server admins can.",
                         selected: _reveal,
                         showCheckmark: false,
                         onSelected: _loading ? null : _setReveal,
@@ -295,7 +314,8 @@ class _RankingScreenState extends State<RankingScreen> {
                         Padding(
                           padding: const EdgeInsets.all(24),
                           child: Text(switch (_view) {
-                            RankingView.arena when widget.controller.server.isSpeed => 'Speed mode has no Arena.',
+                            RankingView.arena when widget.controller.server.isSpeed =>
+                              'Speed mode has no Arena.',
                             RankingView.arena when _showsMyArena && _period == StatPeriod.week =>
                               'No Arena this week. The first one opens once the first week is over, with its '
                                   'challengers.',
@@ -341,7 +361,10 @@ class _RankingScreenState extends State<RankingScreen> {
           const SizedBox(height: 12),
           PlayersDashboard(weeks: PlayerWeek.ofRanking(players, ranking)),
           const SizedBox(height: 12),
-          for (final hero in ranking.heroes) ...[WeeklyHeroCard(entry: hero), const SizedBox(height: 8)],
+          for (final hero in ranking.heroes) ...[
+            WeeklyHeroCard(entry: hero),
+            const SizedBox(height: 8),
+          ],
           for (final entry in ranking.challengers)
             if (!entry.isWeeklyHero) RankTile(entry: entry),
         ],
@@ -373,7 +396,11 @@ class _RankingScreenState extends State<RankingScreen> {
           BoostBalanceCard(balance: balance, nextWeek: stats.boostNextWeek),
         ],
         const SizedBox(height: 12),
-        PlayersDashboard(weeks: PlayerWeek.of(players, {for (final (player, n) in stats.portrayed) player.name: n})),
+        PlayersDashboard(
+          weeks: PlayerWeek.of(players, {
+            for (final (player, n) in stats.portrayed) player.name: n,
+          }),
+        ),
       ],
     );
   }
@@ -445,7 +472,10 @@ extension on _RankingScreenState {
               subtitle: Text('No challenger took part in ${arena.minMatchups} matchups.'),
             ),
           ),
-        for (final winner in arena.winners) ...[_ArenaWinnerCard(entry: winner), const SizedBox(height: 8)],
+        for (final winner in arena.winners) ...[
+          _ArenaWinnerCard(entry: winner),
+          const SizedBox(height: 8),
+        ],
         for (final entry in arena.challengers)
           if (!entry.isWinner && entry.qualified) _ArenaTile(entry: entry),
         if (unranked.isNotEmpty) ...[
@@ -565,15 +595,27 @@ class _MyArenaTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     if (entry.qualified) ...[
-                      Text(entry.beatsAverageText, style: textTheme.titleMedium, textAlign: TextAlign.end),
-                      Text('Picked ${entry.record}', style: textTheme.bodySmall, textAlign: TextAlign.end),
+                      Text(
+                        entry.beatsAverageText,
+                        style: textTheme.titleMedium,
+                        textAlign: TextAlign.end,
+                      ),
+                      Text(
+                        'Picked ${entry.record}',
+                        style: textTheme.bodySmall,
+                        textAlign: TextAlign.end,
+                      ),
                     ],
                     if (everyone != null)
-                      Text(textAlign: TextAlign.end, switch (winner) {
-                        final rarity? => 'Everyone: #${everyone.place} ${'★' * rarity.stars}',
-                        null when everyone.qualified => 'Everyone: #${everyone.place}',
-                        null => 'Everyone: not ranked',
-                      }, style: textTheme.bodySmall?.copyWith(color: winner?.color)),
+                      Text(
+                        textAlign: TextAlign.end,
+                        switch (winner) {
+                          final rarity? => 'Everyone: #${everyone.place} ${'★' * rarity.stars}',
+                          null when everyone.qualified => 'Everyone: #${everyone.place}',
+                          null => 'Everyone: not ranked',
+                        },
+                        style: textTheme.bodySmall?.copyWith(color: winner?.color),
+                      ),
                   ],
                 ),
               ),
@@ -591,11 +633,12 @@ const _opponentsHint =
     'strong drawings counts for more; places follow it. Tap a challenger for its rating, its matchups and how '
     'often its opponents won.';
 
-void _openArenaDetails(BuildContext context, ArenaRanked entry, {bool mine = false}) => Navigator.of(context).push(
-  MaterialPageRoute<void>(
-    builder: (_) => ArenaDetailScreen(entry: entry, mine: mine),
-  ),
-);
+void _openArenaDetails(BuildContext context, ArenaRanked entry, {bool mine = false}) =>
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ArenaDetailScreen(entry: entry, mine: mine),
+      ),
+    );
 
 /// An Arena winner, before and bigger than the other challengers, framed
 /// in the colour of the rarity it was crowned with; tap it for its details.
@@ -697,7 +740,10 @@ class _ArenaTile extends StatelessWidget {
               if (entry.qualified)
                 Text(entry.beatsAverageText, style: textTheme.titleMedium)
               else
-                Text('${entry.matchups} of ${minMatchups ?? Arena.minMatchups} matchups', style: textTheme.titleSmall),
+                Text(
+                  '${entry.matchups} of ${minMatchups ?? Arena.minMatchups} matchups',
+                  style: textTheme.titleSmall,
+                ),
             ],
           ),
         ),
@@ -741,9 +787,15 @@ class BoostBalanceCard extends StatelessWidget {
                 Icon(Icons.balance_rounded, color: colors.primary),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(nextWeek ? "Next week's boost balance" : 'Boost balance', style: textTheme.titleMedium),
+                  child: Text(
+                    nextWeek ? "Next week's boost balance" : 'Boost balance',
+                    style: textTheme.titleMedium,
+                  ),
                 ),
-                Text('${b.stars} ★ a day', style: textTheme.titleMedium?.copyWith(color: AppPalette.rarityHero)),
+                Text(
+                  '${b.stars} ★ a day',
+                  style: textTheme.titleMedium?.copyWith(color: AppPalette.rarityHero),
+                ),
               ],
             ),
             const SizedBox(height: 4),
@@ -756,13 +808,15 @@ class BoostBalanceCard extends StatelessWidget {
 }
 
 /// Opens [entry]'s details.
-void openRankingDetails(BuildContext context, RankedChallenger entry) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RankingDetailScreen(entry: entry)));
+void openRankingDetails(BuildContext context, RankedChallenger entry) => Navigator.of(
+  context,
+).push(MaterialPageRoute<void>(builder: (_) => RankingDetailScreen(entry: entry)));
 
 /// [entry]'s card in the week ranking: big for a weekly hero, a row for the
 /// others. A tap opens its details, or does [onTap]. A [mark] shows below
 /// its nameplate or stars, e.g. how a fight against it went.
-Widget rankedChallengerCard(RankedChallenger entry, {VoidCallback? onTap, Widget? mark}) => entry.isWeeklyHero
+Widget rankedChallengerCard(RankedChallenger entry, {VoidCallback? onTap, Widget? mark}) =>
+    entry.isWeeklyHero
     ? WeeklyHeroCard(entry: entry, onTap: onTap, mark: mark)
     : RankTile(entry: entry, onTap: onTap, mark: mark);
 
@@ -1040,7 +1094,11 @@ class RankTile extends StatelessWidget {
                 width: 28,
                 // Without a place outside the ranking.
                 child: switch (entry.place) {
-                  final place? => Text('$place', style: textTheme.titleMedium, textAlign: TextAlign.center),
+                  final place? => Text(
+                    '$place',
+                    style: textTheme.titleMedium,
+                    textAlign: TextAlign.center,
+                  ),
                   null => null,
                 },
               ),
@@ -1051,7 +1109,12 @@ class RankTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Nameplate(name: card.subject, title: card.title, rarity: card.rarity, compact: true),
+                    Nameplate(
+                      name: card.subject,
+                      title: card.title,
+                      rarity: card.rarity,
+                      compact: true,
+                    ),
                     if (mark case final mark?) ...[const SizedBox(height: 4), mark],
                   ],
                 ),

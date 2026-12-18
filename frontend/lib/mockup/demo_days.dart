@@ -55,7 +55,8 @@ class DemoDays {
   DailyTheme themeOf(int day) => DailyTheme.ofDate(dateOf(day));
 
   /// The first day of [day]'s week, which starts on Monday.
-  int weekStart(int day) => day - (launchedOn.add(Duration(days: day - 1)).weekday - DateTime.monday);
+  int weekStart(int day) =>
+      day - (launchedOn.add(Duration(days: day - 1)).weekday - DateTime.monday);
 
   /// The prompt a friend wrote yesterday for you to draw on [day].
   ChallengerPrompt promptToDraw(int day) {
@@ -109,7 +110,13 @@ class DemoDays {
     ];
     final hits = Hurries.hits([for (final (i, _) in by.indexed) (0.3 + 0.4 * i) % 1]);
     // Most come with a short message, one of them without.
-    const messages = ['No pressure 😇', 'You can do it 💪', null, 'Hurry crew 👩‍🚀', 'Draw faster, slowpoke 🐢'];
+    const messages = [
+      'No pressure 😇',
+      'You can do it 💪',
+      null,
+      'Hurry crew 👩‍🚀',
+      'Draw faster, slowpoke 🐢',
+    ];
     return [
       for (final (i, p) in by.indexed)
         HurryPlan(by: p.name, left: hits[i], message: messages[(day + i) % messages.length]),

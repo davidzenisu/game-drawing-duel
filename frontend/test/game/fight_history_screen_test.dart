@@ -19,21 +19,28 @@ Future<MockGameSession> _foughtOnDaySeven() async {
 }
 
 void main() {
-  test('only your fights replay: the one you picked the fighters for and the one against yours', () async {
-    final game = await _foughtOnDaySeven();
-    final days = await game.fightDays();
-    expect([for (final d in days) d.day], [7], reason: 'none of yours before');
-    expect(fightDate(days.first.date), 'Sunday, 11 October 2026');
+  test(
+    'only your fights replay: the one you picked the fighters for and the one against yours',
+    () async {
+      final game = await _foughtOnDaySeven();
+      final days = await game.fightDays();
+      expect([for (final d in days) d.day], [7], reason: 'none of yours before');
+      expect(fightDate(days.first.date), 'Sunday, 11 October 2026');
 
-    final fights = await game.fightsOn(7);
-    expect(fights, hasLength(2));
-    expect(fights.where((f) => f.owner.isYou).single.id, 'fight7-${game.you.id}', reason: 'your own fight');
-    final drawn = fights.singleWhere((f) => f.challenger.artist == game.you.name);
-    expect(drawn.owner.isYou, isFalse, reason: 'a friend fought yours');
-    // Like the ranking: the challengers drawn on challengerWins days won theirs.
-    expect(drawn.fightersWin, !MockGameSession.challengerWins(drawn.challenger.day));
-    expect(await game.fightsOn(8), isEmpty, reason: "not today's");
-  });
+      final fights = await game.fightsOn(7);
+      expect(fights, hasLength(2));
+      expect(
+        fights.where((f) => f.owner.isYou).single.id,
+        'fight7-${game.you.id}',
+        reason: 'your own fight',
+      );
+      final drawn = fights.singleWhere((f) => f.challenger.artist == game.you.name);
+      expect(drawn.owner.isYou, isFalse, reason: 'a friend fought yours');
+      // Like the ranking: the challengers drawn on challengerWins days won theirs.
+      expect(drawn.fightersWin, !MockGameSession.challengerWins(drawn.challenger.day));
+      expect(await game.fightsOn(8), isEmpty, reason: "not today's");
+    },
+  );
 
   test('without your drawing or your picks, there are none to replay', () async {
     final game = await launchedGame(launchDate: firstMonday, day: 8);

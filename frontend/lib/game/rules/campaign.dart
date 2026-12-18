@@ -122,12 +122,16 @@ abstract final class Campaign {
       net[r.player.name] = net[r.player.name]! + r.extraStars;
       net[r.against.name] = net[r.against.name]! - r.extraStars;
     }
-    return {for (final MapEntry(:key, :value) in net.entries) key: FightSetup.maxFighters * value / players.length};
+    return {
+      for (final MapEntry(:key, :value) in net.entries)
+        key: FightSetup.maxFighters * value / players.length,
+    };
   }
 
   /// How hard [foe] is to beat: its stars before win rates and its player's
   /// net win-rate stars ([netWinRates]).
-  static double effectiveStars(CampaignFoe foe, Map<String, double> net) => foe.stars + (net[foe.card.subject] ?? 0);
+  static double effectiveStars(CampaignFoe foe, Map<String, double> net) =>
+      foe.stars + (net[foe.card.subject] ?? 0);
 
   static CampaignWorld generate({
     required String id,
@@ -159,7 +163,8 @@ abstract final class Campaign {
     }
     // How hard each is to beat, win rates in: see [effectiveStars].
     final net = netWinRates(winRates.rates);
-    double effective(List<CampaignFoe> foes) => foes.fold(0.0, (sum, f) => sum + effectiveStars(f, net));
+    double effective(List<CampaignFoe> foes) =>
+        foes.fold(0.0, (sum, f) => sum + effectiveStars(f, net));
     double fightEffective(CampaignFight fight) => effective(fight.foes);
     double difficulty(List<CampaignFoe> foes) => effective(foes) / foes.length;
     // A theme without challengers counts as an average one.
@@ -232,7 +237,9 @@ abstract final class Campaign {
         final fitting =
             [
               for (final f in all)
-                if (total() + f.stars <= lastStageStars && allowed([for (final fight in fights) ...fight.foes], f)) f,
+                if (total() + f.stars <= lastStageStars &&
+                    allowed([for (final fight in fights) ...fight.foes], f))
+                  f,
             ]..sort((a, b) {
               final ea = effectiveStars(a, net), eb = effectiveStars(b, net);
               final byFit = (ea > missing ? 1 : 0).compareTo(eb > missing ? 1 : 0);
@@ -247,7 +254,9 @@ abstract final class Campaign {
           final room =
               [
                 for (final fight in fights)
-                  if (fight.foes.length < maxChallengers && fight.stars + candidate.stars <= maxStars) fight,
+                  if (fight.foes.length < maxChallengers &&
+                      fight.stars + candidate.stars <= maxStars)
+                    fight,
               ]..sort((a, b) {
                 // Not the same challenger twice in a fight, if it can be helped.
                 final bySame = (a.has(candidate) ? 1 : 0).compareTo(b.has(candidate) ? 1 : 0);
@@ -304,7 +313,9 @@ abstract final class Campaign {
             return CampaignStage(
               number: i + 1,
               theme: theme,
-              name: stageNames.isEmpty ? theme.label : stageNames[random.nextInt(stageNames.length)],
+              name: stageNames.isEmpty
+                  ? theme.label
+                  : stageNames[random.nextInt(stageNames.length)],
               fights: fights,
               gallery: [
                 for (final f in byTheme[theme]!)
@@ -324,7 +335,8 @@ abstract final class Campaign {
   static int thriftyPar(List<CampaignFight> fights, [CampaignAbility? ability]) =>
       [
         for (final (i, f) in fights.indexed)
-          ((f.stars + 1 + (i == fights.length - 1 ? ability?.parStars ?? 0 : 0)) / maxHeroStars).ceil(),
+          ((f.stars + 1 + (i == fights.length - 1 ? ability?.parStars ?? 0 : 0)) / maxHeroStars)
+              .ceil(),
       ].fold(0, (a, b) => a + b) +
       1;
 
@@ -338,8 +350,11 @@ abstract final class Campaign {
     }
     final subjects = {for (final o in fighters) o.card.subject};
     if (subjects.length < fighters.length) return 'Pick fighters of different players.';
-    final challengers = {for (final f in stage.fights[progress.attempt.length].foes) f.card.subject};
-    if (subjects.any(challengers.contains)) return "Pick fighters of other players than the challengers'.";
+    final challengers = {
+      for (final f in stage.fights[progress.attempt.length].foes) f.card.subject,
+    };
+    if (subjects.any(challengers.contains))
+      return "Pick fighters of other players than the challengers'.";
     if (fighters.any((o) => progress.used.contains(o.card.id))) {
       return 'Each hero fights once per stage.';
     }
@@ -411,17 +426,37 @@ abstract final class Campaign {
 
 /// A stage boss's ability: it changes its fight, the last of the stage.
 enum CampaignAbility {
-  giantSlayer(label: 'Giant slayer', description: 'Ignores your strongest hero.', maxBossStars: 11, parStars: 4),
-  mimic(label: 'Mimic', description: 'Copies the stars of your weakest hero.', maxBossStars: 11, parStars: 4),
+  giantSlayer(
+    label: 'Giant slayer',
+    description: 'Ignores your strongest hero.',
+    maxBossStars: 11,
+    parStars: 4,
+  ),
+  mimic(
+    label: 'Mimic',
+    description: 'Copies the stars of your weakest hero.',
+    maxBossStars: 11,
+    parStars: 4,
+  ),
   crowd(label: 'Crowd', description: '+1 ★ for each hero you send.', maxBossStars: 11, parStars: 4),
-  legendHunter(label: 'Legend hunter', description: '+2 ★ for each legend you send.', maxBossStars: 11, parStars: 0),
+  legendHunter(
+    label: 'Legend hunter',
+    description: '+2 ★ for each legend you send.',
+    maxBossStars: 11,
+    parStars: 0,
+  ),
   shield(
     label: 'Shield',
     description: "Your heroes' win-rate stars don't count against it.",
     maxBossStars: 15,
     parStars: 0,
   ),
-  rival(label: 'Rival', description: 'Its win-rate stars count double.', maxBossStars: 15, parStars: 0);
+  rival(
+    label: 'Rival',
+    description: 'Its win-rate stars count double.',
+    maxBossStars: 15,
+    parStars: 0,
+  );
 
   const CampaignAbility({
     required this.label,
@@ -508,7 +543,10 @@ enum CampaignTwist {
       final subjects = {for (final foe in f.foes) foe.card.subject};
       return {
         for (final r in rates.rates)
-          if (subjects.contains(r.against.name) && !subjects.contains(r.player.name) && r.extraStars > 0) r.player.name,
+          if (subjects.contains(r.against.name) &&
+              !subjects.contains(r.player.name) &&
+              r.extraStars > 0)
+            r.player.name,
       }.length;
     }
 
@@ -537,16 +575,21 @@ enum CampaignTwist {
       humbleBeginnings => every.any((i) => wins(i, FightSetup.maxFighters, [Rarity.basic])),
       // Heroes' win-rate stars don't count against a Shield boss.
       winRateWizard => every.any(
-        (i) => bonus(fights[i]) >= 2 && !(i == fights.length - 1 && ability == CampaignAbility.shield),
+        (i) =>
+            bonus(fights[i]) >= 2 && !(i == fights.length - 1 && ability == CampaignAbility.shield),
       ),
-      noLegends => every.every((i) => wins(i, FightSetup.maxFighters, Rarity.values.where((r) => r != Rarity.legend))),
+      noLegends => every.every(
+        (i) => wins(i, FightSetup.maxFighters, Rarity.values.where((r) => r != Rarity.legend)),
+      ),
     };
   }
 
   /// Whether a clear with [fights] meets it.
   bool met(List<FightSetup> fights) => switch (this) {
     loneWolf => fights.any((f) => f.fighters.length == 1),
-    rainbow => {for (final f in fights) ...f.fighters.map((h) => h.card.rarity)}.length == Rarity.values.length,
+    rainbow =>
+      {for (final f in fights) ...f.fighters.map((h) => h.card.rarity)}.length ==
+          Rarity.values.length,
     humbleBeginnings => fights.any((f) => f.fighters.every((h) => h.card.rarity == Rarity.basic)),
     winRateWizard => fights.any((f) => f.fighterExtraStars >= 2),
     noLegends => fights.every((f) => f.fighters.every((h) => h.card.rarity != Rarity.legend)),
@@ -579,7 +622,10 @@ class CampaignFoe {
   /// stars.
   ChallengerStars get starParts {
     final boost = min(entry.boostStars, Campaign.maxStars - Stars.challengerBase);
-    return ChallengerStars(boost: boost, arena: min(arenaStars, Campaign.maxStars - Stars.challengerBase - boost));
+    return ChallengerStars(
+      boost: boost,
+      arena: min(arenaStars, Campaign.maxStars - Stars.challengerBase - boost),
+    );
   }
 
   /// What orders a theme's challengers: its rating, the middle (an average
@@ -678,7 +724,12 @@ class CampaignSharing {
 
 /// Your progress in a stage.
 class StageProgress {
-  const StageProgress({this.cleared = false, this.medals = const {}, this.attempt = const [], this.support});
+  const StageProgress({
+    this.cleared = false,
+    this.medals = const {},
+    this.attempt = const [],
+    this.support,
+  });
 
   static const none = StageProgress();
 
@@ -750,7 +801,8 @@ class CampaignWorld {
   StageProgress progressOf(CampaignStage stage) => progress[stage.number] ?? StageProgress.none;
 
   /// A stage opens once the one before it is cleared.
-  bool isOpen(CampaignStage stage) => stage.number == 1 || (progress[stage.number - 1]?.cleared ?? false);
+  bool isOpen(CampaignStage stage) =>
+      stage.number == 1 || (progress[stage.number - 1]?.cleared ?? false);
 
   int get stagesCleared => stages.where((s) => progressOf(s).cleared).length;
 

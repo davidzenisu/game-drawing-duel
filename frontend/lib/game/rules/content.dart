@@ -60,7 +60,12 @@ class ContentAddResult {
 /// person drawn, e.g. "Them by night" for the alter. It's given out from the
 /// next setup on.
 class SetupHintEntry {
-  const SetupHintEntry({required this.id, required this.prompt, required this.text, required this.createdAt});
+  const SetupHintEntry({
+    required this.id,
+    required this.prompt,
+    required this.text,
+    required this.createdAt,
+  });
 
   final String id;
   final SetupPrompt prompt;

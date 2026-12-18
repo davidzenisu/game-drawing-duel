@@ -32,7 +32,10 @@ class _SetupScreenState extends State<SetupScreen> {
     final previous = controller.setupDrawing(assignment);
     final reference = assignment.basedOn == null
         ? null
-        : controller.assignments.where((a) => a.id == assignment.basedOn).map(controller.setupDrawing).first;
+        : controller.assignments
+              .where((a) => a.id == assignment.basedOn)
+              .map(controller.setupDrawing)
+              .first;
     final result = await Navigator.of(context).push<DrawingResult>(
       MaterialPageRoute(
         builder: (_) => DrawingScreen(
@@ -47,7 +50,10 @@ class _SetupScreenState extends State<SetupScreen> {
     );
     if (result == null || !mounted) return;
     setState(() => _uploading.add(assignment.id));
-    await runGameAction(context, () => controller.submitSetupDrawing(assignment, result.sketch, result.title));
+    await runGameAction(
+      context,
+      () => controller.submitSetupDrawing(assignment, result.sketch, result.title),
+    );
     if (mounted) setState(() => _uploading.remove(assignment.id));
   }
 
@@ -90,7 +96,11 @@ class _SetupScreenState extends State<SetupScreen> {
                     children: [
                       if (server.setupEndsAt case final endsAt?) ...[
                         Center(
-                          child: Countdown(endsAt: endsAt, label: 'Speed setup', onDone: controller.refreshServer),
+                          child: Countdown(
+                            endsAt: endsAt,
+                            label: 'Speed setup',
+                            onDone: controller.refreshServer,
+                          ),
                         ),
                         const SizedBox(height: 8),
                       ],
@@ -107,7 +117,10 @@ class _SetupScreenState extends State<SetupScreen> {
                         builder: (context, value, _) => LinearProgressIndicator(value: value),
                       ),
                       const SizedBox(height: 4),
-                      Text('$done of ${controller.assignments.length} done', style: textTheme.labelMedium),
+                      Text(
+                        '$done of ${controller.assignments.length} done',
+                        style: textTheme.labelMedium,
+                      ),
                       const SizedBox(height: 12),
                       for (final assignment in controller.assignments) _tile(assignment),
                       const SizedBox(height: 12),
@@ -123,10 +136,16 @@ class _SetupScreenState extends State<SetupScreen> {
                         ),
                       const SizedBox(height: 16),
                       FilledButton.icon(
-                        onPressed: controller.setupComplete && !waiting && !_launching && _uploading.isEmpty
+                        onPressed:
+                            controller.setupComplete &&
+                                !waiting &&
+                                !_launching &&
+                                _uploading.isEmpty
                             ? _launch
                             : null,
-                        icon: _launching ? const _Spinner() : const Icon(Icons.rocket_launch_rounded),
+                        icon: _launching
+                            ? const _Spinner()
+                            : const Icon(Icons.rocket_launch_rounded),
                         label: Text(
                           _launching
                               ? 'Launching…'
@@ -165,9 +184,13 @@ class _SetupScreenState extends State<SetupScreen> {
           width: 44,
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 400),
-            transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+            transitionBuilder: (child, animation) =>
+                ScaleTransition(scale: animation, child: child),
             child: drawing == null
-                ? Icon(unlocked ? Icons.draw_outlined : Icons.lock_outline_rounded, key: const ValueKey('empty'))
+                ? Icon(
+                    unlocked ? Icons.draw_outlined : Icons.lock_outline_rounded,
+                    key: const ValueKey('empty'),
+                  )
                 : CardboardCard(key: ValueKey(drawing), child: SketchView(drawing.sketch)),
           ),
         ),
@@ -188,7 +211,10 @@ class _SetupScreenState extends State<SetupScreen> {
                 child: _Spinner(semanticsLabel: 'Uploading'),
               )
             : drawing == null
-            ? FilledButton.tonal(onPressed: unlocked ? () => _draw(assignment) : null, child: const Text('Draw'))
+            ? FilledButton.tonal(
+                onPressed: unlocked ? () => _draw(assignment) : null,
+                child: const Text('Draw'),
+              )
             : TextButton(
                 onPressed: controller.waitingForLaunch ? null : () => _draw(assignment),
                 child: const Text('Redraw'),

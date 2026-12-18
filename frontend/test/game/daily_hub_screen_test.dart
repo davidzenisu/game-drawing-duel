@@ -19,7 +19,12 @@ import 'package:frontend/game/sound.dart';
 
 import '../helpers.dart';
 
-const _steps = ['Choose a challenger', 'Draw a challenger', 'Boost challengers', 'Pick your fighters'];
+const _steps = [
+  'Choose a challenger',
+  'Draw a challenger',
+  'Boost challengers',
+  'Pick your fighters',
+];
 
 Future<void> _seenAll(MockGameSession controller) async {
   for (final tutorial in Tutorial.values) {
@@ -58,9 +63,17 @@ void main() {
 
   testWidgets('a regular server greys out the steps that have not started', (tester) async {
     _phone(tester);
-    expect(await _open(tester, await launchedGame(launchDate: firstMonday)), ['Choose a challenger']);
-    expect(await _open(tester, await launchedGame(launchDate: firstMonday, day: 2)), _steps.take(2));
-    expect(await _open(tester, await launchedGame(launchDate: firstMonday, day: 4, drawing: true)), _steps);
+    expect(await _open(tester, await launchedGame(launchDate: firstMonday)), [
+      'Choose a challenger',
+    ]);
+    expect(
+      await _open(tester, await launchedGame(launchDate: firstMonday, day: 2)),
+      _steps.take(2),
+    );
+    expect(
+      await _open(tester, await launchedGame(launchDate: firstMonday, day: 4, drawing: true)),
+      _steps,
+    );
     // Without yesterday's drawing, no boosts.
     expect(await _open(tester, await launchedGame(launchDate: firstMonday, day: 4)), [
       'Choose a challenger',
@@ -109,7 +122,9 @@ void main() {
     expect(await onDay(6), _steps.skip(3));
   });
 
-  testWidgets('the heroes menu has summoning and the rest, greyed out when it does not apply', (tester) async {
+  testWidgets('the heroes menu has summoning and the rest, greyed out when it does not apply', (
+    tester,
+  ) async {
     _phone(tester);
     final controller = await launchedGame(launchDate: firstMonday);
     await _seenAll(controller);
@@ -128,7 +143,13 @@ void main() {
     expect(find.text('${controller.tickets} pulls ready'), findsOneWidget);
     expect(
       {
-        for (final title in ['Hero List', 'Challengers', 'Win rates', 'Fight replay', 'Week ranking'])
+        for (final title in [
+          'Hero List',
+          'Challengers',
+          'Win rates',
+          'Fight replay',
+          'Week ranking',
+        ])
           title: _enabled(tester, title),
       },
       {
@@ -196,7 +217,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('without a title yesterday, the drawing screen says why the premade one is yours', (tester) async {
+  testWidgets('without a title yesterday, the drawing screen says why the premade one is yours', (
+    tester,
+  ) async {
     _phone(tester);
     final controller = await launchedGame();
     await controller.advanceDay();
@@ -212,80 +235,88 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('About this prompt'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('You wrote no title yesterday, so you draw a premade one'), findsOneWidget);
+    expect(
+      find.textContaining('You wrote no title yesterday, so you draw a premade one'),
+      findsOneWidget,
+    );
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('after Done the drawing uploads first, then its recap shows, then the pull and stars are celebrated', (
-    tester,
-  ) async {
-    _phone(tester);
-    final controller = _SlowUpload();
-    await controller.signUp('Pat');
-    await controller.createServer(['Alex', 'Sam', 'Robin', 'Kim', 'Jo']);
-    while (!controller.server.everyoneJoined) {
-      await controller.refreshServer();
-    }
-    await controller.startSetup();
-    for (final assignment in controller.assignments) {
-      await controller.submitSetupDrawing(assignment, doodle, 'Title');
-    }
-    await controller.launch();
-    await controller.advanceDay();
-    await _seenAll(controller);
-    await tester.pumpWidget(MaterialApp(home: DailyHubScreen(controller: controller)));
-    await tester.pumpAndSettle();
-    final tickets = controller.tickets;
-    // The launch bonus greets first.
-    if (find.text("Let's go").evaluate().isNotEmpty) {
-      await tester.tap(find.text("Let's go"));
+  testWidgets(
+    'after Done the drawing uploads first, then its recap shows, then the pull and stars are celebrated',
+    (tester) async {
+      _phone(tester);
+      final controller = _SlowUpload();
+      await controller.signUp('Pat');
+      await controller.createServer(['Alex', 'Sam', 'Robin', 'Kim', 'Jo']);
+      while (!controller.server.everyoneJoined) {
+        await controller.refreshServer();
+      }
+      await controller.startSetup();
+      for (final assignment in controller.assignments) {
+        await controller.submitSetupDrawing(assignment, doodle, 'Title');
+      }
+      await controller.launch();
+      await controller.advanceDay();
+      await _seenAll(controller);
+      await tester.pumpWidget(MaterialApp(home: DailyHubScreen(controller: controller)));
       await tester.pumpAndSettle();
-    }
+      final tickets = controller.tickets;
+      // The launch bonus greets first.
+      if (find.text("Let's go").evaluate().isNotEmpty) {
+        await tester.tap(find.text("Let's go"));
+        await tester.pumpAndSettle();
+      }
 
-    await tester.ensureVisible(find.widgetWithText(HubTile, 'Draw a challenger'));
-    await tester.tap(find.widgetWithText(HubTile, 'Draw a challenger'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Ready'));
-    await tester.pump();
-    await tester.dragFrom(tester.getRect(find.byType(SketchPad)).center, const Offset(60, 30));
-    await tester.pump();
-    await tester.tap(find.text('Done'));
-    await tester.pump();
+      await tester.ensureVisible(find.widgetWithText(HubTile, 'Draw a challenger'));
+      await tester.tap(find.widgetWithText(HubTile, 'Draw a challenger'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ready'));
+      await tester.pump();
+      await tester.dragFrom(tester.getRect(find.byType(SketchPad)).center, const Offset(60, 30));
+      await tester.pump();
+      await tester.tap(find.text('Done'));
+      await tester.pump();
 
-    // Uploading: the drawing screen stays, saying so, and nothing else shows.
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Saving your drawing…'), findsOneWidget);
-      expect(find.byType(DrawingRecapScreen), findsNothing);
-      expect(find.byType(PullsReceived), findsNothing);
-    }
+      // Uploading: the drawing screen stays, saying so, and nothing else shows.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Saving your drawing…'), findsOneWidget);
+        expect(find.byType(DrawingRecapScreen), findsNothing);
+        expect(find.byType(PullsReceived), findsNothing);
+      }
 
-    // Uploaded: the recap takes its place, and the pull waits.
-    controller.upload.complete();
-    await tester.pump();
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byType(PullsReceived), findsNothing, reason: 'not over the recap');
-    }
-    expect(find.byType(DrawingScreen), findsNothing);
-    expect(find.byType(DrawingRecapScreen), findsOneWidget);
-    expect(controller.tickets, tickets + 1);
+      // Uploaded: the recap takes its place, and the pull waits.
+      controller.upload.complete();
+      await tester.pump();
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.byType(PullsReceived), findsNothing, reason: 'not over the recap');
+      }
+      expect(find.byType(DrawingScreen), findsNothing);
+      expect(find.byType(DrawingRecapScreen), findsOneWidget);
+      expect(controller.tickets, tickets + 1);
 
-    // Back on the hub, the pull is celebrated, chiming (with sound effects on).
-    sound.setEffects(true);
-    addTearDown(() => sound.setEffects(false));
-    sound.played.clear();
-    await tester.tap(find.text('Done · +1 pull'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(find.byType(PullsReceived), findsOneWidget);
-    expect(find.text('+1 pull · +3 stars'), findsOneWidget, reason: 'the pull and the stars together');
-    expect(sound.played.where((s) => s == 'reward.mp3'), hasLength(1));
-    await tester.pumpAndSettle();
-    await tester.pumpWidget(const SizedBox());
-  });
+      // Back on the hub, the pull is celebrated, chiming (with sound effects on).
+      sound.setEffects(true);
+      addTearDown(() => sound.setEffects(false));
+      sound.played.clear();
+      await tester.tap(find.text('Done · +1 pull'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(PullsReceived), findsOneWidget);
+      expect(
+        find.text('+1 pull · +3 stars'),
+        findsOneWidget,
+        reason: 'the pull and the stars together',
+      );
+      expect(sound.played.where((s) => s == 'reward.mp3'), hasLength(1));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }
 
 /// A mockup whose challenger upload takes until [upload] completes, like a
@@ -317,7 +348,9 @@ class _Polled extends MockGameSession {
 }
 
 void _speedPolling() {
-  testWidgets('a speed day polls one at a time, and only while the hub is on screen', (tester) async {
+  testWidgets('a speed day polls one at a time, and only while the hub is on screen', (
+    tester,
+  ) async {
     _phone(tester);
     final controller =
         await launchedGame(

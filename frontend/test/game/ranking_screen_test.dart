@@ -38,7 +38,9 @@ void main() {
   });
 
   for (final brightness in Brightness.values) {
-    testWidgets('a full roster of ten has ten colors in the challenger pie ($brightness)', (tester) async {
+    testWidgets('a full roster of ten has ten colors in the challenger pie ($brightness)', (
+      tester,
+    ) async {
       final weeks = [for (var i = 0; i < 10; i++) PlayerWeek(name: 'P$i', position: i, chosen: 1)];
       await tester.pumpWidget(
         MaterialApp(
@@ -66,7 +68,12 @@ void main() {
       Player(id: 'c', name: 'C'),
       Player(id: 'd', name: 'D'),
     ];
-    final stat = PlayerStat.rank(PlayerStatKind.mostWins, [(a, 1, 0), (b, 3, 1), (c, 1, 0), (d, 3, 0)]);
+    final stat = PlayerStat.rank(PlayerStatKind.mostWins, [
+      (a, 1, 0),
+      (b, 3, 1),
+      (c, 1, 0),
+      (d, 3, 0),
+    ]);
     expect(
       [for (final p in stat.players) (p.player.name, p.value, p.place, p.first)],
       [('B', 3, 1, true), ('D', 3, 1, true), ('A', 1, 3, false), ('C', 1, 3, false)],
@@ -75,85 +82,108 @@ void main() {
     expect(none.players.where((p) => p.first), isEmpty, reason: 'a first place of 0 wins nothing');
   });
 
-  testWidgets("this week: the players ranked, boosts kept secret, and only who the challengers portray", (
+  testWidgets(
+    "this week: the players ranked, boosts kept secret, and only who the challengers portray",
+    (tester) async {
+      _phone(tester);
+      final controller = await launchedGame(launchDate: firstMonday);
+      for (var day = 1; day < 4; day++) {
+        await controller.advanceDay();
+      }
+
+      await tester.pumpWidget(MaterialApp(home: RankingScreen(controller: controller)));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'fits a phone');
+      // The players' view of this week first.
+      expect(find.byType(PlayerStatsView), findsOneWidget);
+      expect(find.textContaining('Week 1, so far.'), findsOneWidget);
+      expect(find.textContaining('wins a trophy worth 3 ★'), findsOneWidget);
+      final week = (await controller.playerStats(StatPeriod.week))!;
+      final wins = week.stats.firstWhere((s) => s.kind == PlayerStatKind.mostWins);
+      expect(find.text(PlayerStatKind.mostWins.description), findsOneWidget);
+      for (final placed in wins.players) {
+        expect(
+          find.text(placed.player.isYou ? '${placed.player.name} (you)' : placed.player.name),
+          findsOneWidget,
+        );
+      }
+      expect(find.text('${wins.players.first.value} wins'), findsWidgets);
+      final firsts = find.byKey(const ValueKey('first-place'));
+      expect(firsts, findsNWidgets(wins.players.where((p) => p.first).length));
+      expect(
+        tester.widgetList<Icon>(firsts).map((i) => i.icon),
+        everyElement(Icons.emoji_events_outlined),
+        reason: 'not won yet',
+      );
+
+      // Boosts are secret this week.
+      await tester.tap(find.text('Grand Artist'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Secret until the week is over'), findsOneWidget);
+      expect(
+        find.textContaining(' ★'),
+        findsOneWidget,
+        reason: 'only in the trophy line, no values',
+      );
+      await tester.tap(find.text('Addict'));
+      await tester.pumpAndSettle();
+      expect(find.text(PlayerStatKind.busyStreak.description), findsOneWidget);
+      // The chips wrap onto more lines on a phone: every one is on screen.
+      for (final kind in PlayerStatKind.values) {
+        final chip = tester.getRect(find.widgetWithText(ChoiceChip, kind.label));
+        expect(chip.left >= 0 && chip.right <= 400, isTrue, reason: '${kind.label} fits the width');
+      }
+      expect(
+        find
+            .byType(Scrollable)
+            .evaluate()
+            .where((e) => (e.widget as Scrollable).axis == Axis.horizontal),
+        isEmpty,
+      );
+      await tester.tap(find.text('Hurry Crew'));
+      await tester.pumpAndSettle();
+      expect(find.text(PlayerStatKind.mostHurried.description), findsOneWidget);
+      final hurried = week.stats.firstWhere((s) => s.kind == PlayerStatKind.mostHurried);
+      expect(find.text('${hurried.players.first.value} hurries'), findsWidgets);
+      expect(find.textContaining('Hurries count once they hit'), findsOneWidget);
+      await tester.tap(find.text('Prompt Engineer'));
+      await tester.pumpAndSettle();
+      expect(find.text(PlayerStatKind.mostPrompted.description), findsOneWidget);
+      expect(
+        find.textContaining('Secret until the week is over'),
+        findsOneWidget,
+        reason: 'like Grand Artist',
+      );
+
+      // The challengers of this week: only who they portray.
+      await tester.tap(find.text('Challengers'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PlayersDashboard), findsOneWidget);
+      final total = week.portrayed.fold(0, (sum, p) => sum + p.$2);
+      expect(total, greaterThan(0));
+      expect(
+        find.textContaining('Week 1, so far: $total challengers drawn for this week'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('#1'), findsNothing, reason: 'no ranking before the week is over');
+      expect(find.byType(CardboardCard), findsNothing, reason: 'nor their drawings');
+      expect(find.text('Boost balance'), findsNothing, reason: 'the first week has the base stars');
+
+      // No last week yet, in either view.
+      await tester.tap(find.text('Last week'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('No ranking yet'), findsOneWidget);
+      await tester.tap(find.text('Players'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('No ranking yet'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'fits a phone');
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets("this week's challengers: the boost stars they're boosted with, and why", (
     tester,
   ) async {
-    _phone(tester);
-    final controller = await launchedGame(launchDate: firstMonday);
-    for (var day = 1; day < 4; day++) {
-      await controller.advanceDay();
-    }
-
-    await tester.pumpWidget(MaterialApp(home: RankingScreen(controller: controller)));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull, reason: 'fits a phone');
-    // The players' view of this week first.
-    expect(find.byType(PlayerStatsView), findsOneWidget);
-    expect(find.textContaining('Week 1, so far.'), findsOneWidget);
-    expect(find.textContaining('wins a trophy worth 3 ★'), findsOneWidget);
-    final week = (await controller.playerStats(StatPeriod.week))!;
-    final wins = week.stats.firstWhere((s) => s.kind == PlayerStatKind.mostWins);
-    expect(find.text(PlayerStatKind.mostWins.description), findsOneWidget);
-    for (final placed in wins.players) {
-      expect(find.text(placed.player.isYou ? '${placed.player.name} (you)' : placed.player.name), findsOneWidget);
-    }
-    expect(find.text('${wins.players.first.value} wins'), findsWidgets);
-    final firsts = find.byKey(const ValueKey('first-place'));
-    expect(firsts, findsNWidgets(wins.players.where((p) => p.first).length));
-    expect(
-      tester.widgetList<Icon>(firsts).map((i) => i.icon),
-      everyElement(Icons.emoji_events_outlined),
-      reason: 'not won yet',
-    );
-
-    // Boosts are secret this week.
-    await tester.tap(find.text('Grand Artist'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Secret until the week is over'), findsOneWidget);
-    expect(find.textContaining(' ★'), findsOneWidget, reason: 'only in the trophy line, no values');
-    await tester.tap(find.text('Addict'));
-    await tester.pumpAndSettle();
-    expect(find.text(PlayerStatKind.busyStreak.description), findsOneWidget);
-    // The chips wrap onto more lines on a phone: every one is on screen.
-    for (final kind in PlayerStatKind.values) {
-      final chip = tester.getRect(find.widgetWithText(ChoiceChip, kind.label));
-      expect(chip.left >= 0 && chip.right <= 400, isTrue, reason: '${kind.label} fits the width');
-    }
-    expect(find.byType(Scrollable).evaluate().where((e) => (e.widget as Scrollable).axis == Axis.horizontal), isEmpty);
-    await tester.tap(find.text('Hurry Crew'));
-    await tester.pumpAndSettle();
-    expect(find.text(PlayerStatKind.mostHurried.description), findsOneWidget);
-    final hurried = week.stats.firstWhere((s) => s.kind == PlayerStatKind.mostHurried);
-    expect(find.text('${hurried.players.first.value} hurries'), findsWidgets);
-    expect(find.textContaining('Hurries count once they hit'), findsOneWidget);
-    await tester.tap(find.text('Prompt Engineer'));
-    await tester.pumpAndSettle();
-    expect(find.text(PlayerStatKind.mostPrompted.description), findsOneWidget);
-    expect(find.textContaining('Secret until the week is over'), findsOneWidget, reason: 'like Grand Artist');
-
-    // The challengers of this week: only who they portray.
-    await tester.tap(find.text('Challengers'));
-    await tester.pumpAndSettle();
-    expect(find.byType(PlayersDashboard), findsOneWidget);
-    final total = week.portrayed.fold(0, (sum, p) => sum + p.$2);
-    expect(total, greaterThan(0));
-    expect(find.textContaining('Week 1, so far: $total challengers drawn for this week'), findsOneWidget);
-    expect(find.textContaining('#1'), findsNothing, reason: 'no ranking before the week is over');
-    expect(find.byType(CardboardCard), findsNothing, reason: 'nor their drawings');
-    expect(find.text('Boost balance'), findsNothing, reason: 'the first week has the base stars');
-
-    // No last week yet, in either view.
-    await tester.tap(find.text('Last week'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('No ranking yet'), findsOneWidget);
-    await tester.tap(find.text('Players'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('No ranking yet'), findsOneWidget);
-    expect(tester.takeException(), isNull, reason: 'fits a phone');
-    await tester.pumpWidget(const SizedBox());
-  });
-
-  testWidgets("this week's challengers: the boost stars they're boosted with, and why", (tester) async {
     _phone(tester);
     final controller = await launchedGame(launchDate: firstMonday, day: 8);
     final balance = (await controller.playerStats(StatPeriod.week))!.boostBalance!;
@@ -172,33 +202,43 @@ void main() {
       findsOneWidget,
       reason: "the mockup's heroes won about two fights in three: between 50% and 70%",
     );
-    expect(find.text("Next week's boost balance"), findsNothing, reason: "on Monday it's this week's");
+    expect(
+      find.text("Next week's boost balance"),
+      findsNothing,
+      reason: "on Monday it's this week's",
+    );
   });
 
-  testWidgets("on Sunday, this week's challengers show next week's boost stars, as that day's boosts give them", (
+  testWidgets(
+    "on Sunday, this week's challengers show next week's boost stars, as that day's boosts give them",
+    (tester) async {
+      _phone(tester);
+      final controller = await launchedGame(launchDate: firstMonday, day: 14);
+      final week = (await controller.playerStats(StatPeriod.week))!;
+      final balance = week.boostBalance!;
+      expect(week.boostNextWeek, isTrue);
+      expect(balance.stars, controller.boostStars, reason: 'the stars of the boost step');
+      expect(balance.fromDay, 8, reason: "from this week's fights");
+      await tester.pumpWidget(
+        MaterialApp(
+          home: RankingScreen(controller: controller, view: RankingView.challengers),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'fits a phone');
+      expect(find.text("Next week's boost balance"), findsOneWidget);
+      expect(find.text('Boost balance'), findsNothing);
+      expect(find.text('${balance.stars} ★ a day'), findsOneWidget);
+      expect(
+        find.text('Same as this week (hero win rate ${balance.heroPercent}%)'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets("server admins reveal this week's secrets: stats, challengers and the open Arena", (
     tester,
   ) async {
-    _phone(tester);
-    final controller = await launchedGame(launchDate: firstMonday, day: 14);
-    final week = (await controller.playerStats(StatPeriod.week))!;
-    final balance = week.boostBalance!;
-    expect(week.boostNextWeek, isTrue);
-    expect(balance.stars, controller.boostStars, reason: 'the stars of the boost step');
-    expect(balance.fromDay, 8, reason: "from this week's fights");
-    await tester.pumpWidget(
-      MaterialApp(
-        home: RankingScreen(controller: controller, view: RankingView.challengers),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull, reason: 'fits a phone');
-    expect(find.text("Next week's boost balance"), findsOneWidget);
-    expect(find.text('Boost balance'), findsNothing);
-    expect(find.text('${balance.stars} ★ a day'), findsOneWidget);
-    expect(find.text('Same as this week (hero win rate ${balance.heroPercent}%)'), findsOneWidget);
-  });
-
-  testWidgets("server admins reveal this week's secrets: stats, challengers and the open Arena", (tester) async {
     _phone(tester);
     // Day 10: week 2, with week 1's challengers in the Arena.
     final controller = await launchedGame(launchDate: firstMonday, day: 10);
@@ -223,13 +263,19 @@ void main() {
     await tester.pumpAndSettle();
     final ranking = (await controller.weekRanking(reveal: true))!;
     expect(ranking.challengers, isNotEmpty);
-    expect(find.textContaining('Revealed: week 2 so far, ${ranking.challengers.length} challengers'), findsOneWidget);
+    expect(
+      find.textContaining('Revealed: week 2 so far, ${ranking.challengers.length} challengers'),
+      findsOneWidget,
+    );
     expect(find.textContaining('Weekly hero'), findsNothing, reason: 'none crowned yet');
     expect(find.text('${ranking.challengers.first.stars} ★'), findsWidgets);
 
     await tester.tap(find.text('Arena'));
     await tester.pumpAndSettle();
-    expect(find.textContaining("Revealed: the Arena of week 1's challengers so far"), findsOneWidget);
+    expect(
+      find.textContaining("Revealed: the Arena of week 1's challengers so far"),
+      findsOneWidget,
+    );
     expect(find.textContaining('Arena winner'), findsNothing, reason: 'not decided yet');
     expect(tester.takeException(), isNull, reason: 'fits a phone');
 
@@ -252,7 +298,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Week 1. The first place of each category won a trophy worth 3 ★.'), findsOneWidget);
+    expect(
+      find.text('Week 1. The first place of each category won a trophy worth 3 ★.'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Grand Artist'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Secret'), findsNothing, reason: 'not once the week is over');
@@ -262,7 +311,11 @@ void main() {
     expect(find.textContaining('+3'), findsNothing, reason: 'no stars in the table');
     final first = find.byKey(const ValueKey('first-place'));
     expect(first, findsNWidgets(firsts.length));
-    expect(tester.widgetList<Icon>(first).map((i) => i.icon), everyElement(Icons.emoji_events_rounded), reason: 'won');
+    expect(
+      tester.widgetList<Icon>(first).map((i) => i.icon),
+      everyElement(Icons.emoji_events_rounded),
+      reason: 'won',
+    );
     for (final place in [for (final p in boosted.players) '${p.place}']) {
       expect(find.text(place), findsNothing, reason: 'no place numbers');
     }
@@ -295,18 +348,27 @@ void main() {
     // Giant Slayer: yours first, every fight you had, marked won or lost, and
     // how many it counted.
     expect(find.text('Behind the ranking'), findsOneWidget);
-    expect(find.text('${you.name} (you)'), findsWidgets, reason: 'in the leaderboard and the dropdown');
+    expect(
+      find.text('${you.name} (you)'),
+      findsWidgets,
+      reason: 'in the leaderboard and the dropdown',
+    );
     final yourWeek = (await controller.playerWeek(you))!;
     expect(
       find.byType(RankTile).evaluate().length + find.byType(WeeklyHeroCard).evaluate().length,
       yourWeek.fights.length,
     );
-    expect(find.text('${yourWeek.countedFights.length} counted of ${yourWeek.fights.length}'), findsOneWidget);
+    expect(
+      find.text('${yourWeek.countedFights.length} counted of ${yourWeek.fights.length}'),
+      findsOneWidget,
+    );
     expect(find.byType(FightResultMark).evaluate().length, yourWeek.fights.length);
     final marks = [
       for (final mark in tester.widgetList<FightResultMark>(find.byType(FightResultMark)))
         (
-          tester.widget<Icon>(find.descendant(of: find.byWidget(mark), matching: find.byType(Icon))).icon,
+          tester
+              .widget<Icon>(find.descendant(of: find.byWidget(mark), matching: find.byType(Icon)))
+              .icon,
           tester
               .widget<Text>(find.descendant(of: find.byWidget(mark), matching: find.byType(Text)))
               .textSpan!
@@ -328,10 +390,15 @@ void main() {
     await tester.pumpAndSettle();
     final wins = last.stats.firstWhere((s) => s.kind == PlayerStatKind.mostWins);
     final menu = [
-      for (final item in tester.widgetList<DropdownMenuItem<String>>(find.byType(DropdownMenuItem<String>))) item.value,
+      for (final item in tester.widgetList<DropdownMenuItem<String>>(
+        find.byType(DropdownMenuItem<String>),
+      ))
+        item.value,
     ];
     // The open menu's items come last, after the button's own.
-    expect(menu.sublist(menu.length - wins.players.length), [for (final p in wins.players) p.player.id]);
+    expect(menu.sublist(menu.length - wins.players.length), [
+      for (final p in wins.players) p.player.id,
+    ]);
 
     // Picks the player with the most fights won, which stays in Grand Artist.
     final top = wins.players.firstWhere((p) => !p.player.isYou).player;
@@ -343,7 +410,9 @@ void main() {
       find.byType(RankTile).evaluate().length + find.byType(WeeklyHeroCard).evaluate().length,
       topWeek.fights.length,
     );
-    final fightCard = find.byType(RankTile).evaluate().isNotEmpty ? find.byType(RankTile) : find.byType(WeeklyHeroCard);
+    final fightCard = find.byType(RankTile).evaluate().isNotEmpty
+        ? find.byType(RankTile)
+        : find.byType(WeeklyHeroCard);
     await tester.ensureVisible(fightCard.first);
     await tester.pumpAndSettle();
     await tester.tap(fightCard.first);
@@ -359,7 +428,10 @@ void main() {
     await tester.pumpAndSettle();
     final drawn = ranking.challengers.where((c) => c.card.artist == top.name).toList();
     expect(drawn, isNotEmpty);
-    expect(find.byType(RankTile).evaluate().length + find.byType(WeeklyHeroCard).evaluate().length, drawn.length);
+    expect(
+      find.byType(RankTile).evaluate().length + find.byType(WeeklyHeroCard).evaluate().length,
+      drawn.length,
+    );
     for (final entry in drawn) {
       expect(find.text(entry.card.title), findsWidgets);
     }
@@ -383,8 +455,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Prompt Engineer'));
     await tester.pumpAndSettle();
-    final prompted = ranking.challengers.where((c) => !c.defaultPrompt && c.promptAuthor?.id == top.id);
-    expect(find.byType(RankTile).evaluate().length + find.byType(WeeklyHeroCard).evaluate().length, prompted.length);
+    final prompted = ranking.challengers.where(
+      (c) => !c.defaultPrompt && c.promptAuthor?.id == top.id,
+    );
+    expect(
+      find.byType(RankTile).evaluate().length + find.byType(WeeklyHeroCard).evaluate().length,
+      prompted.length,
+    );
 
     // Hurry Crew: who hurried them, by day, never a message.
     await tester.ensureVisible(find.text('Hurry Crew'));
@@ -449,7 +526,13 @@ void main() {
       await controller.advanceDay();
     }
     final ranked = (await controller.weekRanking())!.challengers.last;
-    final outside = RankedChallenger(card: ranked.card, stars: ranked.stars, fights: 0, wins: 0, place: null);
+    final outside = RankedChallenger(
+      card: ranked.card,
+      stars: ranked.stars,
+      fights: 0,
+      wins: 0,
+      place: null,
+    );
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -462,7 +545,10 @@ void main() {
         ),
       ),
     );
-    final places = find.descendant(of: find.byType(RankTile), matching: find.text('${ranked.place}'));
+    final places = find.descendant(
+      of: find.byType(RankTile),
+      matching: find.text('${ranked.place}'),
+    );
     expect(places, findsOneWidget, reason: 'the ranked one alone');
     expect(find.text('null'), findsNothing);
 
@@ -478,7 +564,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets("this week's players show nothing behind the ranking: it's last week's alone", (tester) async {
+  testWidgets("this week's players show nothing behind the ranking: it's last week's alone", (
+    tester,
+  ) async {
     _phone(tester);
     final controller = await launchedGame(launchDate: firstMonday);
     for (var day = 1; day < 9; day++) {
@@ -491,7 +579,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets("last week's challengers: the heroes first, then the others, each with its details", (tester) async {
+  testWidgets("last week's challengers: the heroes first, then the others, each with its details", (
+    tester,
+  ) async {
     _phone(tester);
     final controller = await launchedGame(launchDate: firstMonday);
     for (var day = 1; day < 8; day++) {
@@ -500,32 +590,64 @@ void main() {
     final ranking = (await controller.weekRanking())!;
     await tester.pumpWidget(
       MaterialApp(
-        home: RankingScreen(controller: controller, view: RankingView.challengers, period: StatPeriod.lastWeek),
+        home: RankingScreen(
+          controller: controller,
+          view: RankingView.challengers,
+          period: StatPeriod.lastWeek,
+        ),
       ),
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'fits a phone');
-    expect(find.textContaining('Week 1: ${ranking.challengers.length} challengers'), findsOneWidget);
+    expect(
+      find.textContaining('Week 1: ${ranking.challengers.length} challengers'),
+      findsOneWidget,
+    );
     final hero = ranking.challengers.first;
     expect(find.text(hero.card.title), findsWidgets, reason: 'in its nameplate');
     expect(find.text('${hero.stars} ★').first, findsOneWidget);
     expect(find.textContaining('The top one became the weekly hero, a ★★★.'), findsOneWidget);
-    expect(find.text('#1 · Weekly hero · ★★★'), findsOneWidget, reason: 'the hero on a bigger card');
-    expect(find.textContaining('#2 · Weekly hero'), findsNothing, reason: 'only the 1st is crowned');
-    expect(find.text('${ranking.challengers[1].place}'), findsWidgets, reason: 'the others numbered below');
-    expect(find.textContaining('Drawn by'), findsNothing, reason: 'details are on their own screen');
+    expect(
+      find.text('#1 · Weekly hero · ★★★'),
+      findsOneWidget,
+      reason: 'the hero on a bigger card',
+    );
+    expect(
+      find.textContaining('#2 · Weekly hero'),
+      findsNothing,
+      reason: 'only the 1st is crowned',
+    );
+    expect(
+      find.text('${ranking.challengers[1].place}'),
+      findsWidgets,
+      reason: 'the others numbered below',
+    );
+    expect(
+      find.textContaining('Drawn by'),
+      findsNothing,
+      reason: 'details are on their own screen',
+    );
 
     expect(find.text('Boost balance'), findsNothing, reason: "it's in this week's overview");
 
     // How often each player was chosen as a challenger, as a pie and a legend.
     expect(find.byType(PlayersDashboard), findsOneWidget);
     final weeks = PlayerWeek.ofRanking(controller.server.players, ranking);
-    expect(weeks, hasLength(controller.server.players.length), reason: 'every player in the legend');
+    expect(
+      weeks,
+      hasLength(controller.server.players.length),
+      reason: 'every player in the legend',
+    );
     expect(weeks.map((w) => w.chosen).fold(0, (a, b) => a + b), ranking.challengers.length);
-    expect([for (final w in weeks) w.chosen], [...weeks.map((w) => w.chosen)]..sort((a, b) => b.compareTo(a)));
+    expect([
+      for (final w in weeks) w.chosen,
+    ], [...weeks.map((w) => w.chosen)]..sort((a, b) => b.compareTo(a)));
     expect(find.text('Chosen as challenger'), findsOneWidget);
     final top = weeks.first;
-    expect(find.text('${top.chosen} · ${(100 * top.chosen / ranking.challengers.length).round()}%'), findsWidgets);
+    expect(
+      find.text('${top.chosen} · ${(100 * top.chosen / ranking.challengers.length).round()}%'),
+      findsWidgets,
+    );
 
     // The refresh button asks again, and keeps the ranking shown.
     await tester.tap(find.byTooltip('Refresh'));
@@ -560,8 +682,14 @@ void main() {
     expect(find.text('+${hero.artistBoostStars} ★ boosted'), findsOneWidget);
     expect(find.text('${hero.winPercent}% · won ${hero.wins} of ${hero.fights}'), findsOneWidget);
     final author = hero.promptAuthor!;
-    expect(find.text(hero.defaultPrompt ? '${author.name} (default)' : author.name), findsOneWidget);
-    expect(find.text(hero.boostStars == 0 ? 'not boosted' : '+${hero.boostStars} ★'), findsOneWidget);
+    expect(
+      find.text(hero.defaultPrompt ? '${author.name} (default)' : author.name),
+      findsOneWidget,
+    );
+    expect(
+      find.text(hero.boostStars == 0 ? 'not boosted' : '+${hero.boostStars} ★'),
+      findsOneWidget,
+    );
     for (final boost in hero.boosts) {
       expect(
         find.text('${boost.booster.name}: +${boost.stars} ★${boost.byChance ? ' (default)' : ''}'),
@@ -570,7 +698,9 @@ void main() {
     }
     final fight = hero.foughtBy.single;
     expect(
-      find.text("${fight.challengerWon ? 'Won' : 'Lost'} against ${fight.player.name}'s team of heroes"),
+      find.text(
+        "${fight.challengerWon ? 'Won' : 'Lost'} against ${fight.player.name}'s team of heroes",
+      ),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull, reason: 'fits a phone');

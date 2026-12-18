@@ -11,7 +11,8 @@ import '../sound.dart';
 
 /// How long the phone buzzes as a box or pack opens: the rarer the best
 /// pull inside, the longer and so the heavier.
-Duration openingBuzzFor(Rarity rarity) => Duration(milliseconds: const [150, 300, 500, 800][rarity.index]);
+Duration openingBuzzFor(Rarity rarity) =>
+    Duration(milliseconds: const [150, 300, 500, 800][rarity.index]);
 
 /// How long a box or pack takes to drop in and land, before it can be
 /// torn open.
@@ -34,12 +35,16 @@ void thudOnLanding(AnimationController land) {
 
 /// The light peeking out of a cut [cut] that far: white, turning to the
 /// [rarest] pull's colour only towards the end.
-Color peekLight(double cut, Color rarest) =>
-    Color.lerp(Colors.white, rarest, Curves.easeIn.transform(const Interval(0.75, 1).transform(cut)))!;
+Color peekLight(double cut, Color rarest) => Color.lerp(
+  Colors.white,
+  rarest,
+  Curves.easeIn.transform(const Interval(0.75, 1).transform(cut)),
+)!;
 
 /// How far a cut box shakes at [charge] of its build-up: harder the rarer
 /// the best card inside.
-double buildUpShake(double charge, Rarity rarity) => sin(charge * pi * 18) * charge * (1 + rarity.index * 2.5);
+double buildUpShake(double charge, Rarity rarity) =>
+    sin(charge * pi * 18) * charge * (1 + rarity.index * 2.5);
 
 /// Cutting a box's tape (or ripping a pack's seam) open by swiping along it,
 /// left to right: the phone buzzes as the cut starts and runs, the tape
@@ -106,16 +111,25 @@ class TapeCut {
 
   /// Cuts the tape all the way through on its own, like a full swipe across
   /// a tape [length] long (from the keyboard), calling [changed] as it goes.
-  void cutThrough(TickerProvider vsync, {required double Function() length, required VoidCallback changed}) {
+  void cutThrough(
+    TickerProvider vsync, {
+    required double Function() length,
+    required VoidCallback changed,
+  }) {
     if (done || _auto != null) return;
     cutting = true;
-    _auto = AnimationController(vsync: vsync, duration: const Duration(milliseconds: 450), value: progress)
-      ..addListener(() {
-        final tape = length();
-        drag((_auto!.value - progress) * tape, tape);
-        changed();
-      })
-      ..forward();
+    _auto =
+        AnimationController(
+            vsync: vsync,
+            duration: const Duration(milliseconds: 450),
+            value: progress,
+          )
+          ..addListener(() {
+            final tape = length();
+            drag((_auto!.value - progress) * tape, tape);
+            changed();
+          })
+          ..forward();
   }
 
   void dispose() {
@@ -127,7 +141,12 @@ class TapeCut {
 /// A soft glow in the rarity's colour behind a reveal, and the ring (and
 /// for rare ones the sparkles) it bursts into.
 class RevealGlow extends CustomPainter {
-  RevealGlow({required this.color, required this.intensity, required this.burst, required this.sparkle});
+  RevealGlow({
+    required this.color,
+    required this.intensity,
+    required this.burst,
+    required this.sparkle,
+  });
 
   final Color color;
   final double intensity;

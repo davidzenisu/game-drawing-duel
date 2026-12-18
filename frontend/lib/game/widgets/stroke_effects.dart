@@ -63,12 +63,16 @@ class EffectSketchView extends StatefulWidget {
 }
 
 class _EffectSketchViewState extends State<EffectSketchView> with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2400),
+  );
   late _StrokeSamples _samples = _StrokeSamples(widget.sketch);
   final _layers = _Layers();
 
   bool get _animated =>
-      widget.animate && widget.effects.any((e) => e != UpgradeEffect.shadow && e != UpgradeEffect.outline);
+      widget.animate &&
+      widget.effects.any((e) => e != UpgradeEffect.shadow && e != UpgradeEffect.outline);
 
   @override
   void initState() {
@@ -187,7 +191,8 @@ class _StrokeSamples {
   }
 
   /// The metrics of the last [paths], for effects running along them.
-  List<List<ui.PathMetric>> get metrics => _metrics ??= [for (final path in _paths) path.computeMetrics().toList()];
+  List<List<ui.PathMetric>> get metrics =>
+      _metrics ??= [for (final path in _paths) path.computeMetrics().toList()];
 }
 
 /// The layers of an [EffectSketchView] that keep their shape, each drawn
@@ -267,16 +272,32 @@ class _Layers {
 
   /// Draws [image] over a card of [size], moved by [offset], [opacity]
   /// times as opaque.
-  void paint(Canvas canvas, ui.Image image, Size size, {Offset offset = Offset.zero, double opacity = 1}) =>
-      drawImage(canvas, image, size, offset: offset, opacity: opacity);
+  void paint(
+    Canvas canvas,
+    ui.Image image,
+    Size size, {
+    Offset offset = Offset.zero,
+    double opacity = 1,
+  }) => drawImage(canvas, image, size, offset: offset, opacity: opacity);
 
   /// Draws an image made by [rasterize] over a card of [size].
-  static void drawImage(Canvas canvas, ui.Image image, Size size, {Offset offset = Offset.zero, double opacity = 1}) {
+  static void drawImage(
+    Canvas canvas,
+    ui.Image image,
+    Size size, {
+    Offset offset = Offset.zero,
+    double opacity = 1,
+  }) {
     final margin = _margin(size);
     canvas.drawImageRect(
       image,
       Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
-      Rect.fromLTWH(offset.dx - margin, offset.dy - margin, size.width + 2 * margin, size.height + 2 * margin),
+      Rect.fromLTWH(
+        offset.dx - margin,
+        offset.dy - margin,
+        size.width + 2 * margin,
+        size.height + 2 * margin,
+      ),
       Paint()
         ..color = Color.fromRGBO(0, 0, 0, opacity.clamp(0.0, 1.0))
         ..filterQuality = FilterQuality.medium,
@@ -366,7 +387,14 @@ class _EffectPainter extends CustomPainter {
     Fill() => fillPath(mark, size),
   };
 
-  Paint _linePaint(SketchMark mark, Size size, {Color? color, double factor = 1, double blur = 0, Shader? shader}) {
+  Paint _linePaint(
+    SketchMark mark,
+    Size size, {
+    Color? color,
+    double factor = 1,
+    double blur = 0,
+    Shader? shader,
+  }) {
     final paint = Paint()
       ..color = color ?? mark.color
       ..strokeWidth = _lineWidth(mark, factor) * size.width
@@ -399,7 +427,10 @@ class _EffectPainter extends CustomPainter {
       canvas.drawPath(path, fill);
       if (widthFactor == 1) return;
     }
-    canvas.drawPath(path, _linePaint(mark, size, color: color, factor: widthFactor, blur: blur, shader: shader));
+    canvas.drawPath(
+      path,
+      _linePaint(mark, size, color: color, factor: widthFactor, blur: blur, shader: shader),
+    );
   }
 
   @override
@@ -415,21 +446,24 @@ class _EffectPainter extends CustomPainter {
     final animated = layers != null;
 
     // Every mark in [color] (its own if null), [widthFactor] times as wide.
-    void Function(Canvas canvas, double opacity) marksIn(Color? color, {double widthFactor = 1, double blur = 0}) =>
-        (canvas, opacity) {
-          for (final (i, mark) in marks.indexed) {
-            final c = color ?? mark.color;
-            _draw(
-              canvas,
-              paths[i],
-              mark,
-              size,
-              color: c.withValues(alpha: c.a * opacity),
-              widthFactor: widthFactor,
-              blur: blur,
-            );
-          }
-        };
+    void Function(Canvas canvas, double opacity) marksIn(
+      Color? color, {
+      double widthFactor = 1,
+      double blur = 0,
+    }) => (canvas, opacity) {
+      for (final (i, mark) in marks.indexed) {
+        final c = color ?? mark.color;
+        _draw(
+          canvas,
+          paths[i],
+          mark,
+          size,
+          color: c.withValues(alpha: c.a * opacity),
+          widthFactor: widthFactor,
+          blur: blur,
+        );
+      }
+    };
 
     // Draws a layer, moved by [offset], [opacity] times as opaque: from the
     // [kind] layer's image while animating, else straight onto the canvas.
@@ -484,7 +518,11 @@ class _EffectPainter extends CustomPainter {
 
     // Light: the strokes glow from behind.
     if (effects.contains(UpgradeEffect.light)) {
-      layer(_Layer.light, marksIn(_glow.withValues(alpha: 0.55), widthFactor: 5, blur: 6), opacity: pulse);
+      layer(
+        _Layer.light,
+        marksIn(_glow.withValues(alpha: 0.55), widthFactor: 5, blur: 6),
+        opacity: pulse,
+      );
     }
 
     // Outline: a sticker edge, white inside a rim of the accent colour.
@@ -528,7 +566,8 @@ class _EffectPainter extends CustomPainter {
         );
       }
     }
-    if (storming) layer(_Layer.stormCore, marksIn(Colors.white.withValues(alpha: 0.85), widthFactor: 0.4));
+    if (storming)
+      layer(_Layer.stormCore, marksIn(Colors.white.withValues(alpha: 0.85), widthFactor: 0.4));
     if (element == ElementKind.ice && hasElement) {
       layer(_Layer.iceCore, marksIn(Colors.white.withValues(alpha: 0.7), widthFactor: 0.35));
     }
@@ -600,7 +639,13 @@ class _EffectPainter extends CustomPainter {
           AppPalette.rarityLegend,
           Colors.transparent,
         ],
-        stops: [band - 0.15, band - 0.05, band, band + 0.05, band + 0.15].map((s) => s.clamp(0.0, 1.0)).toList(),
+        stops: [
+          band - 0.15,
+          band - 0.05,
+          band,
+          band + 0.05,
+          band + 0.15,
+        ].map((s) => s.clamp(0.0, 1.0)).toList(),
       ).createShader(Offset.zero & size);
       if (!animated) {
         for (final (i, mark) in marks.indexed) {
@@ -744,7 +789,12 @@ class _EffectPainter extends CustomPainter {
     for (var i = 0; i < points.length; i += strong ? 2 : 4) {
       if (rng.nextDouble() > 0.4) continue;
       final c = Offset(points[i].dx * size.width, points[i].dy * size.height);
-      sparks.add(_Sprite.disc, c, size.width * 0.012, AppPalette.elementStorm.withValues(alpha: 0.9));
+      sparks.add(
+        _Sprite.disc,
+        c,
+        size.width * 0.012,
+        AppPalette.elementStorm.withValues(alpha: 0.9),
+      );
     }
     sparks.paint(canvas);
   }
@@ -783,7 +833,8 @@ enum _Sprite {
   Rect get rect => Rect.fromLTWH(index * cell, 0, cell, cell);
 
   /// The point placed where it's drawn, within its square.
-  Offset get anchor => this == flame ? const Offset(cell / 2, cell - 6) : const Offset(cell / 2, cell / 2);
+  Offset get anchor =>
+      this == flame ? const Offset(cell / 2, cell - 6) : const Offset(cell / 2, cell / 2);
 
   /// The size the sprite is drawn at in the atlas: a flame's height,
   /// otherwise its radius.
@@ -822,8 +873,16 @@ enum _Sprite {
             final dir = Offset(cos(angle), sin(angle));
             canvas.drawLine(a, a + dir * _radius, paint);
             final branch = a + dir * _radius * 0.55;
-            canvas.drawLine(branch, branch + Offset(cos(angle + 0.7), sin(angle + 0.7)) * _radius * 0.3, paint);
-            canvas.drawLine(branch, branch + Offset(cos(angle - 0.7), sin(angle - 0.7)) * _radius * 0.3, paint);
+            canvas.drawLine(
+              branch,
+              branch + Offset(cos(angle + 0.7), sin(angle + 0.7)) * _radius * 0.3,
+              paint,
+            );
+            canvas.drawLine(
+              branch,
+              branch + Offset(cos(angle - 0.7), sin(angle - 0.7)) * _radius * 0.3,
+              paint,
+            );
           }
         case sparkle:
           final path = Path();

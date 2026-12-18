@@ -49,7 +49,8 @@ class _KeyControlsState extends State<KeyControls> {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final focused = FocusManager.instance.primaryFocus;
     // A text field keeps its arrows, Enter and Space.
-    if (focused?.context?.findAncestorWidgetOfExactType<EditableText>() != null) return KeyEventResult.ignored;
+    if (focused?.context?.findAncestorWidgetOfExactType<EditableText>() != null)
+      return KeyEventResult.ignored;
     final callback = switch (event.logicalKey) {
       LogicalKeyboardKey.arrowLeft => widget.onLeft,
       LogicalKeyboardKey.arrowRight => widget.onRight,
@@ -85,7 +86,8 @@ class EscapeGoesBack extends StatelessWidget {
   final Widget child;
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.escape) return KeyEventResult.ignored;
+    if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.escape)
+      return KeyEventResult.ignored;
     final focused = FocusManager.instance.primaryFocus;
     if (focused?.context?.findAncestorWidgetOfExactType<EditableText>() != null) {
       focused!.unfocus();
@@ -107,9 +109,15 @@ bool showsPagerArrows(BuildContext context) => MediaQuery.sizeOf(context).width 
 /// A big ← or → button beside something that swipes, on wide screens; greyed
 /// out at either end ([onPressed] null).
 class PagerArrow extends StatelessWidget {
-  const PagerArrow.previous({super.key, required this.onPressed, this.tooltip = 'Previous', this.color}) : next = false;
+  const PagerArrow.previous({
+    super.key,
+    required this.onPressed,
+    this.tooltip = 'Previous',
+    this.color,
+  }) : next = false;
 
-  const PagerArrow.next({super.key, required this.onPressed, this.tooltip = 'Next', this.color}) : next = true;
+  const PagerArrow.next({super.key, required this.onPressed, this.tooltip = 'Next', this.color})
+    : next = true;
 
   final bool next;
   final VoidCallback? onPressed;

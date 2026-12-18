@@ -31,9 +31,17 @@ class LoadFailedScreen extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(Icons.cloud_off_rounded, size: 48, color: Theme.of(context).colorScheme.primary),
+                      Icon(
+                        Icons.cloud_off_rounded,
+                        size: 48,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                       const SizedBox(height: 8),
-                      Text('Couldn\'t load the game', style: textTheme.headlineSmall, textAlign: TextAlign.center),
+                      Text(
+                        'Couldn\'t load the game',
+                        style: textTheme.headlineSmall,
+                        textAlign: TextAlign.center,
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         'You\'re still signed in. Check your connection and try again.',
@@ -44,7 +52,9 @@ class LoadFailedScreen extends StatelessWidget {
                         const SizedBox(height: 16),
                         Text(
                           problem,
-                          style: textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.error),
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
                           textAlign: TextAlign.center,
                         ),
                       ],

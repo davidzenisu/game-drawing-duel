@@ -70,15 +70,20 @@ class ApiClient {
       final detail = switch (decoded) {
         {'detail': String detail} => detail,
         // A list of problems, e.g. the rows of a content batch.
-        {'detail': List<Object?> details} when details.isNotEmpty && details.every((d) => d is String) => details.join(
-          '\n',
-        ),
+        {'detail': List<Object?> details}
+            when details.isNotEmpty && details.every((d) => d is String) =>
+          details.join('\n'),
         _ => null,
       };
       if (response.statusCode == 401) {
-        throw SignInRequired('The server rejected your sign-in: ${detail ?? 'status ${response.statusCode}'}.');
+        throw SignInRequired(
+          'The server rejected your sign-in: ${detail ?? 'status ${response.statusCode}'}.',
+        );
       }
-      throw ApiException(response.statusCode, detail ?? 'Request failed with status ${response.statusCode}.');
+      throw ApiException(
+        response.statusCode,
+        detail ?? 'Request failed with status ${response.statusCode}.',
+      );
     }
     return decoded;
   }

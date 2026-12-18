@@ -69,8 +69,12 @@ class PoolScreen extends StatelessWidget {
                             chances: chances,
                             rateUp: rateUp,
                             owned: owned,
-                            weeklyHeroIds: {for (final hero in controller.weeklyHeroes) hero.card.id},
-                            arenaWinnerIds: {for (final winner in controller.arenaWinners) winner.card.id},
+                            weeklyHeroIds: {
+                              for (final hero in controller.weeklyHeroes) hero.card.id,
+                            },
+                            arenaWinnerIds: {
+                              for (final winner in controller.arenaWinners) winner.card.id,
+                            },
                           )
                         else if (pool.isNotEmpty)
                           Padding(
@@ -207,7 +211,12 @@ class _PoolTile extends StatelessWidget {
         children: [
           Standee(card: card, width: 76, hidden: !summoned),
           const SizedBox(height: 4),
-          Text(card.subject, style: textTheme.labelMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(
+            card.subject,
+            style: textTheme.labelMedium,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
           Text(
             card.title,
             style: textTheme.labelSmall,
@@ -215,12 +224,19 @@ class _PoolTile extends StatelessWidget {
             textAlign: TextAlign.center,
             overflow: TextOverflow.ellipsis,
           ),
-          for (final label in [if (weeklyHero) 'Weekly hero', if (arenaWinner) 'Arena winner', if (rateUp) 'Rate up'])
+          for (final label in [
+            if (weeklyHero) 'Weekly hero',
+            if (arenaWinner) 'Arena winner',
+            if (rateUp) 'Rate up',
+          ])
             Padding(
               padding: const EdgeInsets.only(top: 2),
               child: Text(
                 label,
-                style: textTheme.labelSmall?.copyWith(color: card.rarity.color, fontWeight: FontWeight.bold),
+                style: textTheme.labelSmall?.copyWith(
+                  color: card.rarity.color,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
         ],

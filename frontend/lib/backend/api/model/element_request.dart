@@ -25,10 +25,11 @@ class ElementRequest {
     return ElementRequest(element: Element.fromJson(json[r'element'])!);
   }
 
-  static List<ElementRequest> listFromJson(dynamic json, {bool growable = false}) => <ElementRequest>[
-    if (json is List)
-      for (final row in json) ?ElementRequest.fromJson(row),
-  ].toList(growable: growable);
+  static List<ElementRequest> listFromJson(dynamic json, {bool growable = false}) =>
+      <ElementRequest>[
+        if (json is List)
+          for (final row in json) ?ElementRequest.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'element'};

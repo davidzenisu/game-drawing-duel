@@ -14,7 +14,10 @@ class HurrySubmit {
 
   int targetPosition;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{r'message': message, r'target_position': targetPosition};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'message': message,
+    r'target_position': targetPosition,
+  };
 
   /// Returns a new [HurrySubmit] read from [value] if it's a [Map], null
   /// otherwise.

@@ -14,7 +14,10 @@ class PortrayedPlayer {
 
   int playerPosition;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{r'challengers': challengers, r'player_position': playerPosition};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'challengers': challengers,
+    r'player_position': playerPosition,
+  };
 
   /// Returns a new [PortrayedPlayer] read from [value] if it's a [Map], null
   /// otherwise.
@@ -30,10 +33,11 @@ class PortrayedPlayer {
     );
   }
 
-  static List<PortrayedPlayer> listFromJson(dynamic json, {bool growable = false}) => <PortrayedPlayer>[
-    if (json is List)
-      for (final row in json) ?PortrayedPlayer.fromJson(row),
-  ].toList(growable: growable);
+  static List<PortrayedPlayer> listFromJson(dynamic json, {bool growable = false}) =>
+      <PortrayedPlayer>[
+        if (json is List)
+          for (final row in json) ?PortrayedPlayer.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'challengers', 'player_position'};

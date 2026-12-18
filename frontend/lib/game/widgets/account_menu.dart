@@ -12,7 +12,16 @@ import 'cancel_server.dart';
 import 'server_picker.dart';
 import 'game_action.dart';
 
-enum _AccountAction { switchServer, rename, music, effects, whatsNew, suggestions, signOut, cancelServer }
+enum _AccountAction {
+  switchServer,
+  rename,
+  music,
+  effects,
+  whatsNew,
+  suggestions,
+  signOut,
+  cancelServer,
+}
 
 /// App bar menu for your account: who you're signed in as, switching to
 /// another of your servers or creating or joining another one while on a
@@ -22,7 +31,12 @@ enum _AccountAction { switchServer, rename, music, effects, whatsNew, suggestion
 /// cancelling it ([canCancelServer]), and in its daily loop your Addict
 /// streak and your longest one ever ([GameSession.addictStreak]).
 class AccountMenu extends StatelessWidget {
-  const AccountMenu({super.key, required this.session, this.canCancelServer = false, this.suggestions = false});
+  const AccountMenu({
+    super.key,
+    required this.session,
+    this.canCancelServer = false,
+    this.suggestions = false,
+  });
 
   final GameSession session;
 
@@ -127,7 +141,10 @@ class AccountMenu extends StatelessWidget {
             PopupMenuItem(
               enabled: false,
               // Updates once loaded, while the menu is open.
-              child: ListenableBuilder(listenable: session, builder: (context, _) => _streak(context)),
+              child: ListenableBuilder(
+                listenable: session,
+                builder: (context, _) => _streak(context),
+              ),
             ),
           const PopupMenuDivider(),
         ],
@@ -204,7 +221,8 @@ class RenameDialog extends StatefulWidget {
     super.key,
     required this.current,
     this.title = 'Change your name',
-    this.note = 'Your name on new servers. Servers you already joined keep the name you have there.',
+    this.note =
+        'Your name on new servers. Servers you already joined keep the name you have there.',
   });
 
   final String current;
@@ -257,7 +275,8 @@ class _RenameDialogState extends State<RenameDialog> {
         TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
         ListenableBuilder(
           listenable: _name,
-          builder: (context, _) => FilledButton(onPressed: _trimmed.isEmpty ? null : _save, child: const Text('Save')),
+          builder: (context, _) =>
+              FilledButton(onPressed: _trimmed.isEmpty ? null : _save, child: const Text('Save')),
         ),
       ],
     );

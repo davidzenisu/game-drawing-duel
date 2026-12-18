@@ -48,7 +48,10 @@ class RichGame extends MockGameSession {
     final rates = world.winRates;
     int worth(OwnedCard o) {
       final mine = o.card.subject;
-      final net = subjects.fold(0, (sum, s) => sum + rates.extraStars(mine, s) - rates.extraStars(s, mine));
+      final net = subjects.fold(
+        0,
+        (sum, s) => sum + rates.extraStars(mine, s) - rates.extraStars(s, mine),
+      );
       final theirs = subjects.fold(0, (sum, s) => sum + rates.extraStars(s, mine));
       return o.card.rarity.stars + net + (ability?.heroStars(o.card, theirs: theirs) ?? 0);
     }
@@ -60,7 +63,8 @@ class RichGame extends MockGameSession {
     final picked = <OwnedCard>[];
     for (final o in candidates) {
       if (picked.length >= most) break;
-      if (picked.any((p) => p.card.subject == o.card.subject) || subjects.contains(o.card.subject)) continue;
+      if (picked.any((p) => p.card.subject == o.card.subject) || subjects.contains(o.card.subject))
+        continue;
       picked.add(o);
       final preview = Campaign.fight(
         id: 'p',
@@ -78,62 +82,75 @@ class RichGame extends MockGameSession {
 }
 
 void main() {
-  test('a world opens once the Arena of its week is decided, without its crowned challengers', () async {
-    final game = await launchedGame(launchDate: firstMonday, day: 8, drawing: true);
-    expect(game.hasCampaign, isTrue);
-    expect(await game.campaignWorlds(), isEmpty, reason: "week 1's Arena opens today");
-    final weekOneHeroes = [for (final h in game.weeklyHeroes) h.card.id];
-    expect(weekOneHeroes, isNotEmpty);
-    while (game.day < 14) {
+  test(
+    'a world opens once the Arena of its week is decided, without its crowned challengers',
+    () async {
+      final game = await launchedGame(launchDate: firstMonday, day: 8, drawing: true);
+      expect(game.hasCampaign, isTrue);
+      expect(await game.campaignWorlds(), isEmpty, reason: "week 1's Arena opens today");
+      final weekOneHeroes = [for (final h in game.weeklyHeroes) h.card.id];
+      expect(weekOneHeroes, isNotEmpty);
+      while (game.day < 14) {
+        await game.advanceDay();
+      }
+      expect(await game.campaignWorlds(), isEmpty, reason: "the last day of week 1's Arena");
       await game.advanceDay();
-    }
-    expect(await game.campaignWorlds(), isEmpty, reason: "the last day of week 1's Arena");
-    await game.advanceDay();
-    expect(game.arenaWinners, isNotEmpty);
-    final worlds = await game.campaignWorlds();
-    expect(worlds, hasLength(1));
-    final world = worlds.single;
-    expect(world.number, 1);
-    expect(world.subtitle, 'Week 1');
-    final winner = game.arenaWinners.first.card;
-    expect(world.presenter?.id, winner.id, reason: "the week's first Arena winner presents it");
-    expect(world.title, '${winner.subject} presents: ${world.name} with ${winner.title}');
-    expect(
-      {for (final s in world.stages) s.theme},
-      {DailyTheme.snow, DailyTheme.jungle, DailyTheme.space, DailyTheme.castle},
-      reason: 'a stage for each day week 1 had fights: Thursday (day 4) to Sunday',
-    );
-    final fought = {
-      for (final stage in world.stages) ...[
-        for (final f in stage.fights)
-          for (final foe in f.foes) foe.card.id,
-        for (final g in stage.gallery) g.card.id,
-      ],
-    };
-    for (final id in weekOneHeroes) {
-      expect(fought, isNot(contains(id)), reason: 'weekly heroes are left out');
-    }
-    for (final winner in game.arenaWinners) {
-      expect(fought, isNot(contains(winner.card.id)), reason: 'Arena winners are left out');
-    }
-    for (final stage in world.stages) {
-      expect(stage.fights.length, inInclusiveRange(Campaign.minFights, Campaign.maxFights));
-      expect({for (final s in world.stages) s.theme}, hasLength(world.stages.length), reason: 'one stage per theme');
-    }
+      expect(game.arenaWinners, isNotEmpty);
+      final worlds = await game.campaignWorlds();
+      expect(worlds, hasLength(1));
+      final world = worlds.single;
+      expect(world.number, 1);
+      expect(world.subtitle, 'Week 1');
+      final winner = game.arenaWinners.first.card;
+      expect(world.presenter?.id, winner.id, reason: "the week's first Arena winner presents it");
+      expect(world.title, '${winner.subject} presents: ${world.name} with ${winner.title}');
+      expect(
+        {for (final s in world.stages) s.theme},
+        {DailyTheme.snow, DailyTheme.jungle, DailyTheme.space, DailyTheme.castle},
+        reason: 'a stage for each day week 1 had fights: Thursday (day 4) to Sunday',
+      );
+      final fought = {
+        for (final stage in world.stages) ...[
+          for (final f in stage.fights)
+            for (final foe in f.foes) foe.card.id,
+          for (final g in stage.gallery) g.card.id,
+        ],
+      };
+      for (final id in weekOneHeroes) {
+        expect(fought, isNot(contains(id)), reason: 'weekly heroes are left out');
+      }
+      for (final winner in game.arenaWinners) {
+        expect(fought, isNot(contains(winner.card.id)), reason: 'Arena winners are left out');
+      }
+      for (final stage in world.stages) {
+        expect(stage.fights.length, inInclusiveRange(Campaign.minFights, Campaign.maxFights));
+        expect(
+          {for (final s in world.stages) s.theme},
+          hasLength(world.stages.length),
+          reason: 'one stage per theme',
+        );
+      }
 
-    // Frozen: the same world a week later, next to the new one.
-    for (var i = 0; i < 7; i++) {
-      await game.advanceDay();
-    }
-    final later = await game.campaignWorlds();
-    expect(later.map((w) => w.number), [2, 1], reason: 'newest first');
-    expect(later.first.stages, hasLength(7), reason: 'week 2 had fights every day');
-    expect(later.last.name, world.name);
-    expect(
-      [for (final s in later.last.stages) s.fights.map((f) => f.foes.map((foe) => foe.card.id).join('+')).join(', ')],
-      [for (final s in world.stages) s.fights.map((f) => f.foes.map((foe) => foe.card.id).join('+')).join(', ')],
-    );
-  });
+      // Frozen: the same world a week later, next to the new one.
+      for (var i = 0; i < 7; i++) {
+        await game.advanceDay();
+      }
+      final later = await game.campaignWorlds();
+      expect(later.map((w) => w.number), [2, 1], reason: 'newest first');
+      expect(later.first.stages, hasLength(7), reason: 'week 2 had fights every day');
+      expect(later.last.name, world.name);
+      expect(
+        [
+          for (final s in later.last.stages)
+            s.fights.map((f) => f.foes.map((foe) => foe.card.id).join('+')).join(', '),
+        ],
+        [
+          for (final s in world.stages)
+            s.fights.map((f) => f.foes.map((foe) => foe.card.id).join('+')).join(', '),
+        ],
+      );
+    },
+  );
 
   test('starting on day 15, the first world is open', () async {
     final game = MockGameSession(seed: 1);
@@ -165,107 +182,116 @@ void main() {
     expect(await game.campaignWorlds(), isEmpty);
   });
 
-  test('a stage: each hero once, a loss ends the attempt, a clear earns a pull and medals once', () async {
-    final game = await launchedGame(create: RichGame.new, day: 15, drawing: true) as RichGame;
-    var world = (await game.campaignWorlds()).single;
-    final stage = world.stages.first;
+  test(
+    'a stage: each hero once, a loss ends the attempt, a clear earns a pull and medals once',
+    () async {
+      final game = await launchedGame(create: RichGame.new, day: 15, drawing: true) as RichGame;
+      var world = (await game.campaignWorlds()).single;
+      final stage = world.stages.first;
 
-    // A single basic hero can't beat a challenger's 3 ★ or more.
-    final basic = OwnedCard(
-      CharacterCard(
-        id: 'b',
-        subject: 'Kim',
-        title: 'Basic',
-        rarity: Rarity.basic,
-        prompt: '',
-        artist: 'Kim',
-        sketch: doodle,
-      ),
-    );
-    var result = await game.campaignFight(world, stage, [basic]);
-    expect(result.fight.fightersWin, isFalse);
-    world = result.world;
-    expect(world.progressOf(stage).failed, isTrue);
-    await expectLater(game.campaignFight(world, stage, game.team(world, stage)), throwsArgumentError);
-    world = await game.campaignRetry(world, stage);
-    expect(world.progressOf(stage).attempt, isEmpty);
-    if (world.stages.length > 1) expect(world.isOpen(world.stages[1]), isFalse);
+      // A single basic hero can't beat a challenger's 3 ★ or more.
+      final basic = OwnedCard(
+        CharacterCard(
+          id: 'b',
+          subject: 'Kim',
+          title: 'Basic',
+          rarity: Rarity.basic,
+          prompt: '',
+          artist: 'Kim',
+          sketch: doodle,
+        ),
+      );
+      var result = await game.campaignFight(world, stage, [basic]);
+      expect(result.fight.fightersWin, isFalse);
+      world = result.world;
+      expect(world.progressOf(stage).failed, isTrue);
+      await expectLater(
+        game.campaignFight(world, stage, game.team(world, stage)),
+        throwsArgumentError,
+      );
+      world = await game.campaignRetry(world, stage);
+      expect(world.progressOf(stage).attempt, isEmpty);
+      if (world.stages.length > 1) expect(world.isOpen(world.stages[1]), isFalse);
 
-    // Win every fight with fresh legends; a hero that fought can't again.
-    final pulls = game.tickets;
-    final stars = game.stars;
-    for (var i = 0; i < stage.fights.length; i++) {
-      final used = world.progressOf(stage).used;
-      if (used.isNotEmpty) {
-        final veteran = game.collection.firstWhere((o) => used.contains(o.card.id));
-        await expectLater(game.campaignFight(world, stage, [veteran]), throwsArgumentError);
+      // Win every fight with fresh legends; a hero that fought can't again.
+      final pulls = game.tickets;
+      final stars = game.stars;
+      for (var i = 0; i < stage.fights.length; i++) {
+        final used = world.progressOf(stage).used;
+        if (used.isNotEmpty) {
+          final veteran = game.collection.firstWhere((o) => used.contains(o.card.id));
+          await expectLater(game.campaignFight(world, stage, [veteran]), throwsArgumentError);
+        }
+        final team = game.team(world, stage);
+        expect(team, isNotEmpty, reason: 'every fight can be won, the boss with ${stage.ability}');
+        result = await game.campaignFight(world, stage, team);
+        expect(result.fight.fightersWin, isTrue);
+        world = result.world;
       }
-      final team = game.team(world, stage);
-      expect(team, isNotEmpty, reason: 'every fight can be won, the boss with ${stage.ability}');
-      result = await game.campaignFight(world, stage, team);
-      expect(result.fight.fightersWin, isTrue);
+      expect(result.cleared, isTrue);
+      expect(result.pulls, Campaign.stagePulls);
+      // Given out with the clear.
+      expect(game.tickets, pulls + Campaign.stagePulls);
+      expect(game.stars, stars + result.stars);
+      expect(world.progressOf(stage).cleared, isTrue);
+      expect(world.progressOf(stage).attempt, isEmpty, reason: 'ready to play again');
+      if (world.stages.length > 1) expect(world.isOpen(world.stages[1]), isTrue);
+
+      // Again: no pull, no medal twice.
+      for (var i = 0; i < stage.fights.length; i++) {
+        result = await game.campaignFight(world, stage, game.team(world, stage));
+        world = result.world;
+      }
+      expect(result.cleared, isTrue);
+      expect(result.pulls, 0);
+      expect(result.medals, isEmpty, reason: 'the same team earns no new medal');
+    },
+  );
+
+  test(
+    'sharing a hero, and borrowing one for a stage: it fights as one of yours, once per stage',
+    () async {
+      final game = await launchedGame(create: RichGame.new, day: 15, drawing: true) as RichGame;
+      var world = (await game.campaignWorlds()).single;
+      final stage = world.stages.first;
+
+      // Yours: one you own, or none.
+      expect(game.campaignSharing.yours, isNull, reason: 'none until picked');
+      final mine = game.collection.first;
+      expect((await game.shareCampaignHero(mine)).yours!.hero.card.id, mine.card.id);
+      expect((await game.shareCampaignHero(null)).yours, isNull);
+
+      // The friends share theirs, each a different one.
+      final others = game.campaignSharing.others;
+      expect(others, isNotEmpty);
+      expect(others.map((s) => s.owner.isYou), everyElement(isFalse));
+      expect({for (final s in others) s.hero.card.id}, hasLength(others.length));
+      final borrowable = others.firstWhere((s) => !s.owned);
+      for (final owned in others.where((s) => s.owned)) {
+        await expectLater(game.campaignSupport(world, stage, owned), throwsArgumentError);
+      }
+
+      world = await game.campaignSupport(world, stage, borrowable);
+      expect(world.progressOf(stage).support?.owner.id, borrowable.owner.id);
+      // It fights as one of yours, once per stage, and the support is locked
+      // in once the attempt started.
+      final challengers = {for (final f in stage.fights.first.foes) f.card.subject};
+      final hero = world.progressOf(stage).support!.hero;
+      final team = [
+        if (!challengers.contains(hero.card.subject)) hero,
+        ...game.team(world, stage).where((o) => o.card.subject != hero.card.subject).take(3),
+      ];
+      final result = await game.campaignFight(world, stage, team);
       world = result.world;
-    }
-    expect(result.cleared, isTrue);
-    expect(result.pulls, Campaign.stagePulls);
-    // Given out with the clear.
-    expect(game.tickets, pulls + Campaign.stagePulls);
-    expect(game.stars, stars + result.stars);
-    expect(world.progressOf(stage).cleared, isTrue);
-    expect(world.progressOf(stage).attempt, isEmpty, reason: 'ready to play again');
-    if (world.stages.length > 1) expect(world.isOpen(world.stages[1]), isTrue);
+      expect(world.progressOf(stage).support?.owner.id, borrowable.owner.id);
+      await expectLater(game.campaignSupport(world, stage, null), throwsArgumentError);
+      if (team.contains(hero) && result.fight.fightersWin) {
+        await expectLater(game.campaignFight(world, stage, [hero]), throwsArgumentError);
+      }
 
-    // Again: no pull, no medal twice.
-    for (var i = 0; i < stage.fights.length; i++) {
-      result = await game.campaignFight(world, stage, game.team(world, stage));
-      world = result.world;
-    }
-    expect(result.cleared, isTrue);
-    expect(result.pulls, 0);
-    expect(result.medals, isEmpty, reason: 'the same team earns no new medal');
-  });
-
-  test('sharing a hero, and borrowing one for a stage: it fights as one of yours, once per stage', () async {
-    final game = await launchedGame(create: RichGame.new, day: 15, drawing: true) as RichGame;
-    var world = (await game.campaignWorlds()).single;
-    final stage = world.stages.first;
-
-    // Yours: one you own, or none.
-    expect(game.campaignSharing.yours, isNull, reason: 'none until picked');
-    final mine = game.collection.first;
-    expect((await game.shareCampaignHero(mine)).yours!.hero.card.id, mine.card.id);
-    expect((await game.shareCampaignHero(null)).yours, isNull);
-
-    // The friends share theirs, each a different one.
-    final others = game.campaignSharing.others;
-    expect(others, isNotEmpty);
-    expect(others.map((s) => s.owner.isYou), everyElement(isFalse));
-    expect({for (final s in others) s.hero.card.id}, hasLength(others.length));
-    final borrowable = others.firstWhere((s) => !s.owned);
-    for (final owned in others.where((s) => s.owned)) {
-      await expectLater(game.campaignSupport(world, stage, owned), throwsArgumentError);
-    }
-
-    world = await game.campaignSupport(world, stage, borrowable);
-    expect(world.progressOf(stage).support?.owner.id, borrowable.owner.id);
-    // It fights as one of yours, once per stage, and the support is locked
-    // in once the attempt started.
-    final challengers = {for (final f in stage.fights.first.foes) f.card.subject};
-    final hero = world.progressOf(stage).support!.hero;
-    final team = [
-      if (!challengers.contains(hero.card.subject)) hero,
-      ...game.team(world, stage).where((o) => o.card.subject != hero.card.subject).take(3),
-    ];
-    final result = await game.campaignFight(world, stage, team);
-    world = result.world;
-    expect(world.progressOf(stage).support?.owner.id, borrowable.owner.id);
-    await expectLater(game.campaignSupport(world, stage, null), throwsArgumentError);
-    if (team.contains(hero) && result.fight.fightersWin) {
-      await expectLater(game.campaignFight(world, stage, [hero]), throwsArgumentError);
-    }
-
-    // A retry ends it.
-    world = await game.campaignRetry(world, stage);
-    expect(world.progressOf(stage).support, isNull);
-  });
+      // A retry ends it.
+      world = await game.campaignRetry(world, stage);
+      expect(world.progressOf(stage).support, isNull);
+    },
+  );
 }

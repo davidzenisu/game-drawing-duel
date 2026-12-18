@@ -123,9 +123,7 @@ def get_player_stats(
 
 
 @router.get("/{code}/player-stats/streak", response_model=StreakResponse)
-def get_streak(
-    code: Code, player: CurrentPlayer, session: DbSession
-) -> StreakResponse:
+def get_streak(code: Code, player: CurrentPlayer, session: DbSession) -> StreakResponse:
     """Your Addict streak, of this 4-week round, and your longest one ever,
     for the account menu. Speed mode sessions have none."""
     server, seat = running_game(session, code, player.id)

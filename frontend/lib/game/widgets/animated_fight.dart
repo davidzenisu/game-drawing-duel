@@ -89,7 +89,9 @@ class _AnimatedFightState extends State<AnimatedFight> with TickerProviderStateM
   /// The last blow ends the fight rather than an exchange.
   bool get _knockout {
     final last = widget.beats.isEmpty ? null : widget.beats.last;
-    return !widget.loop && last != null && (last.challengerHp == 0 || last.fighterHp.every((hp) => hp == 0));
+    return !widget.loop &&
+        last != null &&
+        (last.challengerHp == 0 || last.fighterHp.every((hp) => hp == 0));
   }
 
   bool get _finalBlow => _knockout && _shown == widget.beats.length;
@@ -270,7 +272,10 @@ class _AnimatedFightState extends State<AnimatedFight> with TickerProviderStateM
 
   Widget _fightCall() {
     final e = _entrance.value;
-    final opacity = min(_entering(_callAtMs, 100).transform(e), 1 - _entering(_entranceMs - 150, 150).transform(e));
+    final opacity = min(
+      _entering(_callAtMs, 100).transform(e),
+      1 - _entering(_entranceMs - 150, 150).transform(e),
+    );
     if (opacity <= 0) return const SizedBox.shrink();
     final pop = _entering(_callAtMs, 280, Curves.easeOutBack).transform(e);
     return _Call(text: 'Fight!', color: Colors.white, scale: 0.4 + 0.6 * pop, opacity: opacity);
@@ -320,20 +325,27 @@ class _AnimatedFightState extends State<AnimatedFight> with TickerProviderStateM
     final hp = _hpOf(landed ? beat : _previous, index);
     final attacking =
         beat != null &&
-        (beat.attacker == index || (beat.attacker == FightBeat.team && !isChallenger && _hpOf(_previous, index) > 0));
+        (beat.attacker == index ||
+            (beat.attacker == FightBeat.team && !isChallenger && _hpOf(_previous, index) > 0));
     final hit = landed && beat!.target == index;
     final hard = hit && (beat.damage >= AnimatedFight.hardHit || _finalBlow);
 
     // The challenger drops in from above, the fighters rise one by one.
     final e = _entrance.value;
     final enterAtMs = isChallenger ? 0 : _riseAtMs(index);
-    final enter = _entering(enterAtMs, isChallenger ? _dropMs : _riseMs, Curves.easeOutBack).transform(e);
+    final enter = _entering(
+      enterAtMs,
+      isChallenger ? _dropMs : _riseMs,
+      Curves.easeOutBack,
+    ).transform(e);
     final entering = Offset(0, (1 - enter) * (isChallenger ? -240 : 160));
     final visible = _entering(enterAtMs, 180).transform(e);
 
     // Fighters attacking together strike a moment apart.
     final stagger = attacking && beat.attacker == FightBeat.team ? index * 0.03 : 0.0;
-    final lunge = attacking ? _lunge((_beat.value - stagger).clamp(0.0, 1.0)) * (isChallenger ? 40 : -40) : 0.0;
+    final lunge = attacking
+        ? _lunge((_beat.value - stagger).clamp(0.0, 1.0)) * (isChallenger ? 40 : -40)
+        : 0.0;
     final shake = hit ? sin(reel * pi * 8) * (hard ? 14 : 9) * (1 - reel) : 0.0;
     final flash = hit ? 1 - reel : 0.0;
 
@@ -364,7 +376,10 @@ class _AnimatedFightState extends State<AnimatedFight> with TickerProviderStateM
                     child: Transform.translate(
                       offset: Offset(shake, lunge),
                       child: ColorFiltered(
-                        colorFilter: ColorFilter.mode(Colors.white.withValues(alpha: flash * 0.6), BlendMode.srcATop),
+                        colorFilter: ColorFilter.mode(
+                          Colors.white.withValues(alpha: flash * 0.6),
+                          BlendMode.srcATop,
+                        ),
                         child: standee,
                       ),
                     ),
@@ -452,7 +467,8 @@ class _Topple extends StatelessWidget {
           alignment: Alignment.bottomCenter,
           child: ColorFiltered(
             colorFilter: ColorFilter.matrix([
-              for (var i = 0; i < 20; i++) _identity[i] + (_grey[i] - _identity[i]) * fall.clamp(0.0, 1.0),
+              for (var i = 0; i < 20; i++)
+                _identity[i] + (_grey[i] - _identity[i]) * fall.clamp(0.0, 1.0),
             ]),
             child: child,
           ),
@@ -503,7 +519,12 @@ class _BurstPainter extends CustomPainter {
 
 /// A big word across the stage, like "Fight!".
 class _Call extends StatelessWidget {
-  const _Call({required this.text, required this.color, required this.scale, required this.opacity});
+  const _Call({
+    required this.text,
+    required this.color,
+    required this.scale,
+    required this.opacity,
+  });
 
   final String text;
   final Color color;
@@ -551,7 +572,9 @@ class _LifeBar extends StatelessWidget {
   static const _half = Color(0xFFFFE45C);
   static const _low = Color(0xFFFF5C5C);
 
-  Color get _color => value > 0.5 ? Color.lerp(_half, _full, (value - 0.5) * 2)! : Color.lerp(_low, _half, value * 2)!;
+  Color get _color => value > 0.5
+      ? Color.lerp(_half, _full, (value - 0.5) * 2)!
+      : Color.lerp(_low, _half, value * 2)!;
 
   @override
   Widget build(BuildContext context) {
@@ -565,7 +588,10 @@ class _LifeBar extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(2),
       child: DecoratedBox(
-        decoration: BoxDecoration(color: AppPalette.nameplateBottom, borderRadius: BorderRadius.circular(6)),
+        decoration: BoxDecoration(
+          color: AppPalette.nameplateBottom,
+          borderRadius: BorderRadius.circular(6),
+        ),
         // Painted, so the bar sizes to its column like a plain box.
         child: CustomPaint(
           painter: _LifeFill(value: value.clamp(0.0, 1.0), color: color),

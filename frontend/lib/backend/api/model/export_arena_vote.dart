@@ -61,13 +61,22 @@ class ExportArenaVote {
     );
   }
 
-  static List<ExportArenaVote> listFromJson(dynamic json, {bool growable = false}) => <ExportArenaVote>[
-    if (json is List)
-      for (final row in json) ?ExportArenaVote.fromJson(row),
-  ].toList(growable: growable);
+  static List<ExportArenaVote> listFromJson(dynamic json, {bool growable = false}) =>
+      <ExportArenaVote>[
+        if (json is List)
+          for (final row in json) ?ExportArenaVote.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
-  static const requiredKeys = <String>{'day', 'opponent_id', 'opponent_title', 'result', 'voted_at', 'voter', 'week'};
+  static const requiredKeys = <String>{
+    'day',
+    'opponent_id',
+    'opponent_title',
+    'result',
+    'voted_at',
+    'voter',
+    'week',
+  };
 }
 
 class ExportArenaVoteResultEnum {

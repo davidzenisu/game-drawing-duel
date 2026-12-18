@@ -147,7 +147,10 @@ class TradingCard {
 
 ChallengerStars _starParts(int boostStars, int arenaStars) {
   final boost = min(boostStars, Campaign.maxStars - Stars.challengerBase);
-  return ChallengerStars(boost: boost, arena: min(arenaStars, Campaign.maxStars - Stars.challengerBase - boost));
+  return ChallengerStars(
+    boost: boost,
+    arena: min(arenaStars, Campaign.maxStars - Stars.challengerBase - boost),
+  );
 }
 
 /// The Trading Post today ([GameSession.tradingPost]).
@@ -194,10 +197,13 @@ class TradingPostStatus {
       other.packs == packs &&
       other.rateUpWeek == rateUpWeek &&
       other.packRateUpWeeks.length == packRateUpWeeks.length &&
-      [for (final (i, week) in packRateUpWeeks.indexed) other.packRateUpWeeks[i] == week].every((same) => same);
+      [
+        for (final (i, week) in packRateUpWeeks.indexed) other.packRateUpWeeks[i] == week,
+      ].every((same) => same);
 
   @override
-  int get hashCode => Object.hash(opensOn, open, packs, rateUpWeek, Object.hashAll(packRateUpWeeks));
+  int get hashCode =>
+      Object.hash(opensOn, open, packs, rateUpWeek, Object.hashAll(packRateUpWeeks));
 }
 
 /// Your cards, the pack you just opened, and the calls to arms.
@@ -282,19 +288,24 @@ abstract final class Army {
       if (taken.contains(c.theme) || wantedIds.contains(c.id)) continue;
       final cards = options.putIfAbsent(c.theme, () => []);
       if (!cards.any(
-        (o) => o.subject == c.subject && o.artist == c.artist && (o.role == CardRole.boss) == (c.role == CardRole.boss),
+        (o) =>
+            o.subject == c.subject &&
+            o.artist == c.artist &&
+            (o.role == CardRole.boss) == (c.role == CardRole.boss),
       )) {
         cards.add(c);
       }
     }
-    final themes = options.keys.toList()..sort((a, b) => options[b]![0].stars.compareTo(options[a]![0].stars));
+    final themes = options.keys.toList()
+      ..sort((a, b) => options[b]![0].stars.compareTo(options[a]![0].stars));
     var steps = 0;
     List<ArmyCard>? search(int i, List<ArmyCard> army, int stars) {
       if (++steps > budget) return null;
       final slots = call.size - army.length;
       if (slots == 0) return call.problems(army).isEmpty ? army : null;
       if (themes.length - i < slots) return null;
-      final best = [for (final t in themes.skip(i)) options[t]![0].stars]..sort((a, b) => b.compareTo(a));
+      final best = [for (final t in themes.skip(i)) options[t]![0].stars]
+        ..sort((a, b) => b.compareTo(a));
       if (stars + best.take(slots).fold(0, (a, b) => a + b) < call.target) return null;
       for (final c in options[themes[i]]!) {
         final found = search(i + 1, [...army, c], stars + c.stars);
@@ -322,8 +333,10 @@ enum ArmyOrderKind {
   final String key;
   final String label;
 
-  static ArmyOrderKind byKey(String key) =>
-      values.firstWhere((k) => k.key == key, orElse: () => throw FormatException('Unknown order $key.'));
+  static ArmyOrderKind byKey(String key) => values.firstWhere(
+    (k) => k.key == key,
+    orElse: () => throw FormatException('Unknown order $key.'),
+  );
 }
 
 /// An order of a call: [count] for "many faces" and "many hands", else the
@@ -347,8 +360,10 @@ class ArmyOrder {
   String get description => switch (kind) {
     ArmyOrderKind.manyFaces => 'Cards portraying at least $count different players',
     ArmyOrderKind.manyHands => 'Cards drawn by at least $count different artists',
-    ArmyOrderKind.rival => 'A card portraying ${_either(players)}, who beat the hero\'s player in its Arena',
-    ArmyOrderKind.settleTheScore => 'A card portraying ${_either(players)}, beaten by the hero\'s player in its Arena',
+    ArmyOrderKind.rival =>
+      'A card portraying ${_either(players)}, who beat the hero\'s player in its Arena',
+    ArmyOrderKind.settleTheScore =>
+      'A card portraying ${_either(players)}, beaten by the hero\'s player in its Arena',
     ArmyOrderKind.kin => 'Another portrait of ${_either(players)}',
     ArmyOrderKind.artistsHand => 'A card drawn by ${_either(players)}',
   };

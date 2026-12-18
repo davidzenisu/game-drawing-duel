@@ -40,9 +40,14 @@ class _ProgressScreenState extends State<ProgressScreen> {
     return SessionBuilder(
       listenable: controller,
       builder: (context) {
-        final players = [...controller.server.players.where((p) => p.isYou), ...controller.otherPlayers];
+        final players = [
+          ...controller.server.players.where((p) => p.isYou),
+          ...controller.otherPlayers,
+        ];
         final picker = DropdownButtonFormField<String>(
-          initialValue: players.firstWhere((p) => p.id == _player?.id, orElse: () => players.first).id,
+          initialValue: players
+              .firstWhere((p) => p.id == _player?.id, orElse: () => players.first)
+              .id,
           decoration: const InputDecoration(labelText: 'Player', border: OutlineInputBorder()),
           isExpanded: true,
           items: [
@@ -52,7 +57,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
           onChanged: (id) => _pick(players.where((p) => p.id == id).firstOrNull),
         );
         final Widget body = switch (_theirs) {
-          null => _ProgressView(byRarity: Progress.byRarity(controller.pool, controller.collection)),
+          null => _ProgressView(
+            byRarity: Progress.byRarity(controller.pool, controller.collection),
+          ),
           final theirs => FutureBuilder(
             key: ValueKey(_player?.id),
             future: theirs,
@@ -60,7 +67,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
               AsyncSnapshot(hasData: true, :final data?) => _ProgressView(byRarity: data),
               AsyncSnapshot(hasError: true) => const Padding(
                 padding: EdgeInsets.all(24),
-                child: Text("Couldn't load their progress. Try again later.", textAlign: TextAlign.center),
+                child: Text(
+                  "Couldn't load their progress. Try again later.",
+                  textAlign: TextAlign.center,
+                ),
               ),
               _ => const Padding(
                 padding: EdgeInsets.all(24),

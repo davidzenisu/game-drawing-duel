@@ -24,7 +24,8 @@ Future<List<Release>> loadReleaseNotes([AssetBundle? bundle]) async {
   return _loaded ??= await _load(rootBundle);
 }
 
-Future<List<Release>> _load(AssetBundle bundle) async => parseReleaseNotes(await bundle.loadString(releaseNotesAsset));
+Future<List<Release>> _load(AssetBundle bundle) async =>
+    parseReleaseNotes(await bundle.loadString(releaseNotesAsset));
 
 /// Reads release notes in the "Keep a Changelog" style: a `## [x.y.z] -
 /// yyyy-mm-dd` heading per version, `### Section` headings, and `- item`

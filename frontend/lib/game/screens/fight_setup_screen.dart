@@ -57,7 +57,10 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
           'but they earn nothing.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep picking')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep picking'),
+          ),
           FilledButton(
             key: const ValueKey('confirm-leave-one-more'),
             onPressed: () => Navigator.of(context).pop(true),
@@ -143,7 +146,8 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
     if (_picked.any((o) => o.card.subject == subject)) {
       return (
         label: 'In your team',
-        reason: 'Your team already has a fighter portraying $subject: pick fighters of different players.',
+        reason:
+            'Your team already has a fighter portraying $subject: pick fighters of different players.',
       );
     }
     if (_picked.length >= FightSetup.maxFighters) {
@@ -161,7 +165,11 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text(reason), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 3)),
+        SnackBar(
+          content: Text(reason),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 3),
+        ),
       );
   }
 
@@ -227,14 +235,18 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                                 // border shows the pick.
                                 splashFactory: NoSplash.splashFactory,
                                 borderRadius: BorderRadius.circular(12),
-                                onTap: blocked == null ? () => toggle(owned) : () => _explain(context, blocked.reason),
+                                onTap: blocked == null
+                                    ? () => toggle(owned)
+                                    : () => _explain(context, blocked.reason),
                                 child: AnimatedContainer(
                                   duration: const Duration(milliseconds: 200),
                                   padding: const EdgeInsets.all(6),
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
-                                      color: selected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                                      color: selected
+                                          ? Theme.of(context).colorScheme.primary
+                                          : Colors.transparent,
                                       width: 3,
                                     ),
                                   ),
@@ -253,7 +265,11 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                                               still: true,
                                             ),
                                             if (restDays > 0)
-                                              Positioned(top: 0, right: 0, child: RestBadge(days: restDays)),
+                                              Positioned(
+                                                top: 0,
+                                                right: 0,
+                                                child: RestBadge(days: restDays),
+                                              ),
                                           ],
                                         ),
                                         const SizedBox(height: 4),
@@ -264,7 +280,8 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               StarRow(rarity: owned.card.rarity, size: 12),
-                                              if (_starChange(owned.card) case final change when change != 0) ...[
+                                              if (_starChange(owned.card) case final change
+                                                  when change != 0) ...[
                                                 const SizedBox(width: 4),
                                                 StarChangeBadge(change: change),
                                               ],
@@ -272,7 +289,10 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                                           ),
                                         ),
                                         // The player it portrays, in full: a long name shrinks.
-                                        FittedBox(fit: BoxFit.scaleDown, child: Text(owned.card.subject, maxLines: 1)),
+                                        FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(owned.card.subject, maxLines: 1),
+                                        ),
                                         // Why it can't be picked, in short; tapping it says more.
                                         Text(
                                           blocked?.label ?? owned.card.title,
@@ -291,7 +311,10 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                         ),
                         Padding(
                           padding: const EdgeInsets.all(16),
-                          child: FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done')),
+                          child: FilledButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: const Text('Done'),
+                          ),
                         ),
                       ],
                     ),
@@ -320,7 +343,10 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
           'secret until you give up.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep fighting')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep fighting'),
+          ),
           FilledButton(
             key: const ValueKey('confirm-surrender'),
             onPressed: () => Navigator.of(context).pop(true),
@@ -347,7 +373,8 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
     final controller = widget.controller;
     final challenger = _challenger;
     final locked = widget.oneMore ? null : controller.yourFight;
-    final List<FighterEntry> fighters = locked?.fighters ?? [for (final o in _picked) FighterEntry.fromOwned(o)];
+    final List<FighterEntry> fighters =
+        locked?.fighters ?? [for (final o in _picked) FighterEntry.fromOwned(o)];
     return PopScope(
       // An accepted One more must be fought: leaving asks first.
       canPop: !widget.oneMore || _fought,
@@ -409,9 +436,11 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                             ),
                           const SizedBox(height: 8),
                           FilledButton.icon(
-                            onPressed: () => Navigator.of(
-                              context,
-                            ).push(MaterialPageRoute<void>(builder: (_) => FightReplayScreen(fight: locked))),
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => FightReplayScreen(fight: locked),
+                              ),
+                            ),
                             icon: const Icon(Icons.play_circle_fill_rounded),
                             label: Text(locked.surrendered ? 'See the result' : 'Watch the fight'),
                           ),
@@ -436,7 +465,11 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                           ],
                           if (_winRateSummary(fighters) case final summary?) ...[
                             const SizedBox(height: 4),
-                            Text(summary, textAlign: TextAlign.center, style: Theme.of(context).textTheme.labelLarge),
+                            Text(
+                              summary,
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.labelLarge,
+                            ),
                           ],
                           const SizedBox(height: 8),
                           Row(

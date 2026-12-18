@@ -99,7 +99,8 @@ class Progress {
       if (!owned.containsKey(card.id)) result[card.rarity] = result[card.rarity]! + _missing;
     }
     for (final o in collection) {
-      result[o.card.rarity] = result[o.card.rarity]! + Progress.ofOwned(o, inPool: poolIds.contains(o.card.id));
+      result[o.card.rarity] =
+          result[o.card.rarity]! + Progress.ofOwned(o, inPool: poolIds.contains(o.card.id));
     }
     return result;
   }

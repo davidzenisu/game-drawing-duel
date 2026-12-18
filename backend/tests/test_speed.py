@@ -239,8 +239,16 @@ class SpeedDayTests(SpeedTestCase):
     def test_speed_mode_has_no_trading_post(self) -> None:
         manager = bearer(make_token(ADMIN, permissions=["read:api", "manage:servers"]))
         for path in ("trading-post", "trading-post/status"):
-            self.assertEqual(self.client.get(f"/servers/{self.code}/{path}", headers=manager).status_code, 409, path)
-        response = self.client.post(f"/servers/{self.code}/trading-post/pack", headers=manager)
+            self.assertEqual(
+                self.client.get(
+                    f"/servers/{self.code}/{path}", headers=manager
+                ).status_code,
+                409,
+                path,
+            )
+        response = self.client.post(
+            f"/servers/{self.code}/trading-post/pack", headers=manager
+        )
         self.assertEqual(response.status_code, 409)
 
     def test_speed_mode_has_no_giving_up(self) -> None:

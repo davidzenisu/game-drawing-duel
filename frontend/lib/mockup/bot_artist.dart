@@ -62,8 +62,15 @@ class BotArtist {
     final top = Offset(cx, headY - headR * 1.1);
     final p = prompt.toLowerCase();
     if (p.contains('knight')) {
-      strokes.add(_line(_wobbly(rightHand, rightHand + const Offset(0.08, -0.3)), accent, width: 0.02));
-      strokes.add(_line(_wobbly(rightHand + const Offset(-0.05, -0.03), rightHand + const Offset(0.06, 0.02)), accent));
+      strokes.add(
+        _line(_wobbly(rightHand, rightHand + const Offset(0.08, -0.3)), accent, width: 0.02),
+      );
+      strokes.add(
+        _line(
+          _wobbly(rightHand + const Offset(-0.05, -0.03), rightHand + const Offset(0.06, 0.02)),
+          accent,
+        ),
+      );
       strokes.add(_line(_ellipse(leftHand, 0.07, 0.09), accent));
     } else if (p.contains('mage')) {
       strokes.add(
@@ -74,18 +81,27 @@ class BotArtist {
         ], accent),
       );
       strokes.add(
-        _line(_wobbly(leftHand + const Offset(0, -0.2), leftHand + const Offset(0, 0.2)), accent, width: 0.015),
+        _line(
+          _wobbly(leftHand + const Offset(0, -0.2), leftHand + const Offset(0, 0.2)),
+          accent,
+          width: 0.015,
+        ),
       );
       strokes.add(_line(_star(leftHand + const Offset(0, -0.23), 0.04), AppPalette.brushes[3]));
     } else if (p.contains('rogue')) {
       strokes.add(
         _line(
-          _wobbly(Offset(cx - headR, headY - headR * 0.15), Offset(cx + headR, headY - headR * 0.15)),
+          _wobbly(
+            Offset(cx - headR, headY - headR * 0.15),
+            Offset(cx + headR, headY - headR * 0.15),
+          ),
           accent,
           width: 0.03,
         ),
       );
-      strokes.add(_line(_wobbly(rightHand, rightHand + const Offset(0.06, -0.1)), ink, width: 0.012));
+      strokes.add(
+        _line(_wobbly(rightHand, rightHand + const Offset(0.06, -0.1)), ink, width: 0.012),
+      );
     } else if (p.contains('legend')) {
       strokes.add(
         _line(
@@ -109,10 +125,19 @@ class BotArtist {
       strokes.add(_line(_scribble(top, headR * 1.2), accent));
     } else if (p.contains('challenger')) {
       for (var i = -2; i <= 2; i++) {
-        strokes.add(_line(_wobbly(top + Offset(i * headR * 0.35, 0.02), top + Offset(i * headR * 0.5, -0.08)), accent));
+        strokes.add(
+          _line(
+            _wobbly(top + Offset(i * headR * 0.35, 0.02), top + Offset(i * headR * 0.5, -0.08)),
+            accent,
+          ),
+        );
       }
-      strokes.add(_line(_wobbly(leftHand, leftHand + const Offset(-0.05, -0.08)), accent, width: 0.02));
-      strokes.add(_line(_wobbly(rightHand, rightHand + const Offset(0.05, -0.08)), accent, width: 0.02));
+      strokes.add(
+        _line(_wobbly(leftHand, leftHand + const Offset(-0.05, -0.08)), accent, width: 0.02),
+      );
+      strokes.add(
+        _line(_wobbly(rightHand, rightHand + const Offset(0.05, -0.08)), accent, width: 0.02),
+      );
     } else {
       strokes.add(_line(_scribble(top, headR), ink));
     }
@@ -135,7 +160,10 @@ class BotArtist {
     return [
       for (var i = 0; i <= segments + 1; i++)
         center +
-            Offset(cos(start + i * 2 * pi / segments) * rx, sin(start + i * 2 * pi / segments) * ry) +
+            Offset(
+              cos(start + i * 2 * pi / segments) * rx,
+              sin(start + i * 2 * pi / segments) * ry,
+            ) +
             Offset(_jitter(0.004), _jitter(0.004)),
     ];
   }

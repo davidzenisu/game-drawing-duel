@@ -95,11 +95,19 @@ Future<void> _swipe(WidgetTester tester, {double by = 360}) async {
 /// The haptic feedback asked of the phone.
 List<String> _buzzes(WidgetTester tester) {
   final buzzes = <String>[];
-  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-    if (call.method.startsWith('HapticFeedback')) buzzes.add('${call.method} ${call.arguments ?? ''}'.trim());
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (
+    call,
+  ) async {
+    if (call.method.startsWith('HapticFeedback'))
+      buzzes.add('${call.method} ${call.arguments ?? ''}'.trim());
     return null;
   });
-  addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      null,
+    ),
+  );
   return buzzes;
 }
 
@@ -108,7 +116,9 @@ void main() {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(home: PullRevealScreen(outcomes: [_outcome('Sam', Rarity.basic)])));
+    await tester.pumpWidget(
+      MaterialApp(home: PullRevealScreen(outcomes: [_outcome('Sam', Rarity.basic)])),
+    );
     await tester.pump(const Duration(milliseconds: 50));
     expect(_theBox(tester).camera.shift.dy, lessThan(0), reason: 'still above its place');
     expect(find.byIcon(Icons.content_cut_rounded), findsNothing, reason: 'no scissors hint yet');
@@ -122,46 +132,53 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('with sound effects on, the box lands, the tape tears, and it shakes, opens and reveals in its rarity', (
-    tester,
-  ) async {
-    sound.setEffects(true);
-    addTearDown(() => sound.setEffects(false));
-    sound.played.clear();
-    await _open(tester, [_outcome('Sam', Rarity.hero)]);
-    expect(sound.played, ['summon_land.mp3'], reason: 'the box landed');
-    await _swipe(tester);
-    await _wait(tester, const Duration(seconds: 6));
-    expect(sound.played, [
-      'summon_land.mp3',
-      'summon_tape.wav',
-      'summon_cut.mp3',
-      'summon_shake_hero.mp3',
-      'summon_open_hero.mp3',
-      'summon_beam_hero.mp3',
-      'summon_flip.mp3',
-      'summon_reveal_hero.mp3',
-    ]);
-    await tester.pumpWidget(const SizedBox());
-  });
+  testWidgets(
+    'with sound effects on, the box lands, the tape tears, and it shakes, opens and reveals in its rarity',
+    (tester) async {
+      sound.setEffects(true);
+      addTearDown(() => sound.setEffects(false));
+      sound.played.clear();
+      await _open(tester, [_outcome('Sam', Rarity.hero)]);
+      expect(sound.played, ['summon_land.mp3'], reason: 'the box landed');
+      await _swipe(tester);
+      await _wait(tester, const Duration(seconds: 6));
+      expect(sound.played, [
+        'summon_land.mp3',
+        'summon_tape.wav',
+        'summon_cut.mp3',
+        'summon_shake_hero.mp3',
+        'summon_open_hero.mp3',
+        'summon_beam_hero.mp3',
+        'summon_flip.mp3',
+        'summon_reveal_hero.mp3',
+      ]);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
-  testWidgets("with sound effects on, a 10-pull's box lands, tears, shakes and opens for its rarest card", (tester) async {
-    sound.setEffects(true);
-    addTearDown(() => sound.setEffects(false));
-    sound.played.clear();
-    await _open(tester, [for (var i = 0; i < 9; i++) _outcome('Basic $i', Rarity.basic), _outcome('Kim', Rarity.legend)]);
-    await _swipe(tester);
-    await _wait(tester, const Duration(seconds: 2));
-    expect(sound.played.take(6), [
-      'summon_land.mp3',
-      'summon_tape.wav',
-      'summon_cut.mp3',
-      'summon_shake_legend.mp3',
-      'summon_open_legend.mp3',
-      'summon_beam_legend.mp3',
-    ]);
-    await tester.pumpWidget(const SizedBox());
-  });
+  testWidgets(
+    "with sound effects on, a 10-pull's box lands, tears, shakes and opens for its rarest card",
+    (tester) async {
+      sound.setEffects(true);
+      addTearDown(() => sound.setEffects(false));
+      sound.played.clear();
+      await _open(tester, [
+        for (var i = 0; i < 9; i++) _outcome('Basic $i', Rarity.basic),
+        _outcome('Kim', Rarity.legend),
+      ]);
+      await _swipe(tester);
+      await _wait(tester, const Duration(seconds: 2));
+      expect(sound.played.take(6), [
+        'summon_land.mp3',
+        'summon_tape.wav',
+        'summon_cut.mp3',
+        'summon_shake_legend.mp3',
+        'summon_open_legend.mp3',
+        'summon_beam_legend.mp3',
+      ]);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('with sound off, a summon plays nothing', (tester) async {
     sound.played.clear();
@@ -172,60 +189,69 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('a single pull: you cut the tape open, its rarity peeks out, then it comes out, flips and bursts', (
-    tester,
-  ) async {
-    final buzzes = _buzzes(tester);
-    final closed = await _open(tester, [_outcome('Sam', Rarity.legend)]);
-    final boxes = tester.widgetList<GachaBox>(find.byType(GachaBox));
-    expect(boxes.map((b) => b.layer), [GachaBoxLayer.back, GachaBoxLayer.front]);
-    expect(find.text('Swipe along the tape to cut it open'), findsOneWidget);
-    expect((_theBox(tester).cut, _theBox(tester).leak), (0, 0));
+  testWidgets(
+    'a single pull: you cut the tape open, its rarity peeks out, then it comes out, flips and bursts',
+    (tester) async {
+      final buzzes = _buzzes(tester);
+      final closed = await _open(tester, [_outcome('Sam', Rarity.legend)]);
+      final boxes = tester.widgetList<GachaBox>(find.byType(GachaBox));
+      expect(boxes.map((b) => b.layer), [GachaBoxLayer.back, GachaBoxLayer.front]);
+      expect(find.text('Swipe along the tape to cut it open'), findsOneWidget);
+      expect((_theBox(tester).cut, _theBox(tester).leak), (0, 0));
 
-    // It waits for the cut: taps don't skip it.
-    await tester.tapAt(const Offset(200, 420));
-    await _wait(tester, const Duration(seconds: 3));
-    expect(_theBox(tester).cut, 0);
-    expect(find.byType(CardBack), findsNothing);
+      // It waits for the cut: taps don't skip it.
+      await tester.tapAt(const Offset(200, 420));
+      await _wait(tester, const Duration(seconds: 3));
+      expect(_theBox(tester).cut, 0);
+      expect(find.byType(CardBack), findsNothing);
 
-    // Half way, white light shines out of the cut, the phone buzzing.
-    await _swipe(tester, by: 160);
-    final box = _theBox(tester);
-    expect(box.cut, inInclusiveRange(0.3, 0.7));
-    expect((box.open, box.glow), (0, Colors.white), reason: "the legend's colour only comes at the end");
-    expect(box.leak, box.cut, reason: 'the further the cut, the brighter');
-    expect(buzzes.first, 'HapticFeedback.vibrate HapticFeedbackType.heavyImpact');
-    expect(buzzes.where((b) => b == 'HapticFeedback.vibrate'), isNotEmpty, reason: 'buzzing as it cuts');
+      // Half way, white light shines out of the cut, the phone buzzing.
+      await _swipe(tester, by: 160);
+      final box = _theBox(tester);
+      expect(box.cut, inInclusiveRange(0.3, 0.7));
+      expect(
+        (box.open, box.glow),
+        (0, Colors.white),
+        reason: "the legend's colour only comes at the end",
+      );
+      expect(box.leak, box.cut, reason: 'the further the cut, the brighter');
+      expect(buzzes.first, 'HapticFeedback.vibrate HapticFeedbackType.heavyImpact');
+      expect(
+        buzzes.where((b) => b == 'HapticFeedback.vibrate'),
+        isNotEmpty,
+        reason: 'buzzing as it cuts',
+      );
 
-    // Through: the legend's colour shines out; it shakes, shut, leaking
-    // light through its seams.
-    await _swipe(tester);
-    expect((_theBox(tester).cut, _theBox(tester).glow), (1, Rarity.legend.color));
-    expect(find.text('Tap to skip'), findsOneWidget);
-    await _wait(tester, const Duration(milliseconds: 1000));
-    expect((_theBox(tester).open, _theBox(tester).leak), (0, 1));
-    expect(find.byType(CardBack), findsNothing, reason: 'the card is still in the box');
-    final cutBuzzes = buzzes.length;
+      // Through: the legend's colour shines out; it shakes, shut, leaking
+      // light through its seams.
+      await _swipe(tester);
+      expect((_theBox(tester).cut, _theBox(tester).glow), (1, Rarity.legend.color));
+      expect(find.text('Tap to skip'), findsOneWidget);
+      await _wait(tester, const Duration(milliseconds: 1000));
+      expect((_theBox(tester).open, _theBox(tester).leak), (0, 1));
+      expect(find.byType(CardBack), findsNothing, reason: 'the card is still in the box');
+      final cutBuzzes = buzzes.length;
 
-    // Then it opens with one heavy buzz, and the card comes out.
-    await _wait(tester, const Duration(milliseconds: 1200));
-    expect(_theBox(tester).open, greaterThan(0));
-    expect(buzzes.skip(cutBuzzes), ['HapticFeedback.vibrate HapticFeedbackType.heavyImpact']);
-    expect(find.byType(CardBack), findsOneWidget);
-    expect(find.text('Sam'), findsNothing);
-    await _wait(tester, const Duration(seconds: 3));
-    expect(find.byType(GachaBox), findsNothing, reason: 'gone once the card is out');
-    expect(find.text('Sam'), findsOneWidget);
-    expect(find.text('New character!'), findsOneWidget);
-    expect(find.byIcon(Icons.star_rounded), findsNWidgets(Rarity.legend.stars));
-    expect(find.text('Tap to continue'), findsOneWidget);
-    expect(tester.takeException(), isNull, reason: 'fits a phone');
+      // Then it opens with one heavy buzz, and the card comes out.
+      await _wait(tester, const Duration(milliseconds: 1200));
+      expect(_theBox(tester).open, greaterThan(0));
+      expect(buzzes.skip(cutBuzzes), ['HapticFeedback.vibrate HapticFeedbackType.heavyImpact']);
+      expect(find.byType(CardBack), findsOneWidget);
+      expect(find.text('Sam'), findsNothing);
+      await _wait(tester, const Duration(seconds: 3));
+      expect(find.byType(GachaBox), findsNothing, reason: 'gone once the card is out');
+      expect(find.text('Sam'), findsOneWidget);
+      expect(find.text('New character!'), findsOneWidget);
+      expect(find.byIcon(Icons.star_rounded), findsNWidgets(Rarity.legend.stars));
+      expect(find.text('Tap to continue'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'fits a phone');
 
-    await tester.tap(find.text('Tap to continue'));
-    await tester.pump();
-    await _wait(tester, const Duration(milliseconds: 400));
-    expect(closed.value, isTrue);
-  });
+      await tester.tap(find.text('Tap to continue'));
+      await tester.pump();
+      await _wait(tester, const Duration(milliseconds: 400));
+      expect(closed.value, isTrue);
+    },
+  );
 
   testWidgets('cutting 90% of the tape is enough', (tester) async {
     await _open(tester, [_outcome('Sam', Rarity.basic)]);
@@ -237,7 +263,11 @@ void main() {
       cuts.add(_theBox(tester).cut);
     }
     await gesture.up();
-    expect(cuts.where((cut) => cut > 0.9 && cut < 1), isEmpty, reason: 'from 90% on, it cuts through');
+    expect(
+      cuts.where((cut) => cut > 0.9 && cut < 1),
+      isEmpty,
+      reason: 'from 90% on, it cuts through',
+    );
     expect(cuts.where((cut) => cut > 0.8 && cut < 0.9), isNotEmpty);
     await tester.pumpWidget(const SizedBox());
   });
@@ -259,7 +289,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('skip shows a single pull straight away, and so does a tap once the tape is cut', (tester) async {
+  testWidgets('skip shows a single pull straight away, and so does a tap once the tape is cut', (
+    tester,
+  ) async {
     await _open(tester, [_outcome('Kim', Rarity.basic, isNew: false)]);
     final buzzes = _buzzes(tester);
     await tester.tap(find.text('Skip'));
@@ -278,7 +310,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('a multi-pull shows the rarities in a carousel, then reveals each card on its own', (tester) async {
+  testWidgets('a multi-pull shows the rarities in a carousel, then reveals each card on its own', (
+    tester,
+  ) async {
     final outcomes = [
       _outcome('Basic 0', Rarity.basic),
       _outcome('Robin', Rarity.hero),
@@ -304,7 +338,11 @@ void main() {
     await _wait(tester, const Duration(milliseconds: 1000));
     expect(_theBox(tester).open, 0);
     expect(find.byType(CardBack), findsNothing, reason: 'still in the box');
-    expect(_theBox(tester).camera.zoom, greaterThan(cutCamera.zoom), reason: 'the camera pushes in');
+    expect(
+      _theBox(tester).camera.zoom,
+      greaterThan(cutCamera.zoom),
+      reason: 'the camera pushes in',
+    );
     await _wait(tester, const Duration(milliseconds: 600));
 
     // The cards come out of the box, then the carousel only glows; no
@@ -316,7 +354,11 @@ void main() {
     expect(find.byType(GachaBox), findsNothing, reason: 'it sinks away once empty');
     expect(tester.takeException(), isNull, reason: 'the carousel fits a phone');
     for (final outcome in outcomes) {
-      expect(find.text(outcome.card.subject), findsNothing, reason: 'no characters in the carousel');
+      expect(
+        find.text(outcome.card.subject),
+        findsNothing,
+        reason: 'no characters in the carousel',
+      );
     }
 
     // Then every card gets a reveal of its own, in order, without a box
@@ -326,7 +368,8 @@ void main() {
       expect(find.byType(GachaBox), findsNothing);
       expect(find.text('${i + 1} / 10'), findsOneWidget);
       expect(find.text(outcome.card.subject), findsOneWidget);
-      if (outcome.card.subject == 'Kim') expect(find.text('Duplicate · +1 upgrade point (×2)'), findsOneWidget);
+      if (outcome.card.subject == 'Kim')
+        expect(find.text('Duplicate · +1 upgrade point (×2)'), findsOneWidget);
       await tester.tap(find.text('Tap to continue'));
       await tester.pump();
     }
@@ -350,7 +393,9 @@ void main() {
     expect(closed.value, isTrue);
   });
 
-  testWidgets('a tap hurries the box open and the carousel, and skip in a reveal skips the rest', (tester) async {
+  testWidgets('a tap hurries the box open and the carousel, and skip in a reveal skips the rest', (
+    tester,
+  ) async {
     await _open(tester, [for (var i = 0; i < 10; i++) _outcome('Basic $i', Rarity.basic)]);
     await _swipe(tester);
     await tester.tapAt(const Offset(200, 400));
@@ -386,7 +431,9 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('a duplicate shows plain, and tells whether its next upgrade is ready', (tester) async {
+  testWidgets('a duplicate shows plain, and tells whether its next upgrade is ready', (
+    tester,
+  ) async {
     final kim = _outcome('Kim', Rarity.basic, isNew: false);
     final sam = _outcome('Sam', Rarity.basic, isNew: false);
     final upgraded = OwnedCard(kim.card)
@@ -396,7 +443,11 @@ void main() {
     await _open(tester, [kim], owned: {'Kim': upgraded, 'Sam': ready});
     await tester.tap(find.text('Skip'));
     await tester.pump();
-    expect(tester.widget<Standee>(find.byType(Standee)).effects, isEmpty, reason: 'the drawing stays the focus');
+    expect(
+      tester.widget<Standee>(find.byType(Standee)).effects,
+      isEmpty,
+      reason: 'the drawing stays the focus',
+    );
     expect(find.text('Upgrade ready!'), findsNothing, reason: 'its next upgrade costs more');
     await tester.pumpWidget(const SizedBox());
 

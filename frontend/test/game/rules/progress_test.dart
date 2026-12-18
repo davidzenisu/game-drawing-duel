@@ -39,7 +39,11 @@ void main() {
     final legends = progress[Rarity.legend]!;
     expect((legends.inPool, legends.collected, legends.owned), (1, 0, 0));
     final heroes = progress[Rarity.hero]!;
-    expect((heroes.inPool, heroes.collected, heroes.owned), (0, 0, 1), reason: 'owned, but not in the pool');
+    expect(
+      (heroes.inPool, heroes.collected, heroes.owned),
+      (0, 0, 1),
+      reason: 'owned, but not in the pool',
+    );
     expect(heroes.duplicatesToMax, UpgradeTree.costsFor(Rarity.hero).fold(0, (a, b) => a + b) - 1);
 
     final total = progress.values.fold(Progress.empty, (a, b) => a + b);

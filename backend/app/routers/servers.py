@@ -26,7 +26,9 @@ _CODE_ATTEMPTS = 10
 
 
 def _new_code() -> str:
-    return "".join(str(randomness.rng().randrange(10)) for _ in range(SERVER_CODE_LENGTH))
+    return "".join(
+        str(randomness.rng().randrange(10)) for _ in range(SERVER_CODE_LENGTH)
+    )
 
 
 def _counts(mode: str, is_test: bool) -> bool:

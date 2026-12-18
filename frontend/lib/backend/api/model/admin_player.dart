@@ -16,7 +16,11 @@ class AdminPlayer {
 
   int position;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{r'joined': joined, r'name': name, r'position': position};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'joined': joined,
+    r'name': name,
+    r'position': position,
+  };
 
   /// Returns a new [AdminPlayer] read from [value] if it's a [Map], null
   /// otherwise.

@@ -11,7 +11,9 @@ import '../backend/fakes.dart';
 import '../helpers.dart';
 
 void main() {
-  testWidgets('content editors add and retire prompts, each with its premade title', (tester) async {
+  testWidgets('content editors add and retire prompts, each with its premade title', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1000, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -111,7 +113,10 @@ void main() {
     await tester.tap(find.text('Setup'));
     await settle();
     expect(find.textContaining('No starter prompts for this type yet'), findsOneWidget);
-    expect(backend.requests.last.url.toString(), 'https://api.example/content/setup-hints?prompt=basic');
+    expect(
+      backend.requests.last.url.toString(),
+      'https://api.example/content/setup-hints?prompt=basic',
+    );
 
     await tester.tap(find.text('Mage ★★'));
     await settle();
@@ -158,7 +163,11 @@ void main() {
         ),
       ),
     );
-    expect(await adminMenuItems(tester), contains('Game content'), reason: 'the mockup lets you try it');
+    expect(
+      await adminMenuItems(tester),
+      contains('Game content'),
+      reason: 'the mockup lets you try it',
+    );
 
     final backend = FakeBackend()..contentEditors.add('kim');
     final player = ApiGameSession(
@@ -179,7 +188,11 @@ void main() {
         ),
       ),
     );
-    expect(await adminMenuItems(tester), isNot(contains('Game content')), reason: 'players without the permission');
+    expect(
+      await adminMenuItems(tester),
+      isNot(contains('Game content')),
+      reason: 'players without the permission',
+    );
 
     final editor = ApiGameSession(
       api: ApiClient(
@@ -199,7 +212,9 @@ void main() {
         ),
       ),
     );
-    expect(await adminMenuItems(tester), ['Game content'], reason: 'only what the permission allows');
+    expect(await adminMenuItems(tester), [
+      'Game content',
+    ], reason: 'only what the permission allows');
   });
 
   testWidgets('content editors add many prompts at once from a CSV file', (tester) async {
@@ -235,7 +250,8 @@ void main() {
     expect(find.textContaining('"theme,description,premade_title"'), findsOneWidget);
 
     // A file with a wrong row adds nothing and says why.
-    csv = 'theme,description,premade_title\nvolcano,a toast burner,The Toast Incinerator\nmoon,a moon walker,Moon\n';
+    csv =
+        'theme,description,premade_title\nvolcano,a toast burner,The Toast Incinerator\nmoon,a moon walker,Moon\n';
     await tester.tap(find.text('Upload CSV'));
     await settle();
     expect(find.text('Nothing was added'), findsOneWidget);
@@ -272,7 +288,11 @@ void main() {
       'a skier, mostly falling',
       'a dog walker',
     ]);
-    expect(find.text('Ranger of the Dog Park'), findsOneWidget, reason: 'Enchanted Forest is shown');
+    expect(
+      find.text('Ranger of the Dog Park'),
+      findsOneWidget,
+      reason: 'Enchanted Forest is shown',
+    );
 
     // Starter prompts too.
     await tester.tap(find.text('Setup'));
@@ -280,7 +300,10 @@ void main() {
     csv = 'prompt,text\nalter,Them by night\nmage,Their hidden talent\n';
     await tester.tap(find.text('Upload CSV'));
     await settle();
-    expect(find.text('Added 2: Alter 1, Mage 1. Given out from the next setup on.'), findsOneWidget);
+    expect(
+      find.text('Added 2: Alter 1, Mage 1. Given out from the next setup on.'),
+      findsOneWidget,
+    );
     expect(backend.setupHints.map((h) => (h['prompt'], h['text'])), [
       ('alter', 'Them by night'),
       ('mage', 'Their hidden talent'),

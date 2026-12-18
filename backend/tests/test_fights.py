@@ -65,7 +65,6 @@ class SpreadEvenlyTests(SeededTestCase):
         self.assertEqual(chance, {self.A: 2})
 
 
-
 class ChanceTeamTests(SeededTestCase):
     """Chance sends the strongest team a player has, by rarity (#450)."""
 
@@ -110,8 +109,11 @@ class ChanceTeamTests(SeededTestCase):
         self.assertGreater(len(teams), 1, "no favourite among equals")
         self.assertEqual(self.team(owned, 7), self.team(owned, 7))
         for team in teams:
-            subjects = {owned_by.subject_seat_id for owned_by in owned if owned_by.id in team}
+            subjects = {
+                owned_by.subject_seat_id for owned_by in owned if owned_by.id in team
+            }
             self.assertEqual(len(subjects), rules.MAX_FIGHTERS, "different players")
+
 
 class FightTestCase(LaunchTestCase):
     def setUp(self) -> None:
@@ -357,7 +359,9 @@ class FightTests(FightTestCase):
         for o in collection:
             position = o["character"]["subject_position"]
             if position != against:
-                best[position] = max(best.get(position, 0), stars[o["character"]["rarity"]])
+                best[position] = max(
+                    best.get(position, 0), stars[o["character"]["rarity"]]
+                )
         self.assertTrue(best, "no character that may fight today's challenger")
         # Alex picks nobody, so chance does once the day is over.
         self.next_day()
@@ -482,7 +486,9 @@ class FightTests(FightTestCase):
         self.assertEqual(picked["gacha"], gacha, "held")
         declined = self.post("today/one-more/decline").json()
         after = self.get(f"/servers/{self.code}/gacha").json()
-        self.assertEqual(declined["gacha"], after, "the pull and stars come with the answer")
+        self.assertEqual(
+            declined["gacha"], after, "the pull and stars come with the answer"
+        )
         self.assertEqual(after["tickets"], gacha["tickets"] + 1, "a pull")
         self.assertEqual(after["stars"], gacha["stars"] + 2)
         self.assertEqual(after["victory_stars"], after["stars"], "for older apps")
@@ -1024,7 +1030,6 @@ class SurrenderTests(FightTestCase):
         self.assertEqual(self.post("today/surrender", SAM).status_code, 409)
 
 
-
 class SurrenderBeforeFightsTests(FightTestCase):
     def test_no_challenger_no_giving_up(self) -> None:
         self.assertIsNone(self.today()["fight"], "day 3: no fights yet")
@@ -1093,9 +1098,7 @@ class OneMoreTests(FightTestCase):
         declined = self.post("today/one-more/decline").json()
         tickets, stars_ = self.gacha()
         self.assertEqual(tickets, before[0] + 1)
-        self.assertEqual(
-            stars_, before[1] + step["yours"]["outcome"]["victory_stars"]
-        )
+        self.assertEqual(stars_, before[1] + step["yours"]["outcome"]["victory_stars"])
         self.assertIsNone(declined["fight"]["one_more"], "gone for the day")
         self.assertFalse(declined["fight"]["held"])
         response = self.client.put(
@@ -1195,7 +1198,11 @@ class OneMoreTests(FightTestCase):
         self.assertEqual(self.gacha()[0], before[0] + 1)
         with self.session_factory() as session:
             self.assertFalse(
-                session.scalar(select(func.count()).where(Fight.chain_status.in_(("held", "accepted"))))
+                session.scalar(
+                    select(func.count()).where(
+                        Fight.chain_status.in_(("held", "accepted"))
+                    )
+                )
             )
 
     def test_held_wins_count_for_achievements_once_paid(self) -> None:

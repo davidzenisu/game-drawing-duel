@@ -53,7 +53,11 @@ class ProgressTests(PullTestCase):
     def test_counts_upgrades_and_duplicates(self) -> None:
         owned = self.get(f"/servers/{self.code}/collection").json()
         basic = self.first(
-            (o["character"]["id"] for o in owned if o["character"]["rarity"] == "basic"),
+            (
+                o["character"]["id"]
+                for o in owned
+                if o["character"]["rarity"] == "basic"
+            ),
             "basic character",
         )
         first, second = UPGRADE_COSTS[Rarity.BASIC][:2]

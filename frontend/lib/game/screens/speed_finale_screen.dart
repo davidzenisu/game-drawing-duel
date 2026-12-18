@@ -72,7 +72,11 @@ class _SpeedFinaleScreenState extends State<SpeedFinaleScreen> {
 
   /// Scrolls through the others, then back to the start, over and over.
   void _forward() => _strip
-      .animateTo(_strip.position.maxScrollExtent, duration: perChallenger * _others, curve: Curves.linear)
+      .animateTo(
+        _strip.position.maxScrollExtent,
+        duration: perChallenger * _others,
+        curve: Curves.linear,
+      )
       .then((_) => _after(const Duration(seconds: 2), _back));
 
   void _back() => _strip
@@ -116,7 +120,8 @@ class _SpeedFinaleScreenState extends State<SpeedFinaleScreen> {
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                         itemCount: challengers.length - 1,
                         separatorBuilder: (_, _) => const SizedBox(width: 8),
-                        itemBuilder: (context, i) => _Runner(place: i + 2, entry: challengers[i + 1]),
+                        itemBuilder: (context, i) =>
+                            _Runner(place: i + 2, entry: challengers[i + 1]),
                       ),
                     ),
                   ),
@@ -165,7 +170,10 @@ class _Winner extends StatelessWidget {
                 curve: Curves.easeOutCubic,
                 builder: (context, stars, _) => Text(
                   '$stars ★',
-                  style: textTheme.displaySmall?.copyWith(color: AppPalette.rarityLegend, fontWeight: FontWeight.w900),
+                  style: textTheme.displaySmall?.copyWith(
+                    color: AppPalette.rarityLegend,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
               ),
             ],
@@ -199,9 +207,22 @@ class _Runner extends StatelessWidget {
               Expanded(
                 child: FittedBox(child: Standee(card: card, width: 70)),
               ),
-              Text(card.subject, maxLines: 1, overflow: TextOverflow.ellipsis, style: textTheme.labelLarge),
-              Text(card.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: textTheme.bodySmall),
-              Text('${entry.stars} ★', style: textTheme.titleSmall?.copyWith(color: AppPalette.rarityLegend)),
+              Text(
+                card.subject,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.labelLarge,
+              ),
+              Text(
+                card.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.bodySmall,
+              ),
+              Text(
+                '${entry.stars} ★',
+                style: textTheme.titleSmall?.copyWith(color: AppPalette.rarityLegend),
+              ),
             ],
           ),
         ),

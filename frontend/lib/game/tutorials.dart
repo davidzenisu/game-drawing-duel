@@ -181,7 +181,8 @@ enum Tutorial {
       const TutorialPage(
         icon: Icons.casino_rounded,
         title: 'Missed a day?',
-        text: 'Pick nobody and your strongest ready team goes for you once the day is over, but its wins earn nothing.',
+        text:
+            'Pick nobody and your strongest ready team goes for you once the day is over, but its wins earn nothing.',
       ),
     ],
     finale => const [

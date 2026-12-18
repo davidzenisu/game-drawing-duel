@@ -27,7 +27,9 @@ class StoredPremadeTests(HandoutTestCase):
             )
         }
 
-    def test_they_are_stored_the_first_time_a_day_that_is_over_is_asked_for(self) -> None:
+    def test_they_are_stored_the_first_time_a_day_that_is_over_is_asked_for(
+        self,
+    ) -> None:
         server = self.server(5)  # On day 40.
         self.write(server, 1, {0: 1, 2: 3})
         names = [s.name for s in days.active_seats(server)]

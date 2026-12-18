@@ -56,7 +56,9 @@ def backfill(bind: sa.Connection) -> None:
         for f in missing:
             f["arena_stars"] = share_stars(f["rating"])
         bind.execute(
-            sa.text("UPDATE game.campaign_world SET data = CAST(:data AS json) WHERE id = :id"),
+            sa.text(
+                "UPDATE game.campaign_world SET data = CAST(:data AS json) WHERE id = :id"
+            ),
             {"data": json.dumps(data), "id": id},
         )
 

@@ -37,10 +37,11 @@ class StreakResponse {
     );
   }
 
-  static List<StreakResponse> listFromJson(dynamic json, {bool growable = false}) => <StreakResponse>[
-    if (json is List)
-      for (final row in json) ?StreakResponse.fromJson(row),
-  ].toList(growable: growable);
+  static List<StreakResponse> listFromJson(dynamic json, {bool growable = false}) =>
+      <StreakResponse>[
+        if (json is List)
+          for (final row in json) ?StreakResponse.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'current', 'longest', 'starts_over_on'};

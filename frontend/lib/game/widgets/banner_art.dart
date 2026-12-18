@@ -35,7 +35,8 @@ class BannerArt extends StatefulWidget {
 }
 
 class _BannerArtState extends State<BannerArt> with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
+  late final _controller = AnimationController(vsync: this, duration: const Duration(seconds: 6))
+    ..repeat();
 
   @override
   void dispose() {
@@ -77,7 +78,10 @@ class _BannerArtState extends State<BannerArt> with SingleTickerProviderStateMix
                     decoration: BoxDecoration(
                       shape: BoxShape.rectangle,
                       gradient: RadialGradient(
-                        colors: [style.glow.withValues(alpha: 0.45), style.glow.withValues(alpha: 0)],
+                        colors: [
+                          style.glow.withValues(alpha: 0.45),
+                          style.glow.withValues(alpha: 0),
+                        ],
                       ),
                     ),
                   ),
@@ -120,9 +124,10 @@ class _BannerArtState extends State<BannerArt> with SingleTickerProviderStateMix
                         // Two lines, so a long title still shows in full.
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.labelLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ),
@@ -209,7 +214,12 @@ class _Slot {
 }
 
 class _BannerStyle {
-  const _BannerStyle({required this.background, required this.glow, required this.title, required this.kicker});
+  const _BannerStyle({
+    required this.background,
+    required this.glow,
+    required this.title,
+    required this.kicker,
+  });
 
   final List<Color> background;
   final Color glow;
@@ -273,7 +283,9 @@ class WordArt extends StatelessWidget {
                   ..strokeWidth = 10
                   ..strokeJoin = StrokeJoin.round
                   ..color = const Color(0xFF14082E),
-                shadows: const [Shadow(color: Color(0x99000000), offset: Offset(0, 6), blurRadius: 8)],
+                shadows: const [
+                  Shadow(color: Color(0x99000000), offset: Offset(0, 6), blurRadius: 8),
+                ],
               ),
             ),
             ShaderMask(
@@ -282,7 +294,11 @@ class WordArt extends StatelessWidget {
                 end: Alignment.bottomCenter,
                 colors: colors,
               ).createShader(bounds),
-              child: Text(text, textAlign: textAlign, style: base.copyWith(color: Colors.white)),
+              child: Text(
+                text,
+                textAlign: textAlign,
+                style: base.copyWith(color: Colors.white),
+              ),
             ),
           ],
         ),
@@ -325,7 +341,10 @@ class _SparklePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final random = Random(7);
     for (var i = 0; i < 28; i++) {
-      final position = Offset(random.nextDouble() * size.width, random.nextDouble() * size.height * 0.7);
+      final position = Offset(
+        random.nextDouble() * size.width,
+        random.nextDouble() * size.height * 0.7,
+      );
       final twinkle = (sin((t + random.nextDouble()) * 2 * pi) + 1) / 2;
       canvas.drawCircle(
         position,

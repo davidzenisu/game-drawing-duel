@@ -37,7 +37,11 @@ class RewardsScreen extends StatelessWidget {
             'Summon every starter hero of a player or a rarity.',
             _sorted(achievements.where((a) => !aboutFights(a))),
           ),
-          ('Fights', 'Win the fights you pick the fighters for.', _sorted(achievements.where(aboutFights))),
+          (
+            'Fights',
+            'Win the fights you pick the fighters for.',
+            _sorted(achievements.where(aboutFights)),
+          ),
         ];
         return Scaffold(
           appBar: AppBar(title: const Text('Rewards')),
@@ -61,7 +65,10 @@ class RewardsScreen extends StatelessWidget {
                           for (final achievement in entries)
                             AchievementTile(
                               achievement: achievement,
-                              onCollect: () => runGameAction(context, () => controller.collectAchievement(achievement)),
+                              onCollect: () => runGameAction(
+                                context,
+                                () => controller.collectAchievement(achievement),
+                              ),
                             ),
                           const SizedBox(height: 16),
                         ],
@@ -107,7 +114,10 @@ class AchievementTile extends StatelessWidget {
           children: [
             CircleAvatar(
               backgroundColor: a.done ? colors.primaryContainer : colors.surfaceContainerHighest,
-              child: Icon(_icon(a.kind), color: a.done ? colors.onPrimaryContainer : colors.onSurfaceVariant),
+              child: Icon(
+                _icon(a.kind),
+                color: a.done ? colors.onPrimaryContainer : colors.onSurfaceVariant,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -143,7 +153,8 @@ class AchievementTile extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (a.collected) Icon(Icons.check_circle_rounded, size: 18, color: colors.primary),
+                  if (a.collected)
+                    Icon(Icons.check_circle_rounded, size: 18, color: colors.primary),
                   const SizedBox(width: 2),
                   const Icon(Icons.star_rounded, size: 18, color: AppPalette.star),
                   Text('${a.stars}', style: text.labelLarge),

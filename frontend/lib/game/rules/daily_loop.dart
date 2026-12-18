@@ -162,7 +162,8 @@ abstract final class Stars {
   /// fight, extra stars included, at most [victoryMax]. A tie, which the
   /// challenger wins, pays none; a fight given up pays the challenger's stars
   /// (the fighters have none).
-  static int victory(int fighterTotal, int challengerTotal) => min(victoryMax, (fighterTotal - challengerTotal).abs());
+  static int victory(int fighterTotal, int challengerTotal) =>
+      min(victoryMax, (fighterTotal - challengerTotal).abs());
 }
 
 /// After each week, a player's characters get extra stars this week against
@@ -289,7 +290,10 @@ abstract final class Hurries {
     final first = _seconds(firstLeft), last = _seconds(lastLeft), cut = _seconds(Hurries.cut);
     final n = jitters.length;
     final room = max(0.0, first - last - (n - 1) * cut);
-    return [for (final (i, jitter) in jitters.indexed) _duration(first - i * cut - room / n * (i + jitter))];
+    return [
+      for (final (i, jitter) in jitters.indexed)
+        _duration(first - i * cut - room / n * (i + jitter)),
+    ];
   }
 
   static double _seconds(Duration d) => d.inMicroseconds / Duration.microsecondsPerSecond;
@@ -344,13 +348,14 @@ class FighterEntry {
     this.abilityStars = 0,
   });
 
-  factory FighterEntry.fromOwned(OwnedCard owned, {int extraStars = 0, int abilityStars = 0}) => FighterEntry(
-    card: owned.card,
-    effects: List.unmodifiable(owned.shown),
-    element: owned.element,
-    extraStars: extraStars,
-    abilityStars: abilityStars,
-  );
+  factory FighterEntry.fromOwned(OwnedCard owned, {int extraStars = 0, int abilityStars = 0}) =>
+      FighterEntry(
+        card: owned.card,
+        effects: List.unmodifiable(owned.shown),
+        element: owned.element,
+        extraStars: extraStars,
+        abilityStars: abilityStars,
+      );
 
   final CharacterCard card;
   final List<UpgradeEffect> effects;
@@ -386,7 +391,9 @@ class FightSetup {
     this.held = false,
     this.forfeited = false,
     this.storedVictoryStars,
-  }) : assert(surrendered ? fighters.isEmpty : fighters.isNotEmpty && fighters.length <= maxFighters);
+  }) : assert(
+         surrendered ? fighters.isEmpty : fighters.isNotEmpty && fighters.length <= maxFighters,
+       );
 
   static const maxFighters = 4;
 
@@ -481,7 +488,8 @@ class FightSetup {
 
   /// Both sides' stars in the fight, extra stars included.
   int get fighterTotal => fighterStars + fighterExtraStars + fighterAbilityStars;
-  int get challengerTotal => challengerStars + arenaStars + companionStars + challengerExtraStars + bossAbilityStars;
+  int get challengerTotal =>
+      challengerStars + arenaStars + companionStars + challengerExtraStars + bossAbilityStars;
 
   /// The victory stars the API stored with the fight: the challenger's stars
   /// for fights decided before victory stars. Null works them out.
@@ -489,7 +497,8 @@ class FightSetup {
 
   /// The stars the fight pays its winner ([Stars.victory]): its owner after
   /// a win, the challenger's artist after a loss.
-  int get victoryStars => storedVictoryStars ?? Stars.victory(surrendered ? 0 : fighterTotal, challengerTotal);
+  int get victoryStars =>
+      storedVictoryStars ?? Stars.victory(surrendered ? 0 : fighterTotal, challengerTotal);
 
   /// A copy with other [held] and [forfeited].
   FightSetup withChain({bool held = false, bool forfeited = false}) => FightSetup(
@@ -600,7 +609,11 @@ abstract final class FightScript {
 
   /// A fight that ends with the outcome the stars decided. The fighters
   /// attack together, the challenger strikes one of them back.
-  static List<FightBeat> build({required int fighterCount, required bool fightersWin, Random? random}) {
+  static List<FightBeat> build({
+    required int fighterCount,
+    required bool fightersWin,
+    Random? random,
+  }) {
     final rng = random ?? Random();
     int roll(int min, int max) => min + rng.nextInt(max - min + 1);
     var challengerHp = maxHp;
@@ -727,7 +740,8 @@ class ChallengerStars {
   int get total => own + boost + arena;
 
   @override
-  bool operator ==(Object other) => other is ChallengerStars && other.boost == boost && other.arena == arena;
+  bool operator ==(Object other) =>
+      other is ChallengerStars && other.boost == boost && other.arena == arena;
 
   @override
   int get hashCode => Object.hash(boost, arena);
@@ -779,7 +793,8 @@ class RankedChallenger {
   int? get winPercent => fights == 0 ? null : (100 * wins / fights).round();
 
   /// What [Finale.order] ranks it by.
-  (Object, int, int, int, int, int) get rankedBy => (card.artist, boostStars, artistBoostStars, wins, fights, card.day);
+  (Object, int, int, int, int, int) get rankedBy =>
+      (card.artist, boostStars, artistBoostStars, wins, fights, card.day);
 
   /// This one at [place], crowned with [heroRarity] if given, with
   /// [artistBoostStars] if given.
@@ -1147,7 +1162,12 @@ class PlayerWeekDetails {
 /// A category of the player stats: every player ranked by it, its first
 /// places winning a trophy once the week is over ([StarRewards.weekStat]).
 enum PlayerStatKind {
-  mostWins('most-wins', 'Giant Slayer', 'Fights won, of the ones they picked the fighters for', 'wins'),
+  mostWins(
+    'most-wins',
+    'Giant Slayer',
+    'Fights won, of the ones they picked the fighters for',
+    'wins',
+  ),
   mostBoosted(
     'most-boosted',
     'Grand Artist',
@@ -1170,7 +1190,13 @@ enum PlayerStatKind {
     secretThisWeek: true,
   );
 
-  const PlayerStatKind(this.key, this.label, this.description, this.unit, {this.secretThisWeek = false});
+  const PlayerStatKind(
+    this.key,
+    this.label,
+    this.description,
+    this.unit, {
+    this.secretThisWeek = false,
+  });
 
   /// Its name in the API.
   final String key;
@@ -1187,7 +1213,12 @@ enum PlayerStatKind {
 /// A player's value of a stat and their place (tied players share one),
 /// both null while the stat is secret; and the [trophies] they won in it.
 class PlacedPlayer {
-  const PlacedPlayer({required this.player, required this.value, required this.place, this.trophies = 0});
+  const PlacedPlayer({
+    required this.player,
+    required this.value,
+    required this.place,
+    this.trophies = 0,
+  });
 
   final Player player;
   final int? value;
@@ -1326,5 +1357,9 @@ class WeekWinRates {
 
   /// The extra stars [player]'s characters get against [against]'s.
   int extraStars(String player, String against) =>
-      rates.where((r) => r.player.name == player && r.against.name == against).firstOrNull?.extraStars ?? 0;
+      rates
+          .where((r) => r.player.name == player && r.against.name == against)
+          .firstOrNull
+          ?.extraStars ??
+      0;
 }

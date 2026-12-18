@@ -45,8 +45,13 @@ void main() {
         findsOneWidget,
         reason: rarity.label,
       );
-      final summoned = pool.where((card) => card.rarity == rarity && owned.contains(card.id)).length;
-      expect(find.descendant(of: section, matching: find.textContaining('$summoned/$count summoned')), findsOneWidget);
+      final summoned = pool
+          .where((card) => card.rarity == rarity && owned.contains(card.id))
+          .length;
+      expect(
+        find.descendant(of: section, matching: find.textContaining('$summoned/$count summoned')),
+        findsOneWidget,
+      );
     }
     expect(rates.values.reduce((a, b) => a + b), 100);
 
@@ -68,17 +73,25 @@ void main() {
     } while (owned.contains(pulled.id));
     await tester.pump();
     expect(
-      tester.widget<Standee>(find.byWidgetPredicate((w) => w is Standee && w.card.id == pulled.id)).hidden,
+      tester
+          .widget<Standee>(find.byWidgetPredicate((w) => w is Standee && w.card.id == pulled.id))
+          .hidden,
       isFalse,
     );
     final count = pool.where((card) => card.rarity == pulled.rarity).length;
-    final summoned = pool.where((card) => card.rarity == pulled.rarity && owned.contains(card.id)).length + 1;
+    final summoned =
+        pool.where((card) => card.rarity == pulled.rarity && owned.contains(card.id)).length + 1;
     final section = find.ancestor(of: find.text(pulled.rarity.label), matching: find.byType(Card));
-    expect(find.descendant(of: section, matching: find.textContaining('$summoned/$count summoned')), findsOneWidget);
+    expect(
+      find.descendant(of: section, matching: find.textContaining('$summoned/$count summoned')),
+      findsOneWidget,
+    );
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets("the text on the day's scenery follows its brightness, in dark mode too", (tester) async {
+  testWidgets("the text on the day's scenery follows its brightness, in dark mode too", (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -87,7 +100,10 @@ void main() {
       (firstMonday, Colors.black87),
       (firstMonday.add(const Duration(days: 5)), Colors.white),
     ]) {
-      final controller = await launchedGame(others: ['Alex', 'Sam', 'Robin', 'Kim'], launchDate: launchDate);
+      final controller = await launchedGame(
+        others: ['Alex', 'Sam', 'Robin', 'Kim'],
+        launchDate: launchDate,
+      );
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.dark(),
@@ -95,7 +111,9 @@ void main() {
         ),
       );
       await tester.pump();
-      final description = tester.widget<Text>(find.textContaining('The characters drawn during the setup'));
+      final description = tester.widget<Text>(
+        find.textContaining('The characters drawn during the setup'),
+      );
       expect(description.style?.color, color, reason: controller.theme.label);
       await tester.pumpWidget(const SizedBox());
     }

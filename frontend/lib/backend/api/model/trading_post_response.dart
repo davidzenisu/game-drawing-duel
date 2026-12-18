@@ -51,10 +51,11 @@ class TradingPostResponse {
     );
   }
 
-  static List<TradingPostResponse> listFromJson(dynamic json, {bool growable = false}) => <TradingPostResponse>[
-    if (json is List)
-      for (final row in json) ?TradingPostResponse.fromJson(row),
-  ].toList(growable: growable);
+  static List<TradingPostResponse> listFromJson(dynamic json, {bool growable = false}) =>
+      <TradingPostResponse>[
+        if (json is List)
+          for (final row in json) ?TradingPostResponse.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'cards', 'status'};

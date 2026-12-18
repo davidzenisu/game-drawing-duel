@@ -24,7 +24,8 @@ class TradingCardTile extends StatelessWidget {
   final int copies;
 
   /// E.g. "Gold · Boss · 11 ★".
-  static String label(TradingCard card) => '${card.rarity.label} · ${card.role.label} · ${card.stars} ★';
+  static String label(TradingCard card) =>
+      '${card.rarity.label} · ${card.role.label} · ${card.stars} ★';
 
   @override
   Widget build(BuildContext context) => CollectibleCardTile(

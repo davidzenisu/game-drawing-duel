@@ -16,7 +16,11 @@ class ArmyOrderResponse {
 
   List<int> positions;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{r'count': count, r'kind': kind, r'positions': positions};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'count': count,
+    r'kind': kind,
+    r'positions': positions,
+  };
 
   /// Returns a new [ArmyOrderResponse] read from [value] if it's a [Map], null
   /// otherwise.
@@ -35,10 +39,11 @@ class ArmyOrderResponse {
     );
   }
 
-  static List<ArmyOrderResponse> listFromJson(dynamic json, {bool growable = false}) => <ArmyOrderResponse>[
-    if (json is List)
-      for (final row in json) ?ArmyOrderResponse.fromJson(row),
-  ].toList(growable: growable);
+  static List<ArmyOrderResponse> listFromJson(dynamic json, {bool growable = false}) =>
+      <ArmyOrderResponse>[
+        if (json is List)
+          for (final row in json) ?ArmyOrderResponse.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'kind'};

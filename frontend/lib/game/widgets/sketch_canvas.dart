@@ -131,7 +131,10 @@ class _SketchViewState extends State<SketchView> {
     if (key != _key || _image == null) {
       _image?.dispose();
       _key = key;
-      _image = _SketchImages.image(key, () => _SketchImages.draw(widget.sketch, size, width, height));
+      _image = _SketchImages.image(
+        key,
+        () => _SketchImages.draw(widget.sketch, size, width, height),
+      );
     }
     return _image!;
   }
@@ -270,7 +273,11 @@ class SketchPadController extends ChangeNotifier {
   Sketch toSketch() => Sketch([
     for (final mark in _marks)
       switch (mark) {
-        Stroke() => Stroke(color: mark.color, width: mark.width, points: List.unmodifiable(mark.points)),
+        Stroke() => Stroke(
+          color: mark.color,
+          width: mark.width,
+          points: List.unmodifiable(mark.points),
+        ),
         Fill() => mark,
       },
   ]);
@@ -414,13 +421,15 @@ class SketchPadController extends ChangeNotifier {
   /// The marks other than the stroke being drawn, drawn once per change
   /// rather than on every move of the finger.
   ({ui.Picture behind, ui.Picture front}) _picturesFor(Size size) {
-    if (_pictures case final pictures? when _picturesVersion == _version && _picturesSize == size) return pictures;
+    if (_pictures case final pictures? when _picturesVersion == _version && _picturesSize == size)
+      return pictures;
     _disposePictures();
     ui.Picture record(bool behind) {
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
       for (final mark in _marks) {
-        if (mark.isBackground == behind && !identical(mark, _current)) SketchPainter.paintMark(canvas, mark, size);
+        if (mark.isBackground == behind && !identical(mark, _current))
+          SketchPainter.paintMark(canvas, mark, size);
       }
       return recorder.endRecording();
     }
@@ -496,8 +505,10 @@ class SketchPad extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
-        Offset normalise(Offset local) =>
-            Offset((local.dx / size.width).clamp(0.0, 1.0), (local.dy / size.height).clamp(0.0, 1.0));
+        Offset normalise(Offset local) => Offset(
+          (local.dx / size.width).clamp(0.0, 1.0),
+          (local.dy / size.height).clamp(0.0, 1.0),
+        );
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onPanStart: (details) => controller._begin(normalise(details.localPosition)),

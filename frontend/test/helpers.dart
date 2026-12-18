@@ -57,7 +57,10 @@ Future<List<String>> adminMenuItems(WidgetTester tester) async {
   await tester.pumpAndSettle();
   final items = [
     for (final item in tester.widgetList<ListTile>(
-      find.descendant(of: find.byWidgetPredicate((w) => w is PopupMenuItem), matching: find.byType(ListTile)),
+      find.descendant(
+        of: find.byWidgetPredicate((w) => w is PopupMenuItem),
+        matching: find.byType(ListTile),
+      ),
     ))
       (item.title! as Text).data!,
   ];

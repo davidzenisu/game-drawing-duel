@@ -6,7 +6,12 @@ import '../game_session.dart';
 /// last build: a screen fading out after the phase changed (e.g. the server
 /// was cancelled) must not read state that no longer exists.
 class PhaseBuilder extends StatefulWidget {
-  const PhaseBuilder({super.key, required this.session, required this.phase, required this.builder});
+  const PhaseBuilder({
+    super.key,
+    required this.session,
+    required this.phase,
+    required this.builder,
+  });
 
   final GameSession session;
   final GamePhase phase;

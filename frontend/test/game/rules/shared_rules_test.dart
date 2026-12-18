@@ -18,11 +18,17 @@ import 'package:frontend/game/rules/upgrades.dart';
 /// check its own implementation against too.
 void main() {
   final rules = jsonDecode(File('../shared/rules.json').readAsStringSync()) as Map<String, dynamic>;
-  List<Player> roster(int count) => [for (var i = 0; i < count; i++) Player(id: 'p$i', name: 'Player $i')];
+  List<Player> roster(int count) => [
+    for (var i = 0; i < count; i++) Player(id: 'p$i', name: 'Player $i'),
+  ];
 
   /// Every artist's subjects as roster indexes.
-  List<List<int>> subjects(List<Player> players, List<DrawingAssignment> Function(List<Player>, int) assign) => [
-    for (var i = 0; i < players.length; i++) [for (final a in assign(players, i)) players.indexOf(a.subject)],
+  List<List<int>> subjects(
+    List<Player> players,
+    List<DrawingAssignment> Function(List<Player>, int) assign,
+  ) => [
+    for (var i = 0; i < players.length; i++)
+      [for (final a in assign(players, i)) players.indexOf(a.subject)],
   ];
 
   test('limits', () {
@@ -34,13 +40,15 @@ void main() {
 
   test('rarities', () {
     expect([
-      for (final r in Rarity.values) {'name': r.name, 'stars': r.stars, 'draw_seconds': r.drawTime?.inSeconds},
+      for (final r in Rarity.values)
+        {'name': r.name, 'stars': r.stars, 'draw_seconds': r.drawTime?.inSeconds},
     ], rules['rarities']);
   });
 
   test('setup prompts', () {
     expect([
-      for (final p in SetupPrompt.values) {'name': p.name, 'rarity': p.rarity.name, 'based_on': p.basedOn?.name},
+      for (final p in SetupPrompt.values)
+        {'name': p.name, 'rarity': p.rarity.name, 'based_on': p.basedOn?.name},
     ], rules['setup_prompts']);
   });
 
@@ -58,7 +66,11 @@ void main() {
     expect([for (final d in SpeedMode.days) d.inSeconds], speed['day_seconds']);
     expect(SpeedMode.lastPromptDay, speed['last_prompt_day']);
     for (var n = SetupPlan.minPlayers; n <= SetupPlan.maxPlayers; n++) {
-      expect([for (final p in SetupPlan.speedPromptsFor(n)) p.name], (speed['setup'] as Map)['$n'], reason: '$n');
+      expect(
+        [for (final p in SetupPlan.speedPromptsFor(n)) p.name],
+        (speed['setup'] as Map)['$n'],
+        reason: '$n',
+      );
       final players = roster(n);
       final drawn = [for (var a = 0; a < n; a++) ...SetupPlan.speedAssignmentsFor(players, a)];
       for (final player in players) {
@@ -71,7 +83,11 @@ void main() {
 
   test('assignments', () {
     for (final MapEntry(:key, :value) in (rules['assignments'] as Map<String, dynamic>).entries) {
-      expect(subjects(roster(int.parse(key)), SetupPlan.assignmentsFor), value, reason: '$key players');
+      expect(
+        subjects(roster(int.parse(key)), SetupPlan.assignmentsFor),
+        value,
+        reason: '$key players',
+      );
     }
   });
 
@@ -114,19 +130,33 @@ void main() {
     expect(Stars.challengerBase, fights['challenger_stars']);
     expect(Stars.unwinnable, fights['unwinnable_stars']);
     expect(FightSetup.maxOneMore, fights['max_one_more']);
-    expect(Stars.unwinnable, FightSetup.maxFighters * Rarity.legend.stars, reason: 'four legends at most tie it');
-    for (final [int boostStars, bool unwinnable] in (fights['unwinnable_cases'] as List).cast<List>()) {
+    expect(
+      Stars.unwinnable,
+      FightSetup.maxFighters * Rarity.legend.stars,
+      reason: 'four legends at most tie it',
+    );
+    for (final [int boostStars, bool unwinnable]
+        in (fights['unwinnable_cases'] as List).cast<List>()) {
       expect(Stars.isUnwinnable(boostStars), unwinnable, reason: '$boostStars boost stars');
     }
     expect(Stars.victoryMax, fights['victory_stars_max']);
     for (final [int fighterTotal, int challengerTotal, int stars]
         in (fights['victory_stars_cases'] as List).cast<List>()) {
-      expect(Stars.victory(fighterTotal, challengerTotal), stars, reason: '$fighterTotal ★ against $challengerTotal ★');
+      expect(
+        Stars.victory(fighterTotal, challengerTotal),
+        stars,
+        reason: '$fighterTotal ★ against $challengerTotal ★',
+      );
     }
     expect({for (final rarity in Rarity.values) rarity.name: rarity.restDays}, fights['rest_days']);
-    for (final [List team, int boostStars, bool fightersWin] in (fights['cases'] as List).cast<List>()) {
+    for (final [List team, int boostStars, bool fightersWin]
+        in (fights['cases'] as List).cast<List>()) {
       final stars = Stars.ofTeam([for (final name in team) Rarity.values.byName(name as String)]);
-      expect(Stars.fightersWin(stars, boostStars), fightersWin, reason: '$team with $boostStars boost stars');
+      expect(
+        Stars.fightersWin(stars, boostStars),
+        fightersWin,
+        reason: '$team with $boostStars boost stars',
+      );
     }
   });
 
@@ -139,10 +169,19 @@ void main() {
     for (final (matchups, needed) in (winRates['wins_needed'] as List).indexed) {
       expect(WinRates.winsNeeded(matchups), needed, reason: '$matchups matchups');
     }
-    for (final [int wins, int matchups, int voters, int extraStars] in (winRates['cases'] as List).cast<List>()) {
-      expect(WinRates.extraStars(wins, matchups, voters), extraStars, reason: '$wins of $matchups from $voters');
+    for (final [int wins, int matchups, int voters, int extraStars]
+        in (winRates['cases'] as List).cast<List>()) {
+      expect(
+        WinRates.extraStars(wins, matchups, voters),
+        extraStars,
+        reason: '$wins of $matchups from $voters',
+      );
     }
-    expect(Stars.fightersWin(4, 1, fighterExtraStars: 1), isTrue, reason: "the fighters' extra stars count");
+    expect(
+      Stars.fightersWin(4, 1, fighterExtraStars: 1),
+      isTrue,
+      reason: "the fighters' extra stars count",
+    );
     expect(Stars.fightersWin(5, 1, challengerExtraStars: 1), isFalse);
   });
 
@@ -158,7 +197,10 @@ void main() {
     expect([
       for (final (share, stars) in WeeklyBoost.fewer) [share, stars],
     ], balance['fewer']);
-    expect((WeeklyBoost.minStars, WeeklyBoost.maxStars), (balance['min_stars'], balance['max_stars']));
+    expect(
+      (WeeklyBoost.minStars, WeeklyBoost.maxStars),
+      (balance['min_stars'], balance['max_stars']),
+    );
     for (final [int heroWins, int fights, int step] in (balance['cases'] as List).cast<List>()) {
       expect(WeeklyBoost.step(heroWins, fights), step, reason: '$heroWins of $fights');
     }
@@ -174,7 +216,8 @@ void main() {
     for (final [List ranked, List order] in (finale['cases'] as List).cast<List>()) {
       expect(
         Finale.order([
-          for (final [int artist, int boost, int artistBoost, int wins, int fights, int day] in ranked.cast<List>())
+          for (final [int artist, int boost, int artistBoost, int wins, int fights, int day]
+              in ranked.cast<List>())
             (artist, boost, artistBoost, wins, fights, day),
         ]),
         order,
@@ -188,19 +231,26 @@ void main() {
     expect([for (final rarity in Arena.rarities) rarity.name], arena['rarities']);
     expect((Arena.pack, Arena.packStars), (arena['pack'], arena['pack_stars']));
     expect(Arena.minMatchups, arena['min_matchups']);
-    for (final [int pairsLeft, int daysLeft, int cap] in (arena['cap_cases'] as List).cast<List>()) {
+    for (final [int pairsLeft, int daysLeft, int cap]
+        in (arena['cap_cases'] as List).cast<List>()) {
       expect(Arena.cap(pairsLeft, daysLeft), cap, reason: '$pairsLeft pairs, $daysLeft days');
     }
   });
 
   test('campaign', () {
     final campaign = rules['campaign'] as Map<String, dynamic>;
-    expect((Campaign.minFights, Campaign.maxFights), (campaign['min_fights'], campaign['max_fights']));
+    expect(
+      (Campaign.minFights, Campaign.maxFights),
+      (campaign['min_fights'], campaign['max_fights']),
+    );
     expect(
       (Campaign.stageStars(0, 7), Campaign.stageStars(6, 7)),
       (campaign['first_stage_stars'], campaign['last_stage_stars']),
     );
-    expect((Campaign.maxStars, Campaign.maxChallengers), (campaign['max_fight_stars'], campaign['max_challengers']));
+    expect(
+      (Campaign.maxStars, Campaign.maxChallengers),
+      (campaign['max_fight_stars'], campaign['max_challengers']),
+    );
     expect(Campaign.maxDrawingsPerPlayer, campaign['max_drawings_per_player']);
     expect(Campaign.stagePulls, campaign['stage_pulls']);
     expect(Campaign.supportStars, campaign['support_stars']);
@@ -208,11 +258,18 @@ void main() {
       for (final f in Campaign.favourites) [f.percent, f.stars],
     ], campaign['favourites']);
     for (final [List ratings, List stars] in campaign['favourite_cases'] as List) {
-      expect(Campaign.arenaStars([for (final r in ratings) (r as num?)?.toDouble()]), stars, reason: '$ratings');
+      expect(
+        Campaign.arenaStars([for (final r in ratings) (r as num?)?.toDouble()]),
+        stars,
+        reason: '$ratings',
+      );
     }
     // Snake case there, camel case here.
-    String snake(String name) => name.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}');
-    expect({for (final a in CampaignAbility.values) snake(a.name): a.maxBossStars}, campaign['max_boss_stars']);
+    String snake(String name) =>
+        name.replaceAllMapped(RegExp('[A-Z]'), (m) => '_${m[0]!.toLowerCase()}');
+    expect({
+      for (final a in CampaignAbility.values) snake(a.name): a.maxBossStars,
+    }, campaign['max_boss_stars']);
     expect([for (final m in CampaignMedal.values) m.stars], campaign['medal_stars']);
   });
 
@@ -231,7 +288,10 @@ void main() {
     expect(StarRewards.challengerRetries, stars['challenger_retries']);
     expect(StarRewards.weekStat, stars['week_stat']);
     expect(StarRewards.addictRoundWeeks, stars['addict_round_weeks']);
-    expect((StarRewards.leastPicked, StarRewards.leastPickedMax), (stars['least_picked'], stars['least_picked_max']));
+    expect(
+      (StarRewards.leastPicked, StarRewards.leastPickedMax),
+      (stars['least_picked'], stars['least_picked_max']),
+    );
     for (final [List picks, List expected] in (stars['least_picked_cases'] as List).cast<List>()) {
       expect(StarRewards.leastPickedOf(picks.cast<int>()), expected, reason: '$picks');
     }
@@ -285,14 +345,17 @@ void main() {
 
     test('numbers', () {
       expect(GachaMachine.launchBonus, gacha['launch_bonus']);
-      expect({for (final MapEntry(:key, :value) in GachaMachine.rates.entries) key.name: value}, gacha['rates']);
+      expect({
+        for (final MapEntry(:key, :value) in GachaMachine.rates.entries) key.name: value,
+      }, gacha['rates']);
       expect(GachaMachine.beginnerWindow, gacha['beginner_window']);
       expect(GachaMachine.legendPity, gacha['legend_pity']);
       expect(GachaMachine.rateUp, gacha['rate_up']);
     });
 
     test('tier fallback', () {
-      for (final [List available, String wanted, bool guaranteed, String expected] in gacha['tier_fallback'] as List) {
+      for (final [List available, String wanted, bool guaranteed, String expected]
+          in gacha['tier_fallback'] as List) {
         final tier = GachaMachine.closestAvailableTier(
           {for (final r in available) Rarity.values.byName(r as String)},
           Rarity.values.byName(wanted),

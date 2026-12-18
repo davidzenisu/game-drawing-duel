@@ -62,7 +62,10 @@ Intro text, skipped.
       expect(newer.sections, isNotEmpty, reason: newer.version);
     }
     final pubspec = File('pubspec.yaml').readAsStringSync();
-    final appVersion = RegExp(r'^version: (\d+\.\d+\.\d+)', multiLine: true).firstMatch(pubspec)!.group(1);
+    final appVersion = RegExp(
+      r'^version: (\d+\.\d+\.\d+)',
+      multiLine: true,
+    ).firstMatch(pubspec)!.group(1);
     expect(releases.first.version, appVersion, reason: 'the latest notes are of this version');
   });
 

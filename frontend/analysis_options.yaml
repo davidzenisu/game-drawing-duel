@@ -1,1 +1,6 @@
 include: package:flutter_lints/flutter.yaml
+
+# The width `dart format` and editors use. CI checks that every file is
+# formatted with it.
+formatter:
+  page_width: 100

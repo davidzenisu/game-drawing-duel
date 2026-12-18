@@ -25,10 +25,11 @@ class SetupHintBatchAdd {
     return SetupHintBatchAdd(hints: SetupHintDraft.listFromJson(json[r'hints']));
   }
 
-  static List<SetupHintBatchAdd> listFromJson(dynamic json, {bool growable = false}) => <SetupHintBatchAdd>[
-    if (json is List)
-      for (final row in json) ?SetupHintBatchAdd.fromJson(row),
-  ].toList(growable: growable);
+  static List<SetupHintBatchAdd> listFromJson(dynamic json, {bool growable = false}) =>
+      <SetupHintBatchAdd>[
+        if (json is List)
+          for (final row in json) ?SetupHintBatchAdd.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'hints'};

@@ -54,8 +54,11 @@ class _GachaScreenState extends State<GachaScreen> {
 
   GachaBanner get _banner => _banners[_page];
 
-  void _goTo(int page) =>
-      _pages.animateToPage(page, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+  void _goTo(int page) => _pages.animateToPage(
+    page,
+    duration: const Duration(milliseconds: 350),
+    curve: Curves.easeOutCubic,
+  );
 
   bool _locked(GachaBanner banner) => !controller.bannerOpen(banner);
 
@@ -73,8 +76,12 @@ class _GachaScreenState extends State<GachaScreen> {
         ]..sort((a, b) => b.rarity.stars.compareTo(a.rarity.stars));
       case GachaBanner.standard:
         // Speed mode sessions last a single week.
-        final week = controller.server.isSpeed ? 0 : StandardShowcase.week(controller.day, controller.theme);
-        final showcase = StandardShowcase.of(pool, [for (final p in controller.server.players) p.name], week);
+        final week = controller.server.isSpeed
+            ? 0
+            : StandardShowcase.week(controller.day, controller.theme);
+        final showcase = StandardShowcase.of(pool, [
+          for (final p in controller.server.players) p.name,
+        ], week);
         final chosen = pool.where((card) => card.id == controller.standardRateUp).firstOrNull;
         if (chosen == null) return showcase;
         return [
@@ -110,7 +117,8 @@ class _GachaScreenState extends State<GachaScreen> {
   }
 
   /// The starter legend you rate up on the standard banner, if any.
-  CharacterCard? get _chosenLegend => controller.pool.where((card) => card.id == controller.standardRateUp).firstOrNull;
+  CharacterCard? get _chosenLegend =>
+      controller.pool.where((card) => card.id == controller.standardRateUp).firstOrNull;
 
   /// The legend you chose and pulled since, which used your rate-up up.
   CharacterCard? get _pulledLegend =>
@@ -164,7 +172,8 @@ class _GachaScreenState extends State<GachaScreen> {
           owned: {for (final o in controller.collection) o.card.id: o},
           banner: banner,
         ),
-        transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
+        transitionsBuilder: (_, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
       ),
     );
   }
@@ -231,12 +240,16 @@ class _GachaScreenState extends State<GachaScreen> {
                                               child: AnimatedBuilder(
                                                 animation: _pages,
                                                 builder: (context, _) {
-                                                  final page = _pages.hasClients && _pages.position.haveDimensions
+                                                  final page =
+                                                      _pages.hasClients &&
+                                                          _pages.position.haveDimensions
                                                       ? _pages.page!
                                                       : _page.toDouble();
                                                   return BannerArt(
                                                     banner: option,
-                                                    featured: _locked(option) ? const [] : _featured(option),
+                                                    featured: _locked(option)
+                                                        ? const []
+                                                        : _featured(option),
                                                     caption: _caption(option),
                                                     locked: _locked(option),
                                                     parallax: page - index,
@@ -267,18 +280,27 @@ class _GachaScreenState extends State<GachaScreen> {
                                           onTap: () => _goTo(index),
                                           child: AnimatedContainer(
                                             duration: const Duration(milliseconds: 250),
-                                            margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                                            margin: const EdgeInsets.symmetric(
+                                              horizontal: 4,
+                                              vertical: 6,
+                                            ),
                                             width: index == _page ? 24 : 8,
                                             height: 8,
                                             decoration: BoxDecoration(
-                                              color: index == _page ? onScenery : onScenery.withValues(alpha: 0.3),
+                                              color: index == _page
+                                                  ? onScenery
+                                                  : onScenery.withValues(alpha: 0.3),
                                               borderRadius: BorderRadius.circular(4),
                                             ),
                                           ),
                                         ),
                                       ),
                                     if (showsPagerArrows(context))
-                                      PagerArrow.next(onPressed: next, tooltip: 'Next banner', color: onScenery),
+                                      PagerArrow.next(
+                                        onPressed: next,
+                                        tooltip: 'Next banner',
+                                        color: onScenery,
+                                      ),
                                   ],
                                 ),
                                 Text(
@@ -288,11 +310,13 @@ class _GachaScreenState extends State<GachaScreen> {
                                           '${weeklyOpen ? '' : ' Swipe to see the weekly banner, which opens once a finale crowns weekly heroes.'}',
                                     GachaBanner.weekly when !weeklyOpen =>
                                       'The same pool, with this week\'s rate-up. It opens once a finale crowns weekly heroes.',
-                                    GachaBanner.weekly => 'The same pool, with this week\'s rate-up.',
+                                    GachaBanner.weekly =>
+                                      'The same pool, with this week\'s rate-up.',
                                     GachaBanner.arena when _locked(banner) =>
                                       'The same pool, with the latest Arena winners rated up. It opens once the first '
                                           'Arena crowns its winners, the Monday after its week of votes.',
-                                    GachaBanner.arena => 'The same pool, with the latest Arena winners rated up.',
+                                    GachaBanner.arena =>
+                                      'The same pool, with the latest Arena winners rated up.',
                                   },
                                   textAlign: TextAlign.center,
                                   style: textTheme.bodySmall?.copyWith(color: onScenery),
@@ -300,7 +324,9 @@ class _GachaScreenState extends State<GachaScreen> {
                                 // Below the banners, their dots and description, so
                                 // they stay put when swiping to a banner without it.
                                 // The standard banner's rate-up lasts until you pull it.
-                                if (canPull && banner != GachaBanner.standard && controller.rateUpOf(banner).isNotEmpty)
+                                if (canPull &&
+                                    banner != GachaBanner.standard &&
+                                    controller.rateUpOf(banner).isNotEmpty)
                                   if (controller.rateUpEndsAt() case final endsAt?)
                                     Padding(
                                       padding: const EdgeInsets.only(top: 10),
@@ -323,7 +349,8 @@ class _GachaScreenState extends State<GachaScreen> {
                                     controller.starterLegends.isNotEmpty) ...[
                                   _ChooseRateUpCard(onChoose: () => _chooseRateUp(context)),
                                   const SizedBox(height: 16),
-                                ] else if (banner == GachaBanner.standard && _pulledLegend != null) ...[
+                                ] else if (banner == GachaBanner.standard &&
+                                    _pulledLegend != null) ...[
                                   _RateUpUsedCard(legend: _pulledLegend!),
                                   const SizedBox(height: 16),
                                 ],
@@ -335,7 +362,8 @@ class _GachaScreenState extends State<GachaScreen> {
                                       children: [
                                         Text('Rates', style: textTheme.titleMedium),
                                         const SizedBox(height: 8),
-                                        for (final MapEntry(key: rarity, value: rate) in rates.entries)
+                                        for (final MapEntry(key: rarity, value: rate)
+                                            in rates.entries)
                                           Row(
                                             children: [
                                               StarRow(rarity: rarity),
@@ -346,18 +374,24 @@ class _GachaScreenState extends State<GachaScreen> {
                                             ],
                                           ),
                                         const Divider(height: 24),
-                                        if (banner == GachaBanner.standard && gacha.beginnerPullsLeft != null)
+                                        if (banner == GachaBanner.standard &&
+                                            gacha.beginnerPullsLeft != null)
                                           Text(
                                             '★★★★ guaranteed within your next ${gacha.beginnerPullsLeft} standard pulls',
                                           ),
-                                        Text('★★★★ guaranteed within ${gacha.pullsUntilLegend} pulls on any banner'),
+                                        Text(
+                                          '★★★★ guaranteed within ${gacha.pullsUntilLegend} pulls on any banner',
+                                        ),
                                         const SizedBox(height: 8),
                                         Align(
                                           alignment: Alignment.centerRight,
                                           child: TextButton.icon(
                                             onPressed: () => Navigator.of(context).push(
                                               MaterialPageRoute<void>(
-                                                builder: (_) => PoolScreen(controller: controller, banner: banner),
+                                                builder: (_) => PoolScreen(
+                                                  controller: controller,
+                                                  banner: banner,
+                                                ),
                                               ),
                                             ),
                                             icon: const Icon(Icons.visibility_outlined),
@@ -389,14 +423,18 @@ class _GachaScreenState extends State<GachaScreen> {
                               Expanded(
                                 child: PullButton(
                                   count: 1,
-                                  onPressed: canPull && controller.canAffordPull(1) ? () => _pull(context, 1) : null,
+                                  onPressed: canPull && controller.canAffordPull(1)
+                                      ? () => _pull(context, 1)
+                                      : null,
                                 ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: PullButton(
                                   count: 10,
-                                  onPressed: canPull && controller.canAffordPull(10) ? () => _pull(context, 10) : null,
+                                  onPressed: canPull && controller.canAffordPull(10)
+                                      ? () => _pull(context, 10)
+                                      : null,
                                 ),
                               ),
                             ],
@@ -438,7 +476,10 @@ class _RateUpBanner extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(banner == GachaBanner.standard ? 'Your rate-up' : 'Rate up this week', style: textTheme.titleMedium),
+            Text(
+              banner == GachaBanner.standard ? 'Your rate-up' : 'Rate up this week',
+              style: textTheme.titleMedium,
+            ),
             Text(
               banner == GachaBanner.standard
                   ? 'You chose this starter legend: when a pull here lands on a legend, it\'s this one '
@@ -584,7 +625,9 @@ class _StandardRateUpDialogState extends State<StandardRateUpDialog> {
                     ListTile(
                       selected: legend.id == _picked?.id,
                       leading: Icon(
-                        legend.id == _picked?.id ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                        legend.id == _picked?.id
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked,
                       ),
                       // Titles wrap: a phone shows them in full.
                       title: Text(legend.title),
@@ -671,7 +714,11 @@ class _PullButtonState extends State<PullButton> with SingleTickerProviderStateM
     );
     final icon = Icon(big ? Icons.auto_awesome_rounded : Icons.auto_awesome_outlined);
     if (widget.onPressed == null) {
-      return FilledButton.tonalIcon(onPressed: null, icon: icon, label: Text('Pull ×${widget.count}'));
+      return FilledButton.tonalIcon(
+        onPressed: null,
+        icon: icon,
+        label: Text('Pull ×${widget.count}'),
+      );
     }
     return SummonGlow(
       animation: _shine,

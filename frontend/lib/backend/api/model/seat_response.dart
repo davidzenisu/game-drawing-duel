@@ -8,7 +8,12 @@
 part of '../api.dart';
 
 class SeatResponse {
-  SeatResponse({required this.joined, required this.name, required this.position, required this.setupDone});
+  SeatResponse({
+    required this.joined,
+    required this.name,
+    required this.position,
+    required this.setupDone,
+  });
 
   bool joined;
 

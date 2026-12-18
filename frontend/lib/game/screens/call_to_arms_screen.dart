@@ -12,7 +12,12 @@ import '../widgets/trading_card_tile.dart';
 /// orders it sets, and your cards by theme to fill the slots. Pops with
 /// your cards once the army is sent.
 class CallToArmsScreen extends StatefulWidget {
-  const CallToArmsScreen({super.key, required this.controller, required this.call, required this.cards});
+  const CallToArmsScreen({
+    super.key,
+    required this.controller,
+    required this.call,
+    required this.cards,
+  });
 
   final GameSession controller;
   final CallToArms call;
@@ -46,16 +51,24 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Send the army?'),
-        content: Text('Its ${_call.size} cards are used up, and $title joins you. You answer this call once.'),
+        content: Text(
+          'Its ${_call.size} cards are used up, and $title joins you. You answer this call once.',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Not yet')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Send the army')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Send the army'),
+          ),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
     TradingPostCards? sent;
-    await runGameAction(context, () async => sent = await widget.controller.sendArmy(_call, _picked));
+    await runGameAction(
+      context,
+      () async => sent = await widget.controller.sendArmy(_call, _picked),
+    );
     if (!mounted || sent == null) return;
     final hero = sent!.recruited ?? _call.hero;
     await showDialog<void>(
@@ -72,7 +85,9 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
             const Text('A copy for your collection: a new hero, or a duplicate for its upgrades.'),
           ],
         ),
-        actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Welcome'))],
+        actions: [
+          FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Welcome')),
+        ],
       ),
     );
     if (mounted) Navigator.of(context).pop(sent);
@@ -122,7 +137,10 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
                       label: const Text('Send the army'),
                     ),
                     const SizedBox(height: 24),
-                    Text('Your cards of week ${widget.controller.weekOf(_call.week)}', style: text.titleMedium),
+                    Text(
+                      'Your cards of week ${widget.controller.weekOf(_call.week)}',
+                      style: text.titleMedium,
+                    ),
                     Text(
                       "Only the hero's own week's cards join its army. Tap a card to add it, one per theme.",
                       style: text.bodySmall,
@@ -227,8 +245,16 @@ class _Slots extends StatelessWidget {
         for (final card in others) _Filled(card: card, onTap: () => onRemove(card)),
         for (var i = 0; i < empty; i++)
           i == 0 && !hasBoss
-              ? const _Silhouette(icon: Icons.workspace_premium_rounded, label: 'Boss', detail: 'A boss leads it')
-              : const _Silhouette(icon: Icons.add_rounded, label: 'Any card', detail: 'Of a theme not taken'),
+              ? const _Silhouette(
+                  icon: Icons.workspace_premium_rounded,
+                  label: 'Boss',
+                  detail: 'A boss leads it',
+                )
+              : const _Silhouette(
+                  icon: Icons.add_rounded,
+                  label: 'Any card',
+                  detail: 'Of a theme not taken',
+                ),
       ],
     );
   }
@@ -313,7 +339,11 @@ class _Filled extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
               Text(
-                [if (wanted) 'Wanted', if (card.role == CardRole.boss) 'Boss', '${card.stars} ★'].join(' · '),
+                [
+                  if (wanted) 'Wanted',
+                  if (card.role == CardRole.boss) 'Boss',
+                  '${card.stars} ★',
+                ].join(' · '),
                 style: text.labelSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
             ],
@@ -341,7 +371,10 @@ class _StarBar extends StatelessWidget {
         const SizedBox(height: 4),
         ClipRRect(
           borderRadius: BorderRadius.circular(6),
-          child: LinearProgressIndicator(value: target == 0 ? 1 : (stars / target).clamp(0, 1), minHeight: 10),
+          child: LinearProgressIndicator(
+            value: target == 0 ? 1 : (stars / target).clamp(0, 1),
+            minHeight: 10,
+          ),
         ),
       ],
     );
@@ -373,7 +406,11 @@ class _Rules extends StatelessWidget {
             title: 'At least ${call.target} ★ together',
             subtitle: "The cards' stars, as on the cards",
           ),
-          _Rule(met: met(ArmyRule.boss.key), title: 'A boss to lead it', subtitle: 'At least one boss card'),
+          _Rule(
+            met: met(ArmyRule.boss.key),
+            title: 'A boss to lead it',
+            subtitle: 'At least one boss card',
+          ),
           if (wanted.isNotEmpty)
             _Rule(
               met: met(ArmyRule.wanted.key),
@@ -452,7 +489,9 @@ class _YourCards extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final copies in characters.values.toList()..sort((a, b) => b.first.stars.compareTo(a.first.stars)))
+                for (final copies
+                    in characters.values.toList()
+                      ..sort((a, b) => b.first.stars.compareTo(a.first.stars)))
                   switch (army[theme]?.card.id == copies.first.card.id) {
                     final inArmy => InkWell(
                       key: ValueKey('army-card-${copies.first.card.id}'),
@@ -462,11 +501,18 @@ class _YourCards extends StatelessWidget {
                         width: 140,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: inArmy ? scheme.primary : Colors.transparent, width: 3),
+                          border: Border.all(
+                            color: inArmy ? scheme.primary : Colors.transparent,
+                            width: 3,
+                          ),
                         ),
                         child: Stack(
                           children: [
-                            TradingCardTile(card: copies.first, week: weekOf(copies.first.week), copies: copies.length),
+                            TradingCardTile(
+                              card: copies.first,
+                              week: weekOf(copies.first.week),
+                              copies: copies.length,
+                            ),
                             if (inArmy)
                               Positioned(
                                 left: 4,

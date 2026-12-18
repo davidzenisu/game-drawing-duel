@@ -25,10 +25,11 @@ class SuggestionCommentSubmit {
     return SuggestionCommentSubmit(text: mapValueOfType<String>(json, r'text')!);
   }
 
-  static List<SuggestionCommentSubmit> listFromJson(dynamic json, {bool growable = false}) => <SuggestionCommentSubmit>[
-    if (json is List)
-      for (final row in json) ?SuggestionCommentSubmit.fromJson(row),
-  ].toList(growable: growable);
+  static List<SuggestionCommentSubmit> listFromJson(dynamic json, {bool growable = false}) =>
+      <SuggestionCommentSubmit>[
+        if (json is List)
+          for (final row in json) ?SuggestionCommentSubmit.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'text'};

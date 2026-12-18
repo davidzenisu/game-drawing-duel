@@ -17,18 +17,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'fits a phone');
     expect(
-      find.textContaining('From the Arena votes of days 8 to 14, on the challengers of days 1 to 7.'),
+      find.textContaining(
+        'From the Arena votes of days 8 to 14, on the challengers of days 1 to 7.',
+      ),
       findsOneWidget,
     );
     expect(
-      find.textContaining("Clearly win the Arena matchups against a player's portraits for +1 ★ against them"),
+      find.textContaining(
+        "Clearly win the Arena matchups against a player's portraits for +1 ★ against them",
+      ),
       findsOneWidget,
     );
     // How it works, folded.
     final howItWorks = howWinRatesWork();
     expect(howItWorks, contains("Each player's first 3 votes on a pair of players count"));
     expect(howItWorks, contains('from at least 3 players'));
-    expect(howItWorks, contains('4 of 4, 6 of 7, 8 of 10, 11 of 15, 14 of 20'), reason: 'the wins needed');
+    expect(
+      howItWorks,
+      contains('4 of 4, 6 of 7, 8 of 10, 11 of 15, 14 of 20'),
+      reason: 'the wins needed',
+    );
     expect(find.text(howItWorks), findsNothing);
     await tester.tap(find.text('How it works'));
     await tester.pumpAndSettle();
@@ -59,7 +67,8 @@ void main() {
     // Only the matchups that change stars on either side.
     final changing = {
       for (final r in rates.rates)
-        if (r.extraStars > 0 && (r.player.name == best.player.name || r.against.name == best.player.name))
+        if (r.extraStars > 0 &&
+            (r.player.name == best.player.name || r.against.name == best.player.name))
           r.player.name == best.player.name ? r.against.name : r.player.name,
     };
     expect(find.text('vs'), findsNWidgets(changing.length));
@@ -77,7 +86,11 @@ void main() {
     final rates = (await controller.winRates())!;
     await tester.pumpWidget(
       MaterialApp(
-        home: PlayerWinRatesScreen(controller: controller, player: controller.server.players.first, rates: rates),
+        home: PlayerWinRatesScreen(
+          controller: controller,
+          player: controller.server.players.first,
+          rates: rates,
+        ),
       ),
     );
     await tester.pumpAndSettle();

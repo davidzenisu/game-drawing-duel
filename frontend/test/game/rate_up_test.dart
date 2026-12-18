@@ -24,14 +24,21 @@ void expectNothingCutOff(WidgetTester tester, Finder of, String reason) {
   for (final paragraph in tester.renderObjectList<RenderParagraph>(
     find.descendant(of: of, matching: find.byType(RichText)),
   )) {
-    expect(paragraph.didExceedMaxLines, isFalse, reason: '$reason: ${paragraph.text.toPlainText()}');
+    expect(
+      paragraph.didExceedMaxLines,
+      isFalse,
+      reason: '$reason: ${paragraph.text.toPlainText()}',
+    );
   }
 }
 
-Finder _bannerArt(GachaBanner banner) => find.byWidgetPredicate((w) => w is BannerArt && w.banner == banner);
+Finder _bannerArt(GachaBanner banner) =>
+    find.byWidgetPredicate((w) => w is BannerArt && w.banner == banner);
 
 void main() {
-  testWidgets('the weekly hero and its player\'s legends are rate-up, on summon and in the pool', (tester) async {
+  testWidgets('the weekly hero and its player\'s legends are rate-up, on summon and in the pool', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -53,7 +60,10 @@ void main() {
     await tester.pump();
     final banner = find.ancestor(of: find.text('Rate up this week'), matching: find.byType(Card));
     expect(banner, findsOneWidget);
-    expect(find.descendant(of: banner, matching: find.text(hero.subject)), findsNWidgets(featured.length));
+    expect(
+      find.descendant(of: banner, matching: find.text(hero.subject)),
+      findsNWidgets(featured.length),
+    );
     // Titles can repeat: the premade ones of a description are shared.
     final titles = featured.map((card) => card.title);
     for (final title in titles.toSet()) {
@@ -107,11 +117,16 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Rate up'), findsNWidgets(controller.rateUp.length));
     expect(find.text('Weekly hero'), findsOneWidget);
-    expect(chances[hero.id], greaterThan(chances[controller.pool.firstWhere((c) => c.rarity == Rarity.basic).id]!));
+    expect(
+      chances[hero.id],
+      greaterThan(chances[controller.pool.firstWhere((c) => c.rarity == Rarity.basic).id]!),
+    );
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('the standard banner is always there, the weekly one from the first finale on', (tester) async {
+  testWidgets('the standard banner is always there, the weekly one from the first finale on', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -135,7 +150,11 @@ void main() {
     final players = [for (final p in controller.server.players) p.name];
     expect(
       [for (final c in standard.featured) (c.rarity, c.subject, c.day)],
-      [(Rarity.basic, players[0], 0), (Rarity.adventurer, players[1], 0), (Rarity.legend, players[2], 0)],
+      [
+        (Rarity.basic, players[0], 0),
+        (Rarity.adventurer, players[1], 0),
+        (Rarity.legend, players[2], 0),
+      ],
     );
     expect(find.text('★★★★ guaranteed within your next 10 standard pulls'), findsOneWidget);
     expect(find.text('Hero'), findsNothing, reason: 'no 3 stars among the setup drawings');
@@ -168,7 +187,11 @@ void main() {
       await controller.advanceDay();
     }
     await tester.pump();
-    expect(find.text('Rate up this week'), findsOneWidget, reason: 'the weekly banner comes first once open');
+    expect(
+      find.text('Rate up this week'),
+      findsOneWidget,
+      reason: 'the weekly banner comes first once open',
+    );
     expect(tester.widget<BannerArt>(_bannerArt(GachaBanner.weekly)).locked, isFalse);
     expect(find.textContaining('standard pulls'), findsNothing);
     await tester.tap(find.bySemanticsLabel('Standard banner'));
@@ -178,7 +201,10 @@ void main() {
     expect(find.text('★★★★ guaranteed within your next 10 standard pulls'), findsOneWidget);
     // A new week: each slot moves on to the next player.
     expect(
-      [for (final c in tester.widget<BannerArt>(_bannerArt(GachaBanner.standard)).featured) (c.rarity, c.subject)],
+      [
+        for (final c in tester.widget<BannerArt>(_bannerArt(GachaBanner.standard)).featured)
+          (c.rarity, c.subject),
+      ],
       [(Rarity.basic, players[1]), (Rarity.adventurer, players[2]), (Rarity.legend, players[3])],
     );
 
@@ -193,13 +219,19 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Pull'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(controller.collection.every((o) => o.card.day == 0), isTrue, reason: 'only setup drawings on standard');
+    expect(
+      controller.collection.every((o) => o.card.day == 0),
+      isTrue,
+      reason: 'only setup drawings on standard',
+    );
     expect(controller.gachaStatus.totalPulls, 1);
     expect(controller.gachaStatus.beginnerPullsLeft, anyOf(isNull, 9));
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('the weekly banner shows how long its rate-up lasts, the standard one not', (tester) async {
+  testWidgets('the weekly banner shows how long its rate-up lasts, the standard one not', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -229,7 +261,11 @@ void main() {
     final gacha = GachaMachine(random: Random(3));
     var landed = 0, picked = 0;
     for (var i = 0; i < 20000; i++) {
-      final card = gacha.pull(controller.pool, banner: GachaBanner.weekly, rateUp: controller.rateUp);
+      final card = gacha.pull(
+        controller.pool,
+        banner: GachaBanner.weekly,
+        rateUp: controller.rateUp,
+      );
       if (card.rarity != Rarity.hero) continue;
       landed++;
       if (card.id == hero.id) picked++;
@@ -238,7 +274,9 @@ void main() {
     expect(picked / landed, closeTo(heroes == 1 ? 1 : GachaMachine.rateUp / 100, 0.05));
   });
 
-  testWidgets('a starter legend you choose is rated up on the standard banner until you pull it', (tester) async {
+  testWidgets('a starter legend you choose is rated up on the standard banner until you pull it', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -260,8 +298,14 @@ void main() {
 
     await tester.pumpWidget(MaterialApp(home: GachaScreen(controller: controller)));
     await tester.pump();
-    final yours = controller.pool.firstWhere((c) => c.day == 0 && c.rarity == Rarity.legend && owned.contains(c.id));
-    await expectLater(controller.chooseStandardRateUp(yours), throwsStateError, reason: 'you own it');
+    final yours = controller.pool.firstWhere(
+      (c) => c.day == 0 && c.rarity == Rarity.legend && owned.contains(c.id),
+    );
+    await expectLater(
+      controller.chooseStandardRateUp(yours),
+      throwsStateError,
+      reason: 'you own it',
+    );
     expect(find.text('Choose your rate-up'), findsOneWidget);
     expect(find.textContaining('days left'), findsNothing, reason: 'nothing to count down yet');
     await tester.tap(find.text('Choose a legend'));
@@ -269,7 +313,10 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     final dialog = find.byType(StandardRateUpDialog);
     expect(dialog, findsOneWidget);
-    expect(find.descendant(of: dialog, matching: find.byType(ListTile)), findsNWidgets(legends.length));
+    expect(
+      find.descendant(of: dialog, matching: find.byType(ListTile)),
+      findsNWidgets(legends.length),
+    );
     expectNothingCutOff(tester, dialog, 'the titles show in full on a phone');
     expect(
       tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Rate up')).onPressed,
@@ -293,9 +340,17 @@ void main() {
     final featured = tester.widget<BannerArt>(_bannerArt(GachaBanner.standard)).featured;
     expect([for (final c in featured) c.rarity], [Rarity.basic, Rarity.adventurer, Rarity.legend]);
     expect(featured.last.id, legend.id);
-    expectNothingCutOff(tester, _bannerArt(GachaBanner.standard), 'the caption shows the whole title');
+    expectNothingCutOff(
+      tester,
+      _bannerArt(GachaBanner.standard),
+      'the caption shows the whole title',
+    );
     expect(tester.takeException(), isNull, reason: 'fits a phone');
-    await expectLater(controller.chooseStandardRateUp(legends.first), throwsStateError, reason: 'once');
+    await expectLater(
+      controller.chooseStandardRateUp(legends.first),
+      throwsStateError,
+      reason: 'once',
+    );
 
     // It holds across weeks.
     while (controller.day < 10) {
@@ -324,7 +379,10 @@ void main() {
   test('speed sessions have no standard rate-up to choose', () async {
     final controller = await launchedGame(speed: true);
     expect(controller.canChooseStandardRateUp, isFalse);
-    await expectLater(controller.chooseStandardRateUp(controller.starterLegends.first), throwsStateError);
+    await expectLater(
+      controller.chooseStandardRateUp(controller.starterLegends.first),
+      throwsStateError,
+    );
   });
 
   test("the mockup's standard pulls favour the legend you chose", () async {

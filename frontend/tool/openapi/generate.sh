@@ -48,4 +48,6 @@ rm -rf "$out"
 mv "$work/out/lib" "$out"
 # The generator leaves folders it has nothing to write to (auth/).
 find "$out" -type d -empty -delete
-dart format --line-length 120 "$out" > /dev/null
+# The same width as the rest of the frontend (analysis_options.yaml), given
+# here because the generator runs without the packages it would resolve.
+dart format --line-length 100 "$out" > /dev/null

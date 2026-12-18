@@ -60,7 +60,12 @@ void main() {
     expect(unwinnable.countsForGiantSlayer, isTrue, reason: 'Giant Slayer counts it as a win');
     // Fights that weren't given up are never unwinnable, however strong.
     expect(_fight(4, boostStars: 20).unwinnable, isFalse);
-    final week = PlayerWeekDetails(player: _player, fromDay: 1, toDay: 7, fights: [weaker, unwinnable, _fight(2)]);
+    final week = PlayerWeekDetails(
+      player: _player,
+      fromDay: 1,
+      toDay: 7,
+      fights: [weaker, unwinnable, _fight(2)],
+    );
     expect(week.countedFights, [unwinnable, week.fights.last]);
   });
 
@@ -68,7 +73,11 @@ void main() {
     for (var fighters = 1; fighters <= FightSetup.maxFighters; fighters++) {
       for (final fightersWin in [true, false]) {
         for (var seed = 0; seed < 100; seed++) {
-          final beats = FightScript.build(fighterCount: fighters, fightersWin: fightersWin, random: Random(seed));
+          final beats = FightScript.build(
+            fighterCount: fighters,
+            fightersWin: fightersWin,
+            random: Random(seed),
+          );
           expect(beats.length, lessThanOrEqualTo(16), reason: 'fights stay short');
           final last = beats.last;
           final reason = '$fighters fighters, fightersWin $fightersWin, seed $seed';

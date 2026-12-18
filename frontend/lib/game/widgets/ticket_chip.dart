@@ -123,7 +123,10 @@ class _TicketChipState extends State<TicketChip> with SingleTickerProviderStateM
     final targetStars = widget.stars;
     if (target <= _shown && targetStars <= _shownStars) return;
     final gained = max<int>(0, target - max<int>(_shown, _celebrated ?? _shown));
-    final gainedStars = max<int>(0, targetStars - max<int>(_shownStars, _celebratedStars ?? _shownStars));
+    final gainedStars = max<int>(
+      0,
+      targetStars - max<int>(_shownStars, _celebratedStars ?? _shownStars),
+    );
     void showAll() {
       _celebrated = max<int>(_celebrated ?? target, target);
       _celebratedStars = max<int>(_celebratedStars ?? targetStars, targetStars);
@@ -254,7 +257,13 @@ class _StarsInfo extends StatelessWidget {
 /// shrinks into [into], where the pulls chip sits. Taps go through, so it
 /// never gets in the way.
 class PullsReceived extends StatefulWidget {
-  const PullsReceived({super.key, this.pulls = 0, this.stars = 0, required this.into, required this.onDone});
+  const PullsReceived({
+    super.key,
+    this.pulls = 0,
+    this.stars = 0,
+    required this.into,
+    required this.onDone,
+  });
 
   final int pulls;
   final int stars;
@@ -280,8 +289,10 @@ class PullsReceived extends StatefulWidget {
 }
 
 class _PullsReceivedState extends State<PullsReceived> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(vsync: this, duration: PullsReceived.duration)
-    ..forward().whenComplete(widget.onDone);
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: PullsReceived.duration,
+  )..forward().whenComplete(widget.onDone);
 
   @override
   void initState() {
@@ -292,9 +303,15 @@ class _PullsReceivedState extends State<PullsReceived> with SingleTickerProvider
 
   // Darkens, pops up, holds, then flies into the chip as the screen clears.
   late final _scrim = TweenSequence<double>([
-    TweenSequenceItem(tween: Tween(begin: 0.0, end: 1.0).chain(CurveTween(curve: Curves.easeOut)), weight: 12),
+    TweenSequenceItem(
+      tween: Tween(begin: 0.0, end: 1.0).chain(CurveTween(curve: Curves.easeOut)),
+      weight: 12,
+    ),
     TweenSequenceItem(tween: ConstantTween(1.0), weight: 53),
-    TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.0).chain(CurveTween(curve: Curves.easeIn)), weight: 35),
+    TweenSequenceItem(
+      tween: Tween(begin: 1.0, end: 0.0).chain(CurveTween(curve: Curves.easeIn)),
+      weight: 35,
+    ),
   ]).animate(_controller);
   late final _pop = CurvedAnimation(
     parent: _controller,
@@ -322,7 +339,13 @@ class _PullsReceivedState extends State<PullsReceived> with SingleTickerProvider
     decoration: BoxDecoration(
       shape: BoxShape.circle,
       color: Colors.white,
-      boxShadow: [BoxShadow(color: AppPalette.rarityLegend.withValues(alpha: 0.8), blurRadius: 32, spreadRadius: 4)],
+      boxShadow: [
+        BoxShadow(
+          color: AppPalette.rarityLegend.withValues(alpha: 0.8),
+          blurRadius: 32,
+          spreadRadius: 4,
+        ),
+      ],
     ),
     child: Icon(icon, size: size * 0.62, color: color),
   );
@@ -333,7 +356,8 @@ class _PullsReceivedState extends State<PullsReceived> with SingleTickerProvider
     final label = PullsReceived.label(pulls: widget.pulls, stars: widget.stars);
     final both = widget.pulls > 0 && widget.stars > 0;
     final tokens = [
-      if (widget.pulls > 0) _token(Icons.confirmation_number_rounded, AppPalette.ticket, both ? 76 : 96),
+      if (widget.pulls > 0)
+        _token(Icons.confirmation_number_rounded, AppPalette.ticket, both ? 76 : 96),
       if (widget.stars > 0) _token(Icons.star_rounded, AppPalette.star, both ? 76 : 96),
     ];
     return IgnorePointer(
@@ -372,7 +396,9 @@ class _PullsReceivedState extends State<PullsReceived> with SingleTickerProvider
                                   angle: _controller.value * pi,
                                   child: CustomPaint(
                                     size: const Size.square(150),
-                                    painter: _Rays(color: AppPalette.rarityLegend.withValues(alpha: 0.55)),
+                                    painter: _Rays(
+                                      color: AppPalette.rarityLegend.withValues(alpha: 0.55),
+                                    ),
                                   ),
                                 ),
                                 Row(

@@ -81,10 +81,11 @@ class RankedChallenger {
     );
   }
 
-  static List<RankedChallenger> listFromJson(dynamic json, {bool growable = false}) => <RankedChallenger>[
-    if (json is List)
-      for (final row in json) ?RankedChallenger.fromJson(row),
-  ].toList(growable: growable);
+  static List<RankedChallenger> listFromJson(dynamic json, {bool growable = false}) =>
+      <RankedChallenger>[
+        if (json is List)
+          for (final row in json) ?RankedChallenger.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'character', 'fights', 'place', 'stars', 'wins'};

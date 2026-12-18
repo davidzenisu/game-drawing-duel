@@ -14,7 +14,9 @@ import 'package:frontend/game/widgets/hold_still.dart';
 import '../helpers.dart';
 
 void main() {
-  testWidgets('picking fighters shows the stars their win rates add for you or the challenger', (tester) async {
+  testWidgets('picking fighters shows the stars their win rates add for you or the challenger', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -32,7 +34,8 @@ void main() {
       if (against == null) continue;
       for (final owned in controller.availableFighters) {
         // One to find in the roster by its title.
-        if (controller.collection.where((o) => o.card.title == owned.card.title).length != 1) continue;
+        if (controller.collection.where((o) => o.card.title == owned.card.title).length != 1)
+          continue;
         final subject = owned.card.subject;
         change = rates.extraStars(subject, against) - rates.extraStars(against, subject);
         if (change != 0) {
@@ -58,54 +61,64 @@ void main() {
     await tester.pumpAndSettle();
 
     // On the stage, and summed up below it.
-    expect(find.descendant(of: find.byType(FightStage), matching: find.text(label)), findsOneWidget);
     expect(
-      find.text(change > 0 ? 'Win rates: your fighters +$change ★' : 'Win rates: the challenger +${-change} ★'),
+      find.descendant(of: find.byType(FightStage), matching: find.text(label)),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        change > 0
+            ? 'Win rates: your fighters +$change ★'
+            : 'Win rates: the challenger +${-change} ★',
+      ),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull, reason: 'fits a phone');
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('giving up asks first, then shows the result: a pull only against an unwinnable challenger', (
+  testWidgets(
+    'giving up asks first, then shows the result: a pull only against an unwinnable challenger',
+    (tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final controller = await launchedGame(launchDate: firstMonday, numberedTitles: true);
+      while (controller.fightChallenger == null) {
+        await controller.advanceDay();
+      }
+      final (tickets, stars) = (controller.tickets, controller.stars);
+      await tester.pumpWidget(MaterialApp(home: FightSetupScreen(controller: controller)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('surrender')));
+      await tester.pumpAndSettle();
+      expect(find.text('Give up this fight?'), findsOneWidget);
+      await tester.tap(find.text('Keep fighting'));
+      await tester.pumpAndSettle();
+      expect(controller.yourFight, isNull, reason: 'nothing happens without confirming');
+
+      await tester.tap(find.byKey(const ValueKey('surrender')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('confirm-surrender')));
+      await tester.pumpAndSettle();
+      final fight = controller.yourFight!;
+      expect(fight.surrendered, isTrue);
+      expect(fight.fighters, isEmpty);
+      expect(controller.canSurrender, isFalse, reason: 'once a day');
+      expect(find.byType(FightReplayScreen), findsOneWidget);
+      expect(find.text('You gave up'), findsOneWidget);
+      expect(find.text('${fight.challenger.subject} wins!'), findsOneWidget);
+      expect(controller.tickets, tickets + (fight.unwinnable ? 1 : 0));
+      expect(controller.stars, stars, reason: 'never the stars');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('a fight given up against an unwinnable challenger shows its pull without stars', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(400, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final controller = await launchedGame(launchDate: firstMonday, numberedTitles: true);
-    while (controller.fightChallenger == null) {
-      await controller.advanceDay();
-    }
-    final (tickets, stars) = (controller.tickets, controller.stars);
-    await tester.pumpWidget(MaterialApp(home: FightSetupScreen(controller: controller)));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const ValueKey('surrender')));
-    await tester.pumpAndSettle();
-    expect(find.text('Give up this fight?'), findsOneWidget);
-    await tester.tap(find.text('Keep fighting'));
-    await tester.pumpAndSettle();
-    expect(controller.yourFight, isNull, reason: 'nothing happens without confirming');
-
-    await tester.tap(find.byKey(const ValueKey('surrender')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('confirm-surrender')));
-    await tester.pumpAndSettle();
-    final fight = controller.yourFight!;
-    expect(fight.surrendered, isTrue);
-    expect(fight.fighters, isEmpty);
-    expect(controller.canSurrender, isFalse, reason: 'once a day');
-    expect(find.byType(FightReplayScreen), findsOneWidget);
-    expect(find.text('You gave up'), findsOneWidget);
-    expect(find.text('${fight.challenger.subject} wins!'), findsOneWidget);
-    expect(controller.tickets, tickets + (fight.unwinnable ? 1 : 0));
-    expect(controller.stars, stars, reason: 'never the stars');
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-  });
-
-  testWidgets('a fight given up against an unwinnable challenger shows its pull without stars', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -127,14 +140,18 @@ void main() {
       boostStars: boostStars,
       surrendered: true,
     );
-    await tester.pumpWidget(MaterialApp(home: FightReplayScreen(fight: givenUp(13), rewardPulls: 1)));
+    await tester.pumpWidget(
+      MaterialApp(home: FightReplayScreen(fight: givenUp(13), rewardPulls: 1)),
+    );
     await tester.pumpAndSettle();
     expect(find.text('16 ★'), findsOneWidget);
     expect(find.text('+1 pull · no victory ★'), findsOneWidget);
     expect(find.textContaining('Unwinnable'), findsOneWidget);
     expect(find.text('Skip'), findsNothing, reason: 'nothing to play out');
 
-    await tester.pumpWidget(MaterialApp(home: FightReplayScreen(fight: givenUp(12), rewardPulls: 1)));
+    await tester.pumpWidget(
+      MaterialApp(home: FightReplayScreen(fight: givenUp(12), rewardPulls: 1)),
+    );
     await tester.pumpAndSettle();
     expect(find.text('15 ★'), findsOneWidget);
     expect(find.textContaining('pull ·'), findsNothing, reason: 'no pull below 16 stars');
@@ -144,90 +161,106 @@ void main() {
   });
 
   for (final textScale in [1.0, 1.3]) {
-    testWidgets('the challenger\'s player and a player in your team are greyed out, saying why (text × $textScale)', (
-      tester,
-    ) async {
-      // A small Android phone.
-      tester.view.physicalSize = const Size(360, 740);
-      tester.view.devicePixelRatio = 1;
-      tester.platformDispatcher.textScaleFactorTestValue = textScale;
-      addTearDown(tester.view.reset);
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final controller = await launchedGame(launchDate: firstMonday, numberedTitles: true);
-      for (var day = 1; day < LoopStep.fight; day++) {
-        await controller.advanceDay();
-      }
-      final challenger = controller.fightChallenger!.subject;
-      // Two of one player, each to find in the roster by its title.
-      final bySubject = <String, List<OwnedCard>>{};
-      for (final owned in controller.availableFighters) {
-        if (controller.collection.where((o) => o.card.title == owned.card.title).length != 1) continue;
-        bySubject.putIfAbsent(owned.card.subject, () => []).add(owned);
-      }
-      final [first, twin, ...] = bySubject.values.firstWhere((cards) => cards.length > 1);
-      final subject = first.card.subject;
-      expect(subject, isNot(challenger));
-      final others = controller.availableFighters.where((o) => o.card.subject == subject).length - 1;
-      final challengers = controller.collection.where(controller.portraysChallenger).length;
-      expect(challengers, greaterThan(0), reason: 'you own a portrait of the challenger\'s player');
+    testWidgets(
+      'the challenger\'s player and a player in your team are greyed out, saying why (text × $textScale)',
+      (tester) async {
+        // A small Android phone.
+        tester.view.physicalSize = const Size(360, 740);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final controller = await launchedGame(launchDate: firstMonday, numberedTitles: true);
+        for (var day = 1; day < LoopStep.fight; day++) {
+          await controller.advanceDay();
+        }
+        final challenger = controller.fightChallenger!.subject;
+        // Two of one player, each to find in the roster by its title.
+        final bySubject = <String, List<OwnedCard>>{};
+        for (final owned in controller.availableFighters) {
+          if (controller.collection.where((o) => o.card.title == owned.card.title).length != 1)
+            continue;
+          bySubject.putIfAbsent(owned.card.subject, () => []).add(owned);
+        }
+        final [first, twin, ...] = bySubject.values.firstWhere((cards) => cards.length > 1);
+        final subject = first.card.subject;
+        expect(subject, isNot(challenger));
+        final others =
+            controller.availableFighters.where((o) => o.card.subject == subject).length - 1;
+        final challengers = controller.collection.where(controller.portraysChallenger).length;
+        expect(
+          challengers,
+          greaterThan(0),
+          reason: 'you own a portrait of the challenger\'s player',
+        );
 
-      await tester.pumpWidget(MaterialApp(home: FightSetupScreen(controller: controller)));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Roster'));
-      await tester.pumpAndSettle();
-      final scrollable = find.byType(Scrollable).last;
-      // Once picked, its title shows on the stage too.
-      Finder inRoster(String text) =>
-          find.descendant(of: find.byType(GridView), matching: find.text(text, skipOffstage: false));
-      Finder labelled(String text) => find.text(text, skipOffstage: false);
-      Future<void> tapLabel(String text) async {
-        await tester.scrollUntilVisible(inRoster(text).first, 200, scrollable: scrollable);
-        // All of the card in view, not only its edge.
-        await tester.ensureVisible(inRoster(text).first);
+        await tester.pumpWidget(MaterialApp(home: FightSetupScreen(controller: controller)));
         await tester.pumpAndSettle();
-        await tester.tap(inRoster(text).first);
+        await tester.tap(find.text('Roster'));
         await tester.pumpAndSettle();
-      }
+        final scrollable = find.byType(Scrollable).last;
+        // Once picked, its title shows on the stage too.
+        Finder inRoster(String text) => find.descendant(
+          of: find.byType(GridView),
+          matching: find.text(text, skipOffstage: false),
+        );
+        Finder labelled(String text) => find.text(text, skipOffstage: false);
+        Future<void> tapLabel(String text) async {
+          await tester.scrollUntilVisible(inRoster(text).first, 200, scrollable: scrollable);
+          // All of the card in view, not only its edge.
+          await tester.ensureVisible(inRoster(text).first);
+          await tester.pumpAndSettle();
+          await tester.tap(inRoster(text).first);
+          await tester.pumpAndSettle();
+        }
 
-      String picked(int n) => 'Your roster · $n/${FightSetup.maxFighters} picked';
+        String picked(int n) => 'Your roster · $n/${FightSetup.maxFighters} picked';
 
-      // The challenger's player can't be picked, from the start.
-      expect(labelled('Challenger'), findsNWidgets(challengers));
-      await tapLabel('Challenger');
-      expect(find.text(picked(0)), findsOneWidget);
-      expect(
-        find.text("Today's challenger portrays $challenger: your fighters can't portray the challenger's player."),
-        findsOneWidget,
-      );
+        // The challenger's player can't be picked, from the start.
+        expect(labelled('Challenger'), findsNWidgets(challengers));
+        await tapLabel('Challenger');
+        expect(find.text(picked(0)), findsOneWidget);
+        expect(
+          find.text(
+            "Today's challenger portrays $challenger: your fighters can't portray the challenger's player.",
+          ),
+          findsOneWidget,
+        );
 
-      await tapLabel(first.card.title);
-      expect(find.text(picked(1)), findsOneWidget);
-      // The twin can't be picked either, and says why.
-      expect(labelled('In your team'), findsNWidgets(others));
-      expect(labelled(twin.card.title), findsNothing);
-      await tapLabel('In your team');
-      expect(find.text(picked(1)), findsOneWidget);
-      expect(
-        find.text('Your team already has a fighter portraying $subject: pick fighters of different players.'),
-        findsOneWidget,
-      );
+        await tapLabel(first.card.title);
+        expect(find.text(picked(1)), findsOneWidget);
+        // The twin can't be picked either, and says why.
+        expect(labelled('In your team'), findsNWidgets(others));
+        expect(labelled(twin.card.title), findsNothing);
+        await tapLabel('In your team');
+        expect(find.text(picked(1)), findsOneWidget);
+        expect(
+          find.text(
+            'Your team already has a fighter portraying $subject: pick fighters of different players.',
+          ),
+          findsOneWidget,
+        );
 
-      // Every label fits its card in full, even in the test font, wider than
-      // real ones: none is cut off.
-      for (final element in find.descendant(of: find.byType(GridView), matching: find.byType(Text)).evaluate()) {
-        final paragraph = element.renderObject! as RenderParagraph;
-        expect(paragraph.didExceedMaxLines, isFalse, reason: paragraph.text.toPlainText());
-      }
+        // Every label fits its card in full, even in the test font, wider than
+        // real ones: none is cut off.
+        for (final element
+            in find.descendant(of: find.byType(GridView), matching: find.byType(Text)).evaluate()) {
+          final paragraph = element.renderObject! as RenderParagraph;
+          expect(paragraph.didExceedMaxLines, isFalse, reason: paragraph.text.toPlainText());
+        }
 
-      // Freeing the slot makes them pickable again.
-      await tapLabel(first.card.title);
-      expect(labelled('In your team'), findsNothing);
-      expect(tester.takeException(), isNull, reason: 'fits a phone');
-      await tester.pumpWidget(const SizedBox());
-    });
+        // Freeing the slot makes them pickable again.
+        await tapLabel(first.card.title);
+        expect(labelled('In your team'), findsNothing);
+        expect(tester.takeException(), isNull, reason: 'fits a phone');
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
   }
 
-  testWidgets('resting characters show the days until they are back, last in the roster', (tester) async {
+  testWidgets('resting characters show the days until they are back, last in the roster', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -265,7 +298,11 @@ void main() {
     expect(tester.widget<HoldStill>(find.byType(HoldStill)).still, isTrue);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
-    expect(tester.widget<HoldStill>(find.byType(HoldStill)).still, isFalse, reason: 'moving again once closed');
+    expect(
+      tester.widget<HoldStill>(find.byType(HoldStill)).still,
+      isFalse,
+      reason: 'moving again once closed',
+    );
     await tester.pumpWidget(const SizedBox());
   });
 }

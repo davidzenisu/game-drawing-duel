@@ -42,7 +42,10 @@ abstract final class Unavailable {
     return _notYet(c, LoopStep.fight, 'Fighting') ??
         (c.fightChallenger == null
             ? 'No challenger to fight today.'
-            : switch ((c.restDays.values, c.collection.any((o) => !c.isResting(o) && c.portraysChallenger(o)))) {
+            : switch ((
+                c.restDays.values,
+                c.collection.any((o) => !c.isResting(o) && c.portraysChallenger(o)),
+              )) {
                 (final days, false) when days.isNotEmpty =>
                   "No heroes are available for fighting today: they're all resting after their fights. "
                       'The first one is ${backIn(days.reduce(min))}.',
@@ -58,8 +61,9 @@ abstract final class Unavailable {
 
   /// Win rates show everyone's basic drawing, so they wait for the first
   /// week to be over: by then, players have met them in fights and pulls.
-  static String? winRates(GameSession c) =>
-      c.server.isSpeed ? 'Speed mode has no win rates.' : 'Win rates open once the first week is over, on Monday.';
+  static String? winRates(GameSession c) => c.server.isSpeed
+      ? 'Speed mode has no win rates.'
+      : 'Win rates open once the first week is over, on Monday.';
 
   /// Replays are of the days before today, from the first fights on.
   static String? fightReplay(GameSession c) => c.day > LoopStep.fight

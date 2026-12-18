@@ -59,7 +59,9 @@ class _ServerPickerDialog extends StatelessWidget {
                   _ServerTile(
                     server: s,
                     current: s.code == current,
-                    onTap: s.code == current ? null : () => Navigator.of(context).pop(_SwitchTo(s.code)),
+                    onTap: s.code == current
+                        ? null
+                        : () => Navigator.of(context).pop(_SwitchTo(s.code)),
                   ),
                 if (session.atServerLimit)
                   Padding(

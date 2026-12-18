@@ -70,7 +70,8 @@ def trading_post_status(
         pack_rate_up_weeks=[
             week
             for pack_day in waiting
-            if (week := trading_post.rate_up_week(session, server, pack_day)) is not None
+            if (week := trading_post.rate_up_week(session, server, pack_day))
+            is not None
         ],
     )
 
@@ -131,7 +132,9 @@ def _calls(
         return []
     positions = {
         str(s.id): s.position
-        for s in session.scalars(select(ServerSeat).where(ServerSeat.server_id == server.id))
+        for s in session.scalars(
+            select(ServerSeat).where(ServerSeat.server_id == server.id)
+        )
     }
     wanted = {uuid.UUID(id) for row in rows for id in row.data["wanted"]}
     characters = {
@@ -172,7 +175,9 @@ def _calls(
                     ArmyOrderResponse(
                         kind=o.kind.value,
                         count=o.count,
-                        positions=sorted(positions[s] for s in o.seats if s in positions),
+                        positions=sorted(
+                            positions[s] for s in o.seats if s in positions
+                        ),
                     )
                     for o in call.orders
                 ],
@@ -295,10 +300,15 @@ def get_album(code: Code, player: CurrentPlayer, session: DbSession) -> AlbumRes
         if week not in arenas:
             entries_ = arena.challengers(session, server, week)
             votes = arena.votes_of(session, server, week)
-            everyone = arena.ranking(session, server, week, entries=entries_, votes=votes)
+            everyone = arena.ranking(
+                session, server, week, entries=entries_, votes=votes
+            )
             mine = arena.personal_standings(entries_, votes, seat)
             arenas[week] = tuple(
-                {s.challenger.id: _standing(place, s) for place, s in enumerate(ranked, 1)}
+                {
+                    s.challenger.id: _standing(place, s)
+                    for place, s in enumerate(ranked, 1)
+                }
                 for ranked in (everyone, mine)
             )
         return arenas[week]

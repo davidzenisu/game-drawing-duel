@@ -68,7 +68,10 @@ class _FightReplayScreenState extends State<FightReplayScreen> {
           '${left == 1 ? 'This is your last One more today.' : 'Up to $left more today.'}',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep my rewards')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep my rewards'),
+          ),
           FilledButton(
             key: const ValueKey('confirm-one-more'),
             onPressed: () => Navigator.of(context).pop(true),
@@ -81,22 +84,26 @@ class _FightReplayScreenState extends State<FightReplayScreen> {
     final accepted = await runGameAction(context, controller.acceptOneMore);
     if (!accepted || !mounted) return;
     _oneMore = true;
-    await Navigator.of(
-      context,
-    ).pushReplacement(MaterialPageRoute<bool>(builder: (_) => FightSetupScreen(controller: controller, oneMore: true)));
+    await Navigator.of(context).pushReplacement(
+      MaterialPageRoute<bool>(
+        builder: (_) => FightSetupScreen(controller: controller, oneMore: true),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop && !_oneMore && widget.controller != null) declineOneMoreQuietly(widget.controller!);
+        if (didPop && !_oneMore && widget.controller != null)
+          declineOneMoreQuietly(widget.controller!);
       },
       child: Scaffold(
         appBar: AppBar(
           title: const Text('The fight'),
           actions: [
-            if (!_finished) TextButton(onPressed: () => setState(() => _skip = true), child: const Text('Skip')),
+            if (!_finished)
+              TextButton(onPressed: () => setState(() => _skip = true), child: const Text('Skip')),
           ],
         ),
         body: Stack(
@@ -135,7 +142,13 @@ class _FightReplayScreenState extends State<FightReplayScreen> {
 /// more stands out and the winner drops in. Tap to see it all at once. A
 /// fight given up shows "Gave up" on the fighters' side.
 class FightOutcome extends StatefulWidget {
-  const FightOutcome({super.key, required this.fight, this.rewardPulls, this.controller, this.onOneMore});
+  const FightOutcome({
+    super.key,
+    required this.fight,
+    this.rewardPulls,
+    this.controller,
+    this.onOneMore,
+  });
 
   final FightSetup fight;
 
@@ -153,7 +166,10 @@ class FightOutcome extends StatefulWidget {
 }
 
 class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderStateMixin {
-  late final _reveal = AnimationController(vsync: this, duration: const Duration(milliseconds: 2800));
+  late final _reveal = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2800),
+  );
 
   bool _verdictHeard = false;
 
@@ -225,7 +241,9 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                                 Expanded(
                                   child: _StarTally(
                                     label: fight.surrendered
-                                        ? (fight.owner.isYou ? 'You gave up' : '${fight.owner.name} gave up')
+                                        ? (fight.owner.isYou
+                                              ? 'You gave up'
+                                              : '${fight.owner.name} gave up')
                                         : 'Fighters',
                                     stars: (fight.fighterTotal * fighterCount).round(),
                                     detail: fight.surrendered
@@ -247,18 +265,23 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                                 ),
                                 Expanded(
                                   child: _StarTally(
-                                    label: [fight.challenger, ...fight.companions].map((c) => c.subject).join(' & '),
+                                    label: [
+                                      fight.challenger,
+                                      ...fight.companions,
+                                    ].map((c) => c.subject).join(' & '),
                                     stars: (fight.challengerTotal * challengerCount).round(),
                                     detail: [
                                       fight.boostStars == 0
                                           ? 'No boosts'
                                           : '${Stars.challengerBase} + ${fight.boostStars} from boosts',
-                                      if (fight.arenaStars > 0) '+${fight.arenaStars} from the Arena',
+                                      if (fight.arenaStars > 0)
+                                        '+${fight.arenaStars} from the Arena',
                                       if (fight.companions.isNotEmpty)
                                         '+${fight.companionStars} from ${fight.companions.map((c) => c.subject).join(' & ')}',
                                       if (fight.challengerExtraStars > 0)
                                         '+${fight.challengerExtraStars} from win rates',
-                                      if (fight.bossAbilityStars > 0) '+${fight.bossAbilityStars} from its ability',
+                                      if (fight.bossAbilityStars > 0)
+                                        '+${fight.bossAbilityStars} from its ability',
                                     ].join(' · '),
                                     wins: !fightersWin,
                                     standOut: standOut,
@@ -273,7 +296,11 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                                 offset: Offset(0, (1 - verdict) * -24),
                                 child: Column(
                                   children: [
-                                    const Icon(Icons.emoji_events_rounded, size: 56, color: AppPalette.rarityLegend),
+                                    const Icon(
+                                      Icons.emoji_events_rounded,
+                                      size: 56,
+                                      color: AppPalette.rarityLegend,
+                                    ),
                                     Text(
                                       fightersWin
                                           ? 'The fighters win!'
@@ -281,7 +308,9 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                                           ? '${fight.challenger.subject} wins!'
                                           : 'The challengers win!',
                                       textAlign: TextAlign.center,
-                                      style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w900),
+                                      style: text.headlineSmall?.copyWith(
+                                        fontWeight: FontWeight.w900,
+                                      ),
                                     ),
                                     if (fight.unwinnable)
                                       Text(
@@ -296,21 +325,28 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                                     else if (fight.fighterTotal == fight.challengerTotal)
                                       const Text('Ties go to the challenger.'),
                                     if (fight.forfeited)
-                                      const Text('Lost on One more, like all its wins.', textAlign: TextAlign.center)
-                                    else if (controller != null && fight.oneMore > 0 && !fightersWin)
+                                      const Text(
+                                        'Lost on One more, like all its wins.',
+                                        textAlign: TextAlign.center,
+                                      )
+                                    else if (controller != null &&
+                                        fight.oneMore > 0 &&
+                                        !fightersWin)
                                       Text(
                                         'Lost on One more: today\'s ${fight.oneMore == 1 ? 'win is' : '${fight.oneMore} wins are'} '
                                         'lost too, with ${fight.oneMore == 1 ? 'its' : 'their'} rewards.',
                                         textAlign: TextAlign.center,
                                       ),
-                                    if (widget.rewardPulls case final pulls? when fight.unwinnable) ...[
+                                    if (widget.rewardPulls case final pulls?
+                                        when fight.unwinnable) ...[
                                       const SizedBox(height: 8),
                                       Text(
                                         '+$pulls pull${pulls == 1 ? '' : 's'} · no victory ★',
                                         style: text.titleMedium?.copyWith(color: AppPalette.ticket),
                                       ),
                                     ],
-                                    if (widget.rewardPulls case final pulls? when fight.fightersWin) ...[
+                                    if (widget.rewardPulls case final pulls?
+                                        when fight.fightersWin) ...[
                                       const SizedBox(height: 8),
                                       Text(
                                         _rewards(pulls, fight, controller),
@@ -351,7 +387,10 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
                                 ],
                               ),
                             ] else
-                              FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Back')),
+                              FilledButton(
+                                onPressed: () => Navigator.of(context).pop(),
+                                child: const Text('Back'),
+                              ),
                           ],
                         ),
                       ),
@@ -370,8 +409,12 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
 /// What a win earned, or with One more, all of today's wins.
 String _rewards(int pulls, FightSetup fight, GameSession? controller) {
   String earned(int pulls, int stars) => '+$pulls pull${pulls == 1 ? '' : 's'} · +$stars victory ★';
-  if (controller == null || fight.oneMore == 0 && !fight.held) return earned(pulls, fight.victoryStars);
-  final wins = [?controller.yourFight, ...controller.oneMoreFights].where((f) => f.fightersWin).toList();
+  if (controller == null || fight.oneMore == 0 && !fight.held)
+    return earned(pulls, fight.victoryStars);
+  final wins = [
+    ?controller.yourFight,
+    ...controller.oneMoreFights,
+  ].where((f) => f.fightersWin).toList();
   final total = earned(
     wins.fold(0, (sum, f) => sum + controller.pullsForWin(f)),
     wins.fold(0, (sum, f) => sum + f.victoryStars),
@@ -412,7 +455,11 @@ class _StarTally extends StatelessWidget {
               style: text.headlineMedium?.copyWith(
                 fontWeight: FontWeight.w900,
                 color: wins
-                    ? Color.lerp(text.headlineMedium?.color, AppPalette.victory, standOut.clamp(0.0, 1.0))
+                    ? Color.lerp(
+                        text.headlineMedium?.color,
+                        AppPalette.victory,
+                        standOut.clamp(0.0, 1.0),
+                      )
                     : null,
               ),
             ),

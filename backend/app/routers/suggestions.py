@@ -86,10 +86,7 @@ def _can_remove(
     item: Suggestion | SuggestionComment, seat: ServerSeat, claims: TokenClaims
 ) -> bool:
     """Its author can remove a suggestion or a comment, and server admins any."""
-    return (
-        item.author_seat_id == seat.id
-        or ADMIN_PERMISSION in claims["permissions"]
-    )
+    return item.author_seat_id == seat.id or ADMIN_PERMISSION in claims["permissions"]
 
 
 def _board(code: str, player: CurrentPlayer, session: Session):
@@ -98,7 +95,9 @@ def _board(code: str, player: CurrentPlayer, session: Session):
     return server, your_seat(server, player.id)
 
 
-def _suggestion(session: Session, server: Server, suggestion_id: uuid.UUID) -> Suggestion:
+def _suggestion(
+    session: Session, server: Server, suggestion_id: uuid.UUID
+) -> Suggestion:
     suggestion = session.scalar(
         select(Suggestion)
         .where(Suggestion.id == suggestion_id, Suggestion.server_id == server.id)
@@ -152,7 +151,9 @@ def post_suggestion(
     return _response(_suggestion(session, server, suggestion.id), server, seat, claims)
 
 
-@router.put("/{code}/suggestions/{suggestion_id}/vote", response_model=SuggestionResponse)
+@router.put(
+    "/{code}/suggestions/{suggestion_id}/vote", response_model=SuggestionResponse
+)
 def upvote(
     code: Code,
     suggestion_id: uuid.UUID,

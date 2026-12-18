@@ -30,10 +30,11 @@ class ChallengersCollected {
     );
   }
 
-  static List<ChallengersCollected> listFromJson(dynamic json, {bool growable = false}) => <ChallengersCollected>[
-    if (json is List)
-      for (final row in json) ?ChallengersCollected.fromJson(row),
-  ].toList(growable: growable);
+  static List<ChallengersCollected> listFromJson(dynamic json, {bool growable = false}) =>
+      <ChallengersCollected>[
+        if (json is List)
+          for (final row in json) ?ChallengersCollected.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'gacha', 'items'};

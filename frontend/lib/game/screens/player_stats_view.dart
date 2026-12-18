@@ -15,7 +15,13 @@ import 'player_week_view.dart';
 /// player's count is made of ([PlayerWeekView]), yours first; the player
 /// picked stays when the category changes.
 class PlayerStatsView extends StatefulWidget {
-  const PlayerStatsView({super.key, required this.stats, required this.week, this.controller, this.refreshes = 0});
+  const PlayerStatsView({
+    super.key,
+    required this.stats,
+    required this.week,
+    this.controller,
+    this.refreshes = 0,
+  });
 
   final PlayerStats stats;
 
@@ -82,7 +88,8 @@ class _PlayerStatsViewState extends State<PlayerStatsView> {
     StatPeriod.week =>
       'Week $week, so far. Once the week is over, the first place of each category wins a trophy worth '
           '${stats.trophyStars} ★.',
-    StatPeriod.lastWeek => 'Week $week. The first place of each category won a trophy worth ${stats.trophyStars} ★.',
+    StatPeriod.lastWeek =>
+      'Week $week. The first place of each category won a trophy worth ${stats.trophyStars} ★.',
   };
 }
 
@@ -176,19 +183,25 @@ class StatLeaderboard extends StatelessWidget {
                     ),
                     if (placed.trophies > 0)
                       Tooltip(
-                        message: '${placed.trophies} ${placed.trophies == 1 ? 'trophy' : 'trophies'} won',
+                        message:
+                            '${placed.trophies} ${placed.trophies == 1 ? 'trophy' : 'trophies'} won',
                         child: Padding(
                           padding: const EdgeInsets.only(right: 12),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.emoji_events_rounded, size: 16, color: AppPalette.rarityHero),
+                              const Icon(
+                                Icons.emoji_events_rounded,
+                                size: 16,
+                                color: AppPalette.rarityHero,
+                              ),
                               Text('×${placed.trophies}', style: text.labelMedium),
                             ],
                           ),
                         ),
                       ),
-                    if (placed.value case final value?) Text('$value ${kind.unit}', style: text.titleSmall),
+                    if (placed.value case final value?)
+                      Text('$value ${kind.unit}', style: text.titleSmall),
                   ],
                 ),
               ),

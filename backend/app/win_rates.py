@@ -83,8 +83,7 @@ def meetings[P](
             matchups[pair] += 1
             voters.setdefault(pair, set()).add(voter)
     return {
-        pair: Meetings(wins[pair], n, len(voters[pair]))
-        for pair, n in matchups.items()
+        pair: Meetings(wins[pair], n, len(voters[pair])) for pair, n in matchups.items()
     }
 
 

@@ -8,7 +8,12 @@ import 'package:frontend/game/rules/upgrades.dart';
 const _players = ['Alex', 'Sam', 'Robin', 'Kim', 'Jo'];
 
 /// A challenger of [subject] drawn in [theme], with [boost] boost stars.
-RankedChallenger _challenger(String id, DailyTheme theme, {String subject = 'Sam', int boost = 0}) => RankedChallenger(
+RankedChallenger _challenger(
+  String id,
+  DailyTheme theme, {
+  String subject = 'Sam',
+  int boost = 0,
+}) => RankedChallenger(
   card: CharacterCard(
     id: id,
     subject: subject,
@@ -47,8 +52,20 @@ void main() {
       1,
       ...List.filled(8, 0),
     ], reason: 'top 10% +2, top 30% +1');
-    expect(Campaign.arenaStars([null, 3, 1, 5, null]), [0, 0, 0, 1, 0], reason: 'unrated ones get none');
-    expect(Campaign.arenaStars(List.filled(5, 2.0)), [2, 1, 0, 0, 0], reason: 'ties in their order');
+    expect(Campaign.arenaStars([null, 3, 1, 5, null]), [
+      0,
+      0,
+      0,
+      1,
+      0,
+    ], reason: 'unrated ones get none');
+    expect(Campaign.arenaStars(List.filled(5, 2.0)), [
+      2,
+      1,
+      0,
+      0,
+      0,
+    ], reason: 'ties in their order');
     expect(Campaign.arenaStars(const []), isEmpty);
   });
 
@@ -67,12 +84,20 @@ void main() {
     // single challenger, castle a single one that's crowned, the others
     // none.
     final challengers = [
-      for (var i = 0; i < 6; i++) _challenger('forest$i', DailyTheme.forest, subject: _players[i % 5], boost: 4),
+      for (var i = 0; i < 6; i++)
+        _challenger('forest$i', DailyTheme.forest, subject: _players[i % 5], boost: 4),
       for (var i = 0; i < 3; i++) _challenger('beach$i', DailyTheme.beach, subject: _players[i]),
       _challenger('snow0', DailyTheme.snow, boost: 1),
       _challenger('castle0', DailyTheme.castle, boost: 6),
     ];
-    const ratings = {'forest0': 0.5, 'forest1': 4.0, 'forest2': 2.0, 'forest3': 3.0, 'forest4': 9.0, 'beach2': 2.0};
+    const ratings = {
+      'forest0': 0.5,
+      'forest1': 4.0,
+      'forest2': 2.0,
+      'forest3': 3.0,
+      'forest4': 9.0,
+      'beach2': 2.0,
+    };
     CampaignWorld generate() => Campaign.generate(
       id: 'w',
       week: 7,
@@ -102,7 +127,8 @@ void main() {
       expect([for (final s in world.stages) s.fights.length], Campaign.fightCounts(7));
       for (final (i, stage) in world.stages.indexed) {
         // Short of it only when the weakest challenger (3 ★) would take it over 50.
-        final enough = total(stage) >= Campaign.stageStars(i, 7) || total(stage) + 3 > Campaign.lastStageStars;
+        final enough =
+            total(stage) >= Campaign.stageStars(i, 7) || total(stage) + 3 > Campaign.lastStageStars;
         expect(enough, isTrue, reason: '${stage.title}: ${total(stage)} ★');
         expect(total(stage), lessThanOrEqualTo(Campaign.lastStageStars));
         for (final fight in stage.fights) {
@@ -119,32 +145,47 @@ void main() {
         expect(stars, [...stars]..sort(), reason: '${stage.title}: weakest first');
         expect(stage.boss, same(stage.fights.last));
       }
-      String bossOf(DailyTheme theme) => world.stages.firstWhere((s) => s.theme == theme).boss.lead.card.id;
+      String bossOf(DailyTheme theme) =>
+          world.stages.firstWhere((s) => s.theme == theme).boss.lead.card.id;
       expect(bossOf(DailyTheme.forest), 'forest4', reason: "the forest's top-rated");
-      expect(bossOf(DailyTheme.beach), 'beach2', reason: "the beach's top-rated, though it has no more stars");
+      expect(
+        bossOf(DailyTheme.beach),
+        'beach2',
+        reason: "the beach's top-rated, though it has no more stars",
+      );
       final first = world.stages.first;
-      expect(first.title, '${first.boss.lead.card.subject}, ${first.boss.lead.card.title} in ${first.name}');
+      expect(
+        first.title,
+        '${first.boss.lead.card.subject}, ${first.boss.lead.card.title} in ${first.name}',
+      );
       expect(first.subtitle, 'Stage 1 · ${first.theme.label}');
       expect(world.title, world.name, reason: 'no Arena winner to present it');
       expect(world.subtitle, 'Week 1');
     });
 
-    test('a theme fights its own challengers first, then borrows, with as much variety as it can', () {
-      final beach = world.stages.first;
-      expect({for (final f in beach.fights) f.lead.card.id}, {'beach0', 'beach1', 'beach2'});
-      final snow = world.stages.firstWhere((s) => s.theme == DailyTheme.snow);
-      expect(snow.fights.map((f) => f.lead.card.id), contains('snow0'));
-      for (final stage in world.stages) {
-        final leads = [for (final f in stage.fights) f.lead.card.id];
-        expect(leads.toSet(), hasLength(leads.length), reason: '${stage.title}: 10 challengers for at most 7 fights');
-      }
-      final everyone = {
-        for (final s in world.stages)
-          for (final f in s.fights)
-            for (final foe in f.foes) foe.card.id,
-      };
-      expect(everyone, hasLength(10), reason: 'every challenger but the crowned one');
-    });
+    test(
+      'a theme fights its own challengers first, then borrows, with as much variety as it can',
+      () {
+        final beach = world.stages.first;
+        expect({for (final f in beach.fights) f.lead.card.id}, {'beach0', 'beach1', 'beach2'});
+        final snow = world.stages.firstWhere((s) => s.theme == DailyTheme.snow);
+        expect(snow.fights.map((f) => f.lead.card.id), contains('snow0'));
+        for (final stage in world.stages) {
+          final leads = [for (final f in stage.fights) f.lead.card.id];
+          expect(
+            leads.toSet(),
+            hasLength(leads.length),
+            reason: '${stage.title}: 10 challengers for at most 7 fights',
+          );
+        }
+        final everyone = {
+          for (final s in world.stages)
+            for (final f in s.fights)
+              for (final foe in f.foes) foe.card.id,
+        };
+        expect(everyone, hasLength(10), reason: 'every challenger but the crowned one');
+      },
+    );
 
     test("a theme's challengers not fought in its stage show in its gallery", () {
       for (final stage in world.stages) {
@@ -194,7 +235,11 @@ void main() {
         seed: 1,
         themes: [DailyTheme.castle, DailyTheme.snow],
       );
-      expect([for (final s in short.stages) s.theme], [DailyTheme.snow, DailyTheme.castle], reason: 'easiest first');
+      expect(
+        [for (final s in short.stages) s.theme],
+        [DailyTheme.snow, DailyTheme.castle],
+        reason: 'easiest first',
+      );
       expect([for (final s in short.stages) s.number], [1, 2]);
       expect([for (final s in short.stages) s.fights.length], Campaign.fightCounts(2));
     });
@@ -239,7 +284,11 @@ void main() {
         final net = Campaign.netWinRates(rates.rates);
         // Sam: +3 over 4 players, for each of 4 heroes.
         expect(net, {'Sam': 3.0, 'Robin': 0.0, 'Jo': 0.0, 'Kim': -3.0});
-        final sam = CampaignFoe(entry: _challenger('s', DailyTheme.forest), rating: null, arenaStars: 0);
+        final sam = CampaignFoe(
+          entry: _challenger('s', DailyTheme.forest),
+          rating: null,
+          arenaStars: 0,
+        );
         expect(Campaign.effectiveStars(sam, net), 6.0);
         expect(Campaign.netWinRates(const []), isEmpty);
       });
@@ -277,11 +326,15 @@ void main() {
           _challenger('sam0', DailyTheme.castle),
           _challenger('robin0', DailyTheme.forest, subject: 'Robin', boost: 1),
         ];
-        expect([for (final s in world(challengers, _noRates).stages) s.theme], [DailyTheme.castle, DailyTheme.forest]);
+        expect(
+          [for (final s in world(challengers, _noRates).stages) s.theme],
+          [DailyTheme.castle, DailyTheme.forest],
+        );
         expect(
           [for (final s in world(challengers, rates).stages) s.theme],
           [DailyTheme.forest, DailyTheme.castle],
-          reason: "Sam's theme is harder with Sam's win rates, though its challenger has fewer stars",
+          reason:
+              "Sam's theme is harder with Sam's win rates, though its challenger has fewer stars",
         );
       });
     });
@@ -341,34 +394,52 @@ void main() {
 
     test("every stage's boss has an ability it can still be beaten under", () {
       for (final stage in world.stages) {
-        expect(stage.boss.stars, lessThanOrEqualTo(stage.ability!.maxBossStars), reason: stage.title);
+        expect(
+          stage.boss.stars,
+          lessThanOrEqualTo(stage.ability!.maxBossStars),
+          reason: stage.title,
+        );
       }
     });
 
-    test('a challenger boosted past a fight\'s stars is still its theme\'s boss, its stars capped', () {
-      // 3 + 13 boost stars and a crowd favourite: 18 stars of its own.
-      final top = _challenger('top', DailyTheme.forest, subject: 'Kim', boost: 13);
-      final capped = Campaign.generate(
-        id: 'w',
-        week: 7,
-        number: 1,
-        challengers: [top, for (var i = 0; i < 4; i++) _challenger('forest$i', DailyTheme.forest, subject: _players[i])],
-        crowned: const {},
-        ratings: {'top': 9.0, for (var i = 0; i < 4; i++) 'forest$i': 1.0 - i / 10},
-        winRates: _noRates,
-        seed: 1,
-        themes: [DailyTheme.forest],
-      );
-      final boss = capped.stages.single.boss;
-      expect(boss.lead.card.id, 'top');
-      expect(boss.foes, hasLength(1));
-      expect(boss.lead.stars, Campaign.maxStars);
-      expect(boss.lead.starParts, const ChallengerStars(boost: Campaign.maxStars - Stars.challengerBase));
-      expect(capped.stages.single.ability!.maxBossStars, Campaign.maxStars);
-    });
+    test(
+      'a challenger boosted past a fight\'s stars is still its theme\'s boss, its stars capped',
+      () {
+        // 3 + 13 boost stars and a crowd favourite: 18 stars of its own.
+        final top = _challenger('top', DailyTheme.forest, subject: 'Kim', boost: 13);
+        final capped = Campaign.generate(
+          id: 'w',
+          week: 7,
+          number: 1,
+          challengers: [
+            top,
+            for (var i = 0; i < 4; i++)
+              _challenger('forest$i', DailyTheme.forest, subject: _players[i]),
+          ],
+          crowned: const {},
+          ratings: {'top': 9.0, for (var i = 0; i < 4; i++) 'forest$i': 1.0 - i / 10},
+          winRates: _noRates,
+          seed: 1,
+          themes: [DailyTheme.forest],
+        );
+        final boss = capped.stages.single.boss;
+        expect(boss.lead.card.id, 'top');
+        expect(boss.foes, hasLength(1));
+        expect(boss.lead.stars, Campaign.maxStars);
+        expect(
+          boss.lead.starParts,
+          const ChallengerStars(boost: Campaign.maxStars - Stars.challengerBase),
+        );
+        expect(capped.stages.single.ability!.maxBossStars, Campaign.maxStars);
+      },
+    );
 
     test('a challenger\'s Arena stars give way first past a fight\'s stars', () {
-      final foe = CampaignFoe(entry: _challenger('c', DailyTheme.forest, boost: 11), rating: 9, arenaStars: 2);
+      final foe = CampaignFoe(
+        entry: _challenger('c', DailyTheme.forest, boost: 11),
+        rating: 9,
+        arenaStars: 2,
+      );
       expect(foe.starParts, const ChallengerStars(boost: 11, arena: 1));
       expect(foe.stars, Campaign.maxStars);
     });
@@ -397,20 +468,43 @@ void main() {
       ),
     ]);
     final eight = [boss(8)];
-    expect(CampaignTwist.noLegends.reachable(eight, _noRates), isTrue, reason: 'four heroes win 12 to 8');
+    expect(
+      CampaignTwist.noLegends.reachable(eight, _noRates),
+      isTrue,
+      reason: 'four heroes win 12 to 8',
+    );
     expect(
       CampaignTwist.noLegends.reachable(eight, _noRates, ability: CampaignAbility.crowd),
       isFalse,
       reason: 'but not 12 to 12',
     );
-    expect(CampaignTwist.noLegends.reachable(eight, _noRates, ability: CampaignAbility.shield), isTrue);
-    expect(CampaignTwist.noLegends.reachable([boss(9)], _noRates, ability: CampaignAbility.giantSlayer), isFalse);
-    expect(CampaignTwist.humbleBeginnings.reachable([boss(3)], _noRates, ability: CampaignAbility.mimic), isFalse);
-    expect(CampaignTwist.humbleBeginnings.reachable([boss(3)], _noRates), isTrue);
-    expect(CampaignTwist.loneWolf.reachable([boss(2)], _noRates, ability: CampaignAbility.legendHunter), isTrue);
-    expect(CampaignTwist.loneWolf.reachable([boss(3)], _noRates, ability: CampaignAbility.legendHunter), isFalse);
     expect(
-      CampaignTwist.loneWolf.reachable([boss(3), boss(3)], _noRates, ability: CampaignAbility.legendHunter),
+      CampaignTwist.noLegends.reachable(eight, _noRates, ability: CampaignAbility.shield),
+      isTrue,
+    );
+    expect(
+      CampaignTwist.noLegends.reachable([boss(9)], _noRates, ability: CampaignAbility.giantSlayer),
+      isFalse,
+    );
+    expect(
+      CampaignTwist.humbleBeginnings.reachable([boss(3)], _noRates, ability: CampaignAbility.mimic),
+      isFalse,
+    );
+    expect(CampaignTwist.humbleBeginnings.reachable([boss(3)], _noRates), isTrue);
+    expect(
+      CampaignTwist.loneWolf.reachable([boss(2)], _noRates, ability: CampaignAbility.legendHunter),
+      isTrue,
+    );
+    expect(
+      CampaignTwist.loneWolf.reachable([boss(3)], _noRates, ability: CampaignAbility.legendHunter),
+      isFalse,
+    );
+    expect(
+      CampaignTwist.loneWolf.reachable(
+        [boss(3), boss(3)],
+        _noRates,
+        ability: CampaignAbility.legendHunter,
+      ),
       isTrue,
       reason: 'a legend wins the fight before the boss',
     );
@@ -430,8 +524,18 @@ void main() {
       ],
     );
     expect(CampaignTwist.winRateWizard.reachable(eight, rates), isTrue);
-    expect(CampaignTwist.winRateWizard.reachable(eight, rates, ability: CampaignAbility.shield), isFalse);
-    expect(CampaignTwist.winRateWizard.reachable([boss(3), boss(8)], rates, ability: CampaignAbility.shield), isTrue);
+    expect(
+      CampaignTwist.winRateWizard.reachable(eight, rates, ability: CampaignAbility.shield),
+      isFalse,
+    );
+    expect(
+      CampaignTwist.winRateWizard.reachable(
+        [boss(3), boss(8)],
+        rates,
+        ability: CampaignAbility.shield,
+      ),
+      isTrue,
+    );
     final withSam = CampaignFight([...boss(8).foes, ...boss(1, subject: 'Sam').foes]);
     expect(
       CampaignTwist.winRateWizard.reachable([withSam], rates),
@@ -442,7 +546,11 @@ void main() {
   });
 
   group('fights and medals', () {
-    final foe = CampaignFoe(entry: _challenger('c', DailyTheme.forest, boost: 1), rating: null, arenaStars: 0);
+    final foe = CampaignFoe(
+      entry: _challenger('c', DailyTheme.forest, boost: 1),
+      rating: null,
+      arenaStars: 0,
+    );
     final single = CampaignFight([foe]);
     final stage = CampaignStage(
       number: 1,
@@ -467,7 +575,14 @@ void main() {
         ),
       ],
     );
-    final world = CampaignWorld(id: 'w', week: 7, number: 1, name: 'W', stages: [stage], winRates: rates);
+    final world = CampaignWorld(
+      id: 'w',
+      week: 7,
+      number: 1,
+      name: 'W',
+      stages: [stage],
+      winRates: rates,
+    );
     FightSetup fight(List<OwnedCard> fighters) => Campaign.fight(
       id: 'f',
       owner: const Player(id: 'you', name: 'Pat', isYou: true),
@@ -480,7 +595,10 @@ void main() {
     test('one hero per player in a team, each hero once per stage', () {
       final legend = _hero('l', 'Alex', Rarity.legend);
       final basic = _hero('b', 'Alex', Rarity.basic);
-      expect(Campaign.problem(stage, StageProgress.none, [legend, basic]), 'Pick fighters of different players.');
+      expect(
+        Campaign.problem(stage, StageProgress.none, [legend, basic]),
+        'Pick fighters of different players.',
+      );
       expect(Campaign.problem(stage, StageProgress.none, [legend]), isNull);
       expect(
         Campaign.problem(stage, StageProgress.none, [_hero('s', 'Sam', Rarity.legend)]),
@@ -532,9 +650,15 @@ void main() {
         day: 8,
         world: world,
         fight: CampaignFight([
-          CampaignFoe(entry: _challenger('top', DailyTheme.forest, subject: 'Kim', boost: 13), rating: 9, arenaStars: 2),
+          CampaignFoe(
+            entry: _challenger('top', DailyTheme.forest, subject: 'Kim', boost: 13),
+            rating: 9,
+            arenaStars: 2,
+          ),
         ]),
-        fighters: [for (final p in ['Alex', 'Jo', 'Robin', 'Sam']) _hero(p, p, Rarity.legend)],
+        fighters: [
+          for (final p in ['Alex', 'Jo', 'Robin', 'Sam']) _hero(p, p, Rarity.legend),
+        ],
       );
       expect((f.boostStars, f.arenaStars), (Campaign.maxStars - Stars.challengerBase, 0));
       expect(f.challengerTotal, Campaign.maxStars);
@@ -547,7 +671,11 @@ void main() {
         rating: 7 / 3,
         arenaStars: 1,
       );
-      final kim = CampaignFoe(entry: _challenger('k', DailyTheme.forest, subject: 'Kim'), rating: null, arenaStars: 0);
+      final kim = CampaignFoe(
+        entry: _challenger('k', DailyTheme.forest, subject: 'Kim'),
+        rating: null,
+        arenaStars: 0,
+      );
       final pair = CampaignFight([sam, kim, sam]);
       expect(pair.stars, 5 + 3 + 5);
       expect(pair.names, 'Sam, Kim & Sam');
@@ -595,7 +723,11 @@ void main() {
       expect(against(CampaignAbility.crowd, [legend, adventurer, basic]).bossAbilityStars, 3);
       expect(against(CampaignAbility.legendHunter, [legend, robin, basic]).bossAbilityStars, 4);
       final rival = against(CampaignAbility.rival, [robin, basic]);
-      expect((rival.challengerExtraStars, rival.bossAbilityStars), (1, 1), reason: 'its win-rate stars twice');
+      expect(
+        (rival.challengerExtraStars, rival.bossAbilityStars),
+        (1, 1),
+        reason: 'its win-rate stars twice',
+      );
       expect(against(CampaignAbility.rival, [basic]).bossAbilityStars, 0);
       expect(CampaignAbility.rival.heroStars(robin.card, theirs: 1), -1);
       final shielded = against(CampaignAbility.shield, [robin]);
@@ -616,14 +748,21 @@ void main() {
       expect(exact.fighterTotal, 5);
       expect(exact.challengerTotal, 4);
       final big = fight([_hero('l', 'Alex', Rarity.legend), _hero('j', 'Jo', Rarity.hero)]);
-      expect(Campaign.medals(stage, [exact, exact]), {CampaignMedal.photoFinish, CampaignMedal.thrifty});
+      expect(Campaign.medals(stage, [exact, exact]), {
+        CampaignMedal.photoFinish,
+        CampaignMedal.thrifty,
+      });
       expect(Campaign.medals(stage, [exact, big]), {CampaignMedal.thrifty});
       final three = fight([
         _hero('1', 'Alex', Rarity.adventurer),
         _hero('2', 'Kim', Rarity.adventurer),
         _hero('3', 'Jo', Rarity.basic),
       ]);
-      expect(Campaign.medals(stage, [exact, three]), isNot(contains(CampaignMedal.thrifty)), reason: '5 heroes, par 4');
+      expect(
+        Campaign.medals(stage, [exact, three]),
+        isNot(contains(CampaignMedal.thrifty)),
+        reason: '5 heroes, par 4',
+      );
     });
 
     test('the twists', () {
@@ -635,7 +774,11 @@ void main() {
       ]);
       expect(CampaignTwist.loneWolf.met([pair, lone]), isTrue);
       expect(CampaignTwist.loneWolf.met([pair]), isFalse);
-      expect(CampaignTwist.rainbow.met([pair, rest]), isTrue, reason: 'all four rarities over the stage');
+      expect(
+        CampaignTwist.rainbow.met([pair, rest]),
+        isTrue,
+        reason: 'all four rarities over the stage',
+      );
       expect(CampaignTwist.rainbow.met([pair]), isFalse);
       expect(CampaignTwist.rainbow.reachable([single], _noRates), isTrue);
       expect(CampaignTwist.humbleBeginnings.met([lone, basics]), isTrue);

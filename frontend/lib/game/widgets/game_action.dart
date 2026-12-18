@@ -22,7 +22,11 @@ Future<bool> runGameAction(BuildContext context, Future<void> Function() action)
 /// the action failed. Loading something leaves the game usable; with
 /// [sends], it's held busy like [runGameAction], and completes with `null`
 /// at once if something else is being sent.
-Future<T?> runGameQuery<T>(BuildContext context, Future<T> Function() action, {bool sends = false}) async {
+Future<T?> runGameQuery<T>(
+  BuildContext context,
+  Future<T> Function() action, {
+  bool sends = false,
+}) async {
   if (sends && GameBusy.isBusy) return null;
   final messenger = ScaffoldMessenger.maybeOf(context);
   final release = sends ? GameBusy._hold(context) : null;
@@ -35,12 +39,20 @@ Future<T?> runGameQuery<T>(BuildContext context, Future<T> Function() action, {b
         error is SignInRejected
             // Errors never sign you out, but a rejected sign-in may need it.
             ? SnackBar(
-                content: Text('That didn\'t work: $error If it keeps happening, sign out and sign in again.'),
+                content: Text(
+                  'That didn\'t work: $error If it keeps happening, sign out and sign in again.',
+                ),
                 behavior: SnackBarBehavior.floating,
                 duration: const Duration(seconds: 10),
-                action: SnackBarAction(label: 'Sign out', onPressed: () => error.signOut().ignore()),
+                action: SnackBarAction(
+                  label: 'Sign out',
+                  onPressed: () => error.signOut().ignore(),
+                ),
               )
-            : SnackBar(content: Text('That didn\'t work: $error'), behavior: SnackBarBehavior.floating),
+            : SnackBar(
+                content: Text('That didn\'t work: $error'),
+                behavior: SnackBarBehavior.floating,
+              ),
       );
     return null;
   } finally {
@@ -90,7 +102,11 @@ class _BusyPopEntry extends PopEntry<Object?> {
 /// ([GameBusy]), so nothing else can be tapped. After [stillAfter], it says
 /// "Still sending…", so a slow request doesn't look frozen.
 class GameBusyBarrier extends StatefulWidget {
-  const GameBusyBarrier({super.key, required this.child, this.stillAfter = const Duration(seconds: 10)});
+  const GameBusyBarrier({
+    super.key,
+    required this.child,
+    this.stillAfter = const Duration(seconds: 10),
+  });
 
   final Widget child;
   final Duration stillAfter;
@@ -173,7 +189,10 @@ class _StillSending extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.5)),
+            const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            ),
             const SizedBox(width: 12),
             Text('Still sending…', style: Theme.of(context).textTheme.bodyLarge),
           ],
@@ -199,14 +218,29 @@ class BusyButton extends StatefulWidget {
     this.style,
   });
 
-  const BusyButton.tonal({super.key, required this.onPressed, required this.child, this.icon, this.style})
-    : kind = BusyButtonKind.tonal;
+  const BusyButton.tonal({
+    super.key,
+    required this.onPressed,
+    required this.child,
+    this.icon,
+    this.style,
+  }) : kind = BusyButtonKind.tonal;
 
-  const BusyButton.outlined({super.key, required this.onPressed, required this.child, this.icon, this.style})
-    : kind = BusyButtonKind.outlined;
+  const BusyButton.outlined({
+    super.key,
+    required this.onPressed,
+    required this.child,
+    this.icon,
+    this.style,
+  }) : kind = BusyButtonKind.outlined;
 
-  const BusyButton.text({super.key, required this.onPressed, required this.child, this.icon, this.style})
-    : kind = BusyButtonKind.text;
+  const BusyButton.text({
+    super.key,
+    required this.onPressed,
+    required this.child,
+    this.icon,
+    this.style,
+  }) : kind = BusyButtonKind.text;
 
   /// Null greys the button out.
   final FutureOr<void> Function()? onPressed;
@@ -258,19 +292,39 @@ class _BusyButtonState extends State<BusyButton> {
         BusyButtonKind.filled =>
           icon == null
               ? FilledButton(onPressed: onPressed, style: widget.style, child: child)
-              : FilledButton.icon(onPressed: onPressed, style: widget.style, icon: icon, label: child),
+              : FilledButton.icon(
+                  onPressed: onPressed,
+                  style: widget.style,
+                  icon: icon,
+                  label: child,
+                ),
         BusyButtonKind.tonal =>
           icon == null
               ? FilledButton.tonal(onPressed: onPressed, style: widget.style, child: child)
-              : FilledButton.tonalIcon(onPressed: onPressed, style: widget.style, icon: icon, label: child),
+              : FilledButton.tonalIcon(
+                  onPressed: onPressed,
+                  style: widget.style,
+                  icon: icon,
+                  label: child,
+                ),
         BusyButtonKind.outlined =>
           icon == null
               ? OutlinedButton(onPressed: onPressed, style: widget.style, child: child)
-              : OutlinedButton.icon(onPressed: onPressed, style: widget.style, icon: icon, label: child),
+              : OutlinedButton.icon(
+                  onPressed: onPressed,
+                  style: widget.style,
+                  icon: icon,
+                  label: child,
+                ),
         BusyButtonKind.text =>
           icon == null
               ? TextButton(onPressed: onPressed, style: widget.style, child: child)
-              : TextButton.icon(onPressed: onPressed, style: widget.style, icon: icon, label: child),
+              : TextButton.icon(
+                  onPressed: onPressed,
+                  style: widget.style,
+                  icon: icon,
+                  label: child,
+                ),
       },
     );
   }
@@ -285,6 +339,9 @@ class _ButtonSpinner extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox.square(
     dimension: 18,
-    child: CircularProgressIndicator(strokeWidth: 2.5, color: DefaultTextStyle.of(context).style.color),
+    child: CircularProgressIndicator(
+      strokeWidth: 2.5,
+      color: DefaultTextStyle.of(context).style.color,
+    ),
   );
 }

@@ -29,7 +29,10 @@ Future<Uint8List> drawingsZip(
     final sketch = await sketchOf(drawing['id'] as String);
     final day = drawing['day'] as int?;
     final folder = 'drawings/${day == null ? 'setup' : 'day-${'$day'.padLeft(3, '0')}'}';
-    final name = drawingFileName(DrawingDetails.nameOf(drawing['subject']), drawing['title'] as String);
+    final name = drawingFileName(
+      DrawingDetails.nameOf(drawing['subject']),
+      drawing['title'] as String,
+    );
     var path = '$folder/$name';
     for (var n = 2; !taken.add(path.toLowerCase()); n++) {
       path = '$folder/${name.substring(0, name.length - 4)} ($n).png';

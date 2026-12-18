@@ -51,7 +51,9 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
   /// until the next refresh, so nothing jumps away under your finger.
   void _replace(Suggestion updated) {
     setState(
-      () => _suggestions = [for (final s in _suggestions ?? const <Suggestion>[]) s.id == updated.id ? updated : s],
+      () => _suggestions = [
+        for (final s in _suggestions ?? const <Suggestion>[]) s.id == updated.id ? updated : s,
+      ],
     );
   }
 
@@ -76,7 +78,11 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
   }
 
   Future<Suggestion?> _confirmFixed(Suggestion suggestion) async {
-    final updated = await runGameQuery(context, () => widget.session.confirmFixed(suggestion), sends: true);
+    final updated = await runGameQuery(
+      context,
+      () => widget.session.confirmFixed(suggestion),
+      sends: true,
+    );
     if (updated == null || !mounted) return null;
     _replace(updated);
     ScaffoldMessenger.of(context)
@@ -91,11 +97,18 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
   }
 
   Future<void> _suggest() async {
-    final draft = await showDialog<_Draft>(context: context, builder: (_) => const _SuggestDialog());
+    final draft = await showDialog<_Draft>(
+      context: context,
+      builder: (_) => const _SuggestDialog(),
+    );
     if (draft == null || !mounted) return;
     final posted = await runGameQuery(
       context,
-      () => widget.session.suggest(kind: draft.kind, title: draft.title, description: draft.description),
+      () => widget.session.suggest(
+        kind: draft.kind,
+        title: draft.title,
+        description: draft.description,
+      ),
       sends: true,
     );
     if (posted == null || !mounted) return;
@@ -107,7 +120,10 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text('Thanks! "${posted.title}" is on the board.'), behavior: SnackBarBehavior.floating),
+        SnackBar(
+          content: Text('Thanks! "${posted.title}" is on the board.'),
+          behavior: SnackBarBehavior.floating,
+        ),
       );
   }
 
@@ -123,7 +139,10 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
               : '"${suggestion.title}" by ${suggestion.author} and its upvotes are removed for everyone.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep it')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep it'),
+          ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
             style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
@@ -133,7 +152,9 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       ),
     );
     if (confirmed != true || !mounted) return false;
-    if (!await runGameAction(context, () => widget.session.removeSuggestion(suggestion)) || !mounted) return false;
+    if (!await runGameAction(context, () => widget.session.removeSuggestion(suggestion)) ||
+        !mounted)
+      return false;
     setState(
       () => _suggestions = [
         for (final s in _suggestions ?? const <Suggestion>[])
@@ -161,7 +182,10 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
               : "${comment.author}'s comment is removed for everyone.",
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep it')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep it'),
+          ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
             style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
@@ -207,7 +231,10 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
             onPressed: _loading ? null : _load,
             tooltip: 'Refresh',
             icon: _loading && suggestions != null
-                ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
+                ? const SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2.5),
+                  )
                 : const Icon(Icons.refresh_rounded),
           ),
         ],
@@ -343,7 +370,9 @@ class _StatusBadge extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         child: Text(
           status.label,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(color: foreground, fontWeight: FontWeight.bold),
+          style: Theme.of(
+            context,
+          ).textTheme.labelSmall?.copyWith(color: foreground, fontWeight: FontWeight.bold),
         ),
       ),
     );
@@ -362,7 +391,12 @@ String _ago(DateTime at) {
 }
 
 class _SuggestionTile extends StatelessWidget {
-  const _SuggestionTile({super.key, required this.suggestion, required this.onTap, required this.onVote});
+  const _SuggestionTile({
+    super.key,
+    required this.suggestion,
+    required this.onTap,
+    required this.onVote,
+  });
 
   final Suggestion suggestion;
   final VoidCallback onTap;
@@ -390,7 +424,8 @@ class _SuggestionTile extends StatelessWidget {
                 if (suggestion.comments > 0) ...[
                   const SizedBox(width: 12),
                   Semantics(
-                    label: '${suggestion.comments} ${suggestion.comments == 1 ? 'comment' : 'comments'}',
+                    label:
+                        '${suggestion.comments} ${suggestion.comments == 1 ? 'comment' : 'comments'}',
                     excludeSemantics: true,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -438,7 +473,10 @@ class _VoteButton extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(suggestion.voted ? Icons.thumb_up_alt_rounded : Icons.thumb_up_alt_outlined, color: color),
+              Icon(
+                suggestion.voted ? Icons.thumb_up_alt_rounded : Icons.thumb_up_alt_outlined,
+                color: color,
+              ),
               Text(
                 '${suggestion.votes}',
                 style: TextStyle(color: color, fontWeight: FontWeight.bold),
@@ -592,7 +630,10 @@ class _SuggestionDetailsState extends State<_SuggestionDetails> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(s.comments > 0 ? 'Comments (${s.comments})' : 'Comments', style: textTheme.titleMedium),
+        Text(
+          s.comments > 0 ? 'Comments (${s.comments})' : 'Comments',
+          style: textTheme.titleMedium,
+        ),
         const SizedBox(height: 8),
         switch (comments) {
           null when _commentsFailed => Row(
@@ -603,9 +644,15 @@ class _SuggestionDetailsState extends State<_SuggestionDetails> {
           ),
           null => const Align(
             alignment: Alignment.centerLeft,
-            child: SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
+            child: SizedBox.square(
+              dimension: 24,
+              child: CircularProgressIndicator(strokeWidth: 2.5),
+            ),
           ),
-          [] => Text(s.commentable ? 'No comments yet. Anything to add?' : 'No comments.', style: textTheme.bodyMedium),
+          [] => Text(
+            s.commentable ? 'No comments yet. Anything to add?' : 'No comments.',
+            style: textTheme.bodyMedium,
+          ),
           _ => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -639,7 +686,10 @@ class _SuggestionDetailsState extends State<_SuggestionDetails> {
             ),
           )
         else
-          Text("It's ${s.status.label.toLowerCase()}: it takes no more comments.", style: textTheme.bodySmall),
+          Text(
+            "It's ${s.status.label.toLowerCase()}: it takes no more comments.",
+            style: textTheme.bodySmall,
+          ),
       ],
     );
   }
@@ -666,7 +716,10 @@ class _SuggestionDetailsState extends State<_SuggestionDetails> {
             const SizedBox(height: 8),
             Text(s.title, style: textTheme.titleLarge),
             const SizedBox(height: 4),
-            Text('${s.yours ? 'By you' : 'By ${s.author}'} · ${_ago(s.createdAt)}', style: textTheme.bodySmall),
+            Text(
+              '${s.yours ? 'By you' : 'By ${s.author}'} · ${_ago(s.createdAt)}',
+              style: textTheme.bodySmall,
+            ),
             const SizedBox(height: 12),
             if (widget.canSetStatus && s.status != SuggestionStatus.done)
               DropdownMenu<SuggestionStatus>(
@@ -676,7 +729,8 @@ class _SuggestionDetailsState extends State<_SuggestionDetails> {
                 label: const Text('Status'),
                 onSelected: _setStatus,
                 dropdownMenuEntries: [
-                  for (final status in SuggestionStatus.settable) DropdownMenuEntry(value: status, label: status.label),
+                  for (final status in SuggestionStatus.settable)
+                    DropdownMenuEntry(value: status, label: status.label),
                 ],
               )
             else
@@ -810,8 +864,16 @@ class _SuggestDialogState extends State<_SuggestDialog> {
           children: [
             SegmentedButton<SuggestionKind>(
               segments: const [
-                ButtonSegment(value: SuggestionKind.idea, icon: Icon(Icons.lightbulb_rounded), label: Text('Idea')),
-                ButtonSegment(value: SuggestionKind.bug, icon: Icon(Icons.bug_report_rounded), label: Text('Bug')),
+                ButtonSegment(
+                  value: SuggestionKind.idea,
+                  icon: Icon(Icons.lightbulb_rounded),
+                  label: Text('Idea'),
+                ),
+                ButtonSegment(
+                  value: SuggestionKind.bug,
+                  icon: Icon(Icons.bug_report_rounded),
+                  label: Text('Bug'),
+                ),
               ],
               selected: {_kind},
               onSelectionChanged: (kinds) => setState(() => _kind = kinds.single),
@@ -853,9 +915,11 @@ class _SuggestDialogState extends State<_SuggestDialog> {
         TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
         FilledButton(
           onPressed: _complete
-              ? () => Navigator.of(
-                  context,
-                ).pop((kind: _kind, title: _title.text.trim(), description: _description.text.trim()))
+              ? () => Navigator.of(context).pop((
+                  kind: _kind,
+                  title: _title.text.trim(),
+                  description: _description.text.trim(),
+                ))
               : null,
           child: const Text('Post'),
         ),

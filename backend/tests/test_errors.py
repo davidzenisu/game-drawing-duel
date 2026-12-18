@@ -39,7 +39,9 @@ class ErrorHandlingTests(SeededTestCase):
         with self.assertLogs("app", "ERROR") as logs:
             response = self.client.get("/boom", headers={"Origin": FRONTEND})
         self.assertEqual(response.status_code, 500)
-        self.assertEqual(response.json(), {"detail": "Something went wrong on the server"})
+        self.assertEqual(
+            response.json(), {"detail": "Something went wrong on the server"}
+        )
         self.assertEqual(response.headers["access-control-allow-origin"], FRONTEND)
         self.assertIn("Unhandled error in GET /boom", logs.output[0])
         self.assertIn("RuntimeError: a bug", logs.output[0], "with its traceback")
@@ -55,13 +57,21 @@ class ErrorHandlingTests(SeededTestCase):
 class EngineOptionTests(SeededTestCase):
     def test_postgres_goes_through_the_transaction_pooler(self) -> None:
         options = engine_options(make_url("postgresql+psycopg://u:p@pooler:6543/db"))
-        self.assertEqual(options["connect_args"], {"prepare_threshold": None}, "no prepared statements")
+        self.assertEqual(
+            options["connect_args"],
+            {"prepare_threshold": None},
+            "no prepared statements",
+        )
         self.assertEqual((options["pool_size"], options["max_overflow"]), (10, 20))
         self.assertEqual(options["pool_timeout"], 10)
 
     def test_the_pool_can_be_tuned(self) -> None:
-        with patch.dict(os.environ, {"DATABASE_POOL_SIZE": "4", "DATABASE_POOL_TIMEOUT": "2.5"}):
-            options = engine_options(make_url("postgresql+psycopg://u:p@pooler:6543/db"))
+        with patch.dict(
+            os.environ, {"DATABASE_POOL_SIZE": "4", "DATABASE_POOL_TIMEOUT": "2.5"}
+        ):
+            options = engine_options(
+                make_url("postgresql+psycopg://u:p@pooler:6543/db")
+            )
         self.assertEqual((options["pool_size"], options["pool_timeout"]), (4, 2.5))
 
     def test_sqlite_keeps_its_own_pool(self) -> None:

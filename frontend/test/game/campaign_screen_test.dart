@@ -15,7 +15,9 @@ import '../helpers.dart';
 import '../mockup/mock_campaign_test.dart' show RichGame;
 
 void main() {
-  testWidgets('earned medals are filled in their color, the ones still to win a dim outline', (tester) async {
+  testWidgets('earned medals are filled in their color, the ones still to win a dim outline', (
+    tester,
+  ) async {
     await tester.pumpWidget(const MaterialApp(home: MedalRow(earned: {CampaignMedal.twist})));
     final icons = tester.widgetList<Icon>(find.byType(Icon)).toList();
     expect(icons, hasLength(CampaignMedal.values.length));
@@ -36,7 +38,11 @@ void main() {
     }
     await tester.pumpWidget(MaterialApp(home: DailyHubScreen(controller: game)));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Campaign'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      find.text('Campaign'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(
       tester.getTopLeft(find.text('Campaign')).dy,
       greaterThan(tester.getTopLeft(find.text('Heroes')).dy),
@@ -46,7 +52,9 @@ void main() {
     tester.widget<HubTile>(find.widgetWithText(HubTile, 'Campaign')).onTap!();
     await tester.pumpAndSettle();
     expect(
-      find.text('The first world opens once the Arena of week 1 is decided, on the Monday of week 3.'),
+      find.text(
+        'The first world opens once the Arena of week 1 is decided, on the Monday of week 3.',
+      ),
       findsOneWidget,
     );
   });
@@ -83,7 +91,9 @@ void main() {
     expect(find.text('Campaign'), findsNothing);
   });
 
-  testWidgets('a world, its stages, and a fight with heroes picked from your roster', (tester) async {
+  testWidgets('a world, its stages, and a fight with heroes picked from your roster', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(420, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -98,7 +108,10 @@ void main() {
     expect(find.text(world.title), findsOneWidget, reason: 'presented by its Arena winner');
     expect(find.text('Win rates of this world'), findsOneWidget);
     for (final rate in world.winRates.rates.where((r) => r.extraStars > 0)) {
-      expect(find.text('${rate.player.name} +${rate.extraStars} ★ vs ${rate.against.name}'), findsOneWidget);
+      expect(
+        find.text('${rate.player.name} +${rate.extraStars} ★ vs ${rate.against.name}'),
+        findsOneWidget,
+      );
     }
     expect(find.text(stage.subtitle), findsOneWidget);
     if (world.stages.length > 1) expect(find.text('Clear stage 1 first'), findsOneWidget);
@@ -114,14 +127,25 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Win rates of this world'), findsOneWidget, reason: 'beneath the boss, to check against it');
+    expect(
+      find.text('Win rates of this world'),
+      findsOneWidget,
+      reason: 'beneath the boss, to check against it',
+    );
 
     // The boss's ability.
     expect(find.text('Boss ability: ${stage.ability!.label}'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.sports_martial_arts_rounded));
     await tester.pumpAndSettle();
-    expect(find.textContaining('${stage.fights.first.stars} ★'), findsWidgets, reason: 'its stars are shown');
-    expect(find.textContaining('Boss ability:'), stage.fights.length == 1 ? findsOneWidget : findsNothing);
+    expect(
+      find.textContaining('${stage.fights.first.stars} ★'),
+      findsWidgets,
+      reason: 'its stars are shown',
+    );
+    expect(
+      find.textContaining('Boss ability:'),
+      stage.fights.length == 1 ? findsOneWidget : findsNothing,
+    );
 
     // A team that wins the first fight.
     final team = game.team(world, stage);
@@ -158,7 +182,9 @@ void main() {
       expect(find.text('Stage cleared!'), findsOneWidget);
     } else {
       expect(
-        find.text('1 of ${stage.fights.length} won · ${team.length} hero${team.length == 1 ? '' : 'es'} used'),
+        find.text(
+          '1 of ${stage.fights.length} won · ${team.length} hero${team.length == 1 ? '' : 'es'} used',
+        ),
         findsOneWidget,
       );
       expect(find.text('Start over'), findsOneWidget);
@@ -170,7 +196,11 @@ void main() {
       await tester.tap(find.text('Heroes'));
       await tester.pumpAndSettle();
       final used = team.first.card.title;
-      await tester.scrollUntilVisible(find.text('Fought this stage'), 200, scrollable: find.byType(Scrollable).last);
+      await tester.scrollUntilVisible(
+        find.text('Fought this stage'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.ensureVisible(find.text('Fought this stage').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Fought this stage').first);
@@ -207,7 +237,11 @@ void main() {
     await tester.pumpAndSettle();
     final inGrid = find.descendant(of: find.byType(HeroGrid), matching: find.byType(Standee));
     expect(inGrid, findsWidgets);
-    expect(tester.widgetList<Standee>(inGrid).every((s) => s.still), isTrue, reason: 'upgrades show still in a grid');
+    expect(
+      tester.widgetList<Standee>(inGrid).every((s) => s.still),
+      isTrue,
+      reason: 'upgrades show still in a grid',
+    );
     final mine = game.collection.first;
     await tester.tap(find.text(mine.card.title).first);
     await tester.pumpAndSettle();
@@ -218,7 +252,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(stage.title));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Supporting hero: none'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      find.text('Supporting hero: none'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Borrow'));
     await tester.pumpAndSettle();
     final shared = game.campaignSharing.others.firstWhere((s) => !s.owned);

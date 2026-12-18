@@ -38,7 +38,13 @@ part 'api_game_session/editing.dart';
 /// characters and their drawings.
 class ApiGameSession extends _ApiSessionBase
     with _Servers, _Today, _Pool, _Arena, _Campaign, _TradingPost, _Progress, _Editing {
-  ApiGameSession({required super.api, super.signInProblem, super.retryDelay, super.sketchStore, super.localCache});
+  ApiGameSession({
+    required super.api,
+    super.signInProblem,
+    super.retryDelay,
+    super.sketchStore,
+    super.localCache,
+  });
 }
 
 /// What the parts of [ApiGameSession] share.
@@ -317,7 +323,8 @@ abstract class _ApiSessionBase extends GameSession {
       throw SignInRejected(error.message, signOut: signOut);
     } on ApiException catch (error) {
       // Someone cancelled the server while you were in it.
-      if (error.statusCode == 410 && _server != null) await _enterServer(await _get('/servers/${_server!.code}'));
+      if (error.statusCode == 410 && _server != null)
+        await _enterServer(await _get('/servers/${_server!.code}'));
       rethrow;
     }
   }
@@ -367,7 +374,8 @@ abstract class _ApiSessionBase extends GameSession {
 
   /// A character from the pool, or loaded if it isn't there (yet).
   Future<CharacterCard> _card(ServerSession server, api.CharacterResponse character) async =>
-      _pool.where((c) => c.id == character.id).firstOrNull ?? await _loadCharacter(server, character);
+      _pool.where((c) => c.id == character.id).firstOrNull ??
+      await _loadCharacter(server, character);
 
   /// Today's step 1 and 2 from the API; [known] is the challenger you just drew.
   /// The pulls and stars an action answers with, or, from a backend older
@@ -382,7 +390,8 @@ abstract class _ApiSessionBase extends GameSession {
   /// never changes.
   Future<Sketch> _sketch(String id, String path) async {
     try {
-      if (await _sketchStore.read(id) case final String json) return SketchJson.decode(jsonDecode(json));
+      if (await _sketchStore.read(id) case final String json)
+        return SketchJson.decode(jsonDecode(json));
     } catch (_) {
       // A broken or unreadable copy: download it again.
     }
@@ -438,7 +447,11 @@ abstract class _ApiSessionBase extends GameSession {
   }
 
   /// A character from the API, with its sketch loaded unless it is [known].
-  Future<CharacterCard> _loadCharacter(ServerSession server, api.CharacterResponse character, {Sketch? known}) async {
+  Future<CharacterCard> _loadCharacter(
+    ServerSession server,
+    api.CharacterResponse character, {
+    Sketch? known,
+  }) async {
     final id = character.id;
     // What you just drew is kept for the next visit, instead of downloaded.
     if (known != null && !_sketches.containsKey(id)) unawaited(_keep(id, SketchJson.encode(known)));
@@ -452,7 +465,9 @@ abstract class _ApiSessionBase extends GameSession {
       subject: _seat(server, character.subjectPosition).name,
       title: character.title,
       rarity: _rarity(character.rarity),
-      prompt: SetupPrompt.values.asNameMap()[character.prompt]?.label ?? 'Challenger: ${theme?.label ?? ''}',
+      prompt:
+          SetupPrompt.values.asNameMap()[character.prompt]?.label ??
+          'Challenger: ${theme?.label ?? ''}',
       artist: _seat(server, character.artistPosition).name,
       sketch: sketch,
       day: character.day ?? 0,
@@ -487,7 +502,9 @@ abstract class _ApiSessionBase extends GameSession {
 
   @override
   Player get you =>
-      _server?.players.where((p) => p.isYou).firstOrNull ?? _account ?? (throw StateError('Not signed up yet.'));
+      _server?.players.where((p) => p.isYou).firstOrNull ??
+      _account ??
+      (throw StateError('Not signed up yet.'));
 
   @override
   ServerSession get server => _server ?? (throw StateError('Not in a server yet.'));
@@ -625,7 +642,12 @@ bool _isTransient(Object error) => switch (error) {
 /// [json] read as the API's model [T], with its generated `fromJson` and
 /// `requiredKeys`. Throws a [FormatException] that names what's wrong, e.g.
 /// after the API changed.
-T _read<T>(String what, Object? json, T? Function(dynamic json) fromJson, Set<String> requiredKeys) {
+T _read<T>(
+  String what,
+  Object? json,
+  T? Function(dynamic json) fromJson,
+  Set<String> requiredKeys,
+) {
   if (json is! Map) throw FormatException('Unexpected $what: not an object.');
   for (final key in requiredKeys) {
     if (!json.containsKey(key)) throw FormatException('Unexpected $what: "$key" is missing.');
@@ -640,11 +662,15 @@ T _read<T>(String what, Object? json, T? Function(dynamic json) fromJson, Set<St
 }
 
 /// [json] read as a list of the API's model [T], see [_read].
-List<T> _readList<T>(String what, Object? json, T? Function(dynamic json) fromJson, Set<String> requiredKeys) =>
-    switch (json) {
-      final List items => [for (final item in items) _read(what, item, fromJson, requiredKeys)],
-      _ => throw FormatException('Unexpected $what: not a list.'),
-    };
+List<T> _readList<T>(
+  String what,
+  Object? json,
+  T? Function(dynamic json) fromJson,
+  Set<String> requiredKeys,
+) => switch (json) {
+  final List items => [for (final item in items) _read(what, item, fromJson, requiredKeys)],
+  _ => throw FormatException('Unexpected $what: not a list.'),
+};
 
 /// A calendar day from the API, `2026-10-09`, at its start in UTC.
 DateTime _date(String day) => DateTime.parse('${day}T00:00:00Z');
@@ -652,8 +678,12 @@ DateTime _date(String day) => DateTime.parse('${day}T00:00:00Z');
 DailyTheme _theme(String name) =>
     DailyTheme.values.asNameMap()[name] ?? (throw FormatException('Unknown theme $name.'));
 
-List<api.CharacterResponse> _characters(Object? json) =>
-    _readList('character', json, api.CharacterResponse.fromJson, api.CharacterResponse.requiredKeys);
+List<api.CharacterResponse> _characters(Object? json) => _readList(
+  'character',
+  json,
+  api.CharacterResponse.fromJson,
+  api.CharacterResponse.requiredKeys,
+);
 
 /// The list an action answers with: alone from an older backend, or
 /// with your pulls and stars, `{items, gacha}`.

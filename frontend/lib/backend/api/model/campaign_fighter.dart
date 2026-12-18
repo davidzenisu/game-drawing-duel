@@ -53,11 +53,18 @@ class CampaignFighter {
     );
   }
 
-  static List<CampaignFighter> listFromJson(dynamic json, {bool growable = false}) => <CampaignFighter>[
-    if (json is List)
-      for (final row in json) ?CampaignFighter.fromJson(row),
-  ].toList(growable: growable);
+  static List<CampaignFighter> listFromJson(dynamic json, {bool growable = false}) =>
+      <CampaignFighter>[
+        if (json is List)
+          for (final row in json) ?CampaignFighter.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
-  static const requiredKeys = <String>{'ability_stars', 'character', 'element', 'extra_stars', 'upgrades'};
+  static const requiredKeys = <String>{
+    'ability_stars',
+    'character',
+    'element',
+    'extra_stars',
+    'upgrades',
+  };
 }

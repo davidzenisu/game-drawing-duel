@@ -42,7 +42,10 @@ void main() {
                     appBar: AppBar(title: const Text('Send')),
                     body: Column(
                       children: [
-                        BusyButton(onPressed: () => runGameAction(context, server.send), child: const Text('Submit')),
+                        BusyButton(
+                          onPressed: () => runGameAction(context, server.send),
+                          child: const Text('Submit'),
+                        ),
                         OutlinedButton(
                           onPressed: () => runGameAction(context, server.send),
                           child: const Text('Not migrated'),
@@ -64,7 +67,9 @@ void main() {
 
   Finder spinner() => find.byType(CircularProgressIndicator);
 
-  testWidgets('a busy button spins while it sends, and sends once however often it is tapped', (tester) async {
+  testWidgets('a busy button spins while it sends, and sends once however often it is tapped', (
+    tester,
+  ) async {
     await openSendScreen(tester);
 
     await tester.tap(find.text('Submit'));
@@ -87,12 +92,18 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('a busy button\'s spinner has the color of its label, so it shows on the button', (tester) async {
+  testWidgets('a busy button\'s spinner has the color of its label, so it shows on the button', (
+    tester,
+  ) async {
     final buttons = {
-      'Filled': (Future<void> Function() send) => BusyButton(onPressed: send, child: const Text('Filled')),
-      'Tonal': (Future<void> Function() send) => BusyButton.tonal(onPressed: send, child: const Text('Tonal')),
-      'Outlined': (Future<void> Function() send) => BusyButton.outlined(onPressed: send, child: const Text('Outlined')),
-      'Text': (Future<void> Function() send) => BusyButton.text(onPressed: send, child: const Text('Text')),
+      'Filled': (Future<void> Function() send) =>
+          BusyButton(onPressed: send, child: const Text('Filled')),
+      'Tonal': (Future<void> Function() send) =>
+          BusyButton.tonal(onPressed: send, child: const Text('Tonal')),
+      'Outlined': (Future<void> Function() send) =>
+          BusyButton.outlined(onPressed: send, child: const Text('Outlined')),
+      'Text': (Future<void> Function() send) =>
+          BusyButton.text(onPressed: send, child: const Text('Text')),
       'Icon': (Future<void> Function() send) =>
           BusyButton(onPressed: send, icon: const Icon(Icons.send), child: const Text('Icon')),
     };
@@ -117,7 +128,9 @@ void main() {
     }
   });
 
-  testWidgets('a second action is ignored while one is sent, even without a busy button', (tester) async {
+  testWidgets('a second action is ignored while one is sent, even without a busy button', (
+    tester,
+  ) async {
     await openSendScreen(tester);
     final context = tester.element(find.text('Not migrated'));
 
@@ -170,13 +183,18 @@ void main() {
 
   testWidgets('the browser\'s back waits too, without asking to leave', (tester) async {
     final guard = FakeBackGuard();
-    await tester.pumpWidget(GameApp(session: MockGameSession(seed: 1), splash: false, backGuard: guard));
+    await tester.pumpWidget(
+      GameApp(session: MockGameSession(seed: 1), splash: false, backGuard: guard),
+    );
     await tester.pumpAndSettle();
     final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
     navigator.push(
       MaterialPageRoute<void>(
         builder: (context) => Scaffold(
-          body: BusyButton(onPressed: () => runGameAction(context, server.send), child: const Text('Submit')),
+          body: BusyButton(
+            onPressed: () => runGameAction(context, server.send),
+            child: const Text('Submit'),
+          ),
         ),
       ),
     );

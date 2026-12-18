@@ -19,14 +19,20 @@ import 'fight_history_screen.dart';
 /// at once, as a zip with their details ([drawingsZip]). For players who
 /// manage servers.
 class DrawingsScreen extends StatefulWidget {
-  const DrawingsScreen({super.key, required this.controller, this.available = canDownload, this.save = downloadFile});
+  const DrawingsScreen({
+    super.key,
+    required this.controller,
+    this.available = canDownload,
+    this.save = downloadFile,
+  });
 
   final GameSession controller;
 
   /// Whether downloads work here, and how they're saved: [canDownload] and
   /// [downloadFile] unless a test says otherwise.
   final bool available;
-  final Future<void> Function(Uint8List bytes, {required String name, required String mimeType}) save;
+  final Future<void> Function(Uint8List bytes, {required String name, required String mimeType})
+  save;
 
   @override
   State<DrawingsScreen> createState() => _DrawingsScreenState();
@@ -124,7 +130,10 @@ class _DrawingsScreenState extends State<DrawingsScreen> {
   /// The details of [drawing] for its PNG ([DrawingDetails.ofExport]).
   Future<Map<String, String>> _details(String code, AdminDrawing drawing) async {
     final export = await _loadExport(code);
-    return DrawingDetails.ofExport(export, export.drawings.firstWhere((d) => d['id'] == drawing.id));
+    return DrawingDetails.ofExport(
+      export,
+      export.drawings.firstWhere((d) => d['id'] == drawing.id),
+    );
   }
 
   /// Every drawing of the picked server as a zip, with their details.
@@ -145,7 +154,9 @@ class _DrawingsScreenState extends State<DrawingsScreen> {
       await widget.save(zip, name: 'Drawing Duel $code drawings.zip', mimeType: 'application/zip');
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Couldn't download the drawings.")));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text("Couldn't download the drawings.")));
       }
     } finally {
       if (mounted) setState(() => _zipping = null);
@@ -216,8 +227,15 @@ class _DrawingsScreenState extends State<DrawingsScreen> {
                     key: ValueKey(_servers == null),
                     initialValue: _serverCode,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Server', border: OutlineInputBorder()),
-                    hint: Text(_servers == null ? 'Loading…' : (servers.isEmpty ? 'No servers' : 'Pick a server')),
+                    decoration: const InputDecoration(
+                      labelText: 'Server',
+                      border: OutlineInputBorder(),
+                    ),
+                    hint: Text(
+                      _servers == null
+                          ? 'Loading…'
+                          : (servers.isEmpty ? 'No servers' : 'Pick a server'),
+                    ),
                     items: [
                       for (final s in servers)
                         DropdownMenuItem(
@@ -253,13 +271,18 @@ class _DrawingsScreenState extends State<DrawingsScreen> {
                     key: ValueKey(('day', _serverCode, drawings == null)),
                     initialValue: _day,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Date', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(
+                      labelText: 'Date',
+                      border: OutlineInputBorder(),
+                    ),
                     hint: Text(switch (drawings) {
                       null => _serverCode == null ? 'Pick a server first' : 'Loading…',
                       [] => 'No drawings yet',
                       _ => 'Pick the setup or a day',
                     }),
-                    items: [for (final d in days) DropdownMenuItem(value: d.value, child: Text(d.label))],
+                    items: [
+                      for (final d in days) DropdownMenuItem(value: d.value, child: Text(d.label)),
+                    ],
                     onChanged: days.isEmpty ? null : _pickDay,
                   ),
                   const SizedBox(height: 12),
@@ -267,13 +290,19 @@ class _DrawingsScreenState extends State<DrawingsScreen> {
                     key: ValueKey(('drawing', _serverCode, _day)),
                     initialValue: drawing?.id,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Drawing', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(
+                      labelText: 'Drawing',
+                      border: OutlineInputBorder(),
+                    ),
                     hint: Text(_day == null ? 'Pick a date first' : 'Pick a drawing'),
                     items: [
                       for (final d in _dayDrawings)
                         DropdownMenuItem(
                           value: d.id,
-                          child: Text('${d.subject}: ${d.title} (by ${d.artist})', overflow: TextOverflow.ellipsis),
+                          child: Text(
+                            '${d.subject}: ${d.title} (by ${d.artist})',
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                     ],
                     onChanged: _day == null ? null : _pickDrawing,

@@ -22,8 +22,10 @@ mixin _TradingPost on _ApiSessionBase {
   }
 
   @override
-  Future<TradingPostCards> tradingPostCards() async =>
-      _tradingPostCards(server, _tradingPostResponse(await _get('/servers/${server.code}/trading-post')));
+  Future<TradingPostCards> tradingPostCards() async => _tradingPostCards(
+    server,
+    _tradingPostResponse(await _get('/servers/${server.code}/trading-post')),
+  );
 
   @override
   Future<TradingPostCards> openCardPack() async {
@@ -50,7 +52,10 @@ mixin _TradingPost on _ApiSessionBase {
     if (cards.recruited case final hero?) {
       final owned = _collection.where((o) => o.card.id == hero.id).firstOrNull;
       if (owned == null) {
-        _collection = [..._collection, OwnedCard(_pool.where((c) => c.id == hero.id).firstOrNull ?? hero)];
+        _collection = [
+          ..._collection,
+          OwnedCard(_pool.where((c) => c.id == hero.id).firstOrNull ?? hero),
+        ];
       } else {
         owned.copies++;
       }
@@ -123,7 +128,10 @@ mixin _TradingPost on _ApiSessionBase {
     ];
   }
 
-  Future<TradingPostCards> _tradingPostCards(ServerSession server, api.TradingPostResponse response) async {
+  Future<TradingPostCards> _tradingPostCards(
+    ServerSession server,
+    api.TradingPostResponse response,
+  ) async {
     _tradingPost = _tradingPostStatusOf(response.status);
     return TradingPostCards(
       status: _tradingPost!,
@@ -137,52 +145,58 @@ mixin _TradingPost on _ApiSessionBase {
     );
   }
 
-  Future<CallToArms> _callToArms(ServerSession server, api.CallToArmsResponse call) async => CallToArms(
-    id: call.id,
-    hero: await _card(server, call.hero),
-    heroStars: call.heroStars,
-    week: call.week,
-    size: call.size,
-    target: call.target,
-    wanted: [
-      for (final wanted in call.wanted)
-        WantedCard(
-          card: await _card(server, wanted.character),
-          role: CardRole.values.byName(wanted.role),
-          stars: wanted.stars,
-          rarity: CardRarity.values.byName(wanted.rarity),
-          theme: _theme(wanted.theme),
-        ),
-    ],
-    orders: [
-      for (final order in call.orders)
-        ArmyOrder(
-          kind: ArmyOrderKind.byKey(order.kind),
-          count: order.count,
-          players: [for (final position in order.positions) _seat(server, position).name],
-        ),
-    ],
-    answered: call.answered,
-  );
+  Future<CallToArms> _callToArms(ServerSession server, api.CallToArmsResponse call) async =>
+      CallToArms(
+        id: call.id,
+        hero: await _card(server, call.hero),
+        heroStars: call.heroStars,
+        week: call.week,
+        size: call.size,
+        target: call.target,
+        wanted: [
+          for (final wanted in call.wanted)
+            WantedCard(
+              card: await _card(server, wanted.character),
+              role: CardRole.values.byName(wanted.role),
+              stars: wanted.stars,
+              rarity: CardRarity.values.byName(wanted.rarity),
+              theme: _theme(wanted.theme),
+            ),
+        ],
+        orders: [
+          for (final order in call.orders)
+            ArmyOrder(
+              kind: ArmyOrderKind.byKey(order.kind),
+              count: order.count,
+              players: [for (final position in order.positions) _seat(server, position).name],
+            ),
+        ],
+        answered: call.answered,
+      );
 
-  Future<TradingCard> _tradingCard(ServerSession server, api.TradingCardResponse card) async => TradingCard(
-    id: card.id,
-    card: await _card(server, card.character),
-    week: card.week,
-    day: card.day,
-    role: CardRole.values.byName(card.role),
-    stars: card.stars,
-    rarity: CardRarity.values.byName(card.rarity),
-    theme: _theme(card.theme),
-    season: card.season,
-    number: card.number,
-    boostStars: card.boostStars,
-    arenaStars: card.arenaStars,
-  );
+  Future<TradingCard> _tradingCard(ServerSession server, api.TradingCardResponse card) async =>
+      TradingCard(
+        id: card.id,
+        card: await _card(server, card.character),
+        week: card.week,
+        day: card.day,
+        role: CardRole.values.byName(card.role),
+        stars: card.stars,
+        rarity: CardRarity.values.byName(card.rarity),
+        theme: _theme(card.theme),
+        season: card.season,
+        number: card.number,
+        boostStars: card.boostStars,
+        arenaStars: card.arenaStars,
+      );
 }
 
-api.TradingPostResponse _tradingPostResponse(Object? json) =>
-    _read('Trading Post', json, api.TradingPostResponse.fromJson, api.TradingPostResponse.requiredKeys);
+api.TradingPostResponse _tradingPostResponse(Object? json) => _read(
+  'Trading Post',
+  json,
+  api.TradingPostResponse.fromJson,
+  api.TradingPostResponse.requiredKeys,
+);
 
 TradingPostStatus? _tradingPostStatusOf(api.TradingPostStatus? status) => switch (status) {
   null => null,

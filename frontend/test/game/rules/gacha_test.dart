@@ -35,7 +35,12 @@ void main() {
     );
     final pool = [
       for (final player in roster)
-        for (final prompt in [SetupPrompt.legend, SetupPrompt.rogue, SetupPrompt.knight, SetupPrompt.basic])
+        for (final prompt in [
+          SetupPrompt.legend,
+          SetupPrompt.rogue,
+          SetupPrompt.knight,
+          SetupPrompt.basic,
+        ])
           card(player, prompt),
       // A challenger isn't part of the starting pool.
       card('Ann', SetupPrompt.basic, day: 3),
@@ -44,7 +49,10 @@ void main() {
     test('weeks run Monday to Sunday from the launch', () {
       // Launched on a Monday: days 1 to 7, then the next week.
       expect(
-        [for (var day = 1; day <= 15; day++) StandardShowcase.week(day, DailyTheme.values[(day - 1) % 7])],
+        [
+          for (var day = 1; day <= 15; day++)
+            StandardShowcase.week(day, DailyTheme.values[(day - 1) % 7]),
+        ],
         [...List.filled(7, 0), ...List.filled(7, 1), 2],
       );
       // Launched on a Wednesday: Sunday is day 5, Monday day 6.
@@ -58,10 +66,22 @@ void main() {
       List<(Rarity, String)> showcase(int week) => [
         for (final c in StandardShowcase.of(pool, roster, week)) (c.rarity, c.subject),
       ];
-      expect(showcase(0), [(Rarity.basic, 'Ann'), (Rarity.adventurer, 'Ben'), (Rarity.legend, 'Cid')]);
-      expect(showcase(1), [(Rarity.basic, 'Ben'), (Rarity.adventurer, 'Cid'), (Rarity.legend, 'Dee')]);
+      expect(showcase(0), [
+        (Rarity.basic, 'Ann'),
+        (Rarity.adventurer, 'Ben'),
+        (Rarity.legend, 'Cid'),
+      ]);
+      expect(showcase(1), [
+        (Rarity.basic, 'Ben'),
+        (Rarity.adventurer, 'Cid'),
+        (Rarity.legend, 'Dee'),
+      ]);
       // Around the roster.
-      expect(showcase(3), [(Rarity.basic, 'Dee'), (Rarity.adventurer, 'Ann'), (Rarity.legend, 'Ben')]);
+      expect(showcase(3), [
+        (Rarity.basic, 'Dee'),
+        (Rarity.adventurer, 'Ann'),
+        (Rarity.legend, 'Ben'),
+      ]);
       expect(showcase(4), showcase(0));
       // The setup basic, never a challenger; the first 2 star prompt: the knight.
       final week0 = StandardShowcase.of(pool, roster, 0);
@@ -133,7 +153,12 @@ void main() {
     });
 
     test('the chances shown split the same way and add up to 100%', () {
-      final pool = poolOf({Rarity.basic: 5, Rarity.adventurer: 5, Rarity.hero: 4, Rarity.legend: 2});
+      final pool = poolOf({
+        Rarity.basic: 5,
+        Rarity.adventurer: 5,
+        Rarity.hero: 4,
+        Rarity.legend: 2,
+      });
       final legend = pool.lastWhere((c) => c.rarity == Rarity.legend);
       final chances = GachaMachine.characterChances(pool, {hero.id, legend.id});
       expect(chances.values.reduce((a, b) => a + b), closeTo(100, 1e-9));
@@ -181,10 +206,15 @@ void main() {
     for (var seed = 0; seed < 200; seed++) {
       final gacha = GachaMachine(random: Random(seed));
       final pulls = [
-        for (var i = 0; i < GachaMachine.beginnerWindow; i++) gacha.pull(pool, banner: GachaBanner.weekly),
+        for (var i = 0; i < GachaMachine.beginnerWindow; i++)
+          gacha.pull(pool, banner: GachaBanner.weekly),
       ];
       if (pulls.any((c) => c.rarity == Rarity.legend)) withLegend++;
-      expect(gacha.beginnerPullsLeft, GachaMachine.beginnerWindow, reason: 'still waiting for standard pulls');
+      expect(
+        gacha.beginnerPullsLeft,
+        GachaMachine.beginnerWindow,
+        reason: 'still waiting for standard pulls',
+      );
     }
     // About 18% of 10 pulls at 2% each.
     expect(withLegend, lessThan(80));
@@ -199,31 +229,38 @@ void main() {
     expect(gacha.pullsUntilLegend, GachaMachine.legendPity - 20);
   });
 
-  test('both banners pull from the whole pool, weekly heroes included; only the weekly one with rate-up', () {
-    final setup = poolOf({Rarity.basic: 2, Rarity.legend: 2});
-    final weeklyHero = CharacterCard(
-      id: 'weekly',
-      subject: 'S0',
-      title: 'T',
-      rarity: Rarity.hero,
-      prompt: 'Challenger',
-      artist: 'A',
-      sketch: Sketch.empty,
-      day: 7,
-    );
-    final all = [...setup, weeklyHero];
-    expect(GachaBanner.standard.poolOf(all), all);
-    expect(GachaBanner.weekly.poolOf(all), all);
-    final gacha = GachaMachine(random: Random(6));
-    final pulled = {
-      for (var i = 0; i < 500; i++) gacha.pull(all, rateUp: {'legend0'}).id,
-    };
-    expect(pulled, contains('weekly'), reason: "the week's new 3 star is on the standard banner too");
-    final legends = [
-      for (var i = 0; i < 4000; i++) gacha.pull(setup, rateUp: {'legend0'}),
-    ].where((c) => c.rarity == Rarity.legend);
-    expect(legends.where((c) => c.id == 'legend0').length / legends.length, closeTo(0.5, 0.15));
-  });
+  test(
+    'both banners pull from the whole pool, weekly heroes included; only the weekly one with rate-up',
+    () {
+      final setup = poolOf({Rarity.basic: 2, Rarity.legend: 2});
+      final weeklyHero = CharacterCard(
+        id: 'weekly',
+        subject: 'S0',
+        title: 'T',
+        rarity: Rarity.hero,
+        prompt: 'Challenger',
+        artist: 'A',
+        sketch: Sketch.empty,
+        day: 7,
+      );
+      final all = [...setup, weeklyHero];
+      expect(GachaBanner.standard.poolOf(all), all);
+      expect(GachaBanner.weekly.poolOf(all), all);
+      final gacha = GachaMachine(random: Random(6));
+      final pulled = {
+        for (var i = 0; i < 500; i++) gacha.pull(all, rateUp: {'legend0'}).id,
+      };
+      expect(
+        pulled,
+        contains('weekly'),
+        reason: "the week's new 3 star is on the standard banner too",
+      );
+      final legends = [
+        for (var i = 0; i < 4000; i++) gacha.pull(setup, rateUp: {'legend0'}),
+      ].where((c) => c.rarity == Rarity.legend);
+      expect(legends.where((c) => c.id == 'legend0').length / legends.length, closeTo(0.5, 0.15));
+    },
+  );
 
   test('a legend is guaranteed at least every 50 pulls', () {
     for (var seed = 0; seed < 50; seed++) {
@@ -246,7 +283,11 @@ void main() {
     final noLegends = poolOf({Rarity.basic: 3, Rarity.hero: 1});
     final beginner = GachaMachine(random: Random(2));
     final pulls = [for (var i = 0; i < GachaMachine.beginnerWindow; i++) beginner.pull(noLegends)];
-    expect(pulls.any((c) => c.rarity == Rarity.hero), isTrue, reason: 'guaranteed pulls take the nearest tier');
+    expect(
+      pulls.any((c) => c.rarity == Rarity.hero),
+      isTrue,
+      reason: 'guaranteed pulls take the nearest tier',
+    );
   });
 
   test('counters are reported for the UI', () {

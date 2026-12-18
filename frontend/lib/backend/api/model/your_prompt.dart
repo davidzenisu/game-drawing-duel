@@ -59,5 +59,11 @@ class YourPrompt {
   ].toList(growable: growable);
 
   /// The keys a JSON object must have.
-  static const requiredKeys = <String>{'hint', 'least_picked', 'subject_position', 'theme', 'title'};
+  static const requiredKeys = <String>{
+    'hint',
+    'least_picked',
+    'subject_position',
+    'theme',
+    'title',
+  };
 }

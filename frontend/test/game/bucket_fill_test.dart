@@ -13,7 +13,13 @@ void main() {
   const square = Stroke(
     color: ink,
     width: 0.008,
-    points: [Offset(0.3, 0.3), Offset(0.7, 0.3), Offset(0.7, 0.7), Offset(0.3, 0.7), Offset(0.3, 0.3)],
+    points: [
+      Offset(0.3, 0.3),
+      Offset(0.7, 0.3),
+      Offset(0.7, 0.7),
+      Offset(0.3, 0.7),
+      Offset(0.3, 0.3),
+    ],
   );
 
   Rect bounds(List<Offset> contour) {
@@ -28,7 +34,10 @@ void main() {
     final fill = bucketFill(const [], const Offset(0.5, 0.5), red)!;
     expect(fill.color, red);
     expect(fill.contours, hasLength(1));
-    expect(fill.contours.single, unorderedEquals(const [Offset(0, 0), Offset(1, 0), Offset(1, 1), Offset(0, 1)]));
+    expect(
+      fill.contours.single,
+      unorderedEquals(const [Offset(0, 0), Offset(1, 0), Offset(1, 1), Offset(0, 1)]),
+    );
   });
 
   test('a tap inside an outline fills up to it, a little under the line', () {
@@ -43,7 +52,11 @@ void main() {
     for (final edge in [area.right, area.bottom]) {
       expect(edge, inInclusiveRange(0.698, 0.703));
     }
-    expect(fill.contours.single.length, lessThan(20), reason: 'the steps of the cells are simplified away');
+    expect(
+      fill.contours.single.length,
+      lessThan(20),
+      reason: 'the steps of the cells are simplified away',
+    );
   });
 
   test('a tap outside an outline fills the rest, around it', () {
@@ -58,7 +71,13 @@ void main() {
     const open = Stroke(
       color: ink,
       width: 0.008,
-      points: [Offset(0.3, 0.3), Offset(0.7, 0.3), Offset(0.7, 0.7), Offset(0.3, 0.7), Offset(0.3, 0.4)],
+      points: [
+        Offset(0.3, 0.3),
+        Offset(0.7, 0.3),
+        Offset(0.7, 0.7),
+        Offset(0.3, 0.7),
+        Offset(0.3, 0.4),
+      ],
     );
     final fill = bucketFill(const [open], const Offset(0.5, 0.5), red)!;
     expect(fill.contours.map(bounds).any((r) => r.width > 0.99), isTrue);
@@ -71,20 +90,27 @@ void main() {
     expect(bucketFill([square, filled], const Offset(0.5, 0.5), red), isNull);
   });
 
-  test('a tap on paint of the biggest brush fills that paint, and the eraser fills with the canvas', () {
-    const blob = Stroke(color: red, width: 0.08, points: [Offset(0.2, 0.5), Offset(0.8, 0.5)]);
-    final fill = bucketFill(const [blob], const Offset(0.5, 0.5), AppPalette.brushBlue)!;
-    final area = bounds(fill.contours.single);
-    expect(area.left, closeTo(0.16, 0.01));
-    expect(area.right, closeTo(0.84, 0.01));
-    expect(area.top, closeTo(0.5 - 0.04 * 0.8, 0.01), reason: 'the width is relative to the canvas width');
+  test(
+    'a tap on paint of the biggest brush fills that paint, and the eraser fills with the canvas',
+    () {
+      const blob = Stroke(color: red, width: 0.08, points: [Offset(0.2, 0.5), Offset(0.8, 0.5)]);
+      final fill = bucketFill(const [blob], const Offset(0.5, 0.5), AppPalette.brushBlue)!;
+      final area = bounds(fill.contours.single);
+      expect(area.left, closeTo(0.16, 0.01));
+      expect(area.right, closeTo(0.84, 0.01));
+      expect(
+        area.top,
+        closeTo(0.5 - 0.04 * 0.8, 0.01),
+        reason: 'the width is relative to the canvas width',
+      );
 
-    final erased = bucketFill(const [blob], const Offset(0.5, 0.5), AppPalette.eraser)!;
-    expect(erased.color, AppPalette.eraser);
-    // Erased, the blob is canvas again: a tap beside it fills it too.
-    final around = bucketFill([blob, erased], const Offset(0.1, 0.1), red)!;
-    expect(around.contours, hasLength(1));
-  });
+      final erased = bucketFill(const [blob], const Offset(0.5, 0.5), AppPalette.eraser)!;
+      expect(erased.color, AppPalette.eraser);
+      // Erased, the blob is canvas again: a tap beside it fills it too.
+      final around = bucketFill([blob, erased], const Offset(0.1, 0.1), red)!;
+      expect(around.contours, hasLength(1));
+    },
+  );
 
   test('thin strokes on top of a fill still bound the next one', () {
     final background = bucketFill(const [], const Offset(0.5, 0.5), red)!;
@@ -98,7 +124,9 @@ void main() {
         Stroke(
           color: i.isEven ? ink : red,
           width: i % 3 == 0 ? 0.08 : 0.016,
-          points: [for (var k = 0; k <= 100; k++) Offset(k / 100, (i / 60 + 0.1 * (k % 7) / 7) % 1)],
+          points: [
+            for (var k = 0; k <= 100; k++) Offset(k / 100, (i / 60 + 0.1 * (k % 7) / 7) % 1),
+          ],
         ),
     ];
     final watch = Stopwatch()..start();

@@ -42,11 +42,9 @@ def seat_done(session: Session, server: Server, day: int, seat: ServerSeat) -> b
         and days.drawn_challenger(session, seat, day) is None
     ):
         return False
-    if (
-        fights.boost_targets(session, server, day, seat)
-        and sum(fights.given_boosts(session, seat, day).values())
-        < boost_balance.stars(session, server, day)
-    ):
+    if fights.boost_targets(session, server, day, seat) and sum(
+        fights.given_boosts(session, seat, day).values()
+    ) < boost_balance.stars(session, server, day):
         return False
     can_fight = set(pulls.copies(session, seat)) - set(
         fights.resting(session, server, seat, day)

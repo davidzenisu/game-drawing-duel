@@ -11,18 +11,35 @@ import 'sketch_canvas.dart';
 /// A collectible card's frame: a card's rarity, or a crowned hero's or
 /// setup drawing's (which doesn't trade), by its rarity.
 enum CardFrame {
-  common(gem: AppPalette.cardCommon, ink: Color(0xFFF4F6F8), foil: 0, colors: [Color(0xFF7D8995), Color(0xFF56616C)]),
+  common(
+    gem: AppPalette.cardCommon,
+    ink: Color(0xFFF4F6F8),
+    foil: 0,
+    colors: [Color(0xFF7D8995), Color(0xFF56616C)],
+  ),
   silver(
     gem: Color(0xFFDFE6EC),
     ink: Color(0xFF1F2630),
     foil: 0.55,
-    colors: [Color(0xFFEEF2F6), Color(0xFFA6B2BF), Color(0xFFF7FAFC), Color(0xFF8F9DAB), Color(0xFFDFE6EC)],
+    colors: [
+      Color(0xFFEEF2F6),
+      Color(0xFFA6B2BF),
+      Color(0xFFF7FAFC),
+      Color(0xFF8F9DAB),
+      Color(0xFFDFE6EC),
+    ],
   ),
   gold(
     gem: AppPalette.cardGold,
     ink: Color(0xFF3A2A05),
     foil: 0.8,
-    colors: [Color(0xFFFFE08A), Color(0xFFC8901A), Color(0xFFFFF1B8), Color(0xFFB07812), Color(0xFFF3C851)],
+    colors: [
+      Color(0xFFFFE08A),
+      Color(0xFFC8901A),
+      Color(0xFFFFF1B8),
+      Color(0xFFB07812),
+      Color(0xFFF3C851),
+    ],
   ),
   // A crowned hero's or setup drawing's, by its rarity: it doesn't trade.
   basic(
@@ -51,7 +68,13 @@ enum CardFrame {
     ink: Color(0xFF3A2A05),
     foil: 0.8,
     tradeable: false,
-    colors: [Color(0xFFFFF0A0), Color(0xFFF2C230), Color(0xFFFFF7C8), Color(0xFFD9A010), Color(0xFFFFE066)],
+    colors: [
+      Color(0xFFFFF0A0),
+      Color(0xFFF2C230),
+      Color(0xFFFFF7C8),
+      Color(0xFFD9A010),
+      Color(0xFFFFE066),
+    ],
   );
 
   const CardFrame({
@@ -90,7 +113,8 @@ enum CardFrame {
     Rarity.legend => legend,
   };
 
-  Gradient get gradient => LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors);
+  Gradient get gradient =>
+      LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors);
 }
 
 /// What a collectible card prints: its drawing, name and title, its type
@@ -221,7 +245,10 @@ class CollectibleCard extends StatelessWidget {
             style: const TextStyle(fontFamily: CollectibleCard.font),
             child: Container(
               padding: EdgeInsets.all(12 * s),
-              decoration: BoxDecoration(gradient: frame.gradient, borderRadius: BorderRadius.circular(18 * s)),
+              decoration: BoxDecoration(
+                gradient: frame.gradient,
+                borderRadius: BorderRadius.circular(18 * s),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -266,11 +293,17 @@ class CollectibleCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: AppPalette.cardboard,
                         borderRadius: BorderRadius.circular(4 * s),
-                        border: Border.all(color: Colors.black.withValues(alpha: 0.35), width: 3 * s),
+                        border: Border.all(
+                          color: Colors.black.withValues(alpha: 0.35),
+                          width: 3 * s,
+                        ),
                       ),
                       padding: EdgeInsets.all(6 * s),
                       child: Center(
-                        child: AspectRatio(aspectRatio: cardAspectRatio, child: SketchView(card.sketch)),
+                        child: AspectRatio(
+                          aspectRatio: cardAspectRatio,
+                          child: SketchView(card.sketch),
+                        ),
                       ),
                     ),
                   ),
@@ -285,7 +318,11 @@ class CollectibleCard extends StatelessWidget {
                             '${face.type} — ${face.theme}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: _paperInk, fontSize: 15 * s, fontWeight: FontWeight.w700),
+                            style: TextStyle(
+                              color: _paperInk,
+                              fontSize: 15 * s,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                         Text(
@@ -323,7 +360,11 @@ class CollectibleCard extends StatelessWidget {
                   ),
                   SizedBox(height: 6 * s),
                   DefaultTextStyle.merge(
-                    style: TextStyle(color: frame.ink, fontSize: 13 * s, fontWeight: FontWeight.w700),
+                    style: TextStyle(
+                      color: frame.ink,
+                      fontSize: 13 * s,
+                      fontWeight: FontWeight.w700,
+                    ),
                     child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: 4 * s),
                       child: Row(
@@ -339,7 +380,13 @@ class CollectibleCard extends StatelessWidget {
                                   children: [
                                     Icon(Icons.brush_rounded, size: 13 * s, color: frame.ink),
                                     SizedBox(width: 3 * s),
-                                    Flexible(child: Text(card.artist, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                                    Flexible(
+                                      child: Text(
+                                        card.artist,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -388,7 +435,11 @@ class CollectibleCardBack extends StatelessWidget {
                 colors: [Color(0xFF2B2F4A), Color(0xFF151827), Color(0xFF262A44)],
               ),
               boxShadow: [
-                BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 24 * s, offset: Offset(0, 10 * s)),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.4),
+                  blurRadius: 24 * s,
+                  offset: Offset(0, 10 * s),
+                ),
                 if (glow != null) BoxShadow(color: glow, blurRadius: 70 * s, spreadRadius: 10 * s),
               ],
             ),
@@ -479,12 +530,19 @@ class CollectibleCardTile extends StatelessWidget {
                         children: [
                           Container(
                             padding: EdgeInsets.symmetric(horizontal: 7 * s, vertical: 3 * s),
-                            decoration: BoxDecoration(color: _paper, borderRadius: BorderRadius.circular(5 * s)),
+                            decoration: BoxDecoration(
+                              color: _paper,
+                              borderRadius: BorderRadius.circular(5 * s),
+                            ),
                             child: Text(
                               card.subject,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: _paperInk, fontSize: 14 * s, fontWeight: FontWeight.w700),
+                              style: TextStyle(
+                                color: _paperInk,
+                                fontSize: 14 * s,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                           SizedBox(height: 5 * s),
@@ -493,11 +551,17 @@ class CollectibleCardTile extends StatelessWidget {
                               decoration: BoxDecoration(
                                 color: AppPalette.cardboard,
                                 borderRadius: BorderRadius.circular(3 * s),
-                                border: Border.all(color: Colors.black.withValues(alpha: 0.3), width: 2 * s),
+                                border: Border.all(
+                                  color: Colors.black.withValues(alpha: 0.3),
+                                  width: 2 * s,
+                                ),
                               ),
                               padding: EdgeInsets.all(3 * s),
                               child: Center(
-                                child: AspectRatio(aspectRatio: cardAspectRatio, child: SketchView(card.sketch)),
+                                child: AspectRatio(
+                                  aspectRatio: cardAspectRatio,
+                                  child: SketchView(card.sketch),
+                                ),
                               ),
                             ),
                           ),
@@ -507,19 +571,34 @@ class CollectibleCardTile extends StatelessWidget {
                               Expanded(
                                 child: Text(
                                   face.number,
-                                  style: TextStyle(color: frame.ink, fontSize: 13 * s, fontWeight: FontWeight.w700),
+                                  style: TextStyle(
+                                    color: frame.ink,
+                                    fontSize: 13 * s,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                               Container(
                                 padding: EdgeInsets.symmetric(horizontal: 6 * s, vertical: 1 * s),
-                                decoration: BoxDecoration(color: _paper, borderRadius: BorderRadius.circular(5 * s)),
+                                decoration: BoxDecoration(
+                                  color: _paper,
+                                  borderRadius: BorderRadius.circular(5 * s),
+                                ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(Icons.star_rounded, size: 12 * s, color: const Color(0xFFB8860B)),
+                                    Icon(
+                                      Icons.star_rounded,
+                                      size: 12 * s,
+                                      color: const Color(0xFFB8860B),
+                                    ),
                                     Text(
                                       ' ${face.stars}',
-                                      style: TextStyle(color: _paperInk, fontSize: 13 * s, fontWeight: FontWeight.w700),
+                                      style: TextStyle(
+                                        color: _paperInk,
+                                        fontSize: 13 * s,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -537,7 +616,11 @@ class CollectibleCardTile extends StatelessWidget {
               Positioned(
                 right: -4,
                 top: -8,
-                child: Chip(label: Text('×$copies'), visualDensity: VisualDensity.compact, padding: EdgeInsets.zero),
+                child: Chip(
+                  label: Text('×$copies'),
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                ),
               ),
           ],
         ),

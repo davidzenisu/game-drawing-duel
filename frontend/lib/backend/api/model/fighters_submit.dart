@@ -29,10 +29,11 @@ class FightersSubmit {
     );
   }
 
-  static List<FightersSubmit> listFromJson(dynamic json, {bool growable = false}) => <FightersSubmit>[
-    if (json is List)
-      for (final row in json) ?FightersSubmit.fromJson(row),
-  ].toList(growable: growable);
+  static List<FightersSubmit> listFromJson(dynamic json, {bool growable = false}) =>
+      <FightersSubmit>[
+        if (json is List)
+          for (final row in json) ?FightersSubmit.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{'character_ids'};

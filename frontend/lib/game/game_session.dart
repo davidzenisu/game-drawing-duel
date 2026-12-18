@@ -133,7 +133,13 @@ class HurryPlan {
 /// message, or just a message. They count once you accept it
 /// ([GameSession.acceptGift]); gifts don't expire.
 class Gift {
-  const Gift({required this.id, required this.message, required this.pulls, this.stars = 0, required this.sentAt});
+  const Gift({
+    required this.id,
+    required this.message,
+    required this.pulls,
+    this.stars = 0,
+    required this.sentAt,
+  });
 
   final String id;
   final String message;
@@ -283,7 +289,12 @@ class SuggestionComment {
 
 /// A server a gift can go to, with its players, for the admin's gift form.
 class GiftServer {
-  const GiftServer({required this.code, required this.speed, required this.launched, required this.players});
+  const GiftServer({
+    required this.code,
+    required this.speed,
+    required this.launched,
+    required this.players,
+  });
 
   final String code;
   final bool speed;
@@ -396,7 +407,8 @@ abstract class GameSession extends ChangeNotifier {
   List<ServerSummary> get myServers => const [];
 
   /// Whether another of [myServers] than the one you're on waits on you.
-  bool get otherServerWaiting => myServers.any((s) => s.waitingOnYou && s.code != _currentServerCode);
+  bool get otherServerWaiting =>
+      myServers.any((s) => s.waitingOnYou && s.code != _currentServerCode);
 
   String? get _currentServerCode => switch (phase) {
     GamePhase.lobby || GamePhase.setup || GamePhase.daily => server.code,
@@ -646,7 +658,8 @@ abstract class GameSession extends ChangeNotifier {
 
   /// Whether [banner] is open: the standard one always, the others once
   /// they have rate-up characters.
-  bool bannerOpen(GachaBanner banner) => banner == GachaBanner.standard || rateUpOf(banner).isNotEmpty;
+  bool bannerOpen(GachaBanner banner) =>
+      banner == GachaBanner.standard || rateUpOf(banner).isNotEmpty;
 
   /// When the weekly and Arena banners' rate-up rotates: the next Monday at
   /// midnight UTC, when the finale crowns new weekly heroes and the Arena
@@ -720,8 +733,11 @@ abstract class GameSession extends ChangeNotifier {
 
   /// Fights the next fight of [stage] in [world] with [fighters]: the first
   /// of a new attempt when none is running.
-  Future<CampaignFightResult> campaignFight(CampaignWorld world, CampaignStage stage, List<OwnedCard> fighters) =>
-      Future.error(UnsupportedError(_noCampaign));
+  Future<CampaignFightResult> campaignFight(
+    CampaignWorld world,
+    CampaignStage stage,
+    List<OwnedCard> fighters,
+  ) => Future.error(UnsupportedError(_noCampaign));
 
   /// Ends the current attempt at [stage] in [world], so a new one starts
   /// with every hero back; completes with the world after it.
@@ -735,13 +751,17 @@ abstract class GameSession extends ChangeNotifier {
   /// Shares [hero], one of yours, with the other players, for them to
   /// borrow as a supporting hero; null shares none. Attempts that borrowed
   /// the one before keep it.
-  Future<CampaignSharing> shareCampaignHero(OwnedCard? hero) => Future.error(UnsupportedError(_noCampaign));
+  Future<CampaignSharing> shareCampaignHero(OwnedCard? hero) =>
+      Future.error(UnsupportedError(_noCampaign));
 
   /// Borrows [support], another player's shared hero, as the supporting
   /// hero of your next attempt at [stage] in [world], or none; only before
   /// the attempt's first fight. Completes with the world after it.
-  Future<CampaignWorld> campaignSupport(CampaignWorld world, CampaignStage stage, SharedHero? support) =>
-      Future.error(UnsupportedError(_noCampaign));
+  Future<CampaignWorld> campaignSupport(
+    CampaignWorld world,
+    CampaignStage stage,
+    SharedHero? support,
+  ) => Future.error(UnsupportedError(_noCampaign));
 
   static const _noCampaign = 'This game has no campaign.';
 
@@ -798,7 +818,8 @@ abstract class GameSession extends ChangeNotifier {
   List<Player> get otherPlayers => server.players.where((p) => !p.isYou).toList();
 
   /// The theme of [day]: the one of its weekday, as today's [theme] is.
-  DailyTheme themeOfDay(int day) => DailyTheme.values[(theme.index + day - this.day) % DailyTheme.values.length];
+  DailyTheme themeOfDay(int day) =>
+      DailyTheme.values[(theme.index + day - this.day) % DailyTheme.values.length];
 
   /// The week [day] falls in: week 1 is the launch week. Weeks run from
   /// Monday to Sunday, so the first one may be short. Today's theme tells
@@ -874,7 +895,8 @@ abstract class GameSession extends ChangeNotifier {
 
   /// Your achievements with stars to collect, as the rewards screen shows
   /// them (only the next level of each kind), see [collectAchievement].
-  int get achievementsToCollect => AchievementRewards.nextLevels(achievements).where((a) => a.collectable).length;
+  int get achievementsToCollect =>
+      AchievementRewards.nextLevels(achievements).where((a) => a.collectable).length;
 
   /// Whether there is still something to do on the current day.
   bool get hasOpenSteps =>
@@ -907,7 +929,8 @@ abstract class GameSession extends ChangeNotifier {
   /// Mockup only, see [isMockup]: signs up as [firstName] and plays a
   /// regular server through its first week, everyone taking every step, so
   /// the game starts on day 8 with a week ranking and win rates.
-  Future<void> startOnDayEight(String firstName) => throw UnsupportedError('Only the mockup simulates a first week.');
+  Future<void> startOnDayEight(String firstName) =>
+      throw UnsupportedError('Only the mockup simulates a first week.');
 
   /// Mockup only, like [startOnDayEight] two weeks on: the game starts on
   /// day 15, with the first Arena decided and week 1's campaign world open.
@@ -924,7 +947,12 @@ abstract class GameSession extends ChangeNotifier {
   /// named [yourName] there (by default [accountName]). A [speed] server is
   /// a one-off session on timers, see [SpeedMode]. Test sessions ([isTest])
   /// are for accounts with the admin permission.
-  Future<void> createServer(List<String> otherNames, {String? yourName, bool isTest = false, bool speed = false});
+  Future<void> createServer(
+    List<String> otherNames, {
+    String? yourName,
+    bool isTest = false,
+    bool speed = false,
+  });
 
   /// Looks up a server by its 6-digit code: its roster and who already
   /// joined, so the joining player can claim a free seat.
@@ -953,11 +981,13 @@ abstract class GameSession extends ChangeNotifier {
   Future<void> refreshAddictStreak() async {}
 
   /// Goes to another of [myServers]. This device opens it again next time.
-  Future<void> switchServer(String code) => Future.error(UnsupportedError('There are no other servers.'));
+  Future<void> switchServer(String code) =>
+      Future.error(UnsupportedError('There are no other servers.'));
 
   /// To creating or joining another server, staying on the ones you're on:
   /// [returnServerCode] leads back to the one you're on.
-  Future<void> addServer() => Future.error(UnsupportedError("Can't create or join another server here."));
+  Future<void> addServer() =>
+      Future.error(UnsupportedError("Can't create or join another server here."));
 
   /// Cancels the server for everyone and deletes its drawings and everything
   /// played so far, at any point of the game; anyone who joined can, e.g.
@@ -1042,7 +1072,11 @@ abstract class GameSession extends ChangeNotifier {
   Future<List<Suggestion>> suggestions();
 
   /// Posts an idea or a bug report on the board; completes with it.
-  Future<Suggestion> suggest({required SuggestionKind kind, required String title, required String description});
+  Future<Suggestion> suggest({
+    required SuggestionKind kind,
+    required String title,
+    required String description,
+  });
 
   /// Upvotes [suggestion] (not your own), or takes your upvote back;
   /// completes with it updated.
@@ -1075,7 +1109,8 @@ abstract class GameSession extends ChangeNotifier {
   Future<Suggestion> confirmFixed(Suggestion suggestion);
 
   /// The servers a gift can go to, see [canManageServers].
-  Future<List<GiftServer>> giftServers() => Future.error(UnsupportedError('Only server admins can send gifts.'));
+  Future<List<GiftServer>> giftServers() =>
+      Future.error(UnsupportedError('Only server admins can send gifts.'));
 
   /// Gives [pulls] and [stars] with [message] (or just the message, with
   /// neither) to everyone on every server without [serverCode], else to
@@ -1147,7 +1182,11 @@ abstract class GameSession extends ChangeNotifier {
   /// finale, see [rateUp], the Arena one with the first Arena's winners, see
   /// [arenaRateUp]. With [topUp], stars buy the pulls you're short of
   /// first ([pullsToBuy]), in the same step.
-  Future<List<PullOutcome>> pull(int count, {GachaBanner banner = GachaBanner.standard, bool topUp = false});
+  Future<List<PullOutcome>> pull(
+    int count, {
+    GachaBanner banner = GachaBanner.standard,
+    bool topUp = false,
+  });
 
   Future<void> unlockNextUpgrade(OwnedCard owned, {ElementKind? element});
 

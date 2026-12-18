@@ -396,11 +396,7 @@ def one_more_challenger(
     if speed.is_speed(server):
         return None
     chain = chain_of(session, seat, day)
-    if (
-        not chain
-        or len(chain) > rules.MAX_ONE_MORE
-        or not all(f.held for f in chain)
-    ):
+    if not chain or len(chain) > rules.MAX_ONE_MORE or not all(f.held for f in chain):
         return None
     fought = {f.challenger_id for f in chain}
     left = sorted(
@@ -459,7 +455,9 @@ def reward(session: Session, server: Server, seat: ServerSeat, fight: Fight) -> 
         PullGrant(seat_id=seat.id, reason=reason)
         for reason in win_rewards(server, fight.day, fight)
     )
-    session.add(stars.grant(seat.id, win_reason(fight.day, fight), victory_stars(fight)))
+    session.add(
+        stars.grant(seat.id, win_reason(fight.day, fight), victory_stars(fight))
+    )
 
 
 def hold_win(session: Session, server: Server, seat: ServerSeat, fight: Fight) -> None:

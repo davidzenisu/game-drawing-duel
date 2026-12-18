@@ -62,7 +62,9 @@ class SignupTests(ApiTestCase):
         alex = self.sign_up("auth0|alex", "Alex")
         sam = self.sign_up("google-oauth2|sam", "Sam")
         self.assertNotEqual(alex["id"], sam["id"])
-        response = self.client.get("/me", headers=bearer(make_token("google-oauth2|sam")))
+        response = self.client.get(
+            "/me", headers=bearer(make_token("google-oauth2|sam"))
+        )
         self.assertEqual(response.json()["first_name"], "Sam")
 
     def test_first_name_is_required_and_limited(self) -> None:

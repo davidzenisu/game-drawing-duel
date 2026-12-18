@@ -92,5 +92,13 @@ class FightResponse {
   ].toList(growable: growable);
 
   /// The keys a JSON object must have.
-  static const requiredKeys = <String>{'by_chance', 'challenger', 'day', 'fighters', 'id', 'outcome', 'owner_position'};
+  static const requiredKeys = <String>{
+    'by_chance',
+    'challenger',
+    'day',
+    'fighters',
+    'id',
+    'outcome',
+    'owner_position',
+  };
 }

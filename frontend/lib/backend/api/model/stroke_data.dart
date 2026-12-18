@@ -16,7 +16,11 @@ class StrokeData {
 
   num width;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{r'color': color, r'points': points, r'width': width};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'color': color,
+    r'points': points,
+    r'width': width,
+  };
 
   /// Returns a new [StrokeData] read from [value] if it's a [Map], null
   /// otherwise.

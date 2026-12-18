@@ -21,7 +21,11 @@ void main() {
           'a challenger staring into the freezer, unable to decide',
           'The One Who Holds the Freezer Door Open',
         ),
-        (DailyTheme.castle, 'a challenger who says "because I said so"', 'Decree-Maker of the Household'),
+        (
+          DailyTheme.castle,
+          'a challenger who says "because I said so"',
+          'Decree-Maker of the Household',
+        ),
       ]);
     });
 
@@ -58,7 +62,9 @@ void main() {
     });
 
     test('the same description is fine in another theme', () {
-      final read = ContentCsv.hints('theme,description,premade_title\nvolcano,a toast burner,A\nsnow,a toast burner,B');
+      final read = ContentCsv.hints(
+        'theme,description,premade_title\nvolcano,a toast burner,A\nsnow,a toast burner,B',
+      );
       expect(read.drafts, hasLength(2));
     });
 
@@ -72,13 +78,17 @@ void main() {
         for (var i = 0; i < count; i++) 'forest,a walker no. $i,Walker $i',
       ].join('\n');
       expect(ContentCsv.hints(rows(1000)).drafts, hasLength(1000));
-      expect(ContentCsv.hints(rows(1001)).problems, ['The file has 1001 rows: at most 1000 at once.']);
+      expect(ContentCsv.hints(rows(1001)).problems, [
+        'The file has 1001 rows: at most 1000 at once.',
+      ]);
     });
   });
 
   group('starter prompts', () {
     test('reads one starter prompt per row under the header, of any type', () {
-      final read = ContentCsv.setupHints('prompt,text\nalter,Them by night\nmage,"Their talent, hidden"\n');
+      final read = ContentCsv.setupHints(
+        'prompt,text\nalter,Them by night\nmage,"Their talent, hidden"\n',
+      );
       expect(read.problems, isEmpty);
       expect(read.drafts.map((d) => (d.prompt, d.text)), [
         (SetupPrompt.alter, 'Them by night'),

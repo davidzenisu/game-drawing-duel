@@ -35,7 +35,9 @@ class ArenaResponse {
     final json = value.cast<String, dynamic>();
     return ArenaResponse(
       matchup: json[r'matchup'] == null ? null : CharacterResponse.listFromJson(json[r'matchup']),
-      nextMatchup: json[r'next_matchup'] == null ? null : CharacterResponse.listFromJson(json[r'next_matchup']),
+      nextMatchup: json[r'next_matchup'] == null
+          ? null
+          : CharacterResponse.listFromJson(json[r'next_matchup']),
       stars: mapValueOfType<int>(json, r'stars') ?? 0,
       status: ArenaStatus.fromJson(json[r'status']),
     );

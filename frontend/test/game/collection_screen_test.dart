@@ -38,7 +38,10 @@ void main() {
       expect(find.text('$cost ×'), findsOneWidget, reason: 'the locked steps show their cost');
     }
     expect(find.text('1/3 duplicates'), findsOneWidget);
-    expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, closeTo(1 / 3, 1e-9));
+    expect(
+      tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value,
+      closeTo(1 / 3, 1e-9),
+    );
     // The mockup unlocks on credit.
     expect(find.text('Unlock on credit (3)'), findsOneWidget);
 
@@ -77,7 +80,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
     }
 
-    Iterable<String> shownIds() => tester.widgetList<Standee>(find.byType(Standee)).map((s) => s.card.id);
+    Iterable<String> shownIds() =>
+        tester.widgetList<Standee>(find.byType(Standee)).map((s) => s.card.id);
     Iterable<Standee> shown() => tester.widgetList<Standee>(find.byType(Standee));
     expect(find.text('Maxed out'), findsNothing, reason: 'no maxed out filter');
     expect(find.text('fire'), findsNothing, reason: 'no element filters');
@@ -125,67 +129,76 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('resting characters are greyed out with the days until they are back, last by default', (tester) async {
-    tester.view.physicalSize = const Size(400, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final game = await launchedGame(launchDate: firstMonday);
-    for (var day = 1; day < LoopStep.fight; day++) {
+  testWidgets(
+    'resting characters are greyed out with the days until they are back, last by default',
+    (tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final game = await launchedGame(launchDate: firstMonday);
+      for (var day = 1; day < LoopStep.fight; day++) {
+        await game.advanceDay();
+      }
+      final legend = game.collection.firstWhere((o) => o.card.rarity == Rarity.legend);
+      final basic = game.collection.firstWhere(
+        (o) => o.card.rarity == Rarity.basic && o.card.subject != legend.card.subject,
+      );
+      await game.submitFighters([legend, basic]);
+
+      Iterable<String> shownIds() =>
+          tester.widgetList<Standee>(find.byType(Standee)).map((s) => s.card.id);
+      List<int> badges() => [
+        for (final badge in tester.widgetList<RestBadge>(find.byType(RestBadge))) badge.days,
+      ];
+      double opacityOf(OwnedCard owned) => tester
+          .widgetList<Opacity>(
+            find.ancestor(
+              of: find.byWidgetPredicate((w) => w is Standee && w.card.id == owned.card.id),
+              matching: find.byType(Opacity),
+            ),
+          )
+          .fold(1.0, (opacity, o) => opacity * o.opacity);
+
+      await tester.pumpWidget(MaterialApp(home: CollectionScreen(controller: game)));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(tester.takeException(), isNull, reason: 'fits a phone');
+      // Sorted by cooldown: the ready ones first.
+      expect(find.text('Cooldown'), findsNothing, reason: 'in the sort menu');
+      expect(shownIds().first, isNot(anyOf(legend.card.id, basic.card.id)));
+      expect(badges(), isEmpty, reason: 'the resting ones come last, out of sight');
+
+      await tester.ensureVisible(find.text('Resting'));
+      await tester.pump();
+      await tester.tap(find.text('Resting'));
+      await tester.pump(const Duration(milliseconds: 500));
+      // Picked today, they rest from tomorrow on: a day more.
+      expect(shownIds(), [basic.card.id, legend.card.id], reason: 'back soonest first');
+      expect(badges(), [2, Rarity.legend.restDays + 1]);
+      expect(find.byTooltip('Resting, back in 2 days'), findsOneWidget);
+      expect(opacityOf(legend), lessThan(1), reason: 'greyed out');
+
       await game.advanceDay();
-    }
-    final legend = game.collection.firstWhere((o) => o.card.rarity == Rarity.legend);
-    final basic = game.collection.firstWhere(
-      (o) => o.card.rarity == Rarity.basic && o.card.subject != legend.card.subject,
-    );
-    await game.submitFighters([legend, basic]);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(badges(), [1, Rarity.legend.restDays]);
+      expect(find.byTooltip('Resting, back tomorrow'), findsOneWidget);
+      expect(find.byTooltip('Resting, back in ${Rarity.legend.restDays} days'), findsOneWidget);
+      expect(find.text('${Rarity.legend.restDays}d'), findsOneWidget);
 
-    Iterable<String> shownIds() => tester.widgetList<Standee>(find.byType(Standee)).map((s) => s.card.id);
-    List<int> badges() => [for (final badge in tester.widgetList<RestBadge>(find.byType(RestBadge))) badge.days];
-    double opacityOf(OwnedCard owned) => tester
-        .widgetList<Opacity>(
-          find.ancestor(
-            of: find.byWidgetPredicate((w) => w is Standee && w.card.id == owned.card.id),
-            matching: find.byType(Opacity),
-          ),
-        )
-        .fold(1.0, (opacity, o) => opacity * o.opacity);
-
-    await tester.pumpWidget(MaterialApp(home: CollectionScreen(controller: game)));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(tester.takeException(), isNull, reason: 'fits a phone');
-    // Sorted by cooldown: the ready ones first.
-    expect(find.text('Cooldown'), findsNothing, reason: 'in the sort menu');
-    expect(shownIds().first, isNot(anyOf(legend.card.id, basic.card.id)));
-    expect(badges(), isEmpty, reason: 'the resting ones come last, out of sight');
-
-    await tester.ensureVisible(find.text('Resting'));
-    await tester.pump();
-    await tester.tap(find.text('Resting'));
-    await tester.pump(const Duration(milliseconds: 500));
-    // Picked today, they rest from tomorrow on: a day more.
-    expect(shownIds(), [basic.card.id, legend.card.id], reason: 'back soonest first');
-    expect(badges(), [2, Rarity.legend.restDays + 1]);
-    expect(find.byTooltip('Resting, back in 2 days'), findsOneWidget);
-    expect(opacityOf(legend), lessThan(1), reason: 'greyed out');
-
-    await game.advanceDay();
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(badges(), [1, Rarity.legend.restDays]);
-    expect(find.byTooltip('Resting, back tomorrow'), findsOneWidget);
-    expect(find.byTooltip('Resting, back in ${Rarity.legend.restDays} days'), findsOneWidget);
-    expect(find.text('${Rarity.legend.restDays}d'), findsOneWidget);
-
-    // Its details say so too, but show it as it is.
-    await tester.pumpWidget(
-      MaterialApp(
-        home: CharacterDetailScreen(controller: game, owned: legend),
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.textContaining('resting, back in ${Rarity.legend.restDays} days'), findsOneWidget);
-    expect(opacityOf(legend), 1);
-    await tester.pumpWidget(const SizedBox());
-  });
+      // Its details say so too, but show it as it is.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterDetailScreen(controller: game, owned: legend),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+        find.textContaining('resting, back in ${Rarity.legend.restDays} days'),
+        findsOneWidget,
+      );
+      expect(opacityOf(legend), 1);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('unlocked effects can be switched off and on', (tester) async {
     tester.view.physicalSize = const Size(400, 1600);
@@ -276,8 +289,13 @@ void main() {
       findsOneWidget,
       reason: 'the ring shows the collected ones out of the pool',
     );
-    expect(tester.widget<CircularProgressIndicator>(ring).value, closeTo(owned / game.pool.length, 1e-9));
-    final maxedOut = find.ancestor(of: find.text('Maxed out').first, matching: find.byType(Row)).first;
+    expect(
+      tester.widget<CircularProgressIndicator>(ring).value,
+      closeTo(owned / game.pool.length, 1e-9),
+    );
+    final maxedOut = find
+        .ancestor(of: find.text('Maxed out').first, matching: find.byType(Row))
+        .first;
     expect(
       find.descendant(of: maxedOut, matching: find.text('1/$owned')),
       findsOneWidget,
@@ -309,7 +327,10 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('${theirs.collected}/${theirs.inPool}'), findsWidgets);
     final spare = find.ancestor(of: find.text('Spare duplicates'), matching: find.byType(Row));
-    expect(find.descendant(of: spare, matching: find.text('${theirs.spareDuplicates}')), findsOneWidget);
+    expect(
+      find.descendant(of: spare, matching: find.text('${theirs.spareDuplicates}')),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

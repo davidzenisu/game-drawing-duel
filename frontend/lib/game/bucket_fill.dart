@@ -17,7 +17,13 @@ import 'rules/models.dart';
 /// grows by 2 cells, so it reaches under the lines around it and leaves no
 /// light rim along them, and its outline and the outlines of its holes are
 /// kept as the [Fill]'s contours, simplified to a few points.
-Fill? bucketFill(List<SketchMark> marks, Offset point, Color color, {int width = 400, int height = 500}) {
+Fill? bucketFill(
+  List<SketchMark> marks,
+  Offset point,
+  Color color, {
+  int width = 400,
+  int height = 500,
+}) {
   final grid = _Grid(width, height);
   for (final mark in Sketch.layer(marks)) {
     switch (mark) {
@@ -44,7 +50,9 @@ Fill? bucketFill(List<SketchMark> marks, Offset point, Color color, {int width =
 int _value(Color color) => color == AppPalette.eraser ? 0 : color.toARGB32() | 0x01000000;
 
 class _Grid {
-  _Grid(this.width, this.height) : colors = Uint32List(width * height), thin = Uint8List(width * height);
+  _Grid(this.width, this.height)
+    : colors = Uint32List(width * height),
+      thin = Uint8List(width * height);
 
   final int width;
   final int height;
@@ -94,7 +102,8 @@ class _Grid {
   void fill(Fill fill) {
     final value = _value(fill.color);
     final contours = [
-      for (final contour in fill.contours) [for (final p in contour) Offset(p.dx * width, p.dy * height)],
+      for (final contour in fill.contours)
+        [for (final p in contour) Offset(p.dx * width, p.dy * height)],
     ];
     final crossings = <double>[];
     for (var y = 0; y < height; y++) {
@@ -104,7 +113,8 @@ class _Grid {
         for (var i = 0; i < contour.length; i++) {
           final a = contour[i];
           final b = contour[(i + 1) % contour.length];
-          if ((a.dy <= cy) != (b.dy <= cy)) crossings.add(a.dx + (cy - a.dy) * (b.dx - a.dx) / (b.dy - a.dy));
+          if ((a.dy <= cy) != (b.dy <= cy))
+            crossings.add(a.dx + (cy - a.dy) * (b.dx - a.dx) / (b.dy - a.dy));
         }
       }
       crossings.sort();
@@ -183,7 +193,8 @@ List<List<Offset>> _contours(Uint8List area, int width, int height) {
     }
   }
 
-  bool inside(int x, int y) => x >= 0 && x < width && y >= 0 && y < height && area[y * width + x] == 1;
+  bool inside(int x, int y) =>
+      x >= 0 && x < width && y >= 0 && y < height && area[y * width + x] == 1;
   for (var y = 0; y < height; y++) {
     for (var x = 0; x < width; x++) {
       if (area[y * width + x] == 0) continue;
@@ -236,21 +247,28 @@ List<List<Offset>> _contours(Uint8List area, int width, int height) {
 List<Offset> _simplified(List<Offset> loop) {
   final corners = <Offset>[
     for (var i = 0; i < loop.length; i++)
-      if (!_straight(loop[(i - 1 + loop.length) % loop.length], loop[i], loop[(i + 1) % loop.length])) loop[i],
+      if (!_straight(
+        loop[(i - 1 + loop.length) % loop.length],
+        loop[i],
+        loop[(i + 1) % loop.length],
+      ))
+        loop[i],
   ];
   if (corners.length <= 4) return corners;
   // Split the loop at the corner farthest from the first one, so both halves
   // are open lines.
   var far = 1;
   for (var i = 2; i < corners.length; i++) {
-    if ((corners[i] - corners[0]).distanceSquared > (corners[far] - corners[0]).distanceSquared) far = i;
+    if ((corners[i] - corners[0]).distanceSquared > (corners[far] - corners[0]).distanceSquared)
+      far = i;
   }
   final a = _douglasPeucker([...corners.sublist(0, far + 1)], 0.7);
   final b = _douglasPeucker([...corners.sublist(far), corners[0]], 0.7);
   return [...a.sublist(0, a.length - 1), ...b.sublist(0, b.length - 1)];
 }
 
-bool _straight(Offset a, Offset b, Offset c) => (b.dx - a.dx) * (c.dy - b.dy) == (b.dy - a.dy) * (c.dx - b.dx);
+bool _straight(Offset a, Offset b, Offset c) =>
+    (b.dx - a.dx) * (c.dy - b.dy) == (b.dy - a.dy) * (c.dx - b.dx);
 
 List<Offset> _douglasPeucker(List<Offset> points, double tolerance) {
   if (points.length <= 2) return points;

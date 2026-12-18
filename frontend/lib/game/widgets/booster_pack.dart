@@ -108,9 +108,15 @@ class BoosterPack extends StatelessWidget {
               child: Container(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: width * 0.015),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    width: width * 0.015,
+                  ),
                   gradient: RadialGradient(
-                    colors: [Colors.white.withValues(alpha: 0.35), Colors.white.withValues(alpha: 0.05)],
+                    colors: [
+                      Colors.white.withValues(alpha: 0.35),
+                      Colors.white.withValues(alpha: 0.05),
+                    ],
                   ),
                 ),
                 child: Column(
@@ -120,7 +126,10 @@ class BoosterPack extends StatelessWidget {
                       : [
                           Text(
                             'WEEK',
-                            style: text.copyWith(fontSize: width * 0.07, letterSpacing: width * 0.01),
+                            style: text.copyWith(
+                              fontSize: width * 0.07,
+                              letterSpacing: width * 0.01,
+                            ),
                           ),
                           Text('$week', style: text.copyWith(fontSize: width * 0.24, height: 1)),
                         ],
@@ -238,7 +247,12 @@ void _teeth(Path path, double width, double y, double depth, {required bool righ
 
 /// The pack below its seam: torn raggedly as far as the tear has got.
 class _BodyPainter extends CustomPainter {
-  const _BodyPainter({required this.color, required this.torn, required this.leak, required this.glow});
+  const _BodyPainter({
+    required this.color,
+    required this.torn,
+    required this.leak,
+    required this.glow,
+  });
 
   final Color color;
   final double torn;
@@ -333,7 +347,10 @@ class _BodyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BodyPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.torn != torn || oldDelegate.leak != leak || oldDelegate.glow != glow;
+      oldDelegate.color != color ||
+      oldDelegate.torn != torn ||
+      oldDelegate.leak != leak ||
+      oldDelegate.glow != glow;
 }
 
 /// The strip above the seam: crimped shut at the top, perforated along its

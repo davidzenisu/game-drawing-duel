@@ -81,10 +81,11 @@ class ServerResponse {
     );
   }
 
-  static List<ServerResponse> listFromJson(dynamic json, {bool growable = false}) => <ServerResponse>[
-    if (json is List)
-      for (final row in json) ?ServerResponse.fromJson(row),
-  ].toList(growable: growable);
+  static List<ServerResponse> listFromJson(dynamic json, {bool growable = false}) =>
+      <ServerResponse>[
+        if (json is List)
+          for (final row in json) ?ServerResponse.fromJson(row),
+      ].toList(growable: growable);
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{
@@ -123,10 +124,11 @@ class ServerResponseModeEnum {
     _ => null,
   };
 
-  static List<ServerResponseModeEnum> listFromJson(dynamic json, {bool growable = false}) => <ServerResponseModeEnum>[
-    if (json is List)
-      for (final row in json) ?ServerResponseModeEnum.fromJson(row),
-  ].toList(growable: growable);
+  static List<ServerResponseModeEnum> listFromJson(dynamic json, {bool growable = false}) =>
+      <ServerResponseModeEnum>[
+        if (json is List)
+          for (final row in json) ?ServerResponseModeEnum.fromJson(row),
+      ].toList(growable: growable);
 }
 
 class ServerResponsePhaseEnum {
@@ -158,8 +160,9 @@ class ServerResponsePhaseEnum {
     _ => null,
   };
 
-  static List<ServerResponsePhaseEnum> listFromJson(dynamic json, {bool growable = false}) => <ServerResponsePhaseEnum>[
-    if (json is List)
-      for (final row in json) ?ServerResponsePhaseEnum.fromJson(row),
-  ].toList(growable: growable);
+  static List<ServerResponsePhaseEnum> listFromJson(dynamic json, {bool growable = false}) =>
+      <ServerResponsePhaseEnum>[
+        if (json is List)
+          for (final row in json) ?ServerResponsePhaseEnum.fromJson(row),
+      ].toList(growable: growable);
 }

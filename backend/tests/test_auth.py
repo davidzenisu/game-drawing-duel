@@ -13,14 +13,18 @@ class AuthenticationTests(ApiTestCase):
     def test_every_route_except_health_and_docs_requires_a_token(self) -> None:
         # The OpenAPI schema lists every API route, including included routers.
         paths = app.openapi()["paths"]
-        protected = {path: ops for path, ops in paths.items() if path not in PUBLIC_PATHS}
+        protected = {
+            path: ops for path, ops in paths.items() if path not in PUBLIC_PATHS
+        }
         self.assertIn("/me", protected)
         for path, operations in protected.items():
             url = re.sub(r"\{[^}]+\}", "1", path)
             for method in operations:
                 response = self.client.request(method.upper(), url)
                 self.assertEqual(
-                    response.status_code, 401, f"{method.upper()} {path} is not protected"
+                    response.status_code,
+                    401,
+                    f"{method.upper()} {path} is not protected",
                 )
                 self.assertEqual(response.headers["www-authenticate"], "Bearer")
 

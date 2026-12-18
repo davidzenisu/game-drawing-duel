@@ -37,7 +37,8 @@ Future<void> _push(WidgetTester tester, Widget screen, {bool settle = true}) asy
     _app(
       Builder(
         builder: (context) => TextButton(
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)),
+          onPressed: () =>
+              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)),
           child: const Text('Open'),
         ),
       ),
@@ -53,7 +54,10 @@ Future<void> _push(WidgetTester tester, Widget screen, {bool settle = true}) asy
 }
 
 /// Lets [time] pass frame by frame, also on screens that never stop moving.
-Future<void> _frames(WidgetTester tester, [Duration time = const Duration(milliseconds: 600)]) async {
+Future<void> _frames(
+  WidgetTester tester, [
+  Duration time = const Duration(milliseconds: 600),
+]) async {
   for (var passed = Duration.zero; passed < time; passed += const Duration(milliseconds: 50)) {
     await tester.pump(const Duration(milliseconds: 50));
   }
@@ -177,7 +181,9 @@ void main() {
     });
   });
 
-  testWidgets('takes the keys again once a dialog opened over its screen right away is closed', (tester) async {
+  testWidgets('takes the keys again once a dialog opened over its screen right away is closed', (
+    tester,
+  ) async {
     final pressed = <String>[];
     await _push(
       tester,
@@ -200,14 +206,19 @@ void main() {
     expect(pressed, ['opened', 'right']);
   });
 
-  testWidgets('tutorials: ← / → page, Enter goes on, Esc closes; big arrows on wide screens', (tester) async {
+  testWidgets('tutorials: ← / → page, Enter goes on, Esc closes; big arrows on wide screens', (
+    tester,
+  ) async {
     _screen(tester, width: 1000);
     const tutorial = Tutorial.welcome;
     expect(tutorial.pages.length, greaterThanOrEqualTo(2));
     await tester.pumpWidget(
       _app(
         Builder(
-          builder: (context) => TextButton(onPressed: () => showTutorial(context, tutorial), child: const Text('Open')),
+          builder: (context) => TextButton(
+            onPressed: () => showTutorial(context, tutorial),
+            child: const Text('Open'),
+          ),
         ),
       ),
     );
@@ -252,39 +263,52 @@ void main() {
     expect(find.byTooltip('Next page'), findsNothing);
   });
 
-  testWidgets('boost: ← / → between challengers, ↑ / ↓ give and take stars, Esc asks before leaving', (tester) async {
-    _screen(tester, width: 1000);
-    final controller = await _boostDay();
-    final targets = controller.boostTargets;
-    await _push(tester, BoostScreen(controller: controller));
-    expect(find.text('Boost challengers 1/${targets.length}'), findsOneWidget);
+  testWidgets(
+    'boost: ← / → between challengers, ↑ / ↓ give and take stars, Esc asks before leaving',
+    (tester) async {
+      _screen(tester, width: 1000);
+      final controller = await _boostDay();
+      final targets = controller.boostTargets;
+      await _push(tester, BoostScreen(controller: controller));
+      expect(find.text('Boost challengers 1/${targets.length}'), findsOneWidget);
 
-    await _press(tester, LogicalKeyboardKey.arrowLeft);
-    expect(find.text('Boost challengers 1/${targets.length}'), findsOneWidget, reason: 'nothing before the first');
-    await _press(tester, LogicalKeyboardKey.arrowRight);
-    expect(find.text('Boost challengers 2/${targets.length}'), findsOneWidget);
-
-    await _press(tester, LogicalKeyboardKey.arrowUp);
-    await _press(tester, LogicalKeyboardKey.arrowUp);
-    expect(find.textContaining('1 of 3 left'), findsOneWidget);
-    expect(find.byKey(ValueKey('${targets[1].challenger.id}-1')), findsOneWidget, reason: 'given to the one in view');
-    await _press(tester, LogicalKeyboardKey.arrowDown);
-    expect(find.textContaining('2 of 3 left'), findsOneWidget);
-
-    for (var i = 0; i < targets.length; i++) {
+      await _press(tester, LogicalKeyboardKey.arrowLeft);
+      expect(
+        find.text('Boost challengers 1/${targets.length}'),
+        findsOneWidget,
+        reason: 'nothing before the first',
+      );
       await _press(tester, LogicalKeyboardKey.arrowRight);
-    }
-    expect(find.text('Boost challengers ${targets.length}/${targets.length}'), findsOneWidget);
+      expect(find.text('Boost challengers 2/${targets.length}'), findsOneWidget);
 
-    // Unsaved: Esc asks first.
-    await _press(tester, LogicalKeyboardKey.escape);
-    expect(find.text('Save your boosts?'), findsOneWidget);
-    await tester.tap(find.text('Discard'));
-    await tester.pumpAndSettle();
-    expect(find.byType(BoostScreen), findsNothing);
-  });
+      await _press(tester, LogicalKeyboardKey.arrowUp);
+      await _press(tester, LogicalKeyboardKey.arrowUp);
+      expect(find.textContaining('1 of 3 left'), findsOneWidget);
+      expect(
+        find.byKey(ValueKey('${targets[1].challenger.id}-1')),
+        findsOneWidget,
+        reason: 'given to the one in view',
+      );
+      await _press(tester, LogicalKeyboardKey.arrowDown);
+      expect(find.textContaining('2 of 3 left'), findsOneWidget);
 
-  testWidgets('summon: ← / → switch banners, with big arrows on wide screens; Esc goes back', (tester) async {
+      for (var i = 0; i < targets.length; i++) {
+        await _press(tester, LogicalKeyboardKey.arrowRight);
+      }
+      expect(find.text('Boost challengers ${targets.length}/${targets.length}'), findsOneWidget);
+
+      // Unsaved: Esc asks first.
+      await _press(tester, LogicalKeyboardKey.escape);
+      expect(find.text('Save your boosts?'), findsOneWidget);
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BoostScreen), findsNothing);
+    },
+  );
+
+  testWidgets('summon: ← / → switch banners, with big arrows on wide screens; Esc goes back', (
+    tester,
+  ) async {
     _screen(tester, width: 1000);
     final controller = await launchedGame(others: ['Alex', 'Sam', 'Robin', 'Kim']);
     await _push(tester, GachaScreen(controller: controller), settle: false);
@@ -323,7 +347,9 @@ void main() {
     expect(find.byTooltip('Next banner'), findsNothing);
   });
 
-  testWidgets('a single pull: → cuts the tape like a swipe, then Enter skips and continues', (tester) async {
+  testWidgets('a single pull: → cuts the tape like a swipe, then Enter skips and continues', (
+    tester,
+  ) async {
     _screen(tester);
     await _push(tester, PullRevealScreen(outcomes: [_outcome('Sam', Rarity.hero)]), settle: false);
     GachaBox box() => tester.widget<GachaBox>(find.byType(GachaBox).first);
@@ -342,26 +368,27 @@ void main() {
     expect(find.byType(PullRevealScreen), findsNothing);
   });
 
-  testWidgets('a multi-pull: → cuts, then hurries through every card to the overview, and Enter ends it', (
-    tester,
-  ) async {
-    _screen(tester);
-    final outcomes = [for (var i = 0; i < 3; i++) _outcome('Basic $i', Rarity.basic)];
-    await _push(tester, PullRevealScreen(outcomes: outcomes), settle: false);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    await _until(tester, find.text('Tap to hurry'));
-
-    // Hurry along through each card's reveal to the overview.
-    for (var i = 0; i < 40 && find.text('Your pulls').evaluate().isEmpty; i++) {
+  testWidgets(
+    'a multi-pull: → cuts, then hurries through every card to the overview, and Enter ends it',
+    (tester) async {
+      _screen(tester);
+      final outcomes = [for (var i = 0; i < 3; i++) _outcome('Basic $i', Rarity.basic)];
+      await _push(tester, PullRevealScreen(outcomes: outcomes), settle: false);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Your pulls'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(find.byType(PullRevealScreen), findsNothing);
-  });
+      await _until(tester, find.text('Tap to hurry'));
+
+      // Hurry along through each card's reveal to the overview.
+      for (var i = 0; i < 40 && find.text('Your pulls').evaluate().isEmpty; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Your pulls'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(PullRevealScreen), findsNothing);
+    },
+  );
 
   testWidgets('Esc closes a reveal', (tester) async {
     _screen(tester);

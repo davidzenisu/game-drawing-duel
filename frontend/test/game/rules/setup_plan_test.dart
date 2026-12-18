@@ -2,11 +2,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/models.dart';
 import 'package:frontend/game/rules/setup_plan.dart';
 
-List<Player> players(int count) => [for (var i = 0; i < count; i++) Player(id: 'p$i', name: 'Player $i')];
+List<Player> players(int count) => [
+  for (var i = 0; i < count; i++) Player(id: 'p$i', name: 'Player $i'),
+];
 
 void main() {
   test('drawings per player follow the concept table', () {
-    expect({for (var n = 5; n <= 10; n++) n: SetupPlan.drawingsPerPlayer(n)}, {5: 6, 6: 5, 7: 4, 8: 4, 9: 3, 10: 3});
+    expect(
+      {for (var n = 5; n <= 10; n++) n: SetupPlan.drawingsPerPlayer(n)},
+      {5: 6, 6: 5, 7: 4, 8: 4, 9: 3, 10: 3},
+    );
   });
 
   test('the pool holds roughly 30 characters at launch', () {
@@ -40,7 +45,10 @@ void main() {
   test('nobody draws themselves and everyone is drawn once per prompt', () {
     for (var n = SetupPlan.minPlayers; n <= SetupPlan.maxPlayers; n++) {
       final roster = players(n);
-      final all = [for (var i = 0; i < n; i++) ...SetupPlan.assignmentsFor(roster, i).map((a) => (artist: i, a: a))];
+      final all = [
+        for (var i = 0; i < n; i++)
+          ...SetupPlan.assignmentsFor(roster, i).map((a) => (artist: i, a: a)),
+      ];
       for (final (:artist, :a) in all) {
         expect(a.subject.id, isNot(roster[artist].id));
       }
