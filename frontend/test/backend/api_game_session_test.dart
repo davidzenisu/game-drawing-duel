@@ -1856,6 +1856,7 @@ void main() {
             api.AlbumEntryResponse(
               season: 0,
               number: 1,
+              id: 'entry-0-1',
               kind: 'starter',
               day: 0,
               week: 0,
@@ -1869,6 +1870,7 @@ void main() {
             api.AlbumEntryResponse(
               season: 1,
               number: 2,
+              id: 'entry-1-2',
               kind: 'hero',
               day: 9,
               week: 7,
@@ -1902,6 +1904,7 @@ void main() {
             api.AlbumEntryResponse(
               season: 1,
               number: 3,
+              id: 'entry-1-3',
               kind: 'card',
               day: 9,
               week: 7,
@@ -1919,6 +1922,7 @@ void main() {
             api.AlbumEntryResponse(
               season: 1,
               number: 1,
+              id: 'entry-1-1',
               kind: 'card',
               day: 9,
               week: 7,

@@ -87,7 +87,7 @@ def waiting_packs(
     days = range(max(first, day - rules.CARD_PACKS_KEPT + 1), day + 1)
     opened = set(
         session.scalars(
-            # Its cards, used up in an army or not.
+            # The cards you opened, used up in an army or traded or not.
             select(Card.day).where(Card.seat_id == seat.id, Card.day.in_(list(days)))
         )
     )
@@ -154,6 +154,7 @@ def open_pack(
     pack = [
         Card(
             seat_id=seat.id,
+            owner_id=seat.id,
             character_id=drawn.character_id,
             week=drawn.week,
             day=pack_day,
@@ -167,11 +168,12 @@ def open_pack(
 
 
 def cards_of(session: Session, seat: ServerSeat) -> list[Card]:
-    """Your cards, the latest pack's first: those not used up in an army."""
+    """Your cards, the latest pack's first: those you have (opened or
+    traded for) and haven't used up in an army."""
     return list(
         session.scalars(
             select(Card)
-            .where(Card.seat_id == seat.id, Card.recruit_id.is_(None))
+            .where(Card.owner_id == seat.id, Card.recruit_id.is_(None))
             .order_by(Card.day.desc(), Card.slot)
         )
     )

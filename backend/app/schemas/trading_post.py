@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 from pydantic import BaseModel
 
@@ -23,6 +24,10 @@ class TradingPostStatus(BaseModel):
     # The same for each pack waiting, oldest (the next to open) first: its own
     # day's.
     pack_rate_up_weeks: list[int] = []
+    # The open trades of other players you could accept: you have the card
+    # they want (`app.trades`); for now only for accounts that manage
+    # servers.
+    trade_offers: int = 0
 
 
 class TradingCardResponse(BaseModel):
@@ -119,6 +124,9 @@ class AlbumEntryResponse(BaseModel):
 
     season: int
     number: int
+    # Its challenger, hero or setup drawing's id, even before you have one:
+    # the card a trade asks for (`TradeRequest`).
+    id: uuid.UUID
     # "card", "hero" (a weekly hero or Arena winner) or "starter" (a setup
     # drawing). Only cards trade and go in armies.
     kind: str
@@ -171,3 +179,50 @@ class AlbumResponse(BaseModel):
     first)."""
 
     entries: list[AlbumEntryResponse]
+
+
+class TradeResponse(BaseModel):
+    """A trade a player put up (`app.trades`): one of their cards for a
+    copy of a card they want, for anyone who has one to accept."""
+
+    id: uuid.UUID
+    # Who put it up, by roster position, and whether it's yours.
+    sender_position: int
+    mine: bool
+    # The card put up, and the card wanted, as the album shows it to you
+    # (its drawing only if you have one).
+    offered: TradingCardResponse
+    wanted: AlbumEntryResponse
+    # "open", "accepted", "withdrawn", "expired" or "cancelled" (its card
+    # went into an army).
+    status: str
+    # When an open one expires.
+    expires_at: datetime
+    # You can accept it: it's open, someone else's, and you have a copy of
+    # the wanted card to give (not up in a trade of yours).
+    can_accept: bool = False
+    # Once accepted: who accepted it, by roster position, and the card they
+    # gave; and the day it closed.
+    receiver_position: int | None = None
+    received: TradingCardResponse | None = None
+    answered_day: int | None = None
+
+
+class TradesResponse(BaseModel):
+    """The trades of your server (`app.trades`)."""
+
+    # The trades you may still take part in today.
+    trades_left: int
+    # Every open trade, and yours closed in the last few days, newest
+    # first.
+    trades: list[TradeResponse]
+    # Your cards, to put one up.
+    cards: list[TradingCardResponse]
+
+
+class TradeRequest(BaseModel):
+    """A trade to put up: your card, for a copy of the card you want (its
+    album entry's id)."""
+
+    card_id: uuid.UUID
+    wanted_id: uuid.UUID

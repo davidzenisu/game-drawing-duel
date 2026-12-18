@@ -17,18 +17,24 @@ from app.randomness import new_id
 
 
 class Card(Base):
-    """A challenger's card a seat owns (`app.trading_post`): one of the
-    cards of the daily pack of `day` they opened, at its place in the pack
-    (`slot`), so each day's pack is opened once. `week` is the week of the
-    challenger's campaign world, whose frozen stars give the card its
-    rarity. Once sent in an army (`recruit_id`), it's used up but stays,
-    so its pack stays opened."""
+    """A challenger's card (`app.trading_post`): one of the cards of the
+    daily pack of `day` a seat opened (`seat_id`), at its place in the pack
+    (`slot`), so each day's pack is opened once. `owner_id` is the seat that
+    has it now: the one that opened it, until it's traded (`app.trades`).
+    `week` is the week of the challenger's campaign world, whose frozen
+    stars give the card its rarity. Once sent in an army (`recruit_id`),
+    it's used up but stays, so its pack stays opened."""
 
     __tablename__ = "card"
     __table_args__ = (UniqueConstraint("seat_id", "day", "slot"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    # The seat that opened its pack.
     seat_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # The seat that has it now.
+    owner_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False, index=True
     )
     character_id: Mapped[uuid.UUID] = mapped_column(
