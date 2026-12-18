@@ -3,10 +3,11 @@ from week X + 3 on, each of week X's crowned heroes (the weekly hero and
 the Arena's winners) has a call to arms, the army it asks for. It's drawn
 once the week reaches the Trading Post and frozen then (`CallToArms`), the
 same for every player, and every call can be answered: before it's frozen,
-the cards of the weeks that reached the Trading Post by then are searched
-for an army meeting it (`solve`), and it's drawn again if none does.
+the hero's week's cards are searched for an army meeting it (`solve`), and
+it's drawn again if none does.
 
-An army is a card per theme, as many as the hero's stars ask for
+An army is cards of the hero's week only, a card per theme, as many as the
+hero's stars ask for
 (`rules.ARMY_SIZES`; fewer while the cards have fewer themes), whose stars add up to the call's target (the size
 times the average stars of the hero's week's cards, times
 `rules.ARMY_TARGET_FACTORS`), with a boss among them, the call's wanted
@@ -96,17 +97,21 @@ class ArmyCard:
     stars: int
     subject: str
     artist: str
+    # The week of its challenger's world.
+    week: int = 0
 
 
 @dataclass(frozen=True)
 class Call:
-    """A call to arms' rules."""
+    """A call to arms' rules. `week` is the hero's week, the only one whose
+    cards the army takes (none: any week's)."""
 
     hero_stars: int
     size: int
     target: int
     wanted: tuple[str, ...] = ()
     orders: tuple[ArmyOrder, ...] = field(default_factory=tuple)
+    week: int | None = None
 
 
 class Rule(StrEnum):
@@ -114,6 +119,7 @@ class Rule(StrEnum):
     order's by its kind)."""
 
     SIZE = "size"
+    WEEK = "week"
     THEMES = "themes"
     STARS = "stars"
     BOSS = "boss"
@@ -122,11 +128,14 @@ class Rule(StrEnum):
 
 def problems(call: Call, cards: list[ArmyCard]) -> list[str]:
     """The rules `cards` don't meet as an army for `call`, in order: the
-    size, one per theme, the star target, a boss, the wanted cards, then
-    each order unmet (by its kind). None: it can be sent."""
+    size, the hero's week's cards only, one per theme, the star target, a
+    boss, the wanted cards, then each order unmet (by its kind). None: it can
+    be sent."""
     result = []
     if len(cards) != call.size:
         result.append(Rule.SIZE.value)
+    if call.week is not None and any(c.week != call.week for c in cards):
+        result.append(Rule.WEEK.value)
     if len({c.theme for c in cards}) != len(cards):
         result.append(Rule.THEMES.value)
     if sum(c.stars for c in cards) < call.target:
@@ -226,20 +235,21 @@ DRAWS = 12
 def draw(
     hero: Hero,
     week_cards: list[ArmyCard],
-    pool: list[ArmyCard],
     rates: list[campaign.WinRate],
     rng: random.Random,
+    week: int | None = None,
 ) -> Call | None:
-    """A call to arms for `hero`, its week's cards (`week_cards`, its
-    world's challengers) and every card of the Trading Post by then
-    (`pool`), with its week's win rates: one that `pool` holds an army for.
-    Fewer orders, and then fewer wanted cards, if none does with all of
-    them, and a lower target if not even the strongest army reaches it;
-    None if no army can be raised at all (no boss)."""
+    """A call to arms for `hero` of `week`, its week's cards (`week_cards`,
+    its world's challengers, the only ones its army takes), with its week's
+    win rates: one that `week_cards` hold an army for. Fewer orders, and
+    then fewer wanted cards, if none does with all of them, and a lower
+    target if not even the strongest army reaches it; None if no army can be
+    raised at all (no boss)."""
     if hero.stars not in rules.ARMY_SIZES or not week_cards:
         return None
-    # One card per theme: fewer if the cards have fewer themes yet (the
-    # first week has fights from day 4 on only).
+    pool = week_cards
+    # One card per theme: fewer if the week has fewer themes (the first
+    # week has fights from day 4 on only).
     size = min(rules.ARMY_SIZES[hero.stars], len({c.theme for c in pool}))
     goal = target(hero.stars, [c.stars for c in week_cards], size)
     count = min(rules.ARMY_DISTINCT[hero.stars], size)
@@ -270,6 +280,7 @@ def draw(
             target=goal,
             wanted=wanted(n),
             orders=tuple(sorted(rng.sample(orders, k), key=orders.index)),
+            week=week,
         )
 
     tries = [
@@ -315,6 +326,7 @@ def call_data(call: Call) -> dict:
 def call_of(row: CallToArms) -> Call:
     data = row.data
     return Call(
+        week=row.week,
         hero_stars=row.stars,
         size=data["size"],
         target=data["target"],
@@ -361,6 +373,7 @@ def _cards(
                 stars=foe.total,
                 subject=foe.subject,
                 artist=str(characters[uuid.UUID(id)].artist_seat_id),
+                week=w.week,
             )
             for id, foe in campaign_worlds.foes_of(w).items()
         ]
@@ -383,14 +396,14 @@ def settle(session: Session, server: Server, day: int) -> None:
     todo = [w for w in todo if heroes_by_week[w.week]]
     if not todo:
         return
-    cards, _ = _cards(session, worlds)
+    # Each call's army takes its own week's cards only.
+    cards, _ = _cards(session, todo)
     hero_ids = {id for heroes in heroes_by_week.values() for id in heroes}
     heroes = {
         c.id: c for c in session.scalars(select(Character).where(Character.id.in_(hero_ids)))
     }
     calls = []
     for world in sorted(todo, key=lambda w: w.week):
-        pool = [c for week, cs in cards.items() if week <= world.week for c in cs]
         for id, stars in sorted(heroes_by_week[world.week].items(), key=lambda h: str(h[0])):
             character = heroes[id]
             hero = Hero(
@@ -400,7 +413,7 @@ def settle(session: Session, server: Server, day: int) -> None:
                 artist=str(character.artist_seat_id),
             )
             rng = random.Random(f"{server.id}:{world.week}:{id}")
-            call = draw(hero, cards[world.week], pool, campaign_worlds.rates_of(world), rng)
+            call = draw(hero, cards[world.week], campaign_worlds.rates_of(world), rng)
             if call is None:
                 continue
             calls.append(
