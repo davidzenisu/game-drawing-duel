@@ -13,8 +13,8 @@ the game is in early development (0.x), versions stay below 1.0.
 
 ### Added
 - **Choose your rate-up** on the standard banner, once a week: pick one of
-  the starter legends, and when a standard pull lands on a legend, it's
-  yours 50% of the time. It takes the legend's place on the banner and
+  the starter legends you don't own yet, and when a standard pull lands on
+  a legend, it's that one 50% of the time. It takes the legend's place on the banner and
   lasts until Monday, when every legend is equally likely again and you
   can choose anew. Not in speed mode.
 

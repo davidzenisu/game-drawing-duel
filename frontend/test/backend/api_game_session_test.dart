@@ -1819,7 +1819,16 @@ void main() {
       await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
       await admin.startSetup();
       await drawAll(admin);
+      // Played alone, you drew the legend: it is Sam's drawing
+      // here, so you don't own it yet.
+      final legends = [
+        for (final d in backend.drawings.values)
+          if (d.character.rarity == 'legend') d.character,
+      ];
+      expect(legends, isNotEmpty);
+      legends.first.artistPosition = 1;
       await admin.launch();
+      expect([for (final c in admin.starterLegends) c.id], [legends.first.id], reason: 'only the ones you lack');
       expect(admin.standardRateUp, isNull);
       expect(admin.canChooseStandardRateUp, isTrue);
       expect(admin.rateUpOf(GachaBanner.standard), isEmpty);

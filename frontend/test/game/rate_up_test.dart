@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/gacha.dart';
 import 'package:frontend/game/rules/models.dart';
@@ -16,6 +17,15 @@ import '../helpers.dart';
 Future<MockGameSession> _afterTheFinale() async {
   // Day 1 is a Monday: the finale is on day 7, its heroes join on day 8.
   return launchedGame(launchDate: firstMonday, day: 8);
+}
+
+/// Expects no text under [of] to be cut off with an ellipsis.
+void expectNothingCutOff(WidgetTester tester, Finder of, String reason) {
+  for (final paragraph in tester.renderObjectList<RenderParagraph>(
+    find.descendant(of: of, matching: find.byType(RichText)),
+  )) {
+    expect(paragraph.didExceedMaxLines, isFalse, reason: '$reason: ${paragraph.text.toPlainText()}');
+  }
 }
 
 Finder _bannerArt(GachaBanner banner) => find.byWidgetPredicate((w) => w is BannerArt && w.banner == banner);
@@ -239,6 +249,14 @@ void main() {
     final legends = controller.starterLegends;
     expect(legends, isNotEmpty);
     expect(legends.every((c) => c.day == 0 && c.rarity == Rarity.legend), isTrue);
+    // Only the ones you don't own yet: not the legends you drew yourself.
+    final owned = {for (final o in controller.collection) o.card.id};
+    expect(legends.where((c) => owned.contains(c.id)), isEmpty);
+    expect(
+      controller.pool.where((c) => c.day == 0 && c.rarity == Rarity.legend && owned.contains(c.id)),
+      isNotEmpty,
+      reason: 'you drew some',
+    );
 
     await tester.pumpWidget(MaterialApp(home: GachaScreen(controller: controller)));
     await tester.pump();
@@ -250,6 +268,7 @@ void main() {
     final dialog = find.byType(StandardRateUpDialog);
     expect(dialog, findsOneWidget);
     expect(find.descendant(of: dialog, matching: find.byType(ListTile)), findsNWidgets(legends.length));
+    expectNothingCutOff(tester, dialog, 'the titles show in full on a phone');
     expect(
       tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Rate up')).onPressed,
       isNull,
@@ -272,8 +291,10 @@ void main() {
     final featured = tester.widget<BannerArt>(_bannerArt(GachaBanner.standard)).featured;
     expect([for (final c in featured) c.rarity], [Rarity.basic, Rarity.adventurer, Rarity.legend]);
     expect(featured.last.id, legend.id);
+    expectNothingCutOff(tester, _bannerArt(GachaBanner.standard), 'the caption shows the whole title');
     expect(tester.takeException(), isNull, reason: 'fits a phone');
     await expectLater(controller.chooseStandardRateUp(legends.first), throwsStateError, reason: 'once a week');
+    final yours = controller.pool.firstWhere((c) => c.day == 0 && c.rarity == Rarity.legend && owned.contains(c.id));
 
     // Still there on Sunday, gone on Monday.
     for (var day = 3; day < 7; day++) {
@@ -288,6 +309,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Choose a legend'), findsOneWidget);
+    await expectLater(controller.chooseStandardRateUp(yours), throwsStateError, reason: 'you own it');
     await tester.pumpWidget(const SizedBox());
   });
 

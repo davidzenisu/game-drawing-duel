@@ -180,7 +180,8 @@ def choose_standard_rate_up(
     session: Session, seat: ServerSeat, character: Character
 ) -> None:
     """Rates up `character` on the seat's standard banner until the week is
-    over: one of the setup legends (the starter heroes), chosen once a week.
+    over: one of the setup legends (the starter heroes) the seat doesn't own
+    yet, chosen once a week.
     Raises `CantChooseRateUp` otherwise, or in speed mode. Locks the seat, so
     two choices at once can't both count; the caller commits."""
     if speed.is_speed(seat.server):
@@ -192,6 +193,8 @@ def choose_standard_rate_up(
     ):
         raise CantChooseRateUp("Only a starter legend can be rated up")
     lock(session, seat.id)
+    if copies(session, seat)[character.id]:
+        raise CantChooseRateUp("Only a legend you don't own yet can be rated up")
     if standard_rate_up(session, seat) is not None:
         raise CantChooseRateUp(
             "You already chose this week's rate-up: choose again on Monday"

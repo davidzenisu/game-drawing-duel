@@ -89,8 +89,8 @@ def get_gacha(code: Code, player: CurrentPlayer, session: DbSession) -> GachaRes
 def choose_standard_rate_up(
     code: Code, body: StandardRateUpRequest, player: CurrentPlayer, session: DbSession
 ) -> GachaResponse:
-    """Rates up one of the setup legends (the starter heroes) on your
-    standard banner until Monday at midnight UTC: when a standard pull lands
+    """Rates up one of the setup legends (the starter heroes) you don't own
+    yet on your standard banner until Monday at midnight UTC: when a standard pull lands
     on a legend, it's that one `gacha.RATE_UP` percent of the time. Once a
     week, never in speed mode."""
     _, seat = running_game(session, code, player.id)

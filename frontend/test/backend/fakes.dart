@@ -1055,6 +1055,9 @@ class FakeBackend {
         if (legend.rarity != 'legend' || legend.day != null) {
           return _json(409, {'detail': 'Only a starter legend can be rated up'});
         }
+        if ((_copies(code, myId)[id] ?? 0) > 0) {
+          return _json(409, {'detail': "Only a legend you don't own yet can be rated up"});
+        }
         if (standardRateUps.containsKey((code, myId))) {
           return _json(409, {'detail': "You already chose this week's rate-up: choose again on Monday"});
         }

@@ -561,13 +561,19 @@ abstract class GameSession extends ChangeNotifier {
   bool get canChooseStandardRateUp;
 
   /// The legends you can rate up on the standard banner: the starter
-  /// heroes, drawn during the setup.
-  List<CharacterCard> get starterLegends => [
-    for (final card in pool)
-      if (card.day == 0 && card.rarity == Rarity.legend) card,
-  ];
+  /// heroes, drawn during the setup, that you don't own yet.
+  List<CharacterCard> get starterLegends {
+    final owned = {
+      for (final o in collection)
+        if (o.copies > 0) o.card.id,
+    };
+    return [
+      for (final card in pool)
+        if (card.day == 0 && card.rarity == Rarity.legend && !owned.contains(card.id)) card,
+    ];
+  }
 
-  /// Rates up [legend], one of the [starterLegends], on your standard
+  /// Rates up [legend], one of the [starterLegends] you don't own yet, on your standard
   /// banner until Monday: when a standard pull lands on a legend, it's that
   /// one [GachaMachine.rateUp] percent of the time. Once a week.
   Future<void> chooseStandardRateUp(CharacterCard legend);

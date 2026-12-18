@@ -47,7 +47,7 @@ class PullRequest(BaseModel):
 
 
 class StandardRateUpRequest(BaseModel):
-    # One of the setup legends (the starter heroes).
+    # One of the setup legends (the starter heroes) you don't own yet.
     character_id: uuid.UUID
 
 

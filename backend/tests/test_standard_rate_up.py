@@ -22,6 +22,17 @@ class StandardRateUpTests(PullTestCase):
         with self.session_factory() as session:
             server = session.scalar(select(Server).where(Server.code == self.code))
             server.launched_at = MONDAY
+            # Played alone, you drew every setup drawing, so you'd own every
+            # legend: they're another seat's drawings here, not yours yet.
+            other = next(seat for seat in server.seats if seat.player_id is None)
+            for character in session.scalars(
+                select(Character).where(
+                    Character.server_id == server.id,
+                    Character.assignment_id.is_not(None),
+                    Character.rarity == "legend",
+                )
+            ):
+                character.artist_seat_id = other.id
             session.commit()
 
     def choose(self, character_id: str):
@@ -100,6 +111,21 @@ class StandardRateUpTests(PullTestCase):
         [basic, *_] = self.setup_characters("basic")
         response = self.choose(basic)
         self.assertEqual(response.status_code, 409, response.text)
+        self.assertTrue(self.gacha()["can_choose_standard_rate_up"])
+
+    def test_a_legend_you_own_cant_be_chosen(self) -> None:
+        [legend, *_] = self.setup_characters("legend")
+        with self.session_factory() as session:
+            yours = session.scalar(
+                select(ServerSeat)
+                .join(Server, Server.id == ServerSeat.server_id)
+                .where(Server.code == self.code, ServerSeat.player_id.is_not(None))
+            )
+            session.get(Character, uuid.UUID(legend)).artist_seat_id = yours.id
+            session.commit()
+        response = self.choose(legend)
+        self.assertEqual(response.status_code, 409, response.text)
+        self.assertIn("don't own", response.json()["detail"])
         self.assertTrue(self.gacha()["can_choose_standard_rate_up"])
 
     def test_a_legend_that_isnt_a_starter_cant_be_chosen(self) -> None:

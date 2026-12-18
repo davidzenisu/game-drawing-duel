@@ -458,8 +458,9 @@ class _RateUpBanner extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(card.title, style: textTheme.labelLarge, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          Text(card.subject, style: textTheme.labelSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          // Titles wrap: a phone shows them in full.
+                          Text(card.title, style: textTheme.labelLarge),
+                          Text(card.subject, style: textTheme.labelSmall),
                         ],
                       ),
                     ),
@@ -492,8 +493,8 @@ class _ChooseRateUpCard extends StatelessWidget {
           children: [
             Text('Choose your rate-up', style: textTheme.titleMedium),
             Text(
-              'Pick one of the starter legends: when a pull here lands on a legend, it\'s yours '
-              '${GachaMachine.rateUp}% of the time, until Monday. You can choose once a week.',
+              'Pick one of the starter legends you don\'t own yet: when a pull here lands on a legend, it\'s '
+              'that one ${GachaMachine.rateUp}% of the time, until Monday. You can choose once a week.',
               style: textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
@@ -531,7 +532,7 @@ class _StandardRateUpDialogState extends State<StandardRateUpDialog> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     return AlertDialog(
-      title: const Text('Choose your rate-up'),
+      title: const Text('Choose your rate-up ★★★★'),
       content: SizedBox(
         width: 400,
         child: Column(
@@ -550,9 +551,9 @@ class _StandardRateUpDialogState extends State<StandardRateUpDialog> {
                       leading: Icon(
                         legend.id == _picked?.id ? Icons.radio_button_checked : Icons.radio_button_unchecked,
                       ),
-                      title: Text(legend.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(legend.subject, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      trailing: StarRow(rarity: legend.rarity, size: 14),
+                      // Titles wrap: a phone shows them in full.
+                      title: Text(legend.title),
+                      subtitle: Text(legend.subject),
                       onTap: () => setState(() => _picked = legend),
                     ),
                 ],

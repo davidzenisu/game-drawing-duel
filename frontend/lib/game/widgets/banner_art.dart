@@ -117,7 +117,8 @@ class _BannerArtState extends State<BannerArt> with SingleTickerProviderStateMix
                       child: Text(
                         caption,
                         textAlign: TextAlign.center,
-                        maxLines: 1,
+                        // Two lines, so a long title still shows in full.
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(
                           context,

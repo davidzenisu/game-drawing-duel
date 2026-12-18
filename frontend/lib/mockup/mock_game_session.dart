@@ -1364,7 +1364,7 @@ class MockGameSession extends GameSession {
   Future<void> chooseStandardRateUp(CharacterCard legend) async {
     if (!canChooseStandardRateUp) throw StateError('You already chose this week\'s rate-up: choose again on Monday.');
     if (!starterLegends.any((card) => card.id == legend.id)) {
-      throw StateError('Only a starter legend can be rated up.');
+      throw StateError('Only a starter legend you don\'t own yet can be rated up.');
     }
     _standardRateUp = legend.id;
     _standardRateUpWeek = _days.weekStart(_day);
