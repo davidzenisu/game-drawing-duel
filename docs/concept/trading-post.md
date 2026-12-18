@@ -66,7 +66,7 @@ The album shows them by day, the newest first, with a button to show the oldest 
 
 - a card you have shows as a reduced card, with how many of it you have ("×2");
 - a crowned hero or setup drawing you own a copy of shows as one too, in its rarity's frame: it's in the album, but not a card, so it doesn't trade or go in an army;
-- the others are **blanks**: only their number and name (title and who it portrays), no drawing.
+- the others are **blanks**: only their number and name (title and who it portrays), no drawing, and a card's stars ("★ 6"), to know what it's worth, in a trade too.
 
 **Jump to** (the button beside the sort) opens a sheet to get anywhere quickly: the seasons as a row of buttons, the chosen season's weeks as chips, and the chosen week's days, each with its number and theme ("Day 16 · Misty Jungle"). A day, or **Go to week 3** (the week's first day in the album's order), scrolls the album to it; nothing is filtered out. Season 0 has a single **Setup drawings**. Along the right edge, a thumb drags through the whole album like a photo timeline, with a bubble saying where you are ("Season 1 · Week 3 · Day 16 · Misty Jungle").
 
@@ -127,7 +127,7 @@ Players trade cards with each other, for the cards they miss in a call to arms, 
 
 Each player takes part in up to **3 trades a day**, so packs keep their pull: a trade counts the day it's put up, for its sender (accepted or not, withdrawn too), and the day it's accepted, for the player accepting it. A traded card keeps its pack: it counts as opened for whoever opened it, never for whoever got it.
 
-In the app, the Trading Post has **Trades** below your cards, with a badge and "2 trades you can accept" while open trades want a card you have; the notification board shows them too ("A trade you can accept", leading to them) and counts them in its badge. **Trades** shows how many trades are left today ("2 of 3 trades left today") and "One card for one. A trade stays open 24 hours.", then the trades as tiles in a grid that fills the screen's width, each with its player, when it expires ("Expires in 23 h"), the card it **Gives** and the one it **Wants** side by side:
+In the app, the Trading Post has **Trades** below your cards, with a badge and "2 trades you can accept" while open trades want a card you have; the notification board shows them too ("A trade you can accept", leading to them) and counts them in its badge. **Trades** shows how many trades are left today ("2 of 3 trades left today") and "One card for one. A trade stays open 24 hours.", then the trades as tiles in a grid that fills the screen's width, each with its player, when it expires ("Expires in 23 h"), the card it **Gives** and the one it **Wants** side by side (a blank with its stars when you don't have it, so you can offer one of about the same):
 
 - **You can accept**: other players' trades wanting a card you have, with **Accept**;
 - **Your trades**: your open ones, with **Withdraw**;

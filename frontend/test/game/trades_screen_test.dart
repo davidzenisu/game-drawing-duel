@@ -127,11 +127,17 @@ void main() {
     final wanted = album.firstWhere((e) => e.kind == AlbumKind.card && !e.owned);
     final tile = find.byKey(ValueKey('album-${wanted.id}'));
     await tester.scrollUntilVisible(tile, 200, scrollable: find.byType(Scrollable).first);
+    expect(
+      find.descendant(of: tile, matching: find.text('${wanted.stars}')),
+      findsOneWidget,
+      reason: "a card you don't have shows its stars, to know what to give for it",
+    );
     await tester.tap(tile);
     await tester.pumpAndSettle();
 
     expect(find.byType(TradeOfferScreen), findsOneWidget);
     expect(find.text('Pick a card below'), findsOneWidget);
+    expect(find.byKey(const ValueKey('blank-stars')), findsOneWidget, reason: 'You want');
     FilledButton put() => tester.widget<FilledButton>(find.byType(FilledButton).last);
     expect(put().onPressed, isNull, reason: 'nothing picked yet');
     final given = board.cards.first;

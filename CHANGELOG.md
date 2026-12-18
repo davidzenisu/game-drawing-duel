@@ -9,6 +9,12 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.90.0] - 2026-12-18
+
+### Changed
+- **Cards you don't have yet show their stars** in the album, so you know
+  what a card is worth before you get it.
+
 ## [0.89.0] - 2026-12-18
 
 ### Added

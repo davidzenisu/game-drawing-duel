@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../theme/palette.dart';
 import '../game_session.dart';
 import '../rules/trading_post.dart';
 import '../widgets/game_action.dart';
@@ -574,7 +575,8 @@ class AlbumTile extends StatelessWidget {
   }
 }
 
-/// A card you don't have yet: only its number and name.
+/// A card you don't have yet: only its number and name, and a card's
+/// stars.
 class _Blank extends StatelessWidget {
   const _Blank({required this.entry});
 
@@ -610,6 +612,27 @@ class _Blank extends StatelessWidget {
                 style: theme.textTheme.labelSmall?.copyWith(color: faint),
                 textAlign: TextAlign.center,
               ),
+            // A card's stars, to know what to give for it in a trade.
+            if ((entry.kind, entry.stars) case (AlbumKind.card, final stars?)) ...[
+              const SizedBox(height: 6),
+              Semantics(
+                label: '$stars stars',
+                child: ExcludeSemantics(
+                  child: FittedBox(
+                    key: const ValueKey('blank-stars'),
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.star_rounded, size: 16, color: AppPalette.star),
+                        const SizedBox(width: 2),
+                        Text('$stars', style: theme.textTheme.titleSmall),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
