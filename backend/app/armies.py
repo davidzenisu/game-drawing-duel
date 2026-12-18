@@ -34,6 +34,7 @@ from app import (
     pulls,
     rules,
     speed,
+    trades,
     trading_post,
 )
 from app.models import (
@@ -500,7 +501,7 @@ def send(
             session.scalars(
                 select(Card).where(
                     Card.id.in_(card_ids),
-                    Card.seat_id == seat.id,
+                    Card.owner_id == seat.id,
                     Card.recruit_id.is_(None),
                 )
             )
@@ -534,4 +535,5 @@ def send(
     for card in owned:
         card.recruit_id = recruit.id
     session.flush()
+    trades.cancel_holding(session, [c.id for c in owned], day)
     return recruit
