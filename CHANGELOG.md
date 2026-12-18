@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.87.0] - 2026-12-18
+
+### Changed
+- **Trading Post packs** now hold **3 cards** instead of 5, each still with
+  a 50% chance to be from the newest week. Packs already waiting open with
+  3 cards too; the cards you already opened stay yours.
+
 ## [0.86.0] - 2026-12-18
 
 ### Added

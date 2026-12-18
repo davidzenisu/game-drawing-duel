@@ -69,7 +69,7 @@ class CardRarity(StrEnum):
 CARD_SILVER_STARS = 6
 CARD_GOLD_STARS = 10
 # The cards in the daily pack.
-CARD_PACK_SIZE = 5
+CARD_PACK_SIZE = 3
 # How many days a pack waits to be opened, the day it comes included: the
 # packs of the last 5 days you haven't opened (`app.trading_post`).
 CARD_PACKS_KEPT = 5

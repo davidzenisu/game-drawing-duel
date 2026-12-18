@@ -11,7 +11,7 @@ import 'themes.dart';
 /// which waits [packsKept] days to be opened.
 abstract final class TradingPost {
   /// The cards in the daily pack.
-  static const packSize = 5;
+  static const packSize = 3;
 
   /// How many days a pack waits to be opened, the day it comes included:
   /// the packs of the last 5 days you haven't opened. Like the server's

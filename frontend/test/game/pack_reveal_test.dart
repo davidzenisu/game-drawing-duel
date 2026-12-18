@@ -11,7 +11,7 @@ import 'package:frontend/game/widgets/collectible_card.dart';
 
 import '../helpers.dart';
 
-const _names = ['Sam', 'Kim', 'Alex', 'Robin', 'Jo'];
+const _names = ['Sam', 'Kim', 'Alex'];
 
 TradingCard _card(int i, CardRarity rarity) => TradingCard(
   id: 'card $i',
@@ -35,13 +35,7 @@ TradingCard _card(int i, CardRarity rarity) => TradingCard(
 );
 
 /// A pack with one silver and one gold card.
-final _pack = [
-  _card(0, CardRarity.common),
-  _card(1, CardRarity.silver),
-  _card(2, CardRarity.common),
-  _card(3, CardRarity.gold),
-  _card(4, CardRarity.common),
-];
+final _pack = [_card(0, CardRarity.common), _card(1, CardRarity.silver), _card(2, CardRarity.gold)];
 
 /// Lets [time] pass frame by frame, so chained animations follow each other.
 Future<void> _wait(WidgetTester tester, Duration time) async {
@@ -251,10 +245,10 @@ void main() {
       findsOneWidget,
       reason: "on Kim's card",
     );
-    await tester.tap(find.widgetWithText(CollectibleCardTile, 'Robin'));
+    await tester.tap(find.widgetWithText(CollectibleCardTile, 'Alex'));
     await tester.pump();
-    expect(find.widgetWithText(CollectibleCard, 'Robin'), findsOneWidget);
-    expect(find.text('4 / 5'), findsNothing);
+    expect(find.widgetWithText(CollectibleCard, 'Alex'), findsOneWidget);
+    expect(find.text('3 / 3'), findsNothing);
     await tester.tap(find.text('Tap to continue'));
     await tester.pump();
     expect(find.byType(CollectibleCard), findsNothing);
@@ -276,7 +270,7 @@ void main() {
     expect(find.byType(CollectibleCardBack), findsNWidgets(TradingPost.packSize));
     await tester.tapAt(const Offset(200, 420));
     await tester.pump();
-    expect(find.text('1 / 5'), findsOneWidget);
+    expect(find.text('1 / 3'), findsOneWidget);
     // The reveal's own, in front.
     await tester.tap(find.text('Skip').last);
     await tester.pump();
@@ -305,7 +299,7 @@ void main() {
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
-    expect(find.text('1 / 5'), findsOneWidget);
+    expect(find.text('1 / 3'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

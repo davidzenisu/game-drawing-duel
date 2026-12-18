@@ -58,12 +58,12 @@ class CardRuleTests(SeededTestCase):
         self.assertTrue(all(len(p) == rules.CARD_PACK_SIZE for p in packs))
         drawn = [c for p in packs for c in p]
         share = sum(c.week == 21 for c in drawn) / len(drawn)
-        # 10,000 cards: half of them the newest week's, give or take 0.5%.
+        # Half of them the newest week's.
         self.assertAlmostEqual(share, rules.CARD_RATE_UP, delta=0.02)
         older_counts = [sum(c.week == w for c in drawn) for w in (7, 14)]
-        self.assertGreater(min(older_counts), 2000, "the older weeks share the rest")
+        self.assertGreater(min(older_counts), len(drawn) // 5, "the older weeks share the rest")
         per_pack = {sum(c.week == 21 for c in p) for p in packs}
-        self.assertEqual(per_pack, set(range(rules.CARD_PACK_SIZE + 1)), "each card on its own: 0 to 5 a pack")
+        self.assertEqual(per_pack, set(range(rules.CARD_PACK_SIZE + 1)), "each card on its own: from none to all of a pack")
 
         only = trading_post.draw_pack(newest, rng)
         self.assertTrue(all(c.week == 21 for c in only), "all of it while it's the only week")

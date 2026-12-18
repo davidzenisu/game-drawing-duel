@@ -261,12 +261,16 @@ void main() {
     expect(packs.every((p) => p.length == TradingPost.packSize), isTrue);
     final drawn = packs.expand((p) => p).toList();
     expect(drawn.where((c) => c.$1 == 21).length / drawn.length, closeTo(TradingPost.rateUp, 0.02));
-    expect(drawn.where((c) => c.$1 == 7).length, greaterThan(2000), reason: 'the older weeks share the rest');
-    expect(drawn.where((c) => c.$1 == 14).length, greaterThan(2000));
+    expect(
+      drawn.where((c) => c.$1 == 7).length,
+      greaterThan(drawn.length ~/ 5),
+      reason: 'the older weeks share the rest',
+    );
+    expect(drawn.where((c) => c.$1 == 14).length, greaterThan(drawn.length ~/ 5));
     expect(
       {for (final p in packs) p.where((c) => c.$1 == 21).length},
-      {0, 1, 2, 3, 4, 5},
-      reason: 'each card on its own: 0 to 5 a pack',
+      {for (var n = 0; n <= TradingPost.packSize; n++) n},
+      reason: 'each card on its own: from none to all of a pack',
     );
     final only = TradingPost.drawPack(
       [
