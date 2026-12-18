@@ -323,8 +323,9 @@ abstract class _ApiSessionBase extends GameSession {
       throw SignInRejected(error.message, signOut: signOut);
     } on ApiException catch (error) {
       // Someone cancelled the server while you were in it.
-      if (error.statusCode == 410 && _server != null)
+      if (error.statusCode == 410 && _server != null) {
         await _enterServer(await _get('/servers/${_server!.code}'));
+      }
       rethrow;
     }
   }
@@ -390,8 +391,9 @@ abstract class _ApiSessionBase extends GameSession {
   /// never changes.
   Future<Sketch> _sketch(String id, String path) async {
     try {
-      if (await _sketchStore.read(id) case final String json)
+      if (await _sketchStore.read(id) case final String json) {
         return SketchJson.decode(jsonDecode(json));
+      }
     } catch (_) {
       // A broken or unreadable copy: download it again.
     }

@@ -48,8 +48,9 @@ abstract final class ContentCsv {
     return _read(csv, setupHeader, (fields, problem) {
       final [prompt, text] = fields;
       final type = prompts[prompt];
-      if (type == null)
+      if (type == null) {
         problem('unknown prompt type "$prompt", use one of ${prompts.keys.join(', ')}');
+      }
       if (text.isEmpty) problem('the text is empty');
       if (type == null || text.isEmpty) return null;
       return (SetupHintDraft(prompt: type, text: text), '$prompt ${text.toLowerCase()}');

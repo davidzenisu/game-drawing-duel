@@ -353,8 +353,9 @@ abstract final class Campaign {
     final challengers = {
       for (final f in stage.fights[progress.attempt.length].foes) f.card.subject,
     };
-    if (subjects.any(challengers.contains))
+    if (subjects.any(challengers.contains)) {
       return "Pick fighters of other players than the challengers'.";
+    }
     if (fighters.any((o) => progress.used.contains(o.card.id))) {
       return 'Each hero fights once per stage.';
     }

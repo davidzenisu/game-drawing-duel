@@ -63,8 +63,10 @@ class RichGame extends MockGameSession {
     final picked = <OwnedCard>[];
     for (final o in candidates) {
       if (picked.length >= most) break;
-      if (picked.any((p) => p.card.subject == o.card.subject) || subjects.contains(o.card.subject))
+      if (picked.any((p) => p.card.subject == o.card.subject) ||
+          subjects.contains(o.card.subject)) {
         continue;
+      }
       picked.add(o);
       final preview = Campaign.fight(
         id: 'p',

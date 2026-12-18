@@ -59,8 +59,9 @@ class _GameAppState extends State<GameApp> {
         GameBusy.isBusy ||
         await navigator.maybePop() ||
         _asking ||
-        !navigator.mounted)
+        !navigator.mounted) {
       return;
+    }
     _asking = true;
     final leave = await showDialog<bool>(
       context: navigator.context,

@@ -98,8 +98,9 @@ List<String> _buzzes(WidgetTester tester) {
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (
     call,
   ) async {
-    if (call.method.startsWith('HapticFeedback'))
+    if (call.method.startsWith('HapticFeedback')) {
       buzzes.add('${call.method} ${call.arguments ?? ''}'.trim());
+    }
     return null;
   });
   addTearDown(
@@ -368,8 +369,9 @@ void main() {
       expect(find.byType(GachaBox), findsNothing);
       expect(find.text('${i + 1} / 10'), findsOneWidget);
       expect(find.text(outcome.card.subject), findsOneWidget);
-      if (outcome.card.subject == 'Kim')
+      if (outcome.card.subject == 'Kim') {
         expect(find.text('Duplicate · +1 upgrade point (×2)'), findsOneWidget);
+      }
       await tester.tap(find.text('Tap to continue'));
       await tester.pump();
     }

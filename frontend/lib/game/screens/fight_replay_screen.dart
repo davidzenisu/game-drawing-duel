@@ -95,8 +95,9 @@ class _FightReplayScreenState extends State<FightReplayScreen> {
   Widget build(BuildContext context) {
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop && !_oneMore && widget.controller != null)
+        if (didPop && !_oneMore && widget.controller != null) {
           declineOneMoreQuietly(widget.controller!);
+        }
       },
       child: Scaffold(
         appBar: AppBar(
@@ -409,8 +410,9 @@ class _FightOutcomeState extends State<FightOutcome> with SingleTickerProviderSt
 /// What a win earned, or with One more, all of today's wins.
 String _rewards(int pulls, FightSetup fight, GameSession? controller) {
   String earned(int pulls, int stars) => '+$pulls pull${pulls == 1 ? '' : 's'} · +$stars victory ★';
-  if (controller == null || fight.oneMore == 0 && !fight.held)
+  if (controller == null || fight.oneMore == 0 && !fight.held) {
     return earned(pulls, fight.victoryStars);
+  }
   final wins = [
     ?controller.yourFight,
     ...controller.oneMoreFights,

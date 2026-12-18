@@ -113,8 +113,9 @@ class _Grid {
         for (var i = 0; i < contour.length; i++) {
           final a = contour[i];
           final b = contour[(i + 1) % contour.length];
-          if ((a.dy <= cy) != (b.dy <= cy))
+          if ((a.dy <= cy) != (b.dy <= cy)) {
             crossings.add(a.dx + (cy - a.dy) * (b.dx - a.dx) / (b.dy - a.dy));
+          }
         }
       }
       crossings.sort();
@@ -259,8 +260,9 @@ List<Offset> _simplified(List<Offset> loop) {
   // are open lines.
   var far = 1;
   for (var i = 2; i < corners.length; i++) {
-    if ((corners[i] - corners[0]).distanceSquared > (corners[far] - corners[0]).distanceSquared)
+    if ((corners[i] - corners[0]).distanceSquared > (corners[far] - corners[0]).distanceSquared) {
       far = i;
+    }
   }
   final a = _douglasPeucker([...corners.sublist(0, far + 1)], 0.7);
   final b = _douglasPeucker([...corners.sublist(far), corners[0]], 0.7);

@@ -421,15 +421,17 @@ class SketchPadController extends ChangeNotifier {
   /// The marks other than the stroke being drawn, drawn once per change
   /// rather than on every move of the finger.
   ({ui.Picture behind, ui.Picture front}) _picturesFor(Size size) {
-    if (_pictures case final pictures? when _picturesVersion == _version && _picturesSize == size)
+    if (_pictures case final pictures? when _picturesVersion == _version && _picturesSize == size) {
       return pictures;
+    }
     _disposePictures();
     ui.Picture record(bool behind) {
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
       for (final mark in _marks) {
-        if (mark.isBackground == behind && !identical(mark, _current))
+        if (mark.isBackground == behind && !identical(mark, _current)) {
           SketchPainter.paintMark(canvas, mark, size);
+        }
       }
       return recorder.endRecording();
     }

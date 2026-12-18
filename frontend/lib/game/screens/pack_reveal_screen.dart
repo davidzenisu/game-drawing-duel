@@ -121,8 +121,9 @@ class _PackRevealScreenState extends State<PackRevealScreen> with TickerProvider
     });
     _out.addStatusListener((status) {
       // A moment to take in the colours before the reveals.
-      if (status == AnimationStatus.completed)
+      if (status == AnimationStatus.completed) {
         _pause = Timer(const Duration(milliseconds: 700), _startReveals);
+      }
     });
     thudOnLanding(_land);
     _land.forward();
@@ -215,8 +216,9 @@ class _PackRevealScreenState extends State<PackRevealScreen> with TickerProvider
     if (_spotlight != null && spotlight != null) return spotlight.advance();
     switch (_stage) {
       case _Stage.rip:
-        if (_land.isCompleted)
+        if (_land.isCompleted) {
           _rip.cutThrough(this, length: () => _seamLength, changed: () => setState(() {}));
+        }
       case _Stage.results:
         _close();
       case _Stage.buildUp || _Stage.out || _Stage.reveal:
@@ -302,8 +304,9 @@ class _PackRevealScreenState extends State<PackRevealScreen> with TickerProvider
                                   : null,
                               onHorizontalDragUpdate: ripping
                                   ? (details) {
-                                      if (_land.isCompleted)
+                                      if (_land.isCompleted) {
                                         setState(() => _rip.drag(details.delta.dx, _seamLength));
+                                      }
                                     }
                                   : null,
                               onHorizontalDragEnd: ripping ? (_) => setState(_rip.release) : null,

@@ -34,8 +34,9 @@ void main() {
       if (against == null) continue;
       for (final owned in controller.availableFighters) {
         // One to find in the roster by its title.
-        if (controller.collection.where((o) => o.card.title == owned.card.title).length != 1)
+        if (controller.collection.where((o) => o.card.title == owned.card.title).length != 1) {
           continue;
+        }
         final subject = owned.card.subject;
         change = rates.extraStars(subject, against) - rates.extraStars(against, subject);
         if (change != 0) {
@@ -178,8 +179,9 @@ void main() {
         // Two of one player, each to find in the roster by its title.
         final bySubject = <String, List<OwnedCard>>{};
         for (final owned in controller.availableFighters) {
-          if (controller.collection.where((o) => o.card.title == owned.card.title).length != 1)
+          if (controller.collection.where((o) => o.card.title == owned.card.title).length != 1) {
             continue;
+          }
           bySubject.putIfAbsent(owned.card.subject, () => []).add(owned);
         }
         final [first, twin, ...] = bySubject.values.firstWhere((cards) => cards.length > 1);

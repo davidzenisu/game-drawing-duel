@@ -49,8 +49,9 @@ class _KeyControlsState extends State<KeyControls> {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final focused = FocusManager.instance.primaryFocus;
     // A text field keeps its arrows, Enter and Space.
-    if (focused?.context?.findAncestorWidgetOfExactType<EditableText>() != null)
+    if (focused?.context?.findAncestorWidgetOfExactType<EditableText>() != null) {
       return KeyEventResult.ignored;
+    }
     final callback = switch (event.logicalKey) {
       LogicalKeyboardKey.arrowLeft => widget.onLeft,
       LogicalKeyboardKey.arrowRight => widget.onRight,
@@ -86,8 +87,9 @@ class EscapeGoesBack extends StatelessWidget {
   final Widget child;
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.escape)
+    if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.escape) {
       return KeyEventResult.ignored;
+    }
     final focused = FocusManager.instance.primaryFocus;
     if (focused?.context?.findAncestorWidgetOfExactType<EditableText>() != null) {
       focused!.unfocus();

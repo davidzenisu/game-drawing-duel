@@ -153,8 +153,9 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
     );
     if (confirmed != true || !mounted) return false;
     if (!await runGameAction(context, () => widget.session.removeSuggestion(suggestion)) ||
-        !mounted)
+        !mounted) {
       return false;
+    }
     setState(
       () => _suggestions = [
         for (final s in _suggestions ?? const <Suggestion>[])

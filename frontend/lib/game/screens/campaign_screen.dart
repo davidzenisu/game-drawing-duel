@@ -76,8 +76,9 @@ class _CampaignScreenState extends State<CampaignScreen> {
       body: FutureBuilder(
         future: _worlds,
         builder: (context, snapshot) {
-          if (snapshot.hasError)
+          if (snapshot.hasError) {
             return Center(child: Text("The campaign didn't load: ${snapshot.error}"));
+          }
           final worlds = snapshot.data;
           if (worlds == null) return const Center(child: CircularProgressIndicator());
           final text = Theme.of(context).textTheme;

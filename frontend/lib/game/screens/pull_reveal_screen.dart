@@ -782,8 +782,9 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
     super.initState();
     _carousel.addStatusListener((status) {
       // A moment to take in the colours before the reveals.
-      if (status == AnimationStatus.completed)
+      if (status == AnimationStatus.completed) {
         _pause = Timer(const Duration(milliseconds: 900), _startReveals);
+      }
     });
     _charge.addStatusListener((status) {
       if (status == AnimationStatus.completed) _startCarousel();
@@ -856,8 +857,9 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
   void advance() {
     switch (_stage) {
       case _Stage.cut:
-        if (_land.isCompleted)
+        if (_land.isCompleted) {
           _cut.cutThrough(this, length: () => _tapeLength, changed: () => setState(() {}));
+        }
       case _Stage.results:
         widget.onDone();
       case _Stage.buildUp || _Stage.carousel || _Stage.reveal:
@@ -931,8 +933,9 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
                       : null,
                   onHorizontalDragUpdate: cutting
                       ? (details) {
-                          if (_land.isCompleted)
+                          if (_land.isCompleted) {
                             setState(() => _cut.drag(details.delta.dx, _tapeLength));
+                          }
                         }
                       : null,
                   onHorizontalDragEnd: cutting ? (_) => setState(_cut.release) : null,

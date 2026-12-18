@@ -280,8 +280,9 @@ class MockGameSession extends GameSession {
         for (final rare in ready) {
           for (final plain in ready) {
             final apart = rare.card.rarity.stars - plain.card.rarity.stars;
-            if (rare.card.subject != plain.card.subject && apart > gap)
+            if (rare.card.subject != plain.card.subject && apart > gap) {
               (pair, gap) = ([rare, plain], apart);
+            }
           }
         }
         await submitFighters(pair);
@@ -325,8 +326,9 @@ class MockGameSession extends GameSession {
   @override
   Future<void> switchServer(String code) async {
     final back = _parkedPhase;
-    if (back == null || code != _server?.code)
+    if (back == null || code != _server?.code) {
       throw UnsupportedError('The mockup plays one server at a time.');
+    }
     _parkedPhase = null;
     _setPhase(back);
   }
@@ -675,8 +677,9 @@ class MockGameSession extends GameSession {
   Future<void> removeComment(Suggestion suggestion, SuggestionComment comment) async {
     final s = _board.firstWhere((s) => s.id == suggestion.id);
     final c = s.comments.firstWhere((c) => c.id == comment.id);
-    if (!_comment(c).removable)
+    if (!_comment(c).removable) {
       throw ArgumentError('Only its author or a server admin can remove it.');
+    }
     s.comments.remove(c);
   }
 
@@ -717,16 +720,18 @@ class MockGameSession extends GameSession {
   @override
   Future<void> removeSuggestion(Suggestion suggestion) async {
     final s = _board.firstWhere((s) => s.id == suggestion.id);
-    if (!_suggestion(s).removable)
+    if (!_suggestion(s).removable) {
       throw ArgumentError('Only its author or a server admin can remove it.');
+    }
     _board.remove(s);
   }
 
   @override
   Future<Suggestion> setSuggestionStatus(Suggestion suggestion, SuggestionStatus status) async {
     final s = _board.firstWhere((s) => s.id == suggestion.id);
-    if (!SuggestionStatus.settable.contains(status))
+    if (!SuggestionStatus.settable.contains(status)) {
       throw ArgumentError('Done is up to its author.');
+    }
     if (s.status == SuggestionStatus.done) throw StateError('This suggestion is done already.');
     s.status = status;
     return _suggestion(s);
@@ -880,8 +885,9 @@ class MockGameSession extends GameSession {
   }) async {
     final server = _server;
     if (server == null) throw StateError('No server to send it to.');
-    if (serverCode != null && serverCode != server.code)
+    if (serverCode != null && serverCode != server.code) {
       throw ArgumentError('No server with this code.');
+    }
     final recipients = positions ?? [for (var i = 0; i < server.players.length; i++) i];
     if (recipients.isEmpty) throw ArgumentError('Pick at least one player.');
     if (recipients.contains(server.players.indexWhere((p) => p.isYou))) {
@@ -1277,8 +1283,9 @@ class MockGameSession extends GameSession {
     if (boostForfeited) throw StateError("You didn't draw yesterday, so you can't boost today.");
     final targets = {for (final t in boostTargets) t.challenger.id};
     if (targets.isEmpty) throw StateError('No challengers to boost today.');
-    if (!targets.containsAll(stars.keys))
+    if (!targets.containsAll(stars.keys)) {
       throw ArgumentError("You can't boost that challenger today.");
+    }
     if (stars.values.any((n) => n < 0 || n > boostStars)) {
       throw ArgumentError('A challenger takes up to $boostStars of your stars.');
     }
@@ -1696,8 +1703,9 @@ class MockGameSession extends GameSession {
     final scores = {for (final c in entries) c.id: 0.0};
     final matchups = {for (final c in entries) c.id: 0};
     for (final (day, a, b, winner) in _arenaVotes) {
-      if (day <= week || day > week + 7 || !scores.containsKey(a) || !scores.containsKey(b))
+      if (day <= week || day > week + 7 || !scores.containsKey(a) || !scores.containsKey(b)) {
         continue;
+      }
       matchups[a] = matchups[a]! + 1;
       matchups[b] = matchups[b]! + 1;
       scores[a] = scores[a]! + (winner == null ? 0.5 : (winner == a ? 1 : 0));
@@ -2429,8 +2437,9 @@ class MockGameSession extends GameSession {
     if (_answered.contains(call.id)) throw StateError('You already answered this call.');
     // By id: the cards it hands out carry their album number.
     final ids = {for (final c in army) c.id};
-    if (!ids.every((id) => _tradingCards.any((c) => c.id == id)))
+    if (!ids.every((id) => _tradingCards.any((c) => c.id == id))) {
       throw StateError("Those aren't all your cards.");
+    }
     final unmet = call.problems([for (final c in army) ArmyCard.of(c)]);
     if (unmet.isNotEmpty) throw StateError("The army doesn't meet the call: ${unmet.join(', ')}");
     _tradingCards.removeWhere((c) => ids.contains(c.id));
@@ -2585,8 +2594,9 @@ class MockGameSession extends GameSession {
 
   @override
   Future<CampaignSharing> shareCampaignHero(OwnedCard? hero) async {
-    if (hero != null && !_owned.containsKey(hero.card.id))
+    if (hero != null && !_owned.containsKey(hero.card.id)) {
       throw ArgumentError('Share a hero you own.');
+    }
     _sharedHeroId = hero?.card.id;
     notifyListeners();
     return campaignSharing;
@@ -2602,8 +2612,9 @@ class MockGameSession extends GameSession {
     final st = current.stages[stage.number - 1];
     if (!current.isOpen(st)) throw ArgumentError('Clear the stage before it first.');
     final progress = current.progressOf(st);
-    if (!progress.canPickSupport)
+    if (!progress.canPickSupport) {
       throw ArgumentError("Pick a supporting hero before the stage's first fight.");
+    }
     SharedHero? picked;
     if (support != null) {
       picked = campaignSharing.others.where((s) => s.owner.id == support.owner.id).firstOrNull;
@@ -2916,10 +2927,12 @@ class MockGameSession extends GameSession {
       final stars = Stars.ofTeam(team.map((c) => c.rarity));
       if (win
           ? stars > challengerStars
-          : team.isNotEmpty && stars + card.rarity.stars > challengerStars)
+          : team.isNotEmpty && stars + card.rarity.stars > challengerStars) {
         break;
-      if (card.subject == challenger.subject || team.any((c) => c.subject == card.subject))
+      }
+      if (card.subject == challenger.subject || team.any((c) => c.subject == card.subject)) {
         continue;
+      }
       team.add(card);
     }
     return FightSetup(
@@ -3125,8 +3138,9 @@ class MockGameSession extends GameSession {
     if (fighters.isEmpty || fighters.length > FightSetup.maxFighters) {
       throw ArgumentError('Pick between 1 and ${FightSetup.maxFighters} fighters.');
     }
-    if (fighters.any(isResting))
+    if (fighters.any(isResting)) {
       throw ArgumentError('A character rests for a few days after a fight.');
+    }
     if (!FightSetup.differentPlayers(fighters.map((o) => o.card))) {
       throw ArgumentError('Pick fighters of different players.');
     }
@@ -3245,8 +3259,9 @@ class MockGameSession extends GameSession {
 
   @override
   Future<void> changeElement(OwnedCard owned, ElementKind element) async {
-    if (!owned.unlocked.contains(UpgradeEffect.element))
+    if (!owned.unlocked.contains(UpgradeEffect.element)) {
       throw ArgumentError('Unlock element first.');
+    }
     owned.element = element;
     notifyListeners();
   }

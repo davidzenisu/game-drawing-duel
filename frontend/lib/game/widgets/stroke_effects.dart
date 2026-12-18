@@ -566,8 +566,9 @@ class _EffectPainter extends CustomPainter {
         );
       }
     }
-    if (storming)
+    if (storming) {
       layer(_Layer.stormCore, marksIn(Colors.white.withValues(alpha: 0.85), widthFactor: 0.4));
+    }
     if (element == ElementKind.ice && hasElement) {
       layer(_Layer.iceCore, marksIn(Colors.white.withValues(alpha: 0.7), widthFactor: 0.35));
     }

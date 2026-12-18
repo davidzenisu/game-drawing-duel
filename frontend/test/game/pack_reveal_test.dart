@@ -105,8 +105,9 @@ List<String> _buzzes(WidgetTester tester) {
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (
     call,
   ) async {
-    if (call.method.startsWith('HapticFeedback'))
+    if (call.method.startsWith('HapticFeedback')) {
       buzzes.add('${call.method} ${call.arguments ?? ''}'.trim());
+    }
     return null;
   });
   addTearDown(

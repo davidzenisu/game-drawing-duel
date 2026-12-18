@@ -62,8 +62,9 @@ abstract final class PngText {
 
   static List<_Chunk> _chunks(Uint8List png) {
     for (var i = 0; i < _signature.length; i++) {
-      if (png.length <= i || png[i] != _signature[i])
+      if (png.length <= i || png[i] != _signature[i]) {
         throw const FormatException('Not a PNG file.');
+      }
     }
     final view = ByteData.sublistView(png);
     final chunks = <_Chunk>[];

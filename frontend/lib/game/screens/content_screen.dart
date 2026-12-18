@@ -296,8 +296,9 @@ class _ContentScreenState extends State<ContentScreen> {
       ),
     );
     if (sure != true || !mounted) return;
-    if (await runGameAction(context, () => widget.controller.retireSetupHint(entry)))
+    if (await runGameAction(context, () => widget.controller.retireSetupHint(entry))) {
       await _loadSetup();
+    }
   }
 
   void _switchTo(_Kind kind) {
