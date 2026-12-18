@@ -11,8 +11,10 @@ class GachaResponse {
   GachaResponse({
     this.arenaRateUp = const [],
     required this.beginnerPullsLeft,
+    this.canChooseStandardRateUp = false,
     required this.pullsUntilLegend,
     this.rateUp = const [],
+    this.standardRateUp,
     this.stars = 0,
     required this.tickets,
     required this.totalPulls,
@@ -23,9 +25,13 @@ class GachaResponse {
 
   int? beginnerPullsLeft;
 
+  bool canChooseStandardRateUp;
+
   int pullsUntilLegend;
 
   List<String> rateUp;
+
+  String? standardRateUp;
 
   int stars;
 
@@ -38,8 +44,10 @@ class GachaResponse {
   Map<String, dynamic> toJson() => <String, dynamic>{
     r'arena_rate_up': arenaRateUp,
     r'beginner_pulls_left': beginnerPullsLeft,
+    r'can_choose_standard_rate_up': canChooseStandardRateUp,
     r'pulls_until_legend': pullsUntilLegend,
     r'rate_up': rateUp,
+    r'standard_rate_up': standardRateUp,
     r'stars': stars,
     r'tickets': tickets,
     r'total_pulls': totalPulls,
@@ -59,10 +67,12 @@ class GachaResponse {
           ? (json[r'arena_rate_up'] as Iterable).cast<String>().toList(growable: false)
           : const [],
       beginnerPullsLeft: mapValueOfType<int>(json, r'beginner_pulls_left'),
+      canChooseStandardRateUp: mapValueOfType<bool>(json, r'can_choose_standard_rate_up') ?? false,
       pullsUntilLegend: mapValueOfType<int>(json, r'pulls_until_legend')!,
       rateUp: json[r'rate_up'] is Iterable
           ? (json[r'rate_up'] as Iterable).cast<String>().toList(growable: false)
           : const [],
+      standardRateUp: mapValueOfType<String>(json, r'standard_rate_up'),
       stars: mapValueOfType<int>(json, r'stars') ?? 0,
       tickets: mapValueOfType<int>(json, r'tickets')!,
       totalPulls: mapValueOfType<int>(json, r'total_pulls')!,

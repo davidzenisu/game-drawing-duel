@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app import randomness, stars
+from app import days, randomness, speed, stars
 from app.gacha import LAUNCH_BONUS, Banner, GachaState, pick_character, pull_rarity
 from app.models import (
     ArenaHero,
@@ -17,6 +17,7 @@ from app.models import (
     PullGrant,
     Recruit,
     ServerSeat,
+    StandardRateUp,
     WeeklyHero,
 )
 from app.rules import Rarity
@@ -152,14 +153,65 @@ def arena_rate_up(session: Session, server_id: uuid.UUID) -> set[uuid.UUID]:
     )
 
 
-def featured(session: Session, server_id: uuid.UUID, banner: Banner) -> set[uuid.UUID]:
-    """The rate-up characters of `banner`: none on the standard one."""
+def _this_week(seat: ServerSeat) -> int:
+    """The week a standard rate-up chosen today is for: its first day."""
+    return days.week_start(seat.server, days.current_day(seat.server))
+
+
+def standard_rate_up(session: Session, seat: ServerSeat) -> uuid.UUID | None:
+    """The legend the seat chose to rate up on the standard banner this
+    week (`choose_standard_rate_up`), or None: then every legend is equally
+    likely. A choice holds until the week is over, Monday at midnight UTC."""
+    if speed.is_speed(seat.server):
+        return None
+    return session.scalar(
+        select(StandardRateUp.character_id).where(
+            StandardRateUp.seat_id == seat.id,
+            StandardRateUp.week == _this_week(seat),
+        )
+    )
+
+
+class CantChooseRateUp(Exception):
+    pass
+
+
+def choose_standard_rate_up(
+    session: Session, seat: ServerSeat, character: Character
+) -> None:
+    """Rates up `character` on the seat's standard banner until the week is
+    over: one of the setup legends (the starter heroes), chosen once a week.
+    Raises `CantChooseRateUp` otherwise, or in speed mode. Locks the seat, so
+    two choices at once can't both count; the caller commits."""
+    if speed.is_speed(seat.server):
+        raise CantChooseRateUp("Speed sessions have no standard rate-up")
+    if (
+        character.server_id != seat.server_id
+        or character.assignment_id is None
+        or character.rarity != Rarity.LEGEND.value
+    ):
+        raise CantChooseRateUp("Only a starter legend can be rated up")
+    lock(session, seat.id)
+    if standard_rate_up(session, seat) is not None:
+        raise CantChooseRateUp(
+            "You already chose this week's rate-up: choose again on Monday"
+        )
+    session.add(
+        StandardRateUp(seat_id=seat.id, week=_this_week(seat), character_id=character.id)
+    )
+    session.flush()
+
+
+def featured(session: Session, seat: ServerSeat, banner: Banner) -> set[uuid.UUID]:
+    """The rate-up characters of `banner`: on the standard one, the legend
+    the seat chose this week, if any."""
     match banner:
         case Banner.WEEKLY:
-            return rate_up(session, server_id)
+            return rate_up(session, seat.server_id)
         case Banner.ARENA:
-            return arena_rate_up(session, server_id)
-    return set()
+            return arena_rate_up(session, seat.server_id)
+    chosen = standard_rate_up(session, seat)
+    return {chosen} if chosen else set()
 
 
 class NotEnoughPulls(Exception):
@@ -187,9 +239,11 @@ def pull(
     top_up: bool = False,
 ) -> list[Outcome]:
     """Spends `count` of the seat's grants on characters of `banner`: both
-    pull from the whole pool (`in_pool`), the weekly one with this week's
-    rate-up. With `top_up`, stars buy the pulls the seat is short of first
-    (`stars.buy_pulls`, which raises `stars.CantBuyPull` without enough).
+    pull from the whole pool (`in_pool`), the weekly and Arena ones with
+    their rate-up, the standard one with the legend the seat chose this week
+    (`standard_rate_up`), if any. With `top_up`, stars buy the pulls the
+    seat is short of first (`stars.buy_pulls`, which raises
+    `stars.CantBuyPull` without enough).
 
     Locks the seat, so the same player pulling twice at once waits instead of
     spending the same grants (or stars); the caller commits, or rolls back
@@ -204,7 +258,7 @@ def pull(
     ).all()
     if len(grants) < count:
         raise NotEnoughPulls
-    rate_up_ids = featured(session, seat.server_id, banner)
+    rate_up_ids = featured(session, seat, banner)
     if banner is not Banner.STANDARD and not rate_up_ids:
         raise BannerClosed
     by_rarity: dict[Rarity, list[Character]] = defaultdict(list)

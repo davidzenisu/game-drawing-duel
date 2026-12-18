@@ -389,6 +389,8 @@ class MockGameSession extends GameSession {
     _day = 0;
     _theme = DailyTheme.forest;
     _gacha = GachaMachine(random: _random);
+    _standardRateUp = null;
+    _standardRateUpWeek = null;
     _yourPrompts.clear();
     _yourChallengers.clear();
     _challengerRetries.clear();
@@ -1344,6 +1346,30 @@ class MockGameSession extends GameSession {
   /// Like online: the latest Arena's winners.
   @override
   Set<String> get arenaRateUp => {for (final winner in _arenaWinners) winner.card.id};
+
+  /// The starter legend you chose to rate up on the standard banner, and
+  /// the week (its first day) you chose it for: like online, it only
+  /// counts that week.
+  String? _standardRateUp;
+  int? _standardRateUpWeek;
+
+  @override
+  String? get standardRateUp =>
+      !server.isSpeed && _standardRateUpWeek == _days.weekStart(_day) ? _standardRateUp : null;
+
+  @override
+  bool get canChooseStandardRateUp => !server.isSpeed && standardRateUp == null;
+
+  @override
+  Future<void> chooseStandardRateUp(CharacterCard legend) async {
+    if (!canChooseStandardRateUp) throw StateError('You already chose this week\'s rate-up: choose again on Monday.');
+    if (!starterLegends.any((card) => card.id == legend.id)) {
+      throw StateError('Only a starter legend can be rated up.');
+    }
+    _standardRateUp = legend.id;
+    _standardRateUpWeek = _days.weekStart(_day);
+    notifyListeners();
+  }
 
   /// The Arena open on [day]: the last day of the week before; none in the
   /// first week and in speed mode.
@@ -2927,7 +2953,7 @@ class MockGameSession extends GameSession {
     _tickets -= count;
     final outcomes = <PullOutcome>[];
     for (var i = 0; i < count; i++) {
-      final card = _gacha.pull(_pool, banner: banner, rateUp: banner == GachaBanner.arena ? arenaRateUp : rateUp);
+      final card = _gacha.pull(_pool, banner: banner, rateUp: rateUpOf(banner));
       final owned = _owned[card.id];
       if (owned == null) {
         _owned[card.id] = OwnedCard(card);

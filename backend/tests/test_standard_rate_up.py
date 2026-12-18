@@ -1,0 +1,157 @@
+import uuid
+from datetime import UTC, datetime
+from unittest.mock import patch
+
+from sqlalchemy import select
+
+from app import pulls
+from app.gacha import Banner
+from app.models import Character, Server, ServerSeat
+from tests.helpers import bearer, make_token
+from tests.test_pulls import PullTestCase
+from tests.test_setup import ADMIN
+from tests.test_speed import SpeedTestCase
+
+# A Monday: the test session's day 1, so days 1 to 7 are its first week.
+MONDAY = datetime(2026, 10, 5, 9, tzinfo=UTC)
+
+
+class StandardRateUpTests(PullTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        with self.session_factory() as session:
+            server = session.scalar(select(Server).where(Server.code == self.code))
+            server.launched_at = MONDAY
+            session.commit()
+
+    def choose(self, character_id: str):
+        return self.client.put(
+            f"/servers/{self.code}/gacha/standard-rate-up",
+            json={"character_id": character_id},
+            headers=bearer(make_token(ADMIN)),
+        )
+
+    def setup_characters(self, rarity: str) -> list[str]:
+        with self.session_factory() as session:
+            return [
+                str(c)
+                for c in session.scalars(
+                    select(Character.id)
+                    .join(Server, Server.id == Character.server_id)
+                    .where(
+                        Server.code == self.code,
+                        Character.assignment_id.is_not(None),
+                        Character.rarity == rarity,
+                    )
+                )
+            ]
+
+    def set_day(self, day: int) -> None:
+        with self.session_factory() as session:
+            server = session.scalar(select(Server).where(Server.code == self.code))
+            server.test_day = day
+            session.commit()
+
+    def test_no_rate_up_until_you_choose_one(self) -> None:
+        gacha = self.gacha()
+        self.assertIsNone(gacha["standard_rate_up"])
+        self.assertTrue(gacha["can_choose_standard_rate_up"])
+
+    def test_a_starter_legend_is_rated_up_once_chosen(self) -> None:
+        [legend, *_] = self.setup_characters("legend")
+        response = self.choose(legend)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["standard_rate_up"], legend)
+        self.assertFalse(response.json()["can_choose_standard_rate_up"])
+        self.assertEqual(self.gacha()["standard_rate_up"], legend)
+
+        with self.session_factory() as session:
+            seat = session.scalar(
+                select(ServerSeat)
+                .join(Server, Server.id == ServerSeat.server_id)
+                .where(Server.code == self.code, ServerSeat.player_id.is_not(None))
+            )
+            self.assertEqual(
+                pulls.featured(session, seat, Banner.STANDARD),
+                {uuid.UUID(legend)},
+            )
+
+    def test_it_is_chosen_once_a_week(self) -> None:
+        [legend, *_] = self.setup_characters("legend")
+        self.assertEqual(self.choose(legend).status_code, 200)
+        response = self.choose(legend)
+        self.assertEqual(response.status_code, 409, response.text)
+        self.assertIn("Monday", response.json()["detail"])
+
+    def test_it_resets_every_monday(self) -> None:
+        [legend, *_] = self.setup_characters("legend")
+        self.set_day(3)
+        self.assertEqual(self.choose(legend).status_code, 200)
+        self.set_day(7)  # Sunday
+        self.assertEqual(self.gacha()["standard_rate_up"], legend)
+
+        self.set_day(8)  # The next Monday
+        gacha = self.gacha()
+        self.assertIsNone(gacha["standard_rate_up"])
+        self.assertTrue(gacha["can_choose_standard_rate_up"])
+        self.assertEqual(self.choose(legend).status_code, 200)
+
+    def test_only_starter_legends_can_be_chosen(self) -> None:
+        [basic, *_] = self.setup_characters("basic")
+        response = self.choose(basic)
+        self.assertEqual(response.status_code, 409, response.text)
+        self.assertTrue(self.gacha()["can_choose_standard_rate_up"])
+
+    def test_a_legend_that_isnt_a_starter_cant_be_chosen(self) -> None:
+        [legend, *_] = self.setup_characters("legend")
+        with self.session_factory() as session:
+            character = session.get(Character, uuid.UUID(legend))
+            character.assignment_id = None  # As if crowned, not drawn in the setup.
+            session.commit()
+        self.assertEqual(self.choose(legend).status_code, 409)
+
+    def test_unknown_characters_are_not_found(self) -> None:
+        response = self.choose("00000000-0000-0000-0000-000000000000")
+        self.assertEqual(response.status_code, 404, response.text)
+
+    def test_standard_pulls_rate_up_the_chosen_legend(self) -> None:
+        [legend, *_] = self.setup_characters("legend")
+        self.assertEqual(self.choose(legend).status_code, 200)
+        with patch("app.pulls.pick_character", wraps=pulls.pick_character) as pick:
+            # The beginner guarantee brings a legend within ten.
+            self.assertEqual(self.pull(10, "standard").status_code, 200)
+        rated_up = {
+            c.id
+            for call in pick.call_args_list
+            for c in call.args[0]
+            if call.args[1](c)
+        }
+        self.assertEqual(rated_up, {uuid.UUID(legend)})
+
+    def test_without_a_choice_standard_pulls_rate_up_nobody(self) -> None:
+        with patch("app.pulls.pick_character", wraps=pulls.pick_character) as pick:
+            self.assertEqual(self.pull(10, "standard").status_code, 200)
+        self.assertFalse(
+            any(call.args[1](c) for call in pick.call_args_list for c in call.args[0])
+        )
+
+
+class SpeedStandardRateUpTests(SpeedTestCase):
+    def test_speed_sessions_have_none(self) -> None:
+        self.launch()
+        gacha = self.get(f"/servers/{self.code}/gacha").json()
+        self.assertIsNone(gacha["standard_rate_up"])
+        self.assertFalse(gacha["can_choose_standard_rate_up"])
+        with self.session_factory() as session:
+            character = session.scalar(
+                select(Character.id)
+                .join(Server, Server.id == Character.server_id)
+                .where(Server.code == self.code)
+                .limit(1)
+            )
+        response = self.client.put(
+            f"/servers/{self.code}/gacha/standard-rate-up",
+            json={"character_id": str(character)},
+            headers=bearer(make_token(ADMIN)),
+        )
+        self.assertEqual(response.status_code, 409, response.text)

@@ -227,4 +227,90 @@ void main() {
     // Half of the 3 star pulls, or all of them if it's the only one.
     expect(picked / landed, closeTo(heroes == 1 ? 1 : GachaMachine.rateUp / 100, 0.05));
   });
+
+  testWidgets('a starter legend you choose is rated up on the standard banner until Monday', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // Day 3 is a Wednesday: the choice lasts until day 8, the next Monday.
+    final controller = await launchedGame(launchDate: firstMonday, day: 3);
+    expect(controller.standardRateUp, isNull);
+    expect(controller.canChooseStandardRateUp, isTrue);
+    final legends = controller.starterLegends;
+    expect(legends, isNotEmpty);
+    expect(legends.every((c) => c.day == 0 && c.rarity == Rarity.legend), isTrue);
+
+    await tester.pumpWidget(MaterialApp(home: GachaScreen(controller: controller)));
+    await tester.pump();
+    expect(find.text('Choose your rate-up'), findsOneWidget);
+    expect(find.textContaining('days left'), findsNothing, reason: 'nothing to count down yet');
+    await tester.tap(find.text('Choose a legend'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final dialog = find.byType(StandardRateUpDialog);
+    expect(dialog, findsOneWidget);
+    expect(find.descendant(of: dialog, matching: find.byType(ListTile)), findsNWidgets(legends.length));
+    expect(
+      tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Rate up')).onPressed,
+      isNull,
+      reason: 'pick one first',
+    );
+    final legend = legends.last;
+    await tester.tap(find.descendant(of: dialog, matching: find.byType(ListTile)).last);
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Rate up'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(controller.standardRateUp, legend.id);
+    expect(controller.canChooseStandardRateUp, isFalse);
+    expect(controller.rateUpOf(GachaBanner.standard), {legend.id});
+    expect(find.text('Choose a legend'), findsNothing);
+    expect(find.text('Your rate-up this week'), findsOneWidget);
+    expect(find.textContaining('days left'), findsOneWidget);
+    // It takes the legend's place in the banner's showcase.
+    final featured = tester.widget<BannerArt>(_bannerArt(GachaBanner.standard)).featured;
+    expect([for (final c in featured) c.rarity], [Rarity.basic, Rarity.adventurer, Rarity.legend]);
+    expect(featured.last.id, legend.id);
+    expect(tester.takeException(), isNull, reason: 'fits a phone');
+    await expectLater(controller.chooseStandardRateUp(legends.first), throwsStateError, reason: 'once a week');
+
+    // Still there on Sunday, gone on Monday.
+    for (var day = 3; day < 7; day++) {
+      await controller.advanceDay();
+    }
+    expect((controller.day, controller.standardRateUp), (7, legend.id));
+    await controller.advanceDay();
+    await tester.pump();
+    expect(controller.standardRateUp, isNull);
+    expect(controller.canChooseStandardRateUp, isTrue);
+    await tester.tap(find.bySemanticsLabel('Standard banner'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Choose a legend'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  test('speed sessions have no standard rate-up to choose', () async {
+    final controller = await launchedGame(speed: true);
+    expect(controller.canChooseStandardRateUp, isFalse);
+    await expectLater(controller.chooseStandardRateUp(controller.starterLegends.first), throwsStateError);
+  });
+
+  test("the mockup's standard pulls favour the legend you chose", () async {
+    final controller = await launchedGame(launchDate: firstMonday, day: 2);
+    final legend = controller.starterLegends.first;
+    await controller.chooseStandardRateUp(legend);
+    final legends = controller.pool.where((c) => c.rarity == Rarity.legend).length;
+    final gacha = GachaMachine(random: Random(5));
+    var landed = 0, picked = 0;
+    for (var i = 0; i < 20000; i++) {
+      final card = gacha.pull(controller.pool, rateUp: controller.rateUpOf(GachaBanner.standard));
+      if (card.rarity != Rarity.legend) continue;
+      landed++;
+      if (card.id == legend.id) picked++;
+    }
+    expect(legends, greaterThan(1));
+    expect(picked / landed, closeTo(GachaMachine.rateUp / 100, 0.05));
+  });
 }

@@ -60,6 +60,8 @@ mixin _Pool on _ApiSessionBase {
     _stars = gacha.stars;
     _rateUp = {...gacha.rateUp};
     _arenaRateUp = {...gacha.arenaRateUp};
+    _standardRateUp = gacha.standardRateUp;
+    _canChooseStandardRateUp = gacha.canChooseStandardRateUp;
     _gachaStatus = GachaStatus(
       totalPulls: gacha.totalPulls,
       pullsUntilLegend: gacha.pullsUntilLegend,
@@ -84,6 +86,19 @@ mixin _Pool on _ApiSessionBase {
 
   @override
   Set<String> get arenaRateUp => _arenaRateUp;
+
+  @override
+  String? get standardRateUp => _standardRateUp;
+
+  @override
+  bool get canChooseStandardRateUp => _canChooseStandardRateUp;
+
+  @override
+  Future<void> chooseStandardRateUp(CharacterCard legend) async {
+    final json = await _put('/servers/${server.code}/gacha/standard-rate-up', {'character_id': legend.id});
+    _setGacha(json);
+    notifyListeners();
+  }
 
   @override
   List<OwnedCard> get collection {

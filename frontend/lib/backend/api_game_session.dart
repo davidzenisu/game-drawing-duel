@@ -183,6 +183,10 @@ abstract class _ApiSessionBase extends GameSession {
 
   Set<String> _arenaRateUp = const {};
 
+  String? _standardRateUp;
+
+  bool _canChooseStandardRateUp = false;
+
   List<Gift> _gifts = const [];
 
   /// [collection] as sorted from [_sortedFrom].

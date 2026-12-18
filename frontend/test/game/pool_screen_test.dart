@@ -23,6 +23,7 @@ void main() {
     await tester.pump();
     final open = find.text('See what you can pull');
     await tester.ensureVisible(open);
+    await tester.pump();
     await tester.tap(open);
     await tester.pumpAndSettle();
     expect(find.byType(PoolScreen), findsOneWidget);

@@ -23,6 +23,13 @@ class GachaResponse(BaseModel):
     # The Arena banner's rate-up characters, see `app.pulls.arena_rate_up`;
     # none until the first Arena crowns winners, and no Arena banner.
     arena_rate_up: list[uuid.UUID] = []
+    # The starter legend you chose to rate up on the standard banner this
+    # week, see `app.pulls.standard_rate_up`; null without a choice, and
+    # then every legend is equally likely.
+    standard_rate_up: uuid.UUID | None = None
+    # Whether you can still choose it this week: once a week, never in
+    # speed mode.
+    can_choose_standard_rate_up: bool = False
     # Your stars, the currency (`app.stars`).
     stars: int = 0
     # The same: what older apps still read, from before victory stars became
@@ -37,6 +44,11 @@ class PullRequest(BaseModel):
     banner: Banner = Banner.STANDARD
     # Buy the pulls you're short of with stars first.
     top_up: bool = False
+
+
+class StandardRateUpRequest(BaseModel):
+    # One of the setup legends (the starter heroes).
+    character_id: uuid.UUID
 
 
 class BuyPullsRequest(BaseModel):

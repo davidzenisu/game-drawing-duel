@@ -1815,6 +1815,27 @@ void main() {
       expect(admin.rateUp, {right.id});
     });
 
+    test('the standard banner: a starter legend you choose is rated up until Monday', () async {
+      await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
+      await admin.startSetup();
+      await drawAll(admin);
+      await admin.launch();
+      expect(admin.standardRateUp, isNull);
+      expect(admin.canChooseStandardRateUp, isTrue);
+      expect(admin.rateUpOf(GachaBanner.standard), isEmpty);
+      final [legend, ...] = admin.starterLegends;
+      expect(legend.rarity, Rarity.legend);
+
+      await admin.chooseStandardRateUp(legend);
+      expect(backend.standardRateUps.values, [legend.id]);
+      expect(admin.standardRateUp, legend.id);
+      expect(admin.canChooseStandardRateUp, isFalse);
+      expect(admin.rateUpOf(GachaBanner.standard), {legend.id});
+      // Pulls on it go on as before.
+      expect(admin.bannerOpen(GachaBanner.standard), isTrue);
+      await expectLater(admin.chooseStandardRateUp(legend), throwsA(isA<ApiException>()));
+    });
+
     test("the Arena: today's matchups, votes and the pack's stars, its winners and ranking", () async {
       await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
       await admin.startSetup();

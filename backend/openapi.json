@@ -2607,6 +2607,11 @@
             ],
             "title": "Beginner Pulls Left"
           },
+          "can_choose_standard_rate_up": {
+            "default": false,
+            "title": "Can Choose Standard Rate Up",
+            "type": "boolean"
+          },
           "pulls_until_legend": {
             "title": "Pulls Until Legend",
             "type": "integer"
@@ -2619,6 +2624,18 @@
             },
             "title": "Rate Up",
             "type": "array"
+          },
+          "standard_rate_up": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Standard Rate Up"
           },
           "stars": {
             "default": 0,
@@ -3990,6 +4007,20 @@
         "title": "SketchData",
         "type": "object"
       },
+      "StandardRateUpRequest": {
+        "properties": {
+          "character_id": {
+            "format": "uuid",
+            "title": "Character Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "character_id"
+        ],
+        "title": "StandardRateUpRequest",
+        "type": "object"
+      },
       "StreakResponse": {
         "description": "Your Addict streak (`app.player_stats`): the days in a row of this\n4-week round you did every daily step you could, today once it's done,\nand your longest one ever on the server.",
         "properties": {
@@ -4853,7 +4884,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.87.0"
+    "version": "0.88.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -7283,6 +7314,65 @@
           }
         ],
         "summary": "Get Gacha",
+        "tags": [
+          "pool"
+        ]
+      }
+    },
+    "/servers/{code}/gacha/standard-rate-up": {
+      "put": {
+        "description": "Rates up one of the setup legends (the starter heroes) on your\nstandard banner until Monday at midnight UTC: when a standard pull lands\non a legend, it's that one `gacha.RATE_UP` percent of the time. Once a\nweek, never in speed mode.",
+        "operationId": "choose_standard_rate_up_servers__code__gacha_standard_rate_up_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StandardRateUpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GachaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Choose Standard Rate Up",
         "tags": [
           "pool"
         ]

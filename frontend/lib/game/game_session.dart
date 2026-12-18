@@ -551,9 +551,31 @@ abstract class GameSession extends ChangeNotifier {
   /// crowns some.
   Set<String> get arenaRateUp;
 
-  /// The rate-up characters' ids of [banner]: none on the standard banner.
+  /// The id of the starter legend you chose to rate up on the standard
+  /// banner this week ([chooseStandardRateUp]), or null: then every legend
+  /// is equally likely. It holds until Monday at midnight UTC.
+  String? get standardRateUp;
+
+  /// Whether you can still choose the standard banner's rate-up this week:
+  /// once a week, never in speed mode.
+  bool get canChooseStandardRateUp;
+
+  /// The legends you can rate up on the standard banner: the starter
+  /// heroes, drawn during the setup.
+  List<CharacterCard> get starterLegends => [
+    for (final card in pool)
+      if (card.day == 0 && card.rarity == Rarity.legend) card,
+  ];
+
+  /// Rates up [legend], one of the [starterLegends], on your standard
+  /// banner until Monday: when a standard pull lands on a legend, it's that
+  /// one [GachaMachine.rateUp] percent of the time. Once a week.
+  Future<void> chooseStandardRateUp(CharacterCard legend);
+
+  /// The rate-up characters' ids of [banner]: on the standard banner, the
+  /// legend you chose this week, if any.
   Set<String> rateUpOf(GachaBanner banner) => switch (banner) {
-    GachaBanner.standard => const {},
+    GachaBanner.standard => {?standardRateUp},
     GachaBanner.weekly => rateUp,
     GachaBanner.arena => arenaRateUp,
   };
@@ -564,7 +586,8 @@ abstract class GameSession extends ChangeNotifier {
 
   /// When the weekly and Arena banners' rate-up rotates: the next Monday at
   /// midnight UTC, when the finale crowns new weekly heroes and the Arena
-  /// its winners (the banner closes if they crown nobody). Today's weekday
+  /// its winners (the banner closes if they crown nobody), and the standard
+  /// banner's chosen legend ([standardRateUp]) ends. Today's weekday
   /// is the one of its [theme]. Null in speed mode, which has neither, and
   /// in test sessions, whose days move on by hand.
   DateTime? rateUpEndsAt([DateTime? now]) {

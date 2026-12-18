@@ -60,7 +60,8 @@ class _GachaScreenState extends State<GachaScreen> {
   bool _locked(GachaBanner banner) => !controller.bannerOpen(banner);
 
   /// The characters a banner shows off: this week's rate-up, or the standard
-  /// banner's showcase of the week (see [StandardShowcase]).
+  /// banner's showcase of the week (see [StandardShowcase]), its legend
+  /// replaced by the one you chose to rate up, if any.
   List<CharacterCard> _featured(GachaBanner banner) {
     final pool = banner.poolOf(controller.pool);
     switch (banner) {
@@ -73,7 +74,14 @@ class _GachaScreenState extends State<GachaScreen> {
       case GachaBanner.standard:
         // Speed mode sessions last a single week.
         final week = controller.server.isSpeed ? 0 : StandardShowcase.week(controller.day, controller.theme);
-        return StandardShowcase.of(pool, [for (final p in controller.server.players) p.name], week);
+        final showcase = StandardShowcase.of(pool, [for (final p in controller.server.players) p.name], week);
+        final chosen = pool.where((card) => card.id == controller.standardRateUp).firstOrNull;
+        if (chosen == null) return showcase;
+        return [
+          for (final card in showcase)
+            if (card.rarity != Rarity.legend) card,
+          chosen,
+        ];
     }
   }
 
@@ -86,6 +94,7 @@ class _GachaScreenState extends State<GachaScreen> {
     final beginner = controller.gachaStatus.beginnerPullsLeft;
     return switch (banner) {
       GachaBanner.standard when beginner != null => '★★★★ guaranteed in your next $beginner pulls',
+      GachaBanner.standard when _chosenLegend != null => 'Your rate-up: ${_chosenLegend!.title}',
       GachaBanner.standard => 'The setup drawings and every crowned challenger',
       GachaBanner.weekly => switch (controller.weeklyHeroes) {
         [final hero] => 'This week\'s hero: ${hero.card.title}',
@@ -98,6 +107,21 @@ class _GachaScreenState extends State<GachaScreen> {
         final winners => 'This week\'s ${winners.length} Arena winners',
       },
     };
+  }
+
+  /// The starter legend you chose to rate up on the standard banner this
+  /// week, if any.
+  CharacterCard? get _chosenLegend => controller.pool.where((card) => card.id == controller.standardRateUp).firstOrNull;
+
+  /// Asks which starter legend to rate up on the standard banner, then
+  /// rates it up until Monday.
+  Future<void> _chooseRateUp(BuildContext context) async {
+    final legend = await showDialog<CharacterCard>(
+      context: context,
+      builder: (context) => StandardRateUpDialog(legends: controller.starterLegends),
+    );
+    if (legend == null || !context.mounted) return;
+    await runGameQuery(context, () => controller.chooseStandardRateUp(legend), sends: true);
   }
 
   /// Loads the new week's rate-up once the old one is over: new heroes, or
@@ -272,7 +296,7 @@ class _GachaScreenState extends State<GachaScreen> {
                                 ),
                                 // Below the banners, their dots and description, so
                                 // they stay put when swiping to a banner without it.
-                                if (canPull && banner != GachaBanner.standard)
+                                if (canPull && controller.rateUpOf(banner).isNotEmpty)
                                   if (controller.rateUpEndsAt() case final endsAt?)
                                     Padding(
                                       padding: const EdgeInsets.only(top: 10),
@@ -287,8 +311,13 @@ class _GachaScreenState extends State<GachaScreen> {
                                       ),
                                     ),
                                 const SizedBox(height: 16),
-                                if (banner != GachaBanner.standard && canPull) ...[
+                                if (canPull && controller.rateUpOf(banner).isNotEmpty) ...[
                                   _RateUpBanner(controller: controller, banner: banner),
+                                  const SizedBox(height: 16),
+                                ] else if (banner == GachaBanner.standard &&
+                                    controller.canChooseStandardRateUp &&
+                                    controller.starterLegends.isNotEmpty) ...[
+                                  _ChooseRateUpCard(onChoose: () => _chooseRateUp(context)),
                                   const SizedBox(height: 16),
                                 ],
                                 Card(
@@ -402,11 +431,19 @@ class _RateUpBanner extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Rate up this week', style: textTheme.titleMedium),
             Text(
-              'When a pull lands on their rarity, it\'s one of them ${GachaMachine.rateUp}% of the time, or every '
-              'time if they\'re the only one. '
-              '${banner == GachaBanner.arena ? 'New Arena winners take' : 'A new weekly hero takes'} over every Monday.',
+              banner == GachaBanner.standard ? 'Your rate-up this week' : 'Rate up this week',
+              style: textTheme.titleMedium,
+            ),
+            Text(
+              banner == GachaBanner.standard
+                  ? 'You chose this starter legend: when a pull here lands on a legend, it\'s this one '
+                        '${GachaMachine.rateUp}% of the time, or every time if it\'s the only one. It lasts until '
+                        'Monday, when you can choose again.'
+                  : 'When a pull lands on their rarity, it\'s one of them ${GachaMachine.rateUp}% of the time, or '
+                        'every time if they\'re the only one. '
+                        '${banner == GachaBanner.arena ? 'New Arena winners take' : 'A new weekly hero takes'} over '
+                        'every Monday.',
               style: textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
@@ -433,6 +470,104 @@ class _RateUpBanner extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// On the standard banner, until you chose this week's rate-up: what it
+/// does, and a button to choose it.
+class _ChooseRateUpCard extends StatelessWidget {
+  const _ChooseRateUpCard({required this.onChoose});
+
+  final VoidCallback onChoose;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Choose your rate-up', style: textTheme.titleMedium),
+            Text(
+              'Pick one of the starter legends: when a pull here lands on a legend, it\'s yours '
+              '${GachaMachine.rateUp}% of the time, until Monday. You can choose once a week.',
+              style: textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.tonalIcon(
+                onPressed: onChoose,
+                icon: const Icon(Icons.trending_up_rounded),
+                label: const Text('Choose a legend'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Asks which of the [legends] (the starter legends) to rate up on the
+/// standard banner, saying it can't be changed until Monday; pops the one
+/// chosen, or null.
+class StandardRateUpDialog extends StatefulWidget {
+  const StandardRateUpDialog({super.key, required this.legends});
+
+  final List<CharacterCard> legends;
+
+  @override
+  State<StandardRateUpDialog> createState() => _StandardRateUpDialogState();
+}
+
+class _StandardRateUpDialogState extends State<StandardRateUpDialog> {
+  CharacterCard? _picked;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return AlertDialog(
+      title: const Text('Choose your rate-up'),
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Your pick stays until Monday: you can\'t change it before then.', style: textTheme.bodySmall),
+            const SizedBox(height: 8),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final legend in widget.legends)
+                    ListTile(
+                      selected: legend.id == _picked?.id,
+                      leading: Icon(
+                        legend.id == _picked?.id ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                      ),
+                      title: Text(legend.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text(legend.subject, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      trailing: StarRow(rarity: legend.rarity, size: 14),
+                      onTap: () => setState(() => _picked = legend),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: _picked == null ? null : () => Navigator.of(context).pop(_picked),
+          child: const Text('Rate up'),
+        ),
+      ],
     );
   }
 }

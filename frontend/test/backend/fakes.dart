@@ -127,6 +127,10 @@ class FakeBackend {
   /// Pulled character ids by server code and player id; everyone gets
   /// [launchBonus] pulls at the launch.
   final Map<(String, String), List<String>> pulls = {};
+
+  /// The starter legend each player chose to rate up on the standard
+  /// banner, by server and player: this week's, as the fake has no weeks.
+  final Map<(String, String), String> standardRateUps = {};
   static const launchBonus = 10;
 
   /// The banner of every pull request, in order.
@@ -1044,6 +1048,19 @@ class FakeBackend {
       if (request.method == 'GET' && path.length == 3 && path[2] == 'gacha') {
         return _json(200, _gacha(code, myId));
       }
+      if (request.method == 'PUT' && path.length == 4 && path[2] == 'gacha' && path[3] == 'standard-rate-up') {
+        final id = body!['character_id'] as String;
+        final legend = _characters(code).where((c) => c.id == id).firstOrNull;
+        if (legend == null) return _json(404, {'detail': 'No such character'});
+        if (legend.rarity != 'legend' || legend.day != null) {
+          return _json(409, {'detail': 'Only a starter legend can be rated up'});
+        }
+        if (standardRateUps.containsKey((code, myId))) {
+          return _json(409, {'detail': "You already chose this week's rate-up: choose again on Monday"});
+        }
+        standardRateUps[(code, myId)] = id;
+        return _json(200, _gacha(code, myId));
+      }
       if (request.method == 'POST' && path.length == 3 && path[2] == 'pulls') {
         final count = body!['count'] as int;
         final banner = body['banner'] as String? ?? 'standard';
@@ -1583,6 +1600,8 @@ class FakeBackend {
       beginnerPullsLeft: total < 10 ? 10 - total : null,
       rateUp: _rateUp(code),
       arenaRateUp: [for (final winner in arenaWinners[code] ?? const <api.ArenaHeroResponse>[]) winner.character.id],
+      standardRateUp: standardRateUps[(code, playerId)],
+      canChooseStandardRateUp: !standardRateUps.containsKey((code, playerId)),
       stars: _stars(code, playerId),
       victoryStars: _stars(code, playerId),
     );
