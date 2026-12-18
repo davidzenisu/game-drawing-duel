@@ -4,7 +4,7 @@ The legend a player chose to rate up on the standard banner, for one
 week (#559).
 
 Revision ID: ef6f64415289
-Revises: ad9abecced5a
+Revises: ec9ab4101ab8
 Create Date: 2026-12-18 11:32:31.925951
 
 """
@@ -16,7 +16,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = 'ef6f64415289'
-down_revision: str | Sequence[str] | None = 'ad9abecced5a'
+down_revision: str | Sequence[str] | None = 'ec9ab4101ab8'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
