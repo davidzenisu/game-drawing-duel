@@ -217,6 +217,11 @@ class FakeBackend {
   /// What sending an army answers, by server code; tests set it up.
   final Map<String, api.TradingPostResponse> tradingPostArmies = {};
 
+  /// What every trades route answers (`GET trading-post/trades`, an offer,
+  /// an answer), by server code; tests set it up. Only accounts that manage
+  /// servers reach them, like the API.
+  final Map<String, api.TradesResponse> trades = {};
+
   /// The card album by server code; tests set it up.
   final Map<String, api.AlbumResponse> albums = {};
 
@@ -889,9 +894,11 @@ class FakeBackend {
       }
       if (path.length >= 3 && path[2] == 'trading-post') {
         // Calls to arms are for now only for accounts that manage servers.
-        if (path.last == 'army' && !serverManagers.contains(token)) {
+        // So are trades.
+        if ((path.last == 'army' || path.contains('trades')) && !serverManagers.contains(token)) {
           return _json(403, {'detail': 'Missing permission manage:servers'});
         }
+        if (path.length >= 4 && path[3] == 'trades') return _json(200, trades[code]!);
         if (request.method == 'GET' && path.last == 'status') {
           // Closed until the first week's cards come, unless a test opens it.
           return _json(

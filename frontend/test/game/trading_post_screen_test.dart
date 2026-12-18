@@ -784,6 +784,7 @@ void main() {
     }) => AlbumEntry(
       season: 1,
       number: 14,
+      id: card.id,
       kind: kind,
       day: 9,
       week: 7,

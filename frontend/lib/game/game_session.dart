@@ -790,6 +790,24 @@ abstract class GameSession extends ChangeNotifier {
   /// numbered by season, in its order (season 0 first, then oldest first).
   Future<List<AlbumEntry>> cardAlbum() => Future.error(UnsupportedError(_noTradingPost));
 
+  /// Whether you may trade cards with other players: like the calls to
+  /// arms ([canRaiseArmies]), for now only accounts that manage servers.
+  bool get canTrade => canRaiseArmies;
+
+  /// Loads the trades of your server, and your cards.
+  Future<TradeBoard> trades() => Future.error(UnsupportedError(_noTradingPost));
+
+  /// Puts up your card [offered] for a copy of [wanted], a card of the
+  /// album; completes with the trades.
+  Future<TradeBoard> offerTrade(TradingCard offered, AlbumEntry wanted) =>
+      Future.error(UnsupportedError(_noTradingPost));
+
+  /// Accepts another player's trade, giving a copy of the card they want
+  /// for theirs at once, or withdraws one of yours ([answer]); completes
+  /// with the trades.
+  Future<TradeBoard> answerTrade(Trade trade, TradeAnswer answer) =>
+      Future.error(UnsupportedError(_noTradingPost));
+
   static const _noTradingPost = 'This game has no Trading Post.';
 
   /// Loads how far another [player]'s collection has come, per rarity: only
@@ -1218,3 +1236,7 @@ abstract class GameSession extends ChangeNotifier {
 /// When a character that rests [days] more days is back: "back tomorrow" or
 /// "back in 3 days".
 String backIn(int days) => days <= 1 ? 'back tomorrow' : 'back in $days days';
+
+/// Your answer to a trade ([GameSession.answerTrade]): accept another
+/// player's, or withdraw one you put up.
+enum TradeAnswer { accept, withdraw }

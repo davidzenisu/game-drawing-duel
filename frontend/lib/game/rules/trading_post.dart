@@ -52,6 +52,14 @@ abstract final class TradingPost {
 
   /// A week's cards come this many days after its Arena's last day.
   static const opensAfterArena = 8;
+
+  /// Trades between players ([Trade]), one card for one: each player takes
+  /// part in up to [tradesPerDay] a day (a trade counts the day it's put
+  /// up, for the player who put it up, and the day it's accepted, for the
+  /// one who accepts it); and a trade stays open [tradeHours] hours. Like
+  /// the server's (`app.rules.TRADES_PER_DAY`, `TRADE_HOURS`).
+  static const tradesPerDay = 3;
+  static const tradeHours = 24;
 }
 
 /// A card's rarity, from its challenger's stars in its campaign world.
@@ -126,17 +134,20 @@ class TradingCard {
   String get label => '#$season-$number';
 
   /// The same card with its number in the album.
-  TradingCard numbered(int season, int number) => TradingCard(
-    id: id,
+  TradingCard numbered(int season, int number) => copy(season: season, number: number);
+
+  /// This card, with what's given changed.
+  TradingCard copy({String? id, int? day, int? season, int? number}) => TradingCard(
+    id: id ?? this.id,
     card: card,
     week: week,
-    day: day,
+    day: day ?? this.day,
     role: role,
     stars: stars,
     rarity: rarity,
     theme: theme,
-    season: season,
-    number: number,
+    season: season ?? this.season,
+    number: number ?? this.number,
     boostStars: boostStars,
     arenaStars: arenaStars,
   );
@@ -161,6 +172,7 @@ class TradingPostStatus {
     this.packs = 0,
     this.rateUpWeek,
     this.packRateUpWeeks = const [],
+    this.tradeOffers = 0,
   });
 
   /// The day it opens (or opened): when the first week's cards come.
@@ -189,6 +201,21 @@ class TradingPostStatus {
   /// if the server didn't tell.
   int? packRateUpWeek(int index) => index < packRateUpWeeks.length ? packRateUpWeeks[index] : null;
 
+  /// Other players' open trades you can accept: you have the card they
+  /// want ([Trade]); for now only for those who may trade
+  /// ([GameSession.canTrade]).
+  final int tradeOffers;
+
+  /// This, with [tradeOffers] offers waiting.
+  TradingPostStatus withTradeOffers(int tradeOffers) => TradingPostStatus(
+    opensOn: opensOn,
+    open: open,
+    packs: packs,
+    rateUpWeek: rateUpWeek,
+    packRateUpWeeks: packRateUpWeeks,
+    tradeOffers: tradeOffers,
+  );
+
   @override
   bool operator ==(Object other) =>
       other is TradingPostStatus &&
@@ -196,6 +223,7 @@ class TradingPostStatus {
       other.open == open &&
       other.packs == packs &&
       other.rateUpWeek == rateUpWeek &&
+      other.tradeOffers == tradeOffers &&
       other.packRateUpWeeks.length == packRateUpWeeks.length &&
       [
         for (final (i, week) in packRateUpWeeks.indexed) other.packRateUpWeeks[i] == week,
@@ -203,7 +231,116 @@ class TradingPostStatus {
 
   @override
   int get hashCode =>
-      Object.hash(opensOn, open, packs, rateUpWeek, Object.hashAll(packRateUpWeeks));
+      Object.hash(opensOn, open, packs, rateUpWeek, tradeOffers, Object.hashAll(packRateUpWeeks));
+}
+
+/// Where a trade between players stands.
+enum TradeStatus {
+  /// Waiting for someone to accept it.
+  open('Open'),
+  accepted('Accepted'),
+
+  /// Taken back by the player who put it up.
+  withdrawn('Withdrawn'),
+
+  /// Nobody accepted it in time ([TradingPost.tradeHours]).
+  expired('Expired'),
+
+  /// Its card went into an army.
+  cancelled('Cancelled: its card went into an army');
+
+  const TradeStatus(this.label);
+
+  final String label;
+}
+
+/// A trade a player put up (`docs/concept/trading-post.md`): one of their
+/// cards ([offered]) for a copy of a card they want ([wanted]), for anyone
+/// who has one to accept, one for one.
+class Trade {
+  const Trade({
+    required this.id,
+    required this.owner,
+    required this.mine,
+    required this.offered,
+    required this.wanted,
+    required this.status,
+    required this.expiresAt,
+    this.canAccept = false,
+    this.receiver,
+    this.received,
+    this.answeredDay,
+  });
+
+  final String id;
+
+  /// Who put it up, and whether it's you.
+  final Player owner;
+  final bool mine;
+
+  /// The card put up, and the card wanted, as your album shows it (its
+  /// drawing only if you have one).
+  final TradingCard offered;
+  final AlbumEntry wanted;
+  final TradeStatus status;
+
+  /// When it expires while open.
+  final DateTime expiresAt;
+
+  /// You can accept it: it's open, someone else's, and you have a copy of
+  /// [wanted] to give (not up in a trade of yours).
+  final bool canAccept;
+
+  /// Once accepted: who accepted it and the card they gave; and the day it
+  /// closed.
+  final Player? receiver;
+  final TradingCard? received;
+  final int? answeredDay;
+
+  bool get isOpen => status == TradeStatus.open;
+}
+
+/// The trades of your server ([GameSession.trades]).
+class TradeBoard {
+  const TradeBoard({required this.tradesLeft, required this.trades, required this.cards});
+
+  /// The trades you may still take part in today.
+  final int tradesLeft;
+
+  /// Every open trade, and yours closed in the last few days, newest
+  /// first.
+  final List<Trade> trades;
+
+  /// Your cards, to put one up.
+  final List<TradingCard> cards;
+
+  /// Other players' open trades you can accept.
+  List<Trade> get forYou => [
+    for (final t in trades)
+      if (t.isOpen && !t.mine && t.canAccept) t,
+  ];
+
+  /// Other players' open trades you can't accept: you don't have the card
+  /// they want.
+  List<Trade> get others => [
+    for (final t in trades)
+      if (t.isOpen && !t.mine && !t.canAccept) t,
+  ];
+
+  /// Your open trades.
+  List<Trade> get yours => [
+    for (final t in trades)
+      if (t.isOpen && t.mine) t,
+  ];
+
+  /// Your trades closed lately.
+  List<Trade> get lately => [
+    for (final t in trades)
+      if (!t.isOpen) t,
+  ];
+
+  /// Your cards up in your open trades, by id: they can't go in another.
+  Set<String> get upForTrade => {for (final t in yours) t.offered.id};
 }
 
 /// Your cards, the pack you just opened, and the calls to arms.
@@ -525,6 +662,7 @@ class AlbumEntry {
   const AlbumEntry({
     required this.season,
     required this.number,
+    required this.id,
     required this.kind,
     required this.day,
     required this.week,
@@ -552,6 +690,10 @@ class AlbumEntry {
 
   final int season;
   final int number;
+
+  /// Its challenger's, hero's or setup drawing's id, even before you have
+  /// one: what a trade asks for ([GameSession.offerTrade]).
+  final String id;
   final AlbumKind kind;
 
   /// The day it was fought (whose theme it has), and the last day of its
@@ -629,6 +771,7 @@ class AlbumEntry {
   AlbumEntry withNumber(int number) => AlbumEntry(
     season: season,
     number: number,
+    id: id,
     kind: kind,
     day: day,
     week: week,

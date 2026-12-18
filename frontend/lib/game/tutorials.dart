@@ -363,6 +363,14 @@ enum Tutorial {
             'own week, one per theme, whose stars add up to its target, led by a boss, with its two wanted cards and '
             'its orders met. Send the army, its cards are used up, and the hero joins you, once per call.',
       ),
+      TutorialPage(
+        icon: Icons.swap_horiz_rounded,
+        title: 'Trade cards (coming soon)',
+        text:
+            'Soon you can trade cards with the other players, one for one: pick a card you want in the '
+            'album and put up one of yours for it. Anyone who has the card can accept within '
+            '${TradingPost.tradeHours} hours. Each player makes up to ${TradingPost.tradesPerDay} trades a day.',
+      ),
     ],
   };
 }

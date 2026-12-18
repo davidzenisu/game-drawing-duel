@@ -12,11 +12,19 @@ import 'album_detail_screen.dart';
 /// week that reached the Trading Post, its crowned heroes and the setup
 /// drawings, each with its number (`#season-number`), by day, the newest
 /// first or the oldest. The ones you have show with their drawing, the
-/// others as blanks with their number and name.
+/// others as blanks with their number and name. With [onPick], it picks
+/// the card a trade wants: any card, had or not.
 class CardsScreen extends StatefulWidget {
-  const CardsScreen({super.key, required this.controller});
+  const CardsScreen({super.key, required this.controller, this.onPick});
 
   final GameSession controller;
+
+  /// Picks a card ([AlbumKind.card]) for a trade, in place of opening its
+  /// details; the crowned heroes and setup drawings don't trade.
+  final Future<void> Function(BuildContext context, AlbumEntry entry)? onPick;
+
+  /// The title while picking.
+  static const pickTitle = 'Pick the card you want';
 
   @override
   State<CardsScreen> createState() => _CardsScreenState();
@@ -162,7 +170,7 @@ class _CardsScreenState extends State<CardsScreen> {
         : AlbumDay.group(album, newestFirst: _newestFirst);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cards'),
+        title: Text(widget.onPick == null ? 'Cards' : CardsScreen.pickTitle),
         actions: [
           if (days.isNotEmpty)
             IconButton(
@@ -256,11 +264,23 @@ class _CardsScreenState extends State<CardsScreen> {
                                 itemCount: day.entries.length,
                                 itemBuilder: (context, index) {
                                   final entry = day.entries[index];
-                                  return AlbumTile(
+                                  final tile = AlbumTile(
+                                    key: ValueKey('album-${entry.id}'),
                                     entry: entry,
                                     week: widget.controller.weekOf(entry.week),
-                                    onTap: entry.opens ? () => _open(days, entry) : null,
+                                    onTap: switch (widget.onPick) {
+                                      final pick? when entry.kind == AlbumKind.card => () => pick(
+                                        context,
+                                        entry,
+                                      ),
+                                      null when entry.opens => () => _open(days, entry),
+                                      _ => null,
+                                    },
                                   );
+                                  // Only cards trade.
+                                  return widget.onPick != null && entry.kind != AlbumKind.card
+                                      ? Opacity(opacity: 0.35, child: tile)
+                                      : tile;
                                 },
                               ),
                             ),
