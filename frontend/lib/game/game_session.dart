@@ -790,10 +790,6 @@ abstract class GameSession extends ChangeNotifier {
   /// numbered by season, in its order (season 0 first, then oldest first).
   Future<List<AlbumEntry>> cardAlbum() => Future.error(UnsupportedError(_noTradingPost));
 
-  /// Whether you may trade cards with other players: like the calls to
-  /// arms ([canRaiseArmies]), for now only accounts that manage servers.
-  bool get canTrade => canRaiseArmies;
-
   /// Loads the trades of your server, and your cards.
   Future<TradeBoard> trades() => Future.error(UnsupportedError(_noTradingPost));
 

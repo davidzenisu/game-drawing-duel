@@ -215,7 +215,7 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                 ),
                               ),
                             ),
-                            if (c.canTrade) ...[
+                            ...[
                               const SizedBox(height: 8),
                               Card(
                                 child: ListTile(
@@ -248,8 +248,7 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                   title: const Text(TradingPostScreen.comingSoon),
                                   subtitle: const Text(
                                     "Soon the heroes you missed in the summons send calls to arms: raise an army "
-                                    'of your cards to win them over, and trade cards with the other players. '
-                                    'Keep collecting!',
+                                    'of your cards to win them over. Keep collecting!',
                                   ),
                                 ),
                               )

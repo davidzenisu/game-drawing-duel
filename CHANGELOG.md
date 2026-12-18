@@ -9,6 +9,22 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.90.0] - 2026-12-18
+
+### Added
+- **Trade cards with the other players**, one for one: tap **Trades** at
+  the Trading Post, then **New trade**, pick a card you want in the album
+  and one of yours to give for it. Your trade is open to everyone on your
+  server for 24 hours, and anyone who has the card can accept it: the two
+  cards swap at once. Accept other players' trades the same way, and take
+  back your own while they're open. Up to 3 trades a day.
+- The notification board and the Trading Post tell you when someone wants
+  a card you have.
+
+### Changed
+- **Cards you don't have yet show their stars** in the album, so you know
+  what a card is worth before you trade for it.
+
 ## [0.89.0] - 2026-12-18
 
 ### Added

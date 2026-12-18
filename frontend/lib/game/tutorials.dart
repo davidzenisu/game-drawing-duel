@@ -365,10 +365,10 @@ enum Tutorial {
       ),
       TutorialPage(
         icon: Icons.swap_horiz_rounded,
-        title: 'Trade cards (coming soon)',
+        title: 'Trade cards',
         text:
-            'Soon you can trade cards with the other players, one for one: pick a card you want in the '
-            'album and put up one of yours for it. Anyone who has the card can accept within '
+            'Trade cards with the other players, one for one: pick a card you want in the album and put '
+            'up one of yours for it. Anyone who has the card can accept within '
             '${TradingPost.tradeHours} hours. Each player makes up to ${TradingPost.tradesPerDay} trades a day.',
       ),
     ],
