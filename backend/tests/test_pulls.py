@@ -44,6 +44,7 @@ class PullTests(PullTestCase):
                 "arena_rate_up": [],
                 # No standard rate-up until you choose one.
                 "standard_rate_up": None,
+                "standard_rate_up_pulled": None,
                 "can_choose_standard_rate_up": True,
                 "stars": 0,
                 "victory_stars": 0,

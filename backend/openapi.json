@@ -2637,6 +2637,18 @@
             ],
             "title": "Standard Rate Up"
           },
+          "standard_rate_up_pulled": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Standard Rate Up Pulled"
+          },
           "stars": {
             "default": 0,
             "title": "Stars",
@@ -7321,7 +7333,7 @@
     },
     "/servers/{code}/gacha/standard-rate-up": {
       "put": {
-        "description": "Rates up one of the setup legends (the starter heroes) you don't own\nyet on your standard banner until Monday at midnight UTC: when a standard pull lands\non a legend, it's that one `gacha.RATE_UP` percent of the time. Once a\nweek, never in speed mode.",
+        "description": "Rates up one of the setup legends (the starter heroes) you don't own\nyet on your standard banner, until you pull it: when a standard pull\nlands on a legend, it's that one `gacha.RATE_UP` percent of the time.\nChosen once, never in speed mode.",
         "operationId": "choose_standard_rate_up_servers__code__gacha_standard_rate_up_put",
         "parameters": [
           {

@@ -238,12 +238,12 @@ void main() {
     expect(picked / landed, closeTo(heroes == 1 ? 1 : GachaMachine.rateUp / 100, 0.05));
   });
 
-  testWidgets('a starter legend you choose is rated up on the standard banner until Monday', (tester) async {
+  testWidgets('a starter legend you choose is rated up on the standard banner until you pull it', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    // Day 3 is a Wednesday: the choice lasts until day 8, the next Monday.
-    final controller = await launchedGame(launchDate: firstMonday, day: 3);
+    // A seed whose pulls land on the chosen legend.
+    final controller = await launchedGame(launchDate: firstMonday, day: 3, seed: 8);
     expect(controller.standardRateUp, isNull);
     expect(controller.canChooseStandardRateUp, isTrue);
     final legends = controller.starterLegends;
@@ -260,6 +260,8 @@ void main() {
 
     await tester.pumpWidget(MaterialApp(home: GachaScreen(controller: controller)));
     await tester.pump();
+    final yours = controller.pool.firstWhere((c) => c.day == 0 && c.rarity == Rarity.legend && owned.contains(c.id));
+    await expectLater(controller.chooseStandardRateUp(yours), throwsStateError, reason: 'you own it');
     expect(find.text('Choose your rate-up'), findsOneWidget);
     expect(find.textContaining('days left'), findsNothing, reason: 'nothing to count down yet');
     await tester.tap(find.text('Choose a legend'));
@@ -285,31 +287,37 @@ void main() {
     expect(controller.canChooseStandardRateUp, isFalse);
     expect(controller.rateUpOf(GachaBanner.standard), {legend.id});
     expect(find.text('Choose a legend'), findsNothing);
-    expect(find.text('Your rate-up this week'), findsOneWidget);
-    expect(find.textContaining('days left'), findsOneWidget);
+    expect(find.text('Your rate-up'), findsOneWidget);
+    expect(find.textContaining('days left'), findsNothing, reason: 'it lasts until you pull it');
     // It takes the legend's place in the banner's showcase.
     final featured = tester.widget<BannerArt>(_bannerArt(GachaBanner.standard)).featured;
     expect([for (final c in featured) c.rarity], [Rarity.basic, Rarity.adventurer, Rarity.legend]);
     expect(featured.last.id, legend.id);
     expectNothingCutOff(tester, _bannerArt(GachaBanner.standard), 'the caption shows the whole title');
     expect(tester.takeException(), isNull, reason: 'fits a phone');
-    await expectLater(controller.chooseStandardRateUp(legends.first), throwsStateError, reason: 'once a week');
-    final yours = controller.pool.firstWhere((c) => c.day == 0 && c.rarity == Rarity.legend && owned.contains(c.id));
+    await expectLater(controller.chooseStandardRateUp(legends.first), throwsStateError, reason: 'once');
 
-    // Still there on Sunday, gone on Monday.
-    for (var day = 3; day < 7; day++) {
+    // It holds across weeks.
+    while (controller.day < 10) {
       await controller.advanceDay();
     }
-    expect((controller.day, controller.standardRateUp), (7, legend.id));
-    await controller.advanceDay();
-    await tester.pump();
+    expect(controller.standardRateUp, legend.id);
+    expect(controller.canChooseStandardRateUp, isFalse);
+
+    // Until you pull it: then it's used up, with no second choice.
+    while (controller.standardRateUpPulled == null && controller.canAffordPull(1)) {
+      await controller.pull(1);
+    }
+    expect(controller.standardRateUpPulled, legend.id);
     expect(controller.standardRateUp, isNull);
-    expect(controller.canChooseStandardRateUp, isTrue);
+    expect(controller.rateUpOf(GachaBanner.standard), isEmpty);
+    expect(controller.canChooseStandardRateUp, isFalse);
+    await tester.pump();
     await tester.tap(find.bySemanticsLabel('Standard banner'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('Choose a legend'), findsOneWidget);
-    await expectLater(controller.chooseStandardRateUp(yours), throwsStateError, reason: 'you own it');
+    expect(find.text('Rate-up used'), findsOneWidget);
+    expect(find.text('Choose a legend'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 

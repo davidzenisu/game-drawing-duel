@@ -101,20 +101,18 @@ class Pull(Base):
 
 
 class StandardRateUp(Base):
-    """The legend a player chose to rate up on the standard banner for a
-    week (`app.pulls.standard_rate_up`): one of the setup legends. Chosen
-    once a week; only the current week's choice counts, so the banner goes
-    back to equal chances every Monday."""
+    """The legend a player chose to rate up on their standard banner
+    (`app.pulls.standard_rate_up`): one of the setup legends they didn't own
+    yet. Chosen once: it's rated up until they pull it, then used up, with
+    no second choice."""
 
     __tablename__ = "standard_rate_up"
-    __table_args__ = (UniqueConstraint("seat_id", "week"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    # One choice per seat.
     seat_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False, unique=True
     )
-    # The week it's for: its first day of the game (`days.week_start`).
-    week: Mapped[int] = mapped_column(Integer, nullable=False)
     character_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("character.id", ondelete="CASCADE"), nullable=False, index=True
     )

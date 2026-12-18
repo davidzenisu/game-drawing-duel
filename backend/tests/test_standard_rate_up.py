@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from sqlalchemy import select
@@ -7,6 +8,7 @@ from sqlalchemy import select
 from app import pulls
 from app.gacha import Banner
 from app.models import Character, Server, ServerSeat
+from app.rules import Rarity
 from tests.helpers import bearer, make_token
 from tests.test_pulls import PullTestCase
 from tests.test_setup import ADMIN
@@ -66,6 +68,7 @@ class StandardRateUpTests(PullTestCase):
     def test_no_rate_up_until_you_choose_one(self) -> None:
         gacha = self.gacha()
         self.assertIsNone(gacha["standard_rate_up"])
+        self.assertIsNone(gacha["standard_rate_up_pulled"])
         self.assertTrue(gacha["can_choose_standard_rate_up"])
 
     def test_a_starter_legend_is_rated_up_once_chosen(self) -> None:
@@ -87,25 +90,56 @@ class StandardRateUpTests(PullTestCase):
                 {uuid.UUID(legend)},
             )
 
-    def test_it_is_chosen_once_a_week(self) -> None:
+    def test_it_is_chosen_once(self) -> None:
         [legend, *_] = self.setup_characters("legend")
         self.assertEqual(self.choose(legend).status_code, 200)
         response = self.choose(legend)
         self.assertEqual(response.status_code, 409, response.text)
-        self.assertIn("Monday", response.json()["detail"])
+        self.assertEqual(response.json()["detail"], "You already chose your rate-up")
 
-    def test_it_resets_every_monday(self) -> None:
+    def test_it_holds_across_weeks(self) -> None:
         [legend, *_] = self.setup_characters("legend")
         self.set_day(3)
         self.assertEqual(self.choose(legend).status_code, 200)
-        self.set_day(7)  # Sunday
-        self.assertEqual(self.gacha()["standard_rate_up"], legend)
-
         self.set_day(8)  # The next Monday
         gacha = self.gacha()
-        self.assertIsNone(gacha["standard_rate_up"])
-        self.assertTrue(gacha["can_choose_standard_rate_up"])
+        self.assertEqual(gacha["standard_rate_up"], legend)
+        self.assertFalse(gacha["can_choose_standard_rate_up"])
+        self.set_day(50)
+        self.assertEqual(self.gacha()["standard_rate_up"], legend)
+
+    def test_pulling_it_uses_it_up(self) -> None:
+        [legend, *_] = self.setup_characters("legend")
         self.assertEqual(self.choose(legend).status_code, 200)
+
+        chosen = SimpleNamespace(id=uuid.UUID(legend))
+        still_rated_up: list[bool] = []
+
+        def pick(candidates, rate_up, rng):
+            # Whether the chosen legend was rated up for each pull, as it
+            # pulled; the chosen legend whenever a pull lands on it.
+            still_rated_up.append(rate_up(chosen))
+            return next((c for c in candidates if rate_up(c)), candidates[0])
+
+        # Every pull a legend, so the first lands on it.
+        with (
+            patch("app.pulls.pick_character", side_effect=pick),
+            patch("app.pulls.pull_rarity", return_value=Rarity.LEGEND),
+        ):
+            response = self.pull(10, "standard")
+        self.assertEqual(response.status_code, 200, response.text)
+        ids = [o["character"]["id"] for o in response.json()["outcomes"]]
+        self.assertEqual(ids[0], legend)
+        # Rated up for the pull that lands on it, then no more.
+        self.assertEqual(still_rated_up, [True] + [False] * 9)
+
+        gacha = response.json()["gacha"]
+        self.assertIsNone(gacha["standard_rate_up"])
+        self.assertEqual(gacha["standard_rate_up_pulled"], legend)
+        self.assertFalse(gacha["can_choose_standard_rate_up"], "no second choice")
+        [_, other, *_] = [*self.setup_characters("legend"), None]
+        if other:
+            self.assertEqual(self.choose(other).status_code, 409)
 
     def test_only_starter_legends_can_be_chosen(self) -> None:
         [basic, *_] = self.setup_characters("basic")
@@ -139,20 +173,6 @@ class StandardRateUpTests(PullTestCase):
     def test_unknown_characters_are_not_found(self) -> None:
         response = self.choose("00000000-0000-0000-0000-000000000000")
         self.assertEqual(response.status_code, 404, response.text)
-
-    def test_standard_pulls_rate_up_the_chosen_legend(self) -> None:
-        [legend, *_] = self.setup_characters("legend")
-        self.assertEqual(self.choose(legend).status_code, 200)
-        with patch("app.pulls.pick_character", wraps=pulls.pick_character) as pick:
-            # The beginner guarantee brings a legend within ten.
-            self.assertEqual(self.pull(10, "standard").status_code, 200)
-        rated_up = {
-            c.id
-            for call in pick.call_args_list
-            for c in call.args[0]
-            if call.args[1](c)
-        }
-        self.assertEqual(rated_up, {uuid.UUID(legend)})
 
     def test_without_a_choice_standard_pulls_rate_up_nobody(self) -> None:
         with patch("app.pulls.pick_character", wraps=pulls.pick_character) as pick:

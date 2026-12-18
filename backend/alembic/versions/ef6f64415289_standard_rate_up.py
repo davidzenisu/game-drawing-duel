@@ -1,11 +1,11 @@
 """standard rate up
 
-The legend a player chose to rate up on the standard banner, for one
-week (#559).
+The legend a player chose to rate up on their standard banner: once, used
+up once they pull it (#559).
 
 Revision ID: ef6f64415289
 Revises: ec9ab4101ab8
-Create Date: 2026-12-18 11:32:31.925951
+Create Date: 2026-12-18 12:42:44.293228
 
 """
 from collections.abc import Sequence
@@ -27,13 +27,12 @@ def upgrade() -> None:
     op.create_table('standard_rate_up',
     sa.Column('id', sa.Uuid(), nullable=False),
     sa.Column('seat_id', sa.Uuid(), nullable=False),
-    sa.Column('week', sa.Integer(), nullable=False),
     sa.Column('character_id', sa.Uuid(), nullable=False),
     sa.Column('chosen_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['character_id'], ['game.character.id'], ondelete='CASCADE'),
     sa.ForeignKeyConstraint(['seat_id'], ['game.server_seat.id'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('seat_id', 'week'),
+    sa.UniqueConstraint('seat_id'),
     schema='game'
     )
     op.create_index(op.f('ix_standard_rate_up_character_id'), 'standard_rate_up', ['character_id'], unique=False, schema='game')

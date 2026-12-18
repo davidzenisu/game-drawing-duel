@@ -390,7 +390,6 @@ class MockGameSession extends GameSession {
     _theme = DailyTheme.forest;
     _gacha = GachaMachine(random: _random);
     _standardRateUp = null;
-    _standardRateUpWeek = null;
     _yourPrompts.clear();
     _yourChallengers.clear();
     _challengerRetries.clear();
@@ -1347,27 +1346,27 @@ class MockGameSession extends GameSession {
   @override
   Set<String> get arenaRateUp => {for (final winner in _arenaWinners) winner.card.id};
 
-  /// The starter legend you chose to rate up on the standard banner, and
-  /// the week (its first day) you chose it for: like online, it only
-  /// counts that week.
+  /// The starter legend you chose to rate up on the standard banner: like
+  /// online, once, rated up until you own it, which only a pull brings, as
+  /// you chose it among the ones you didn't own.
   String? _standardRateUp;
-  int? _standardRateUpWeek;
 
   @override
-  String? get standardRateUp =>
-      !server.isSpeed && _standardRateUpWeek == _days.weekStart(_day) ? _standardRateUp : null;
+  String? get standardRateUp => _owned.containsKey(_standardRateUp) ? null : _standardRateUp;
 
   @override
-  bool get canChooseStandardRateUp => !server.isSpeed && standardRateUp == null;
+  String? get standardRateUpPulled => _owned.containsKey(_standardRateUp) ? _standardRateUp : null;
+
+  @override
+  bool get canChooseStandardRateUp => !server.isSpeed && _standardRateUp == null;
 
   @override
   Future<void> chooseStandardRateUp(CharacterCard legend) async {
-    if (!canChooseStandardRateUp) throw StateError('You already chose this week\'s rate-up: choose again on Monday.');
+    if (!canChooseStandardRateUp) throw StateError('You already chose your rate-up.');
     if (!starterLegends.any((card) => card.id == legend.id)) {
       throw StateError('Only a starter legend you don\'t own yet can be rated up.');
     }
     _standardRateUp = legend.id;
-    _standardRateUpWeek = _days.weekStart(_day);
     notifyListeners();
   }
 

@@ -15,6 +15,7 @@ class GachaResponse {
     required this.pullsUntilLegend,
     this.rateUp = const [],
     this.standardRateUp,
+    this.standardRateUpPulled,
     this.stars = 0,
     required this.tickets,
     required this.totalPulls,
@@ -33,6 +34,8 @@ class GachaResponse {
 
   String? standardRateUp;
 
+  String? standardRateUpPulled;
+
   int stars;
 
   int tickets;
@@ -48,6 +51,7 @@ class GachaResponse {
     r'pulls_until_legend': pullsUntilLegend,
     r'rate_up': rateUp,
     r'standard_rate_up': standardRateUp,
+    r'standard_rate_up_pulled': standardRateUpPulled,
     r'stars': stars,
     r'tickets': tickets,
     r'total_pulls': totalPulls,
@@ -73,6 +77,7 @@ class GachaResponse {
           ? (json[r'rate_up'] as Iterable).cast<String>().toList(growable: false)
           : const [],
       standardRateUp: mapValueOfType<String>(json, r'standard_rate_up'),
+      standardRateUpPulled: mapValueOfType<String>(json, r'standard_rate_up_pulled'),
       stars: mapValueOfType<int>(json, r'stars') ?? 0,
       tickets: mapValueOfType<int>(json, r'tickets')!,
       totalPulls: mapValueOfType<int>(json, r'total_pulls')!,

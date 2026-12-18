@@ -185,6 +185,8 @@ abstract class _ApiSessionBase extends GameSession {
 
   String? _standardRateUp;
 
+  String? _standardRateUpPulled;
+
   bool _canChooseStandardRateUp = false;
 
   List<Gift> _gifts = const [];

@@ -61,6 +61,7 @@ mixin _Pool on _ApiSessionBase {
     _rateUp = {...gacha.rateUp};
     _arenaRateUp = {...gacha.arenaRateUp};
     _standardRateUp = gacha.standardRateUp;
+    _standardRateUpPulled = gacha.standardRateUpPulled;
     _canChooseStandardRateUp = gacha.canChooseStandardRateUp;
     _gachaStatus = GachaStatus(
       totalPulls: gacha.totalPulls,
@@ -89,6 +90,9 @@ mixin _Pool on _ApiSessionBase {
 
   @override
   String? get standardRateUp => _standardRateUp;
+
+  @override
+  String? get standardRateUpPulled => _standardRateUpPulled;
 
   @override
   bool get canChooseStandardRateUp => _canChooseStandardRateUp;

@@ -1815,7 +1815,7 @@ void main() {
       expect(admin.rateUp, {right.id});
     });
 
-    test('the standard banner: a starter legend you choose is rated up until Monday', () async {
+    test('the standard banner: a starter legend you choose is rated up until you pull it', () async {
       await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
       await admin.startSetup();
       await drawAll(admin);
@@ -1843,6 +1843,18 @@ void main() {
       // Pulls on it go on as before.
       expect(admin.bannerOpen(GachaBanner.standard), isTrue);
       await expectLater(admin.chooseStandardRateUp(legend), throwsA(isA<ApiException>()));
+
+      // Pulled: used up, with no second choice.
+      // The fake pulls round-robin through the pool, so it comes up.
+      var pulled = <PullOutcome>[];
+      while (!pulled.any((o) => o.card.id == legend.id)) {
+        expect(admin.standardRateUp, legend.id, reason: 'until it is pulled');
+        pulled = await admin.pull(1);
+      }
+      expect(admin.standardRateUp, isNull);
+      expect(admin.standardRateUpPulled, legend.id);
+      expect(admin.rateUpOf(GachaBanner.standard), isEmpty);
+      expect(admin.canChooseStandardRateUp, isFalse);
     });
 
     test("the Arena: today's matchups, votes and the pack's stars, its winners and ranking", () async {

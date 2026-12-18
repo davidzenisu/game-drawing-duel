@@ -109,12 +109,15 @@ class _GachaScreenState extends State<GachaScreen> {
     };
   }
 
-  /// The starter legend you chose to rate up on the standard banner this
-  /// week, if any.
+  /// The starter legend you rate up on the standard banner, if any.
   CharacterCard? get _chosenLegend => controller.pool.where((card) => card.id == controller.standardRateUp).firstOrNull;
 
+  /// The legend you chose and pulled since, which used your rate-up up.
+  CharacterCard? get _pulledLegend =>
+      controller.pool.where((card) => card.id == controller.standardRateUpPulled).firstOrNull;
+
   /// Asks which starter legend to rate up on the standard banner, then
-  /// rates it up until Monday.
+  /// rates it up until you pull it.
   Future<void> _chooseRateUp(BuildContext context) async {
     final legend = await showDialog<CharacterCard>(
       context: context,
@@ -296,7 +299,8 @@ class _GachaScreenState extends State<GachaScreen> {
                                 ),
                                 // Below the banners, their dots and description, so
                                 // they stay put when swiping to a banner without it.
-                                if (canPull && controller.rateUpOf(banner).isNotEmpty)
+                                // The standard banner's rate-up lasts until you pull it.
+                                if (canPull && banner != GachaBanner.standard && controller.rateUpOf(banner).isNotEmpty)
                                   if (controller.rateUpEndsAt() case final endsAt?)
                                     Padding(
                                       padding: const EdgeInsets.only(top: 10),
@@ -318,6 +322,9 @@ class _GachaScreenState extends State<GachaScreen> {
                                     controller.canChooseStandardRateUp &&
                                     controller.starterLegends.isNotEmpty) ...[
                                   _ChooseRateUpCard(onChoose: () => _chooseRateUp(context)),
+                                  const SizedBox(height: 16),
+                                ] else if (banner == GachaBanner.standard && _pulledLegend != null) ...[
+                                  _RateUpUsedCard(legend: _pulledLegend!),
                                   const SizedBox(height: 16),
                                 ],
                                 Card(
@@ -431,15 +438,12 @@ class _RateUpBanner extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              banner == GachaBanner.standard ? 'Your rate-up this week' : 'Rate up this week',
-              style: textTheme.titleMedium,
-            ),
+            Text(banner == GachaBanner.standard ? 'Your rate-up' : 'Rate up this week', style: textTheme.titleMedium),
             Text(
               banner == GachaBanner.standard
                   ? 'You chose this starter legend: when a pull here lands on a legend, it\'s this one '
                         '${GachaMachine.rateUp}% of the time, or every time if it\'s the only one. It lasts until '
-                        'Monday, when you can choose again.'
+                        'you pull it.'
                   : 'When a pull lands on their rarity, it\'s one of them ${GachaMachine.rateUp}% of the time, or '
                         'every time if they\'re the only one. '
                         '${banner == GachaBanner.arena ? 'New Arena winners take' : 'A new weekly hero takes'} over '
@@ -494,7 +498,7 @@ class _ChooseRateUpCard extends StatelessWidget {
             Text('Choose your rate-up', style: textTheme.titleMedium),
             Text(
               'Pick one of the starter legends you don\'t own yet: when a pull here lands on a legend, it\'s '
-              'that one ${GachaMachine.rateUp}% of the time, until Monday. You can choose once a week.',
+              'that one ${GachaMachine.rateUp}% of the time, until you pull it. You can choose only once.',
               style: textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
@@ -513,8 +517,36 @@ class _ChooseRateUpCard extends StatelessWidget {
   }
 }
 
+/// On the standard banner once you pulled the legend you chose: your
+/// rate-up is used up.
+class _RateUpUsedCard extends StatelessWidget {
+  const _RateUpUsedCard({required this.legend});
+
+  final CharacterCard legend;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Rate-up used', style: textTheme.titleMedium),
+            Text(
+              'You pulled ${legend.title}, the legend you chose: every legend is equally likely again.',
+              style: textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Asks which of the [legends] (the starter legends) to rate up on the
-/// standard banner, saying it can't be changed until Monday; pops the one
+/// standard banner, saying it's chosen only once; pops the one
 /// chosen, or null.
 class StandardRateUpDialog extends StatefulWidget {
   const StandardRateUpDialog({super.key, required this.legends});
@@ -539,7 +571,10 @@ class _StandardRateUpDialogState extends State<StandardRateUpDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Your pick stays until Monday: you can\'t change it before then.', style: textTheme.bodySmall),
+            Text(
+              'You can choose only once: your pick stays rated up until you pull it, and can\'t be changed.',
+              style: textTheme.bodySmall,
+            ),
             const SizedBox(height: 8),
             Flexible(
               child: ListView(

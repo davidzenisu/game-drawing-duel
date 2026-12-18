@@ -129,7 +129,7 @@ class FakeBackend {
   final Map<(String, String), List<String>> pulls = {};
 
   /// The starter legend each player chose to rate up on the standard
-  /// banner, by server and player: this week's, as the fake has no weeks.
+  /// banner, by server and player: once, until they pull it.
   final Map<(String, String), String> standardRateUps = {};
   static const launchBonus = 10;
 
@@ -1059,7 +1059,7 @@ class FakeBackend {
           return _json(409, {'detail': "Only a legend you don't own yet can be rated up"});
         }
         if (standardRateUps.containsKey((code, myId))) {
-          return _json(409, {'detail': "You already chose this week's rate-up: choose again on Monday"});
+          return _json(409, {'detail': 'You already chose your rate-up'});
         }
         standardRateUps[(code, myId)] = id;
         return _json(200, _gacha(code, myId));
@@ -1603,12 +1603,17 @@ class FakeBackend {
       beginnerPullsLeft: total < 10 ? 10 - total : null,
       rateUp: _rateUp(code),
       arenaRateUp: [for (final winner in arenaWinners[code] ?? const <api.ArenaHeroResponse>[]) winner.character.id],
-      standardRateUp: standardRateUps[(code, playerId)],
+      standardRateUp: _standardRateUpPulled(code, playerId) ? null : standardRateUps[(code, playerId)],
+      standardRateUpPulled: _standardRateUpPulled(code, playerId) ? standardRateUps[(code, playerId)] : null,
       canChooseStandardRateUp: !standardRateUps.containsKey((code, playerId)),
       stars: _stars(code, playerId),
       victoryStars: _stars(code, playerId),
     );
   }
+
+  /// Like the real API: the chosen legend's rate-up is used up once pulled.
+  bool _standardRateUpPulled(String code, String playerId) =>
+      (pulls[(code, playerId)] ?? const <String>[]).contains(standardRateUps[(code, playerId)]);
 
   /// Like the real API: the latest finale's heroes.
   List<String> _rateUp(String code) => [
