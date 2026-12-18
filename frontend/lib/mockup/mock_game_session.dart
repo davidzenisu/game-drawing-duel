@@ -2128,16 +2128,13 @@ class MockGameSession extends GameSession {
         if (_cardsOn(world.week) <= _day) world.week,
     ]..sort();
     for (final week in weeks) {
-      final pool = [
-        for (final w in weeks)
-          if (w <= week) ..._worldCards(_campaignWorlds[w]!),
-      ];
+      // Like online, an army takes its hero's week's cards only.
       final weekCards = _worldCards(_campaignWorlds[week]!);
       for (final MapEntry(key: id, value: stars) in (_worldHeroes[week] ?? const <String, int>{}).entries) {
         if (_calls.containsKey(id) || !Army.sizes.containsKey(stars)) continue;
         final hero = _pool.where((c) => c.id == id).firstOrNull;
         if (hero == null) continue;
-        final call = _drawCall(hero, stars, week, weekCards, pool, Random(id.hashCode));
+        final call = _drawCall(hero, stars, week, weekCards, Random(id.hashCode));
         if (call != null) _calls[id] = call;
       }
     }
@@ -2161,19 +2158,13 @@ class MockGameSession extends GameSession {
     ];
   }
 
-  /// A call to arms for [hero] that [pool] holds an army for, like
-  /// online: fewer orders, then fewer wanted cards, then a lower target if
-  /// none does. Without win rates here, so no rival or score to settle.
-  CallToArms? _drawCall(
-    CharacterCard hero,
-    int stars,
-    int week,
-    List<TradingCard> weekCards,
-    List<TradingCard> pool,
-    Random rng,
-  ) {
+  /// A call to arms for [hero] that its [week]'s cards ([weekCards], the
+  /// only ones its army takes) hold an army for, like online: fewer orders,
+  /// then fewer wanted cards, then a lower target if none does. Without win
+  /// rates here, so no rival or score to settle.
+  CallToArms? _drawCall(CharacterCard hero, int stars, int week, List<TradingCard> weekCards, Random rng) {
     if (weekCards.isEmpty) return null;
-    final cards = [for (final c in pool) ArmyCard.of(c)];
+    final cards = [for (final c in weekCards) ArmyCard.of(c)];
     final size = min(Army.sizes[stars]!, {for (final c in cards) c.theme}.length);
     final goal = Army.target(stars, [for (final c in weekCards) c.stars], size);
     final count = min(Army.distinct[stars]!, size);

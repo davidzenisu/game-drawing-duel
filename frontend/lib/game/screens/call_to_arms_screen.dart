@@ -122,10 +122,22 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
                       label: const Text('Send the army'),
                     ),
                     const SizedBox(height: 24),
-                    Text('Your cards', style: text.titleMedium),
-                    Text('Tap a card to add it to the army, one per theme.', style: text.bodySmall),
+                    Text('Your cards of week ${widget.controller.weekOf(_call.week)}', style: text.titleMedium),
+                    Text(
+                      "Only the hero's own week's cards join its army. Tap a card to add it, one per theme.",
+                      style: text.bodySmall,
+                    ),
                     const SizedBox(height: 8),
-                    _YourCards(cards: widget.cards, army: _army, weekOf: widget.controller.weekOf, onTap: _toggle),
+                    _YourCards(
+                      cards: [
+                        for (final c in widget.cards)
+                          if (c.week == _call.week) c,
+                      ],
+                      week: widget.controller.weekOf(_call.week),
+                      army: _army,
+                      weekOf: widget.controller.weekOf,
+                      onTap: _toggle,
+                    ),
                   ],
                 ],
               ),
@@ -166,8 +178,8 @@ class _Hero extends StatelessWidget {
                   Text('${'★' * call.heroStars} · crowned in week $week', style: text.labelLarge),
                   const SizedBox(height: 6),
                   Text(
-                    'Raising an army: ${call.size} cards, one per theme, and ${hero.title} joins whoever '
-                    'assembles it.',
+                    'Raising an army: ${call.size} cards of week $week, one per theme, and ${hero.title} joins '
+                    'whoever assembles it.',
                   ),
                 ],
               ),
@@ -352,8 +364,8 @@ class _Rules extends StatelessWidget {
       child: Column(
         children: [
           _Rule(
-            met: met(ArmyRule.size.key) && met(ArmyRule.themes.key),
-            title: '${call.size} cards, one per theme',
+            met: met(ArmyRule.size.key) && met(ArmyRule.week.key) && met(ArmyRule.themes.key),
+            title: "${call.size} cards of the hero's week, one per theme",
             subtitle: '${army.length} of ${call.size}',
           ),
           _Rule(
@@ -402,9 +414,17 @@ class _Rule extends StatelessWidget {
 /// Your cards by theme, each character once (with its copies); the ones
 /// in the army marked.
 class _YourCards extends StatelessWidget {
-  const _YourCards({required this.cards, required this.army, required this.weekOf, required this.onTap});
+  const _YourCards({
+    required this.cards,
+    required this.week,
+    required this.army,
+    required this.weekOf,
+    required this.onTap,
+  });
 
+  /// Your cards of the hero's week, its number [week].
   final List<TradingCard> cards;
+  final int week;
   final Map<DailyTheme, TradingCard> army;
   final int Function(int day) weekOf;
   final void Function(TradingCard card) onTap;
@@ -417,7 +437,9 @@ class _YourCards extends StatelessWidget {
     for (final card in cards) {
       byTheme.putIfAbsent(card.theme, () => {}).putIfAbsent(card.card.id, () => []).add(card);
     }
-    if (cards.isEmpty) return const Text('No cards yet: open a pack a day at the Trading Post.');
+    if (cards.isEmpty) {
+      return Text('No cards of week $week yet: they come in the Trading Post\'s packs.');
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
