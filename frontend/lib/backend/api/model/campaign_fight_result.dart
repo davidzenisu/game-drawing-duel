@@ -9,6 +9,7 @@ part of '../api.dart';
 
 class CampaignFightResult {
   CampaignFightResult({
+    this.cardPack = false,
     required this.cleared,
     required this.fight,
     this.medals = const [],
@@ -17,6 +18,8 @@ class CampaignFightResult {
     required this.tickets,
     required this.world,
   });
+
+  bool cardPack;
 
   bool cleared;
 
@@ -33,6 +36,7 @@ class CampaignFightResult {
   CampaignWorldResponse world;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
+    r'card_pack': cardPack,
     r'cleared': cleared,
     r'fight': fight,
     r'medals': medals,
@@ -51,6 +55,7 @@ class CampaignFightResult {
     }
     final json = value.cast<String, dynamic>();
     return CampaignFightResult(
+      cardPack: mapValueOfType<bool>(json, r'card_pack') ?? false,
       cleared: mapValueOfType<bool>(json, r'cleared')!,
       fight: CampaignFightResponse.fromJson(json[r'fight'])!,
       medals: json[r'medals'] is Iterable

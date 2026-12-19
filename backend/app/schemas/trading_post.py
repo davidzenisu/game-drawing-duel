@@ -16,17 +16,19 @@ class TradingPostStatus(BaseModel):
     # A pack is there to open (`packs` > 0).
     pack_ready: bool
     # The packs waiting to be opened: those of the last few days you haven't
-    # opened (`app.trading_post.waiting_packs`).
+    # opened (`app.trading_post.waiting_packs`), then your stages' medal packs
+    # (`app.trading_post.medal_packs`).
     packs: int = 0
+    # How many of `packs` are medal packs, the last ones.
+    medal_packs: int = 0
     # The week (its last day) today's pack holds the cards of: the newest one
     # whose cards reached it; none until it opens.
     pack_week: int | None = None
-    # The same for each pack waiting, oldest (the next to open) first: its own
-    # day's.
+    # The same for each pack waiting, oldest (the next to open) first: a
+    # daily pack's own day's, a medal pack's its stage's world's.
     pack_weeks: list[int] = []
     # The open trades of other players you could accept: you have the card
-    # they want (`app.trades`); for now only for accounts that manage
-    # servers.
+    # they want (`app.trades`).
     trade_offers: int = 0
 
 

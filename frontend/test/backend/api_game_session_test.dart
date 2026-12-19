@@ -1670,6 +1670,7 @@ void main() {
         fight: fightJson,
         cleared: false,
         pulls: 0,
+        cardPack: true,
         tickets: 7,
         stars: 12,
       );
@@ -1685,6 +1686,7 @@ void main() {
         (7, 12),
         reason: "the pulls and stars you have after it",
       );
+      expect(result.cardPack, isTrue);
       final fight = result.fight;
       expect(fight.challenger.id, ids[1]);
       expect([for (final c in fight.companions) c.id], [ids[2]]);
@@ -1714,6 +1716,7 @@ void main() {
           packs: 3,
           packWeek: 7,
           packWeeks: [7, 7, 7],
+          medalPacks: 1,
         );
         admin = await signedUpAgain('alex');
         await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
@@ -1726,6 +1729,7 @@ void main() {
           packs: 3,
           packWeek: 7,
           packWeeks: [7, 7, 7],
+          medalPacks: 1,
         );
         expect(admin.tradingPost, status, reason: 'for everyone');
         expect(admin.canRaiseArmies, isFalse, reason: 'not for other accounts, for now');

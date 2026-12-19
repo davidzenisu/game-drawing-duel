@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.92.0] - 2026-12-19
+
+### Added
+- **A card pack for all three medals of a campaign stage**: 3 of the stage's
+  world's cards, waiting at the Trading Post until you open it, outside the
+  daily packs' 5 days. Stages whose three medals you already earned give
+  theirs too. The clear that earns a stage's last medal shows it.
+
 ## [0.91.0] - 2026-12-19
 
 ### Changed

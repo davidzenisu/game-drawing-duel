@@ -455,6 +455,7 @@ class MockGameSession extends GameSession {
     _campaignProgress.clear();
     _tradingCards.clear();
     _openedPacks.clear();
+    _openedMedalPacks.clear();
     _worldRanks.clear();
     _worldArenas.clear();
     _worldCrowns.clear();
@@ -2032,6 +2033,9 @@ class MockGameSession extends GameSession {
   /// The days whose packs you opened, used up in an army or not.
   final Set<int> _openedPacks = {};
 
+  /// The medal packs you opened, as (week, stage).
+  final Set<(int, int)> _openedMedalPacks = {};
+
   /// The day a week's cards reach the Trading Post: a week after its world.
   static int _cardsOn(int week) => week + 7 + TradingPost.opensAfterArena;
 
@@ -2067,6 +2071,30 @@ class MockGameSession extends GameSession {
     for (var day = max(_tradingPostOpensOn, _day - TradingPost.packsKept + 1); day <= _day; day++)
       if (!_openedPacks.contains(day) && _cardPool(day).isNotEmpty) day,
   ];
+
+  /// The medal packs waiting for you, as (week, stage), oldest world
+  /// first: one for each stage you earned all three medals of, once its
+  /// world's cards reached the Trading Post, until you open it. Like the
+  /// server's.
+  List<(int, int)> get _medalPacks => [
+    for (final week in _campaignProgress.keys.toList()..sort())
+      if (_campaignWorlds.containsKey(week) && _cardsOn(week) <= _day)
+        for (final stage in _campaignProgress[week]!.keys.toList()..sort())
+          if (_campaignProgress[week]![stage]!.medals.length == CampaignMedal.values.length &&
+              !_openedMedalPacks.contains((week, stage)))
+            (week, stage),
+  ];
+
+  /// Earns all three medals of [stage] of week [week]'s world, as if it was
+  /// cleared that way.
+  @visibleForTesting
+  void earnAllMedals(int week, int stage) {
+    _campaignProgress.putIfAbsent(week, () => {})[stage] = StageProgress(
+      cleared: true,
+      medals: CampaignMedal.values.toSet(),
+    );
+    notifyListeners();
+  }
 
   List<TradingCard> _worldCards(CampaignWorld world) {
     final roles = <String, CardRole>{};
@@ -2117,9 +2145,13 @@ class MockGameSession extends GameSession {
       : TradingPostStatus(
           opensOn: _tradingPostOpensOn,
           open: _day >= _tradingPostOpensOn,
-          packs: _waitingPacks.length,
+          packs: _waitingPacks.length + _medalPacks.length,
           packWeek: _packWeekOn(_day),
-          packWeeks: [for (final day in _waitingPacks) ?_packWeekOn(day)],
+          packWeeks: [
+            for (final day in _waitingPacks) ?_packWeekOn(day),
+            for (final (week, _) in _medalPacks) week,
+          ],
+          medalPacks: _medalPacks.length,
           // Like online, only for those who may trade.
           tradeOffers: _tradeOffers,
         );
@@ -2470,11 +2502,19 @@ class MockGameSession extends GameSession {
   @override
   Future<TradingPostCards> openCardPack() async {
     if (tradingPost == null) throw StateError('No Trading Post here.');
-    // The oldest pack waiting, as it was its own day.
-    final day = _waitingPacks.firstOrNull ?? (throw StateError('No pack to open.'));
-    final pool = _cardPool(day);
+    // The oldest pack waiting, as it was its own day, then the medal packs.
+    final int day;
+    final List<TradingCard> pool;
+    final String id;
+    if (_waitingPacks.firstOrNull case final waiting?) {
+      (day, pool, id) = (waiting, _cardPool(waiting), 'card-$waiting');
+      _openedPacks.add(day);
+    } else {
+      final (week, stage) = _medalPacks.firstOrNull ?? (throw StateError('No pack to open.'));
+      (day, pool, id) = (_day, _worldCards(_campaignWorlds[week]!), 'card-medals-$week-$stage');
+      _openedMedalPacks.add((week, stage));
+    }
     final rng = Random(day * 7919 + _tradingCards.length);
-    _openedPacks.add(day);
     final opened = [
       for (final (slot, card) in TradingPost.drawPack(
         pool,
@@ -2484,7 +2524,7 @@ class MockGameSession extends GameSession {
       ).indexed)
         switch (card) {
           final card => TradingCard(
-            id: 'card-$day-$slot',
+            id: '$id-$slot',
             card: card.card,
             week: card.week,
             day: day,
@@ -2799,6 +2839,11 @@ class MockGameSession extends GameSession {
       cleared: true,
       pulls: pulls,
       medals: medals,
+      // The last medal: the stage's card pack, unless it was opened before.
+      cardPack:
+          medals.isNotEmpty &&
+          progress.medals.length + medals.length == CampaignMedal.values.length &&
+          !_openedMedalPacks.contains((world.week, st.number)),
     );
     _tickets += pulls;
     _stars += result.stars;

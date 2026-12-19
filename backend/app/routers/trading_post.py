@@ -68,11 +68,13 @@ def trading_post_status(
     """The Trading Post today, with the open trades you can accept."""
     opens_on = trading_post.first_day(server)
     waiting = trading_post.waiting_packs(session, server, seat, day)
+    medals = trading_post.medal_packs(session, server, seat, day)
     return TradingPostStatus(
         opens_on=opens_on,
         open=day >= opens_on,
-        pack_ready=bool(waiting),
-        packs=len(waiting),
+        pack_ready=bool(waiting or medals),
+        packs=len(waiting) + len(medals),
+        medal_packs=len(medals),
         pack_week=trading_post.pack_week(session, server, day),
         # A pack waits only from a day the first week's cards reached it
         # (`trading_post.first_pack_day`), so each has a week.
@@ -80,7 +82,8 @@ def trading_post_status(
             week
             for pack_day in waiting
             if (week := trading_post.pack_week(session, server, pack_day)) is not None
-        ],
+        ]
+        + [week for week, _ in medals],
         trade_offers=trades.acceptable(session, server, seat, utc_now()),
     )
 

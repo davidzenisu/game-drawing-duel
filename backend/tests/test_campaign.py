@@ -8,7 +8,14 @@ from sqlalchemy import select
 
 from app import arena, campaign, campaign_worlds, finale, responses, rules
 from app.campaign import Ability, Foe, Hero, Medal, Role, Twist, WinRate
-from app.models import CampaignProgress, CampaignWorld, Character, Gift, Server
+from app.models import (
+    CampaignProgress,
+    CampaignWorld,
+    Card,
+    Character,
+    Gift,
+    Server,
+)
 from tests.helpers import SeededTestCase, bearer, make_token
 from tests.test_arena import ArenaTestCase
 from tests.test_fights import ADMIN, ROBIN, SAM
@@ -986,6 +993,39 @@ class CampaignApiTests(ArenaTestCase):
             (after["tickets"], after["stars"]),
             "but given once",
         )
+
+    def test_a_stage_s_three_medals_give_a_card_pack_once(self) -> None:
+        world = self.to_the_first_world()
+        result = self.clear(world)
+        full = {m.value for m in Medal}
+        self.assertEqual(result["card_pack"], full <= set(result["medals"]))
+        # One medal short, the next clear earning it completes the set.
+        with self.session_factory() as session:
+            progress = session.scalar(select(CampaignProgress))
+            progress.medals = sorted(full - {Medal.THRIFTY.value})
+            session.commit()
+        again = self.clear(world)
+        self.assertEqual(again["medals"], [Medal.THRIFTY.value])
+        self.assertTrue(again["card_pack"])
+        self.assertFalse(self.clear(world)["card_pack"], "no new medal")
+
+        # Its pack opened, then its progress deleted by hand: not given twice.
+        with self.session_factory() as session:
+            progress = session.scalar(select(CampaignProgress))
+            session.add(
+                Card(
+                    seat_id=progress.seat_id,
+                    owner_id=progress.seat_id,
+                    character_id=session.scalars(select(Character.id)).first(),
+                    week=7,
+                    pack="medals:7:1",
+                    day=22,
+                    slot=0,
+                )
+            )
+            progress.medals = sorted(full - {Medal.THRIFTY.value})
+            session.commit()
+        self.assertFalse(self.clear(world)["card_pack"])
 
     def share(self, character_id: str | None, subject: str = ADMIN):
         return self.client.put(

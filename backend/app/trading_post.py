@@ -1,9 +1,10 @@
 """The Trading Post (`docs/concept/trading-post.md`): a week's challengers
 become cards in the fourth week of their cycle (week X + 3), a week after
 their campaign world opened. Every day brings each player a pack of
-`rules.CARD_PACK_SIZE` cards drawn from every week that reached it by then,
-the newest one's rated up (`draw_pack`); a pack waits
-`rules.CARD_PACKS_KEPT` days to be opened (`waiting_packs`). A
+`rules.CARD_PACK_SIZE` cards of the newest week that reached it by then
+(`draw_pack`); a pack waits `rules.CARD_PACKS_KEPT` days to be opened
+(`waiting_packs`). Earning all three medals of a campaign stage gives a
+pack of its world's cards, which waits until opened (`medal_packs`). A
 card's rarity goes by its challenger's stars in its world
 (`rules.card_tier`), and its role there (boss, enemy or dud) stays with it.
 Speed mode sessions have no weeks, and no Trading Post."""
@@ -16,11 +17,27 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import arena, campaign, campaign_worlds, finale, randomness, rules, speed
-from app.models import CampaignWorld, Card, Character, Server, ServerSeat
+from app.models import (
+    CampaignProgress,
+    CampaignWorld,
+    Card,
+    Character,
+    Server,
+    ServerSeat,
+)
 
 # A week's cards come a week after its campaign world opens (the day after
 # its Arena's last day).
 OPENS_AFTER_ARENA = 8
+
+# The daily pack's `Card.pack`.
+DAILY = "daily"
+
+
+def medal_pack(week: int, stage: int) -> str:
+    """The `Card.pack` of the medal pack of `stage` of week `week`'s
+    world."""
+    return f"medals:{week}:{stage}"
 
 
 def opens_on(week: int) -> int:
@@ -90,10 +107,49 @@ def waiting_packs(
     opened = set(
         session.scalars(
             # The cards you opened, used up in an army or traded or not.
-            select(Card.day).where(Card.seat_id == seat.id, Card.day.in_(list(days)))
+            select(Card.day).where(
+                Card.seat_id == seat.id, Card.pack == DAILY, Card.day.in_(list(days))
+            )
         )
     )
     return [d for d in days if d not in opened]
+
+
+def medal_packs(
+    session: Session, server: Server, seat: ServerSeat, day: int
+) -> list[tuple[int, int]]:
+    """The medal packs waiting for you on `day`, as (week, stage), oldest
+    world first: one for each campaign stage you earned all three medals
+    of (`campaign.Medal`), once its world's cards reached the Trading Post
+    (`opens_on`), until you open it. Worked out from your medals, so it
+    waits however long ago they were earned, and a stage's pack opens once,
+    even if its progress is reset. Cheap: one query for the medals and one
+    for the opened packs."""
+    if speed.is_speed(server) or day < first_day(server):
+        return []
+    full = {m.value for m in campaign.Medal}
+    earned = sorted(
+        (week, stage)
+        for week, stage, medals in session.execute(
+            select(CampaignWorld.week, CampaignProgress.stage, CampaignProgress.medals)
+            .join(CampaignWorld, CampaignWorld.id == CampaignProgress.world_id)
+            .where(
+                CampaignProgress.seat_id == seat.id,
+                CampaignWorld.server_id == server.id,
+            )
+        )
+        if full <= set(medals) and opens_on(week) <= day
+    )
+    if not earned:
+        return []
+    opened = set(
+        session.scalars(
+            select(Card.pack)
+            .where(Card.seat_id == seat.id, Card.pack.like("medals:%"))
+            .distinct()
+        )
+    )
+    return [(w, s) for w, s in earned if medal_pack(w, s) not in opened]
 
 
 def pack_week(session: Session, server: Server, day: int) -> int | None:
@@ -135,38 +191,46 @@ class PackError(Exception):
 def open_pack(
     session: Session, server: Server, seat: ServerSeat, day: int
 ) -> list[Card]:
-    """Opens the oldest pack waiting on `day` (`waiting_packs`), as it was
-    its own day: `rules.CARD_PACK_SIZE` cards of the newest week that had
-    reached the Trading Post by then (`pack_week`), the same one any number
-    of times, the ones with more stars rarer (`draw_pack`). Its cards are
-    dated its day.
-    Doesn't commit; opening it twice at once breaks the cards' unique
+    """Opens the oldest daily pack waiting on `day` (`waiting_packs`), as
+    it was its own day: `rules.CARD_PACK_SIZE` cards of the newest week that
+    had reached the Trading Post by then (`pack_week`), the same one any
+    number of times, the ones with more stars rarer (`draw_pack`). Its
+    cards are dated its day. With no daily pack waiting, the oldest medal
+    pack (`medal_packs`): as many cards of its stage's world, dated `day`.
+    Doesn't commit; opening one twice at once breaks the cards' unique
     constraint."""
     if speed.is_speed(server):
         raise PackError("Speed mode has no Trading Post")
     if day < first_day(server):
         raise PackError("The Trading Post isn't open yet")
     waiting = waiting_packs(session, server, seat, day)
-    if not waiting:
-        raise PackError("No pack to open")
-    pack_day = waiting[0]
-    cards = pool(open_worlds(session, server, pack_day))
+    if waiting:
+        pack_day, pack = waiting[0], DAILY
+        cards = pool(open_worlds(session, server, pack_day))
+    else:
+        medals = medal_packs(session, server, seat, day)
+        if not medals:
+            raise PackError("No pack to open")
+        (week, stage), pack_day = medals[0], day
+        pack = medal_pack(week, stage)
+        cards = pool([w for w in open_worlds(session, server, day) if w.week == week])
     if not cards:
         raise PackError("No cards yet")
-    pack = [
+    opened = [
         Card(
             seat_id=seat.id,
             owner_id=seat.id,
             character_id=drawn.character_id,
             week=drawn.week,
+            pack=pack,
             day=pack_day,
             slot=slot,
         )
         for slot, drawn in enumerate(draw_pack(cards, randomness.rng()))
     ]
-    session.add_all(pack)
+    session.add_all(opened)
     session.flush()
-    return pack
+    return opened
 
 
 def cards_of(session: Session, seat: ServerSeat) -> list[Card]:

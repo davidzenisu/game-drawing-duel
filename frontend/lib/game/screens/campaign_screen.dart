@@ -751,6 +751,13 @@ class _StageScreenState extends State<StageScreen> {
               title: Text(medal.name(_stage)),
               trailing: Text('+${medal.stars} ★'),
             ),
+          if (result.cardPack)
+            const ListTile(
+              dense: true,
+              leading: Icon(Icons.card_giftcard_rounded),
+              title: Text('+1 card pack for all three medals'),
+              subtitle: Text("This world's cards, waiting at the Trading Post"),
+            ),
           if (result.pulls == 0 && result.medals.isEmpty) const Text('No new medals this time.'),
         ],
       ),
@@ -930,6 +937,12 @@ class _StageScreenState extends State<StageScreen> {
                             ],
                           ),
                         ),
+                      const ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(Icons.card_giftcard_rounded, size: 32),
+                        title: Text('All three'),
+                        subtitle: Text("A card pack of this world's cards at the Trading Post"),
+                      ),
                       if (stage.gallery.isNotEmpty) ...[
                         const SizedBox(height: 16),
                         Text('Also drawn in ${stage.theme.label}', style: text.titleMedium),

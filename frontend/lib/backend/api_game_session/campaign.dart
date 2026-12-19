@@ -102,6 +102,7 @@ mixin _Campaign on _ApiSessionBase {
       cleared: result.cleared,
       pulls: result.pulls,
       medals: {for (final m in result.medals) _byWireName(CampaignMedal.values, m)},
+      cardPack: result.cardPack,
     );
   }
 

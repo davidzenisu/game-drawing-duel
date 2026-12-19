@@ -125,13 +125,16 @@ class CampaignFightSubmit(BaseModel):
 class CampaignFightResult(BaseModel):
     """What a campaign fight did: the world after it, the fight, and, once
     it cleared the stage, the pulls of a first clear and the medals earned
-    for the first time, given out with it; `tickets` and `stars` are the
-    pulls and stars you have after it."""
+    for the first time, given out with it, and `card_pack` once they
+    complete the stage's three: its medal pack waits at the Trading Post
+    (`app.trading_post.medal_packs`); `tickets` and `stars` are the pulls
+    and stars you have after it."""
 
     world: CampaignWorldResponse
     fight: CampaignFightResponse
     cleared: bool
     pulls: int
     medals: list[str]
+    card_pack: bool = False
     tickets: int
     stars: int
