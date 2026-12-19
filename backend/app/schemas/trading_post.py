@@ -18,12 +18,12 @@ class TradingPostStatus(BaseModel):
     # The packs waiting to be opened: those of the last few days you haven't
     # opened (`app.trading_post.waiting_packs`).
     packs: int = 0
-    # The week (its last day) today's pack's rate up is for: the newest one
+    # The week (its last day) today's pack holds the cards of: the newest one
     # whose cards reached it; none until it opens.
-    rate_up_week: int | None = None
+    pack_week: int | None = None
     # The same for each pack waiting, oldest (the next to open) first: its own
     # day's.
-    pack_rate_up_weeks: list[int] = []
+    pack_weeks: list[int] = []
     # The open trades of other players you could accept: you have the card
     # they want (`app.trades`); for now only for accounts that manage
     # servers.

@@ -49,36 +49,40 @@ class CardRuleTests(SeededTestCase):
         # Week 7's Arena runs to day 14, its world opens on day 15.
         self.assertEqual(trading_post.opens_on(7), 22)
 
-    def test_a_pack_rates_up_the_newest_week(self) -> None:
-        def cards(week: int, n: int) -> list[trading_post.Drawn]:
+    def test_a_pack_holds_the_newest_world_s_cards_the_more_stars_the_rarer(
+        self,
+    ) -> None:
+        def cards(week: int, stars: list[int]) -> list[trading_post.Drawn]:
             return [
-                trading_post.Drawn(week=week, character_id=uuid.uuid4())
-                for _ in range(n)
+                trading_post.Drawn(week=week, character_id=uuid.uuid4(), stars=s)
+                for s in stars
             ]
 
-        newest, older = cards(21, 10), cards(7, 30) + cards(14, 30)
+        newest = cards(21, [3, 3, 6, 12])
+        older = cards(7, [3] * 10) + cards(14, [4] * 10)
         rng = random.Random(546)
-        packs = [trading_post.draw_pack(newest + older, rng) for _ in range(2000)]
+        packs = [trading_post.draw_pack(older + newest, rng) for _ in range(3000)]
         self.assertTrue(all(len(p) == rules.CARD_PACK_SIZE for p in packs))
         drawn = [c for p in packs for c in p]
-        share = sum(c.week == 21 for c in drawn) / len(drawn)
-        # Half of them the newest week's.
-        self.assertAlmostEqual(share, rules.CARD_RATE_UP, delta=0.02)
-        older_counts = [sum(c.week == w for c in drawn) for w in (7, 14)]
-        self.assertGreater(
-            min(older_counts), len(drawn) // 5, "the older weeks share the rest"
-        )
-        per_pack = {sum(c.week == 21 for c in p) for p in packs}
-        self.assertEqual(
-            per_pack,
+        self.assertTrue(all(c.week == 21 for c in drawn), "only the newest world")
+        # Weights 1/3, 1/3, 1/6 and 1/12, out of 11/12: a 12 star card a
+        # quarter as likely as a 3 star one.
+        by_stars = {
+            stars: sum(c.stars == stars for c in drawn) / len(drawn)
+            for stars in (3, 6, 12)
+        }
+        self.assertAlmostEqual(by_stars[3], 8 / 11, delta=0.02)
+        self.assertAlmostEqual(by_stars[6], 2 / 11, delta=0.02)
+        self.assertAlmostEqual(by_stars[12], 1 / 11, delta=0.02)
+        self.assertGreaterEqual(
+            {sum(c.stars == 3 for c in p) for p in packs},
             set(range(rules.CARD_PACK_SIZE + 1)),
             "each card on its own: from none to all of a pack",
         )
 
-        only = trading_post.draw_pack(newest, rng)
-        self.assertTrue(
-            all(c.week == 21 for c in only), "all of it while it's the only week"
-        )
+    def test_a_card_s_weight_is_one_over_its_stars(self) -> None:
+        self.assertEqual(trading_post.card_weight(4), 0.25)
+        self.assertEqual(trading_post.card_weight(0), 1, "never divides by zero")
 
 
 # For now the calls to arms are only for accounts that manage servers.
@@ -150,8 +154,8 @@ class TradingPostApiTests(ArenaTestCase):
                 "open": False,
                 "pack_ready": False,
                 "packs": 0,
-                "rate_up_week": None,
-                "pack_rate_up_weeks": [],
+                "pack_week": None,
+                "pack_weeks": [],
                 "trade_offers": 0,
             },
         )
@@ -170,8 +174,8 @@ class TradingPostApiTests(ArenaTestCase):
                 "open": True,
                 "pack_ready": True,
                 "packs": 1,
-                "rate_up_week": 7,
-                "pack_rate_up_weeks": [7],
+                "pack_week": 7,
+                "pack_weeks": [7],
                 "trade_offers": 0,
             },
         )
@@ -292,14 +296,14 @@ class TradingPostApiTests(ArenaTestCase):
         self.assertEqual(self.status()["packs"], 0)
         self.assertEqual(self.open_pack().status_code, 409)
 
-    def test_an_older_pack_keeps_its_own_day_s_rate_up(self) -> None:
+    def test_an_older_pack_keeps_its_own_day_s_world(self) -> None:
         self.to_the_first_world()
         # Week 14's cards come on day 29; day 28's pack is still week 7's.
         self.go_to_day(29)
         status = self.status()
-        self.assertEqual(status["rate_up_week"], 14)
+        self.assertEqual(status["pack_week"], 14)
         # Days 25 to 29's packs, oldest first.
-        self.assertEqual(status["pack_rate_up_weeks"], [7, 7, 7, 7, 14])
+        self.assertEqual(status["pack_weeks"], [7, 7, 7, 7, 14])
         with self.session_factory() as session:
             weeks = {w.week for w in session.scalars(select(CampaignWorld))}
         self.assertIn(14, weeks)

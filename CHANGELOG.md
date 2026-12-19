@@ -9,6 +9,15 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.91.0] - 2026-12-19
+
+### Changed
+- **A pack holds the newest week's cards only**: every card of a daily pack
+  now comes from the newest week that reached the Trading Post, in place of
+  a 50% chance. Trade with other players for older weeks' cards.
+- **The more stars a card has, the rarer it is** in a pack: a card with
+  twice the stars comes half as often.
+
 ## [0.90.1] - 2026-12-19
 
 ### Fixed

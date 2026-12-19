@@ -20,9 +20,8 @@ class TradingPostScreen extends StatefulWidget {
 
   final GameSession controller;
 
-  /// The pack's rate up: "Rate up: Week 3's cards · 50%".
-  static String rateUpText(int week) =>
-      "Rate up: Week $week's cards · ${(TradingPost.rateUp * 100).round()}%";
+  /// The week whose cards the pack holds: "Week 3's cards · more stars, rarer".
+  static String packWeekText(int week) => "Week $week's cards · more stars, rarer";
 
   /// The sign in place of the calls to arms and trades for those who
   /// can't use them yet ([GameSession.canRaiseArmies]).
@@ -84,8 +83,8 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
   /// Opens today's pack, ripping it open full screen (`PackRevealScreen`).
   Future<void> _openPack() async {
     final c = widget.controller;
-    // The oldest pack waiting opens, with its own day's rate up.
-    final rateUpWeek = c.tradingPost?.nextPackRateUpWeek ?? c.tradingPost?.rateUpWeek;
+    // The oldest pack waiting opens, with its own day's week.
+    final packWeek = c.tradingPost?.nextPackWeek ?? c.tradingPost?.packWeek;
     TradingPostCards? opened;
     await runGameAction(context, () async => opened = await c.openCardPack());
     final cards = opened;
@@ -100,7 +99,7 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
           cards: cards.opened,
           newCards: cards.newlyOpened,
           weekOf: c.weekOf,
-          week: rateUpWeek == null ? null : c.weekOf(rateUpWeek),
+          week: packWeek == null ? null : c.weekOf(packWeek),
         ),
         transitionsBuilder: (_, animation, _, child) =>
             FadeTransition(opacity: animation, child: child),
@@ -119,7 +118,7 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
         final text = Theme.of(context).textTheme;
         final packs = c.tradingPost?.packs ?? 0;
         final packReady = packs > 0;
-        final rateUpWeek = c.tradingPost?.rateUpWeek;
+        final packWeek = c.tradingPost?.packWeek;
         return Scaffold(
           appBar: AppBar(title: const Text('Trading Post')),
           body: _loading && cards == null
@@ -147,7 +146,7 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                             BoosterPack(
                                               width: 34,
                                               // Each in its own day's rate-up week's colours.
-                                              week: switch (c.tradingPost?.packRateUpWeek(i)) {
+                                              week: switch (c.tradingPost?.packWeekAt(i)) {
                                                 final week? => c.weekOf(week),
                                                 null => null,
                                               },
@@ -164,18 +163,18 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                     const SizedBox(height: 4),
                                     Text(
                                       packReady
-                                          ? '${TradingPost.packSize} cards from the weeks that reached the '
-                                                'Trading Post, free every day. A pack waits '
+                                          ? '${TradingPost.packSize} cards from the newest week that reached '
+                                                'the Trading Post, free every day. A pack waits '
                                                 '${TradingPost.packsKept} days to be opened.'
                                           : 'Opened. Come back tomorrow for the next one.',
                                       textAlign: TextAlign.center,
                                     ),
-                                    if (rateUpWeek != null) ...[
+                                    if (packWeek != null) ...[
                                       const SizedBox(height: 8),
                                       Chip(
-                                        avatar: const Icon(Icons.trending_up_rounded),
+                                        avatar: const Icon(Icons.date_range_rounded),
                                         label: Text(
-                                          TradingPostScreen.rateUpText(c.weekOf(rateUpWeek)),
+                                          TradingPostScreen.packWeekText(c.weekOf(packWeek)),
                                         ),
                                       ),
                                     ],

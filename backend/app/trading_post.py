@@ -43,19 +43,21 @@ def open_worlds(session: Session, server: Server, day: int) -> list[CampaignWorl
 
 @dataclass(frozen=True)
 class Drawn:
-    """A card in a pack: a world's challenger."""
+    """A card in a pack: a world's challenger, with its stars in its world
+    (`campaign.Foe.total`), which make it rarer."""
 
     week: int
     character_id: uuid.UUID
+    stars: int
 
 
 def pool(worlds: list[CampaignWorld]) -> list[Drawn]:
     """Every card a pack can hold: each challenger of `worlds`, crowned ones
     left out (a world has none), duds included."""
     return [
-        Drawn(week=w.week, character_id=id)
+        Drawn(week=w.week, character_id=uuid.UUID(id), stars=foe.total)
         for w in worlds
-        for id in campaign_worlds.character_ids(w)
+        for id, foe in campaign_worlds.foes_of(w).items()
     ]
 
 
@@ -94,9 +96,9 @@ def waiting_packs(
     return [d for d in days if d not in opened]
 
 
-def rate_up_week(session: Session, server: Server, day: int) -> int | None:
+def pack_week(session: Session, server: Server, day: int) -> int | None:
     """The newest week whose cards reached the Trading Post by `day`: the
-    one `day`'s pack's rate up is for (`open_pack`). Cheap, like
+    one whose cards `day`'s pack holds (`open_pack`). Cheap, like
     `waiting_packs`."""
     if speed.is_speed(server) or day < first_day(server):
         return None
@@ -110,20 +112,20 @@ def rate_up_week(session: Session, server: Server, day: int) -> int | None:
 
 
 def draw_pack(cards: list[Drawn], rng: random.Random) -> list[Drawn]:
-    """A pack's `rules.CARD_PACK_SIZE` cards out of `cards`, the same one
-    any number of times. Each is, with `rules.CARD_RATE_UP` chance, one of
-    the newest week's (the rate up), else one of the older weeks'; all the
-    newest week's while it's the only one."""
+    """A pack's `rules.CARD_PACK_SIZE` cards out of `cards`: only the
+    newest week's, the same one any number of times, each drawn with a
+    weight of 1 / its stars (`card_weight`), so the more stars, the rarer."""
     newest = max(c.week for c in cards)
-    rated_up = [c for c in cards if c.week == newest]
-    older = [c for c in cards if c.week != newest]
+    world = [c for c in cards if c.week == newest]
+    return rng.choices(
+        world, weights=[card_weight(c.stars) for c in world], k=rules.CARD_PACK_SIZE
+    )
 
-    def draw() -> Drawn:
-        if not older or rng.random() < rules.CARD_RATE_UP:
-            return rng.choice(rated_up)
-        return rng.choice(older)
 
-    return [draw() for _ in range(rules.CARD_PACK_SIZE)]
+def card_weight(stars: int) -> float:
+    """How likely a card with `stars` is to be drawn in a pack, against
+    the others of its world: 1 / its stars (at least 1)."""
+    return 1 / max(stars, 1)
 
 
 class PackError(Exception):
@@ -134,9 +136,9 @@ def open_pack(
     session: Session, server: Server, seat: ServerSeat, day: int
 ) -> list[Card]:
     """Opens the oldest pack waiting on `day` (`waiting_packs`), as it was
-    its own day: `rules.CARD_PACK_SIZE` cards drawn at random from the weeks
-    that had reached the Trading Post by then, the same one any number of
-    times, with the newest of them rated up (`draw_pack`). Its cards are
+    its own day: `rules.CARD_PACK_SIZE` cards of the newest week that had
+    reached the Trading Post by then (`pack_week`), the same one any number
+    of times, the ones with more stars rarer (`draw_pack`). Its cards are
     dated its day.
     Doesn't commit; opening it twice at once breaks the cards' unique
     constraint."""

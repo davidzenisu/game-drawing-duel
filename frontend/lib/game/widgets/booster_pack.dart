@@ -6,7 +6,7 @@ import '../rules/trading_post.dart';
 import 'collectible_card.dart';
 
 /// A Trading Post booster pack: a foil wrapper crimped shut at both ends,
-/// in the colour of the week its rate up is for, with that week's number
+/// in the colour of the week whose cards it holds, with that week's number
 /// big on the front. A serrated seam runs under the top crimp: [rip] tears
 /// it open from the left, the strip above it peeling up and the [glow] of
 /// the cards inside leaking out of the tear as bright as [leak]; [fly] then
@@ -24,7 +24,7 @@ class BoosterPack extends StatelessWidget {
 
   final double width;
 
-  /// The week the pack's rate up is for; none before the Trading Post opens.
+  /// The week whose cards the pack holds; none before the Trading Post opens.
   final int? week;
   final double rip;
   final double fly;

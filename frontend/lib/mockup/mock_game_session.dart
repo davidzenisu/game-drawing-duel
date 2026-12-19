@@ -2054,8 +2054,8 @@ class MockGameSession extends GameSession {
   ];
 
   /// The newest week whose cards reached the Trading Post by [day]: the one
-  /// its pack's rate up is for.
-  int? _rateUpWeekOn(int day) => [
+  /// whose cards its pack holds.
+  int? _packWeekOn(int day) => [
     for (final world in _campaignWorlds.values)
       if (_cardsOn(world.week) <= day) world.week,
   ].fold<int?>(null, (newest, week) => newest == null ? week : max(newest, week));
@@ -2118,8 +2118,8 @@ class MockGameSession extends GameSession {
           opensOn: _tradingPostOpensOn,
           open: _day >= _tradingPostOpensOn,
           packs: _waitingPacks.length,
-          rateUpWeek: _rateUpWeekOn(_day),
-          packRateUpWeeks: [for (final day in _waitingPacks) ?_rateUpWeekOn(day)],
+          packWeek: _packWeekOn(_day),
+          packWeeks: [for (final day in _waitingPacks) ?_packWeekOn(day)],
           // Like online, only for those who may trade.
           tradeOffers: _tradeOffers,
         );
@@ -2476,7 +2476,12 @@ class MockGameSession extends GameSession {
     final rng = Random(day * 7919 + _tradingCards.length);
     _openedPacks.add(day);
     final opened = [
-      for (final (slot, card) in TradingPost.drawPack(pool, (c) => c.week, rng).indexed)
+      for (final (slot, card) in TradingPost.drawPack(
+        pool,
+        (c) => c.week,
+        (c) => c.stars,
+        rng,
+      ).indexed)
         switch (card) {
           final card => TradingCard(
             id: 'card-$day-$slot',
@@ -2527,7 +2532,12 @@ class MockGameSession extends GameSession {
         if (pool.isEmpty) continue;
         final rng = Random(day * 104729 + i);
         cards.insertAll(0, [
-          for (final (slot, card) in TradingPost.drawPack(pool, (c) => c.week, rng).indexed)
+          for (final (slot, card) in TradingPost.drawPack(
+            pool,
+            (c) => c.week,
+            (c) => c.stars,
+            rng,
+          ).indexed)
             card.copy(id: 'card-${friend.id}-$day-$slot', day: day),
         ]);
       }

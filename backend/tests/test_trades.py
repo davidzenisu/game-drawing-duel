@@ -94,8 +94,10 @@ class TradeApiTests(ArenaTestCase):
 
     def test_a_card_for_a_copy_of_the_one_you_want(self) -> None:
         self.assertEqual(self.open_pack().status_code, 200)
-        mine = self.trading_post()["cards"][0]
-        wanted = next(id for id in self.pool if id != mine["character"]["id"])
+        cards = self.trading_post()["cards"]
+        mine = cards[0]
+        held = {c["character"]["id"] for c in cards}
+        wanted = next(id for id in self.pool if id not in held)
         trade = self.trade(mine["id"], wanted)
         self.assertEqual(trade["status"], "open")
         self.assertTrue(trade["mine"])

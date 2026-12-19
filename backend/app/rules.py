@@ -73,10 +73,9 @@ CARD_PACK_SIZE = 3
 # How many days a pack waits to be opened, the day it comes included: the
 # packs of the last 5 days you haven't opened (`app.trading_post`).
 CARD_PACKS_KEPT = 5
-# A pack's rate up: each of its cards is one of the newest week's that
-# reached the Trading Post with this chance, else one of the older weeks'
-# (`app.trading_post.open_pack`).
-CARD_RATE_UP = 0.5
+# A pack holds only the newest world's cards that reached the Trading Post
+# by its day, each drawn with a weight of 1 / its stars, so a card with
+# twice the stars comes half as often (`app.trading_post.draw_pack`).
 # Trades between players (`app.trades`): each player takes part in up to
 # this many a day (a trade counts the day it's put up, for the player who
 # put it up, and the day it's accepted, for the one who accepts it); and a

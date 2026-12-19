@@ -11,10 +11,10 @@ class TradingPostStatus {
   TradingPostStatus({
     required this.open,
     required this.opensOn,
-    this.packRateUpWeeks = const [],
     required this.packReady,
+    this.packWeek,
+    this.packWeeks = const [],
     this.packs = 0,
-    this.rateUpWeek,
     this.tradeOffers = 0,
   });
 
@@ -22,23 +22,23 @@ class TradingPostStatus {
 
   int opensOn;
 
-  List<int> packRateUpWeeks;
-
   bool packReady;
 
-  int packs;
+  int? packWeek;
 
-  int? rateUpWeek;
+  List<int> packWeeks;
+
+  int packs;
 
   int tradeOffers;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     r'open': open,
     r'opens_on': opensOn,
-    r'pack_rate_up_weeks': packRateUpWeeks,
     r'pack_ready': packReady,
+    r'pack_week': packWeek,
+    r'pack_weeks': packWeeks,
     r'packs': packs,
-    r'rate_up_week': rateUpWeek,
     r'trade_offers': tradeOffers,
   };
 
@@ -53,12 +53,12 @@ class TradingPostStatus {
     return TradingPostStatus(
       open: mapValueOfType<bool>(json, r'open')!,
       opensOn: mapValueOfType<int>(json, r'opens_on')!,
-      packRateUpWeeks: json[r'pack_rate_up_weeks'] is Iterable
-          ? (json[r'pack_rate_up_weeks'] as Iterable).cast<int>().toList(growable: false)
-          : const [],
       packReady: mapValueOfType<bool>(json, r'pack_ready')!,
+      packWeek: mapValueOfType<int>(json, r'pack_week'),
+      packWeeks: json[r'pack_weeks'] is Iterable
+          ? (json[r'pack_weeks'] as Iterable).cast<int>().toList(growable: false)
+          : const [],
       packs: mapValueOfType<int>(json, r'packs') ?? 0,
-      rateUpWeek: mapValueOfType<int>(json, r'rate_up_week'),
       tradeOffers: mapValueOfType<int>(json, r'trade_offers') ?? 0,
     );
   }
