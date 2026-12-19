@@ -2887,6 +2887,46 @@ void main() {
         await alex.fightsOn(4);
         await alex.fightsOn(4);
         expect(requests('/fights/4'), 1);
+        expect(cache.entries.keys, contains('fights:v2:123456:4'));
+
+        // A copy kept in a shape this version no longer reads, here one of
+        // before victory stars (#540), is asked again instead of failing.
+        cache.entries['fights:v2:123456:3'] = jsonEncode({
+          'asked_on': 4,
+          'json': [
+            {
+              'id': 'f1',
+              'day': 3,
+              'owner_position': 0,
+              'challenger': {
+                'id': 'c1',
+                'title': 'Old challenger',
+                'rarity': 'rare',
+                'prompt': 'challenger',
+                'artist_position': 1,
+                'subject_position': 2,
+              },
+              'fighters': [],
+              'by_chance': false,
+              'outcome': {
+                'fighter_stars': 0,
+                'boost_stars': 0,
+                'challenger_stars': 2,
+                'fighter_extra_stars': 0,
+                'challenger_extra_stars': 0,
+                'fighters_win': false,
+              },
+            },
+          ],
+        });
+        expect(await alex.fightsOn(3), isEmpty, reason: "the server's answer");
+        expect(requests('/fights/3'), 1, reason: 'the old copy is asked again');
+        await alex.fightsOn(3);
+        expect(requests('/fights/3'), 1, reason: 'and kept again, readable');
+        // One kept before the key's v2 is never read.
+        cache.entries['fights:123456:5'] = cache.entries['fights:v2:123456:3']!;
+        await alex.fightsOn(5);
+        expect(requests('/fights/5'), 1);
 
         // Last week's breakdown of a player: kept until the next week is over.
         // One kept before 0.74.0, with their wins alone, is asked again.

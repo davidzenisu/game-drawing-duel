@@ -571,32 +571,46 @@ abstract class _ApiSessionBase extends GameSession {
 
   /// The answer to GET [path], kept on the device under [key] while
   /// [stillCurrent] holds for it and the [day] it was asked on, unless
-  /// [refresh]. Nothing is kept for a null answer.
-  Future<Object?> _kept(
+  /// [refresh], and turned into what the game needs by [read]. Nothing is
+  /// kept for a null answer. A kept copy [read] can't make sense of, say
+  /// one kept before the API changed, is asked again.
+  Future<T> _kept<T>(
     String key,
     String path, {
     required bool refresh,
     required bool Function(Object? json, int askedOn) stillCurrent,
+    required FutureOr<T> Function(Object? json) read,
   }) async {
     if (!refresh) {
+      Object? cached;
+      var found = false;
       try {
         if (_localCache.read(key) case final String kept) {
           if (jsonDecode(kept) case {
             'asked_on': int askedOn,
-            'json': final cached,
-          } when stillCurrent(cached, askedOn)) {
-            _prefetchSketches(cached);
-            return cached;
+            'json': final json,
+          } when stillCurrent(json, askedOn)) {
+            (cached, found) = (json, true);
           }
         }
       } catch (_) {
         // A broken copy: ask again.
       }
+      if (found) {
+        try {
+          final value = await read(cached);
+          _prefetchSketches(cached);
+          return value;
+        } on FormatException {
+          // Kept in a shape this version no longer reads: ask again.
+          _localCache.remove(key);
+        }
+      }
     }
     final askedOn = day;
     final json = await _get(path);
     if (json != null) _localCache.write(key, jsonEncode({'asked_on': askedOn, 'json': json}));
-    return json;
+    return read(json);
   }
 
   /// Whether a kept answer about a week, [json], still holds: until the
@@ -608,15 +622,16 @@ abstract class _ApiSessionBase extends GameSession {
   /// [_kept], or with [reveal] the answer to GET [path] with `reveal=true`,
   /// what the week ranking keeps secret, for server admins: always asked
   /// anew, and never kept, so it doesn't show without [reveal].
-  Future<Object?> _ranking(
+  Future<T> _ranking<T>(
     String key,
     String path, {
     required bool refresh,
     required bool reveal,
     required bool Function(Object? json, int askedOn) stillCurrent,
-  }) => reveal
-      ? _get('$path${path.contains('?') ? '&' : '?'}reveal=true')
-      : _kept(key, path, refresh: refresh, stillCurrent: stillCurrent);
+    required FutureOr<T> Function(Object? json) read,
+  }) async => reveal
+      ? read(await _get('$path${path.contains('?') ? '&' : '?'}reveal=true'))
+      : _kept(key, path, refresh: refresh, stillCurrent: stillCurrent, read: read);
 
   /// Whether a kept week ranking is still the latest: until the next week
   /// is over, the day after its finale, a week later. A speed session's

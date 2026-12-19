@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.90.1] - 2026-12-19
+
+### Fixed
+- **Fight replay**: some days wouldn't open and showed an error ("Unexpected
+  fight") instead of their fights: the days you had opened before 0.85.0's
+  new victory stars. They open again now.
+
 ## [0.90.0] - 2026-12-18
 
 ### Added
