@@ -13,24 +13,52 @@ import 'stroke_effects.dart';
 /// the target reels after.
 const _impactAt = 0.42;
 
-/// Plays [beats] on a [FightStage]. The challenger drops in, the fighters
-/// rise up and "Fight!" pops. In each beat the attacker winds up and
+/// What an [AnimatedFight] wraps on a stage of its own to animate it: the
+/// challenger's standee, each fighter's by index, and the nameplates (the
+/// challenger's at [FightBeat.challenger]).
+class FightWrappers {
+  const FightWrappers({required this.challenger, required this.fighter, required this.nameplate});
+
+  final StandeeWrapper challenger;
+  final Widget Function(BuildContext context, int index, Widget standee) fighter;
+  final Widget Function(BuildContext context, int index, Widget plate) nameplate;
+}
+
+/// Plays [beats] on a [FightStage], or on a [stage] of its own. The
+/// challenger drops in, the fighters rise up and "Fight!" pops. In each beat the attacker winds up and
 /// strikes, and the blow lands with a burst, a shake and a damage number;
 /// hard hits shake the whole stage. Knocked out standees topple, and a
 /// knockout ends on a slow final blow and a "K.O.!".
 class AnimatedFight extends StatefulWidget {
   const AnimatedFight({
     super.key,
-    required this.fight,
+    required FightSetup this.fight,
     required this.beats,
     this.beatDuration = const Duration(milliseconds: 560),
     this.entrance = true,
     this.loop = false,
     this.skip = false,
     this.onFinished,
-  });
+  }) : stage = null,
+       fighterCount = 0;
 
-  final FightSetup fight;
+  /// The same on a [stage] of its own, with [fighterCount] fighters, e.g. a
+  /// call to arms' army.
+  const AnimatedFight.staged({
+    super.key,
+    required Widget Function(BuildContext context, FightWrappers wrap) this.stage,
+    required this.fighterCount,
+    required this.beats,
+    this.beatDuration = const Duration(milliseconds: 560),
+    this.entrance = true,
+    this.skip = false,
+    this.onFinished,
+  }) : fight = null,
+       loop = false;
+
+  final FightSetup? fight;
+  final Widget Function(BuildContext context, FightWrappers wrap)? stage;
+  final int fighterCount;
   final List<FightBeat> beats;
   final Duration beatDuration;
 
@@ -62,11 +90,15 @@ class _AnimatedFightState extends State<AnimatedFight> with TickerProviderStateM
   // fighter rises a moment after the one before, then "Fight!".
   static const _dropMs = 900;
   static const _riseMs = 600;
-  static const _nextFighterMs = 400;
   static const _callMs = 650;
 
+  int get _fighterCount => widget.fight?.fighters.length ?? widget.fighterCount;
+
+  // A big army rises faster.
+  int get _nextFighterMs => _fighterCount > FightSetup.maxFighters ? 220 : 400;
+
   int _riseAtMs(int index) => _dropMs + index * _nextFighterMs;
-  int get _callAtMs => _riseAtMs(widget.fight.fighters.length - 1) + _riseMs;
+  int get _callAtMs => _riseAtMs(_fighterCount - 1) + _riseMs;
   int get _entranceMs => _callAtMs + _callMs;
 
   static Duration _ms(int ms) => Duration(milliseconds: ms);
@@ -100,7 +132,7 @@ class _AnimatedFightState extends State<AnimatedFight> with TickerProviderStateM
   /// fighter rising, then "Fight!".
   late final List<(int, VoidCallback)> _cues = [
     (_dropMs * 55 ~/ 100, sound.challengerDrops),
-    for (var i = 0; i < widget.fight.fighters.length; i++) (_riseAtMs(i), sound.fighterRises),
+    for (var i = 0; i < _fighterCount; i++) (_riseAtMs(i), sound.fighterRises),
     (_callAtMs, sound.fightCall),
   ];
   int _cuesPlayed = 0;
@@ -203,25 +235,32 @@ class _AnimatedFightState extends State<AnimatedFight> with TickerProviderStateM
 
   @override
   Widget build(BuildContext context) {
+    final wrap = FightWrappers(
+      challenger: (context, standee) => _animated(FightBeat.challenger, standee),
+      fighter: (context, index, standee) => _animated(index, standee),
+      nameplate: (context, index, plate) => RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _entrance,
+          child: plate,
+          builder: (context, plate) => _enteringNameplate(index, plate!),
+        ),
+      ),
+    );
     final fight = widget.fight;
     // The stage only rebuilds once a beat; the standees animate inside it.
     final stage = RepaintBoundary(
-      child: FightStage(
-        theme: fight.challenger.scenery,
-        challenger: fight.challenger,
-        fighters: fight.fighters,
-        companions: fight.companions,
-        challengerStars: fight.campaign ? fight.challengerStarList : null,
-        wrapChallenger: (context, standee) => _animated(FightBeat.challenger, standee),
-        wrapFighter: (context, index, standee) => _animated(index, standee),
-        wrapNameplate: (context, index, plate) => RepaintBoundary(
-          child: AnimatedBuilder(
-            animation: _entrance,
-            child: plate,
-            builder: (context, plate) => _enteringNameplate(index, plate!),
-          ),
-        ),
-      ),
+      child: fight == null
+          ? widget.stage!(context, wrap)
+          : FightStage(
+              theme: fight.challenger.scenery,
+              challenger: fight.challenger,
+              fighters: fight.fighters,
+              companions: fight.companions,
+              challengerStars: fight.campaign ? fight.challengerStarList : null,
+              wrapChallenger: wrap.challenger,
+              wrapFighter: wrap.fighter,
+              wrapNameplate: wrap.nameplate,
+            ),
     );
     return ClipRect(
       child: AnimatedBuilder(
@@ -300,7 +339,7 @@ class _AnimatedFightState extends State<AnimatedFight> with TickerProviderStateM
   Color _burstColor(FightBeat beat) {
     if (beat.attacker == FightBeat.challenger) return AppPalette.hurry;
     // The fighters' element, if one of them has one.
-    for (final (i, fighter) in widget.fight.fighters.indexed) {
+    for (final (i, fighter) in (widget.fight?.fighters ?? const <FighterEntry>[]).indexed) {
       final element = fighter.element;
       if (element != null && _hpOf(_previous, i) > 0) return elementColor(element);
     }

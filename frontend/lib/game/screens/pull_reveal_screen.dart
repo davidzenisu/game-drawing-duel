@@ -43,10 +43,25 @@ Color _climb(double t, Rarity rarity) {
   )!;
 }
 
-/// The box a [banner]'s pulls come out of: the weekly rate-up's is taped in
-/// the legends' gold.
+/// The box pulls come out of: a banner's, or a call to arms' (a hero won
+/// over with an army, not a pull).
+enum PullBox {
+  standard,
+  weekly,
+  arena,
+  callToArms;
+
+  static PullBox of(GachaBanner banner) => switch (banner) {
+    GachaBanner.weekly => weekly,
+    GachaBanner.arena => arena,
+    GachaBanner.standard => standard,
+  };
+}
+
+/// The box a [box]'s pulls come out of: the weekly rate-up's is taped in
+/// the legends' gold, the Arena's in red, a call to arms' in blue.
 GachaBox _box(
-  GachaBanner banner, {
+  PullBox box, {
   required BoxCamera camera,
   required GachaBoxLayer layer,
   required double cut,
@@ -60,15 +75,17 @@ GachaBox _box(
   open: open,
   leak: leak,
   glow: glow,
-  tape: switch (banner) {
-    GachaBanner.weekly => Rarity.legend.color,
-    GachaBanner.arena => GachaBox.arenaTape,
-    GachaBanner.standard => GachaBox.plainTape,
+  tape: switch (box) {
+    PullBox.weekly => Rarity.legend.color,
+    PullBox.arena => GachaBox.arenaTape,
+    PullBox.callToArms => GachaBox.callToArmsTape,
+    PullBox.standard => GachaBox.plainTape,
   },
-  label: switch (banner) {
-    GachaBanner.weekly => 'WEEKLY HERO',
-    GachaBanner.arena => 'ARENA',
-    GachaBanner.standard => 'DRAWING DUEL',
+  label: switch (box) {
+    PullBox.weekly => 'WEEKLY HERO',
+    PullBox.arena => 'ARENA',
+    PullBox.callToArms => 'CALL TO ARMS',
+    PullBox.standard => 'DRAWING DUEL',
   },
 );
 
@@ -128,12 +145,16 @@ class PullRevealScreen extends StatefulWidget {
     required this.outcomes,
     this.owned = const {},
     this.banner = GachaBanner.standard,
+    this.box,
   });
 
   final List<PullOutcome> outcomes;
 
   /// The banner pulled on, for its box.
   final GachaBanner banner;
+
+  /// The box, if not [banner]'s: a call to arms' hero comes in its own.
+  final PullBox? box;
 
   /// Your characters after the pulls, by card id: a duplicate tells
   /// whether its next upgrade is ready. Characters show plain here, so the
@@ -222,7 +243,7 @@ class _PullRevealScreenState extends State<PullRevealScreen> {
                   child: _MultiPull(
                     key: _multi,
                     outcomes: widget.outcomes,
-                    banner: widget.banner,
+                    box: widget.box ?? PullBox.of(widget.banner),
                     owned: widget.owned,
                     onReveal: _reveal,
                     onInspect: _inspect,
@@ -234,7 +255,7 @@ class _PullRevealScreenState extends State<PullRevealScreen> {
                   child: _SingleReveal(
                     key: _spotlightKey,
                     outcome: spotlight,
-                    banner: widget.banner,
+                    box: widget.box ?? PullBox.of(widget.banner),
                     owned: widget.owned[spotlight.card.id],
                     // A single pull comes out of its own box; a multi-pull's
                     // cards came out of theirs already.
@@ -265,7 +286,7 @@ class _SingleReveal extends StatefulWidget {
   const _SingleReveal({
     super.key,
     required this.outcome,
-    required this.banner,
+    required this.box,
     required this.boxed,
     required this.buildUp,
     required this.onDone,
@@ -275,7 +296,7 @@ class _SingleReveal extends StatefulWidget {
   });
 
   final PullOutcome outcome;
-  final GachaBanner banner;
+  final PullBox box;
   final bool boxed;
 
   /// The pulled character as you own it now, for its upgrade points.
@@ -577,7 +598,7 @@ class _SingleRevealState extends State<_SingleReveal> with TickerProviderStateMi
       child: Opacity(
         opacity: 1 - sink,
         child: _box(
-          widget.banner,
+          widget.box,
           camera: camera,
           layer: layer,
           cut: cut,
@@ -724,7 +745,7 @@ class _MultiPull extends StatefulWidget {
   const _MultiPull({
     super.key,
     required this.outcomes,
-    required this.banner,
+    required this.box,
     required this.owned,
     required this.onReveal,
     required this.onInspect,
@@ -732,7 +753,7 @@ class _MultiPull extends StatefulWidget {
   });
 
   final List<PullOutcome> outcomes;
-  final GachaBanner banner;
+  final PullBox box;
   final Map<String, OwnedCard> owned;
 
   /// Reveals one card, then calls `next`; `skip` skips the rest.
@@ -1030,7 +1051,7 @@ class _MultiPullState extends State<_MultiPull> with TickerProviderStateMixin {
           child: Opacity(
             opacity: 1 - sink,
             child: _box(
-              widget.banner,
+              widget.box,
               camera: camera,
               layer: layer,
               cut: _cut.progress,
