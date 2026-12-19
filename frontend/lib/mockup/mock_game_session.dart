@@ -2106,6 +2106,13 @@ class MockGameSession extends GameSession {
             (week, stage),
   ];
 
+  /// Gives you the hero [id], as if pulled in a summons.
+  @visibleForTesting
+  void ownHero(String id) {
+    _owned.putIfAbsent(id, () => OwnedCard(_pool.firstWhere((c) => c.id == id)));
+    notifyListeners();
+  }
+
   /// Earns all three medals of [stage] of week [week]'s world, as if it was
   /// cleared that way.
   @visibleForTesting
@@ -2379,7 +2386,8 @@ class MockGameSession extends GameSession {
   final Set<String> _answered = {};
 
   /// The calls of every week that reached the Trading Post, drawn the first
-  /// time they're asked for, the newest week's first.
+  /// time they're asked for, the newest week's first: the ones you answered
+  /// left out, those of heroes you have last, owned. Like online.
   List<CallToArms> _callsToArms() {
     final weeks = [
       for (final world in _campaignWorlds.values)
@@ -2397,25 +2405,32 @@ class MockGameSession extends GameSession {
         if (call != null) _calls[id] = call;
       }
     }
+    // The ones you answered left out, and those of heroes you have last.
+    final calls = [
+      for (final call in _calls.values)
+        if (!_answered.contains(call.id)) call,
+    ];
+    bool owned(CallToArms call) => _owned.containsKey(call.hero.id);
+    calls.sort(
+      (a, b) => owned(a) != owned(b)
+          ? (owned(a) ? 1 : 0) - (owned(b) ? 1 : 0)
+          : b.week != a.week
+          ? b.week.compareTo(a.week)
+          : b.heroStars.compareTo(a.heroStars),
+    );
     return [
-      for (final call
-          in _calls.values.toList()..sort(
-            (a, b) =>
-                b.week != a.week ? b.week.compareTo(a.week) : b.heroStars.compareTo(a.heroStars),
-          ))
-        _answered.contains(call.id)
-            ? CallToArms(
-                id: call.id,
-                hero: call.hero,
-                heroStars: call.heroStars,
-                week: call.week,
-                size: call.size,
-                target: call.target,
-                wanted: call.wanted,
-                orders: call.orders,
-                answered: true,
-              )
-            : call,
+      for (final call in calls)
+        CallToArms(
+          id: call.id,
+          hero: call.hero,
+          heroStars: call.heroStars,
+          week: call.week,
+          size: call.size,
+          target: call.target,
+          wanted: call.wanted,
+          orders: call.orders,
+          owned: owned(call),
+        ),
     ];
   }
 
@@ -2498,6 +2513,7 @@ class MockGameSession extends GameSession {
     if (tradingPost == null) throw StateError('No Trading Post here.');
     if (!canRaiseArmies) throw StateError('Calls to arms are coming soon.');
     if (_answered.contains(call.id)) throw StateError('You already answered this call.');
+    if (_owned.containsKey(call.hero.id)) throw StateError('You already have this hero.');
     // By id: the cards it hands out carry their album number.
     final ids = {for (final c in army) c.id};
     if (!ids.every((id) => _tradingCards.any((c) => c.id == id))) {
@@ -2509,12 +2525,7 @@ class MockGameSession extends GameSession {
     _cancelTradesHolding(ids);
     _answered.add(call.id);
     final hero = _pool.where((c) => c.id == call.hero.id).firstOrNull ?? call.hero;
-    final owned = _owned[hero.id];
-    if (owned == null) {
-      _owned[hero.id] = OwnedCard(hero);
-    } else {
-      owned.copies++;
-    }
+    _owned[hero.id] = OwnedCard(hero);
     notifyListeners();
     return _tradingPostCards(const [], hero);
   }

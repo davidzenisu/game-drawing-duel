@@ -624,7 +624,7 @@ class CallToArms {
     required this.target,
     this.wanted = const [],
     this.orders = const [],
-    this.answered = false,
+    this.owned = false,
   });
 
   final String id;
@@ -641,8 +641,9 @@ class CallToArms {
   final List<WantedCard> wanted;
   final List<ArmyOrder> orders;
 
-  /// You answered it: each player answers a call once.
-  final bool answered;
+  /// You have the hero already, other than by answering this call (calls
+  /// you answered aren't listed): shown greyed out, no army can be sent.
+  final bool owned;
 
   /// The rules [cards] don't meet as an army, in order: the size, the
   /// hero's [week]'s cards only, one per theme, the star target, a boss, the

@@ -86,7 +86,7 @@ void main() {
         findsOneWidget,
         reason: 'in place of the calls',
       );
-      expect(find.text('No calls yet'), findsNothing);
+      expect(find.text('No calls to answer'), findsNothing);
       final cards = await game.tradingPostCards();
       expect(cards.calls, isEmpty);
     },
@@ -960,7 +960,8 @@ void main() {
       final yours = [for (final c in post.cards) ArmyCard.of(c)];
       final answerable = [
         for (final c in post.calls)
-          if (Army.solve(c, yours) case final solved?) (c, solved),
+          if (!c.owned)
+            if (Army.solve(c, yours) case final solved?) (c, solved),
       ];
       if (answerable.isNotEmpty) {
         (call, army) = answerable.first;
@@ -968,7 +969,7 @@ void main() {
       }
       await game.advanceDay();
     }
-    final copies = game.collection.where((o) => o.card.id == call.hero.id).firstOrNull?.copies ?? 0;
+    expect(game.collection.where((o) => o.card.id == call.hero.id), isEmpty, reason: 'not yours');
 
     await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
     await tester.pumpAndSettle();
@@ -1020,9 +1021,46 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(CallToArmsScreen), findsNothing);
-    expect(game.collection.firstWhere((o) => o.card.id == call.hero.id).copies, copies + 1);
+    expect(game.collection.firstWhere((o) => o.card.id == call.hero.id).copies, 1);
     final after = await game.tradingPostCards();
-    expect(after.calls.firstWhere((c) => c.id == call.id).answered, isTrue);
+    expect(after.calls.map((c) => c.id), isNot(contains(call.id)), reason: 'answered: gone');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("a hero you have calls you greyed out, with its rules but no army", (tester) async {
+    tester.view.physicalSize = const Size(500, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    for (final key in Tutorial.values.map((t) => t.key)) {
+      await game.markTutorialSeen(key);
+    }
+    final calls = (await game.tradingPostCards()).calls;
+    final call = calls.firstWhere((c) => !c.owned);
+    game.ownHero(call.hero.id);
+    final after = (await game.tradingPostCards()).calls;
+    expect(after.firstWhere((c) => c.id == call.id).owned, isTrue);
+    expect(after.last.owned, isTrue, reason: 'the heroes you have last');
+    await expectLater(game.sendArmy(call, const []), throwsStateError);
+
+    await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
+    await tester.pumpAndSettle();
+    final title = "${call.hero.subject}'s ${call.hero.title}";
+    await tester.scrollUntilVisible(
+      find.text(title),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining(TradingPostScreen.ownedText), findsWidgets);
+    await tester.tap(find.text(title));
+    await tester.pumpAndSettle();
+    expect(find.byType(CallToArmsScreen), findsOneWidget);
+    expect(
+      find.text("You have this hero already: its call to arms is for players who don't."),
+      findsOneWidget,
+    );
+    expect(find.text("${call.size} cards of the hero's week, one per theme"), findsOneWidget);
+    expect(find.text('Send the army'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

@@ -1810,7 +1810,7 @@ void main() {
             api.ArmyOrderResponse(kind: 'kin', positions: [b.subjectPosition]),
             api.ArmyOrderResponse(kind: 'many-faces', count: 2),
           ],
-          answered: false,
+          owned: false,
         );
         backend.tradingPost['123456'] = api.TradingPostResponse(
           status: api.TradingPostStatus(opensOn: 22, open: true, packReady: false),
@@ -1836,7 +1836,7 @@ void main() {
         backend.tradingPostArmies['123456'] = api.TradingPostResponse(
           status: api.TradingPostStatus(opensOn: 22, open: true, packReady: false),
           cards: const [],
-          calls: [call..answered = true],
+          calls: const [],
           recruited: b,
         );
         final sent = await admin.sendArmy(called, cards.opened);
@@ -1850,7 +1850,7 @@ void main() {
         });
         expect(sent.recruited?.id, b.id);
         expect(sent.cards, isEmpty, reason: 'used up');
-        expect(sent.calls.single.answered, isTrue);
+        expect(sent.calls, isEmpty, reason: 'answered: no longer listed');
         expect(
           admin.collection.firstWhere((o) => o.card.id == b.id).copies,
           copies + 1,
