@@ -407,37 +407,39 @@ mixin _Today on _ApiSessionBase {
   }
 
   @override
-  Future<List<FightDay>> fightDays({bool refresh = false}) async {
+  Future<List<FightDay>> fightDays({bool refresh = false}) {
     final server = this.server;
-    final json = await _kept(
+    return _kept(
       'fight-days:${server.code}',
       '/servers/${server.code}/fights',
       refresh: refresh,
       // Kept for the day: tomorrow, today's fights join them.
       stillCurrent: (_, askedOn) => askedOn == day,
+      read: (json) => [
+        for (final day in _readList(
+          'fight day',
+          json,
+          api.FightDay.fromJson,
+          api.FightDay.requiredKeys,
+        ))
+          FightDay(day: day.day, date: _date(day.date)),
+      ],
     );
-    return [
-      for (final day in _readList(
-        'fight day',
-        json,
-        api.FightDay.fromJson,
-        api.FightDay.requiredKeys,
-      ))
-        FightDay(day: day.day, date: _date(day.date)),
-    ];
   }
 
   @override
-  Future<List<FightSetup>> fightsOn(int day) async {
+  Future<List<FightSetup>> fightsOn(int day) {
     final server = this.server;
-    // A past day's fights are over: kept for good.
-    final json = await _kept(
-      'fights:${server.code}:$day',
+    return _kept(
+      // v2: with the outcome's victory stars (#540); the ones kept before
+      // are asked again.
+      'fights:v2:${server.code}:$day',
       '/servers/${server.code}/fights/$day',
       refresh: false,
+      // A past day's fights are over: kept for good.
       stillCurrent: (_, _) => true,
+      read: (json) async => [for (final fight in _fights(json)) await _parseFight(server, fight)],
     );
-    return [for (final fight in _fights(json)) await _parseFight(server, fight)];
   }
 
   @override

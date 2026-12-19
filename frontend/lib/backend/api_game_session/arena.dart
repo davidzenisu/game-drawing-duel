@@ -63,10 +63,12 @@ mixin _Arena on _ApiSessionBase {
     if (server.isSpeed) return null;
     final path =
         '/servers/${server.code}/arena/ranking${mine ? '?mine=true${thisWeek ? '&this_week=true' : ''}' : ''}';
-    final json = mine && thisWeek && !reveal
+    Future<ArenaRanking?> read(Object? json) async =>
+        json == null ? null : await _arenaRankingOf(server, json);
+    return mine && thisWeek && !reveal
         // Your votes change it: always asked anew.
-        ? await _get(path)
-        : await _ranking(
+        ? read(await _get(path))
+        : _ranking(
             // Its challengers carry your own standings since 0.67.0.
             'arena-ranking${mine ? '-mine' : ''}-v2:${server.code}',
             path,
@@ -74,8 +76,11 @@ mixin _Arena on _ApiSessionBase {
             reveal: reveal,
             // Until the next Arena is decided, the day after its week of votes.
             stillCurrent: (json, _) => _untilNextWeekIsOver(json, 'ends_on'),
+            read: read,
           );
-    if (json == null) return null;
+  }
+
+  Future<ArenaRanking> _arenaRankingOf(ServerSession server, Object json) async {
     final ranking = _read(
       'Arena ranking',
       json,
@@ -166,14 +171,17 @@ mixin _Arena on _ApiSessionBase {
   @override
   Future<WeekRanking?> weekRanking({bool refresh = false, bool reveal = false}) async {
     final server = this.server;
-    final json = await _ranking(
+    return _ranking(
       'ranking:${server.code}',
       '/servers/${server.code}/ranking',
       refresh: refresh,
       reveal: reveal,
       stillCurrent: (json, _) => _stillCurrent(server, json),
+      read: (json) async => json == null ? null : await _weekRankingOf(server, json),
     );
-    if (json == null) return null;
+  }
+
+  Future<WeekRanking> _weekRankingOf(ServerSession server, Object json) async {
     final ranking = _read(
       'ranking',
       json,
@@ -192,7 +200,7 @@ mixin _Arena on _ApiSessionBase {
   Future<WeekWinRates?> winRates({bool refresh = false}) async {
     final server = this.server;
     if (server.isSpeed) return null;
-    final json = await _kept(
+    return _kept(
       // v5: with their voters (0.54.0); the ones kept before are asked
       // again.
       'win-rates:v5:${server.code}',
@@ -200,7 +208,11 @@ mixin _Arena on _ApiSessionBase {
       refresh: refresh,
       // They hold for the week after the one they count.
       stillCurrent: (json, _) => _untilNextWeekIsOver(json),
+      read: (json) => _winRatesOf(server, json),
     );
+  }
+
+  WeekWinRates _winRatesOf(ServerSession server, Object? json) {
     final rates = _read(
       'win rates',
       json,

@@ -87,7 +87,7 @@ mixin _Progress on _ApiSessionBase {
   }) async {
     final server = this.server;
     if (server.isSpeed) return null;
-    final json = await _ranking(
+    return _ranking(
       _playerStatsKey(period, server),
       '/servers/${server.code}/player-stats?period=${period.key}',
       refresh: refresh,
@@ -98,8 +98,11 @@ mixin _Progress on _ApiSessionBase {
         // Last week's until the next week is over, like the week ranking.
         StatPeriod.lastWeek => (json, _) => _untilNextWeekIsOver(json),
       },
+      read: (json) => json == null ? null : _playerStatsOf(server, period, json),
     );
-    if (json == null) return null;
+  }
+
+  PlayerStats _playerStatsOf(ServerSession server, StatPeriod period, Object json) {
     final stats = _read(
       'player stats',
       json,
@@ -143,7 +146,7 @@ mixin _Progress on _ApiSessionBase {
     final server = this.server;
     if (server.isSpeed) return null;
     final position = _seatPosition(player);
-    final json = await _kept(
+    return _kept(
       // v2: with all of their fights, won or lost (0.74.0); the ones kept
       // before, their wins alone, are asked again.
       'player-week:v2:$position:${server.code}',
@@ -151,8 +154,11 @@ mixin _Progress on _ApiSessionBase {
       refresh: refresh,
       // Until the next week is over, like last week's stats.
       stillCurrent: (json, _) => _untilNextWeekIsOver(json),
+      read: (json) async => json == null ? null : await _playerWeekOf(server, player, json),
     );
-    if (json == null) return null;
+  }
+
+  Future<PlayerWeekDetails> _playerWeekOf(ServerSession server, Player player, Object json) async {
     final week = _read(
       'player week',
       json,
