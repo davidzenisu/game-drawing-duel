@@ -103,8 +103,9 @@ class CallToArmsResponse(BaseModel):
     target: int
     wanted: list[WantedCardResponse]
     orders: list[ArmyOrderResponse]
-    # You answered it already: each player answers a call once.
-    answered: bool
+    # You have the hero, other than by answering this call (a call you
+    # answered isn't listed): shown greyed out, no army can be sent for it.
+    owned: bool = False
 
 
 class TradingPostResponse(BaseModel):

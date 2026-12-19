@@ -112,7 +112,7 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
             const SizedBox(height: 8),
             Nameplate(name: hero.subject, title: hero.title, compact: true),
             const SizedBox(height: 8),
-            const Text('A copy for your collection: a new hero, or a duplicate for its upgrades.'),
+            const Text('A new hero for your collection.'),
           ],
         ),
         actions: [
@@ -130,7 +130,7 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
     final army = [for (final c in picked) ArmyCard.of(c)];
     final problems = _call.problems(army);
     final stars = picked.fold(0, (sum, c) => sum + c.stars);
-    final answered = _call.answered;
+    final owned = _call.owned;
     return Scaffold(
       appBar: AppBar(title: const Text('Call to arms')),
       body: ListView(
@@ -144,15 +144,20 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
                 children: [
                   _Hero(call: _call, week: widget.controller.weekOf(_call.week)),
                   const SizedBox(height: 16),
-                  if (answered)
-                    Card(
+                  if (owned) ...[
+                    const Card(
                       child: ListTile(
-                        leading: const Icon(Icons.check_circle_rounded),
-                        title: const Text('Answered'),
-                        subtitle: Text('${_call.hero.title} joined you. You answer a call once.'),
+                        leading: Icon(Icons.lock_outline_rounded),
+                        title: Text('You have this hero'),
+                        subtitle: Text(
+                          "You have this hero already: its call to arms is for players who don't.",
+                        ),
                       ),
-                    )
-                  else ...[
+                    ),
+                    const SizedBox(height: 12),
+                    // What it asks, to look at.
+                    _Rules(call: _call, army: const [], problems: _call.problems(const [])),
+                  ] else ...[
                     Text('Your army', style: text.titleMedium),
                     const SizedBox(height: 8),
                     _Slots(call: _call, picked: picked, onRemove: _toggle),

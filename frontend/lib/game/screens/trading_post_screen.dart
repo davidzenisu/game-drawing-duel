@@ -42,6 +42,9 @@ class TradingPostScreen extends StatefulWidget {
       ? 'A medal pack'
       : "Today's pack";
 
+  /// A call of a hero you have: greyed out, no army can be sent for it.
+  static const ownedText = 'You have this hero';
+
   /// When the next week's calls to arms start: its cards are out, its heroes
   /// call a week later.
   static String nextCallsText(int week, int day) =>
@@ -289,35 +292,47 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                 const Card(
                                   child: ListTile(
                                     leading: Icon(Icons.flag_outlined),
-                                    title: Text('No calls yet'),
+                                    title: Text('No calls to answer'),
                                     subtitle: Text(
-                                      "They come with the heroes of the weeks that reach the Trading Post.",
+                                      "They come with the heroes of the weeks that reach the Trading Post, "
+                                      "from the heroes you don't have yet.",
                                     ),
                                   ),
                                 )
                               else
                                 for (final call in cards.calls)
                                   Card(
+                                    // A hero you have: greyed out, still there to look at.
+                                    color: call.owned
+                                        ? Theme.of(context).colorScheme.surfaceContainerLow
+                                        : null,
                                     child: ListTile(
-                                      leading: SizedBox(
-                                        width: 48,
-                                        height: 56,
-                                        child: FittedBox(
-                                          child: Standee(card: call.hero, width: 96),
+                                      textColor: call.owned
+                                          ? Theme.of(context).disabledColor
+                                          : null,
+                                      leading: Opacity(
+                                        opacity: call.owned ? 0.4 : 1,
+                                        child: SizedBox(
+                                          width: 48,
+                                          height: 56,
+                                          child: FittedBox(
+                                            child: Standee(card: call.hero, width: 96),
+                                          ),
                                         ),
                                       ),
                                       title: Text("${call.hero.subject}'s ${call.hero.title}"),
                                       subtitle: Text(
-                                        call.answered
-                                            ? '${'★' * call.heroStars} · Week ${c.weekOf(call.week)} · Answered'
+                                        call.owned
+                                            ? '${'★' * call.heroStars} · Week ${c.weekOf(call.week)} · '
+                                                  '${TradingPostScreen.ownedText}'
                                             : '${'★' * call.heroStars} · Week ${c.weekOf(call.week)} · '
                                                   '${call.size} cards, ${call.target} ★'
                                                   '${call.orders.isEmpty ? '' : ', ${call.orders.length} '
                                                             '${call.orders.length == 1 ? 'order' : 'orders'}'}',
                                       ),
                                       trailing: Icon(
-                                        call.answered
-                                            ? Icons.check_circle_rounded
+                                        call.owned
+                                            ? Icons.lock_outline_rounded
                                             : Icons.chevron_right_rounded,
                                       ),
                                       onTap: () => _answer(call, cards.cards),

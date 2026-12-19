@@ -485,7 +485,7 @@ def send(
     day: int,
 ) -> Recruit:
     """Answers a call to arms with an army of `seat`'s cards: uses them up
-    and brings a copy of the hero. Doesn't commit; the seat is locked, so
+    and brings the hero, for players who don't have it yet. Doesn't commit; the seat is locked, so
     the same cards can't be sent twice at once."""
     pulls.lock(session, seat.id)
     row = session.get(CallToArms, call_id)
@@ -493,6 +493,8 @@ def send(
         raise ArmyError("No such call to arms")
     if call_id in answered(session, seat):
         raise ArmyError("You already answered this call")
+    if row.character_id in pulls.copies(session, seat):
+        raise ArmyError("You already have this hero")
     if len(set(card_ids)) != len(card_ids):
         raise ArmyError("A card can only be sent once")
     # Yours, and not used up in an army already.

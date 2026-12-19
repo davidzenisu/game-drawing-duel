@@ -3,6 +3,7 @@ import random
 import uuid
 from dataclasses import replace
 from pathlib import Path
+from unittest import mock
 
 from sqlalchemy import func, select
 
@@ -608,6 +609,7 @@ class ArmyApiTests(TradingPostApiTests):
         with self.session_factory() as session:
             server = self.server(session)
             crowned = armies.crowned(session, server, 7)
+            owned = pulls.copies(session, self.seat_of(session, ADMIN))
             world = session.scalar(select(CampaignWorld).where(CampaignWorld.week == 7))
             foes = campaign_worlds.foes_of(world)
             roles = campaign.roles(world.data)
@@ -624,12 +626,17 @@ class ArmyApiTests(TradingPostApiTests):
                 call["target"],
                 armies.target(stars, [f.total for f in foes.values()], size),
             )
-            self.assertFalse(call["answered"])
+            self.assertEqual(call["owned"], uuid.UUID(call["hero"]["id"]) in owned)
             for wanted in call["wanted"]:
                 id = wanted["character"]["id"]
                 self.assertNotEqual(roles[id], campaign.Role.BOSS)
                 self.assertEqual(wanted["stars"], foes[id].total)
             self.assertLessEqual(len(call["orders"]), rules.ARMY_ORDERS[stars])
+        self.assertEqual(
+            [c["owned"] for c in calls],
+            sorted(c["owned"] for c in calls),
+            "the heroes you have last",
+        )
         self.assertEqual(self.trading_post()["calls"], calls, "frozen")
 
     def test_each_call_can_be_answered_with_its_own_week_s_cards(self) -> None:
@@ -650,7 +657,8 @@ class ArmyApiTests(TradingPostApiTests):
     def test_answering_a_call_with_an_army(self) -> None:
         self.to_the_first_world()
         self.go_to_day(22)
-        call = self.trading_post()["calls"][0]
+        calls = self.trading_post()["calls"]
+        call = next(c for c in calls if not c["owned"])
         with self.session_factory() as session:
             row = session.get(CallToArms, uuid.UUID(call["id"]))
             pool = trading_post_cards(session, self.server(session))
@@ -675,9 +683,10 @@ class ArmyApiTests(TradingPostApiTests):
         body = response.json()
         self.assertEqual(body["recruited"]["id"], call["hero"]["id"])
         self.assertEqual(body["cards"], [], "used up")
-        self.assertTrue(
-            next(c for c in body["calls"] if c["id"] == call["id"])["answered"]
+        self.assertNotIn(
+            call["id"], {c["id"] for c in body["calls"]}, "answered: no longer listed"
         )
+        self.assertEqual(len(body["calls"]), len(calls) - 1)
         with self.session_factory() as session:
             seat = self.seat_of(session, ADMIN)
             recruit = session.scalar(select(Recruit).where(Recruit.seat_id == seat.id))
@@ -707,10 +716,31 @@ class ArmyApiTests(TradingPostApiTests):
         self.assertEqual(response.status_code, 409, "once a call")
         self.assertIn("already answered", response.json()["detail"])
         self.assertEqual(len(self.trading_post()["cards"]), len(army), "kept")
-        other = next(c for c in self.trading_post()["calls"] if c["id"] != call["id"])
+        other = next(c for c in self.trading_post()["calls"] if not c["owned"])
         response = self.send(other["id"], cards)
         self.assertEqual(response.status_code, 409, "used up in the first army")
         self.assertIn("aren't all your cards", response.json()["detail"])
+
+    def test_a_hero_you_have_calls_you_greyed_out(self) -> None:
+        self.to_the_first_world()
+        self.go_to_day(22)
+        call = next(c for c in self.trading_post()["calls"] if not c["owned"])
+        with self.session_factory() as session:
+            row = session.get(CallToArms, uuid.UUID(call["id"]))
+            pool = trading_post_cards(session, self.server(session))
+            army = armies.solve(armies.call_of(row), pool)
+            have = dict(pulls.copies(session, self.seat_of(session, ADMIN)))
+        cards = self.give(ADMIN, [c.id for c in army])
+        # The hero pulled in a summons since.
+        have[row.character_id] = 1
+        with mock.patch.object(pulls, "copies", return_value=have):
+            listed = self.trading_post()["calls"]
+            response = self.send(call["id"], cards)
+        self.assertTrue(next(c for c in listed if c["id"] == call["id"])["owned"])
+        self.assertTrue(listed[-1]["owned"], "last")
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("already have this hero", response.json()["detail"])
+        self.assertEqual(len(self.trading_post()["cards"]), len(army), "kept")
 
     def test_answering_is_only_for_accounts_that_manage_servers_for_now(self) -> None:
         response = self.client.post(

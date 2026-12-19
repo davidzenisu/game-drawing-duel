@@ -9,18 +9,16 @@ part of '../api.dart';
 
 class CallToArmsResponse {
   CallToArmsResponse({
-    required this.answered,
     required this.hero,
     required this.heroStars,
     required this.id,
     this.orders = const [],
+    this.owned = false,
     required this.size,
     required this.target,
     this.wanted = const [],
     required this.week,
   });
-
-  bool answered;
 
   CharacterResponse hero;
 
@@ -29,6 +27,8 @@ class CallToArmsResponse {
   String id;
 
   List<ArmyOrderResponse> orders;
+
+  bool owned;
 
   int size;
 
@@ -39,11 +39,11 @@ class CallToArmsResponse {
   int week;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-    r'answered': answered,
     r'hero': hero,
     r'hero_stars': heroStars,
     r'id': id,
     r'orders': orders,
+    r'owned': owned,
     r'size': size,
     r'target': target,
     r'wanted': wanted,
@@ -59,11 +59,11 @@ class CallToArmsResponse {
     }
     final json = value.cast<String, dynamic>();
     return CallToArmsResponse(
-      answered: mapValueOfType<bool>(json, r'answered')!,
       hero: CharacterResponse.fromJson(json[r'hero'])!,
       heroStars: mapValueOfType<int>(json, r'hero_stars')!,
       id: mapValueOfType<String>(json, r'id')!,
       orders: ArmyOrderResponse.listFromJson(json[r'orders']),
+      owned: mapValueOfType<bool>(json, r'owned') ?? false,
       size: mapValueOfType<int>(json, r'size')!,
       target: mapValueOfType<int>(json, r'target')!,
       wanted: WantedCardResponse.listFromJson(json[r'wanted']),
@@ -79,7 +79,6 @@ class CallToArmsResponse {
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{
-    'answered',
     'hero',
     'hero_stars',
     'id',
