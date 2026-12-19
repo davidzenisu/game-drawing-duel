@@ -3,8 +3,11 @@ become cards in the fourth week of their cycle (week X + 3), a week after
 their campaign world opened. Every day brings each player a pack of
 `rules.CARD_PACK_SIZE` cards of the newest week that reached it by then
 (`draw_pack`); a pack waits `rules.CARD_PACKS_KEPT` days to be opened
-(`waiting_packs`). Earning all three medals of a campaign stage gives a
-pack of its world's cards, which waits until opened (`medal_packs`). A
+(`waiting_packs`), and the same week's calls to arms are drawn then
+(`armies.settle`). Earning all three medals of a campaign stage gives a
+pack of its world's cards, which waits until opened (`medal_packs`): from
+the day its world opens, so a world's cards exist from then on
+(`card_worlds`), in the album and trades too. A
 card's rarity goes by its challenger's stars in its world
 (`rules.card_tier`), and its role there (boss, enemy or dud) stays with it.
 Speed mode sessions have no weeks, and no Trading Post."""
@@ -45,6 +48,13 @@ def opens_on(week: int) -> int:
     return arena.ends_on(week) + OPENS_AFTER_ARENA
 
 
+def cards_on(week: int) -> int:
+    """The day the challengers of `week` become cards: the day its campaign
+    world opens, the day after its Arena's last day. Only medal packs hold
+    them before they reach the Trading Post (`opens_on`)."""
+    return arena.ends_on(week) + 1
+
+
 def first_day(server: Server) -> int:
     """The day the Trading Post opens: when the first week's cards come."""
     return opens_on(finale.finale_day(server, 1))
@@ -56,6 +66,29 @@ def open_worlds(session: Session, server: Server, day: int) -> list[CampaignWorl
     return [
         w for w in campaign_worlds.worlds(session, server) if opens_on(w.week) <= day
     ]
+
+
+def card_worlds(session: Session, server: Server, day: int) -> list[CampaignWorld]:
+    """The worlds whose challengers are cards by `day` (`cards_on`), newest
+    first: the ones that reached the Trading Post and the campaign's newest,
+    whose cards only medal packs hold. None before the Trading Post opens."""
+    if day < first_day(server):
+        return []
+    return [
+        w for w in campaign_worlds.worlds(session, server) if cards_on(w.week) <= day
+    ]
+
+
+def next_calls(session: Session, server: Server, day: int) -> int | None:
+    """The oldest week whose campaign world is there but whose calls to arms
+    aren't yet: they come on `opens_on` of it. None without one. Cheap: it
+    doesn't load the worlds."""
+    if speed.is_speed(server):
+        return None
+    weeks = session.scalars(
+        select(CampaignWorld.week).where(CampaignWorld.server_id == server.id)
+    )
+    return min((w for w in weeks if opens_on(w) > day), default=None)
 
 
 @dataclass(frozen=True)
@@ -120,8 +153,8 @@ def medal_packs(
 ) -> list[tuple[int, int]]:
     """The medal packs waiting for you on `day`, as (week, stage), oldest
     world first: one for each campaign stage you earned all three medals
-    of (`campaign.Medal`), once its world's cards reached the Trading Post
-    (`opens_on`), until you open it. Worked out from your medals, so it
+    of (`campaign.Medal`), from the day its world opens (`cards_on`, the
+    Trading Post open), until you open it. Worked out from your medals, so it
     waits however long ago they were earned, and a stage's pack opens once,
     even if its progress is reset. Cheap: one query for the medals and one
     for the opened packs."""
@@ -138,7 +171,7 @@ def medal_packs(
                 CampaignWorld.server_id == server.id,
             )
         )
-        if full <= set(medals) and opens_on(week) <= day
+        if full <= set(medals) and cards_on(week) <= day
     )
     if not earned:
         return []
@@ -196,7 +229,8 @@ def open_pack(
     had reached the Trading Post by then (`pack_week`), the same one any
     number of times, the ones with more stars rarer (`draw_pack`). Its
     cards are dated its day. With no daily pack waiting, the oldest medal
-    pack (`medal_packs`): as many cards of its stage's world, dated `day`.
+    pack (`medal_packs`): as many cards of its stage's world, dated `day`,
+    whether or not its week reached the Trading Post.
     Doesn't commit; opening one twice at once breaks the cards' unique
     constraint."""
     if speed.is_speed(server):
@@ -213,7 +247,7 @@ def open_pack(
             raise PackError("No pack to open")
         (week, stage), pack_day = medals[0], day
         pack = medal_pack(week, stage)
-        cards = pool([w for w in open_worlds(session, server, day) if w.week == week])
+        cards = pool([w for w in card_worlds(session, server, day) if w.week == week])
     if not cards:
         raise PackError("No cards yet")
     opened = [

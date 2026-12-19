@@ -1717,6 +1717,8 @@ void main() {
           packWeek: 7,
           packWeeks: [7, 7, 7],
           medalPacks: 1,
+          nextCallsWeek: 14,
+          nextCallsOn: 29,
         );
         admin = await signedUpAgain('alex');
         await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
@@ -1730,6 +1732,8 @@ void main() {
           packWeek: 7,
           packWeeks: [7, 7, 7],
           medalPacks: 1,
+          nextCallsWeek: 14,
+          nextCallsOn: 29,
         );
         expect(admin.tradingPost, status, reason: 'for everyone');
         expect(admin.canRaiseArmies, isFalse, reason: 'not for other accounts, for now');

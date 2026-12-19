@@ -231,6 +231,42 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets("the campaign's week's cards come with its world, its calls to arms a week later", (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(500, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    for (final key in Tutorial.values.map((t) => t.key)) {
+      await game.markTutorialSeen(key);
+    }
+    expect(game.tradingPost?.packWeek, 7, reason: 'the daily packs stay behind');
+    expect((game.tradingPost?.nextCallsWeek, game.tradingPost?.nextCallsOn), (14, 29));
+    expect({for (final c in (await game.tradingPostCards()).calls) c.week}, {7});
+
+    // Week 2's world opened today: its medal pack holds its cards.
+    game.earnAllMedals(14, 1);
+    await game.openCardPack();
+    final opened = (await game.openCardPack()).opened;
+    expect(opened.map((c) => c.week), everyElement(14));
+    final album = {
+      for (final e in await game.cardAlbum())
+        if (e.kind == AlbumKind.card) e.card?.id: e,
+    };
+    expect(opened.map((c) => album[c.card.id]?.week), everyElement(14), reason: 'in the album');
+
+    await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text(TradingPostScreen.nextCallsText(2, 29)),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text(TradingPostScreen.nextCallsText(2, 29)), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('packs wait 5 days, the oldest opening first', (tester) async {
     tester.view.physicalSize = const Size(500, 1600);
     tester.view.devicePixelRatio = 1;
@@ -386,14 +422,19 @@ void main() {
     );
     expect(season.first.label, '#1-1');
 
-    expect(season.where((e) => e.kind == AlbumKind.card), hasLength(game.cardPool.length));
+    expect(
+      season.where((e) => e.kind == AlbumKind.card),
+      hasLength(game.cardsOut.length),
+      reason: "the packs' weeks and the campaign's, whose cards only medal packs hold",
+    );
+    expect(game.cardsOut.length, greaterThan(game.cardPool.length));
     expect(
       season.where((e) => e.kind == AlbumKind.hero),
       isNotEmpty,
       reason: "week 1's crowned heroes",
     );
+    expect({for (final e in season) e.week}, {7, 14}, reason: "week 2's with its world");
     for (final e in season) {
-      expect(e.week, 7);
       expect(e.card == null, !e.owned, reason: 'a blank until you have it');
     }
     final days = [for (final e in season) e.day];
@@ -446,7 +487,10 @@ void main() {
         findsOneWidget,
       );
       final newest = AlbumDay.group(album).first;
-      expect(find.textContaining('Season 1 · Week 1 · Day ${newest.day}'), findsOneWidget);
+      expect(
+        find.textContaining('Season 1 · Week ${game.weekOf(newest.week)} · Day ${newest.day}'),
+        findsOneWidget,
+      );
       final top = tester.getTopLeft(find.textContaining('Day ${newest.day}')).dy;
       final held = album.where((e) => e.kind == AlbumKind.card && e.owned).length;
       final blank = album.firstWhere((e) => !e.owned);
@@ -614,6 +658,8 @@ void main() {
       final first = opens.first;
       final tile = find.byWidgetPredicate((w) => w is AlbumTile && w.entry.label == first.label);
       await tester.scrollUntilVisible(tile, 300, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
       await tester.tap(tile);
       await tester.pumpAndSettle();
       expect(find.byType(AlbumDetailScreen), findsOneWidget);
@@ -698,69 +744,72 @@ void main() {
     expect(find.text('Not tradeable'), findsOneWidget, reason: 'printed on the card');
   });
 
-  testWidgets(
-    'Jump to scrolls to a season, a week or a day; the scrubber drags through the album',
-    (tester) async {
-      tester.view.physicalSize = const Size(500, 1200);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
-      final days = AlbumDay.group(await game.cardAlbum());
+  testWidgets('Jump to scrolls to a season, a week or a day; the scrubber drags through the album', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(500, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    final days = AlbumDay.group(await game.cardAlbum());
 
-      await tester.pumpWidget(MaterialApp(home: CardsScreen(controller: game)));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      final listTop = tester.getTopLeft(find.byType(CustomScrollView)).dy;
+    await tester.pumpWidget(MaterialApp(home: CardsScreen(controller: game)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final listTop = tester.getTopLeft(find.byType(CustomScrollView)).dy;
 
-      // A day in the middle: its header lands at the top.
-      final day = days[1];
-      await tester.tap(find.byTooltip('Jump to'));
-      await tester.pumpAndSettle();
-      expect(find.text('Season 1'), findsOneWidget);
-      await tester.tap(find.text('Week 1'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Day ${day.day} · ${day.theme!.label}'));
-      await tester.pumpAndSettle();
-      final header = find.textContaining('Season 1 · Week 1 · Day ${day.day}');
-      expect(header, findsOneWidget);
-      // The header's row is 32 high, its text centred in it.
-      expect(
-        tester.getCenter(header).dy,
-        moreOrLessEquals(listTop + 16 + 16, epsilon: 1),
-        reason: 'at the top',
-      );
+    // A day in the middle: its header lands at the top.
+    final day = days[1];
+    await tester.tap(find.byTooltip('Jump to'));
+    await tester.pumpAndSettle();
+    expect(find.text('Season 1'), findsOneWidget);
+    await tester.tap(find.text('Week ${game.weekOf(day.week)}'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Day ${day.day} · ${day.theme!.label}'));
+    await tester.pumpAndSettle();
+    final header = find.textContaining('Season 1 · Week ${game.weekOf(day.week)} · Day ${day.day}');
+    expect(header, findsOneWidget);
+    // The header's row is 32 high, its text centred in it.
+    expect(
+      tester.getCenter(header).dy,
+      moreOrLessEquals(listTop + 16 + 16, epsilon: 1),
+      reason: 'at the top',
+    );
 
-      // Season 0, the last in this order: as far as the list goes.
-      await tester.tap(find.byTooltip('Jump to'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Season 0'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Setup drawings'));
-      await tester.pumpAndSettle();
-      expect(find.text('Season 0 · Setup drawings'), findsOneWidget);
-      expect(tester.takeException(), isNull);
+    // Season 0, the last in this order: as far as the list goes.
+    await tester.tap(find.byTooltip('Jump to'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Season 0'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Setup drawings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Season 0 · Setup drawings'), findsOneWidget);
+    expect(tester.takeException(), isNull);
 
-      // The scrubber: dragged to the top, the newest day; a bubble says where.
-      final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
-      final thumb = find.bySemanticsLabel('Drag to scroll through the album');
-      final gesture = await tester.startGesture(tester.getCenter(thumb));
-      await gesture.moveBy(const Offset(0, -2000));
-      await tester.pump();
-      expect(scroll.pixels, 0);
-      expect(
-        find.text('Season 1 · Week 1 · Day ${days.first.day} · ${days.first.theme!.label}'),
-        findsNWidgets(2),
-        reason: 'the header and the bubble',
-      );
-      await gesture.up();
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Season 1 · Week 1 · Day ${days.first.day} · ${days.first.theme!.label}'),
-        findsOneWidget,
-      );
-      expect(tester.takeException(), isNull);
-    },
-  );
+    // The scrubber: dragged to the top, the newest day; a bubble says where.
+    final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+    final thumb = find.bySemanticsLabel('Drag to scroll through the album');
+    final gesture = await tester.startGesture(tester.getCenter(thumb));
+    await gesture.moveBy(const Offset(0, -2000));
+    await tester.pump();
+    expect(scroll.pixels, 0);
+    expect(
+      find.text(
+        'Season 1 · Week ${game.weekOf(days.first.week)} · Day ${days.first.day} · ${days.first.theme!.label}',
+      ),
+      findsNWidgets(2),
+      reason: 'the header and the bubble',
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Season 1 · Week ${game.weekOf(days.first.week)} · Day ${days.first.day} · ${days.first.theme!.label}',
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('the scrubber follows the finger one for one', (tester) async {
     tester.view.physicalSize = const Size(500, 1200);

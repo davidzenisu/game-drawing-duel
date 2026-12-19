@@ -69,6 +69,7 @@ def trading_post_status(
     opens_on = trading_post.first_day(server)
     waiting = trading_post.waiting_packs(session, server, seat, day)
     medals = trading_post.medal_packs(session, server, seat, day)
+    calls = trading_post.next_calls(session, server, day)
     return TradingPostStatus(
         opens_on=opens_on,
         open=day >= opens_on,
@@ -84,6 +85,8 @@ def trading_post_status(
             if (week := trading_post.pack_week(session, server, pack_day)) is not None
         ]
         + [week for week, _ in medals],
+        next_calls_week=calls,
+        next_calls_on=None if calls is None else trading_post.opens_on(calls),
         trade_offers=trades.acceptable(session, server, seat, utc_now()),
     )
 

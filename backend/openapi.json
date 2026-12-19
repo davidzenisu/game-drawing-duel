@@ -4761,6 +4761,28 @@
             "title": "Medal Packs",
             "type": "integer"
           },
+          "next_calls_on": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Calls On"
+          },
+          "next_calls_week": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Calls Week"
+          },
           "open": {
             "title": "Open",
             "type": "boolean"
@@ -5111,7 +5133,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.92.0"
+    "version": "0.93.0"
   },
   "openapi": "3.1.0",
   "paths": {

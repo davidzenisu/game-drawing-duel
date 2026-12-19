@@ -180,6 +180,8 @@ class TradingPostStatus {
     this.packWeek,
     this.packWeeks = const [],
     this.medalPacks = 0,
+    this.nextCallsWeek,
+    this.nextCallsOn,
     this.tradeOffers = 0,
   });
 
@@ -214,6 +216,11 @@ class TradingPostStatus {
   /// if the server didn't tell.
   int? packWeekAt(int index) => index < packWeeks.length ? packWeeks[index] : null;
 
+  /// The next week (its last day) whose calls to arms are to come, and the
+  /// day they come: a week after its campaign world opened. Null without one.
+  final int? nextCallsWeek;
+  final int? nextCallsOn;
+
   /// Other players' open trades you can accept: you have the card they
   /// want ([Trade]).
   final int tradeOffers;
@@ -226,6 +233,8 @@ class TradingPostStatus {
     packWeek: packWeek,
     packWeeks: packWeeks,
     medalPacks: medalPacks,
+    nextCallsWeek: nextCallsWeek,
+    nextCallsOn: nextCallsOn,
     tradeOffers: tradeOffers,
   );
 
@@ -237,6 +246,8 @@ class TradingPostStatus {
       other.packs == packs &&
       other.packWeek == packWeek &&
       other.medalPacks == medalPacks &&
+      other.nextCallsWeek == nextCallsWeek &&
+      other.nextCallsOn == nextCallsOn &&
       other.tradeOffers == tradeOffers &&
       other.packWeeks.length == packWeeks.length &&
       [for (final (i, week) in packWeeks.indexed) other.packWeeks[i] == week].every((same) => same);
@@ -248,6 +259,8 @@ class TradingPostStatus {
     packs,
     packWeek,
     medalPacks,
+    nextCallsWeek,
+    nextCallsOn,
     tradeOffers,
     Object.hashAll(packWeeks),
   );

@@ -1,5 +1,6 @@
 """The card album (`docs/concept/trading-post.md`): every card of every
-week that reached the Trading Post, the week's crowned heroes and the setup
+week whose campaign world opened once the Trading Post is open
+(`trading_post.card_worlds`), the week's crowned heroes and the setup
 drawings included, each with a number of its own by season
 (`rules.season_of`): `#season-n`, from 1 in each season, season 0 holding
 the setup drawings.
@@ -10,8 +11,8 @@ lowest-ranked first, so the challengers without an Arena rating, then the
 rated ones from the lowest rating up, then the Arena's winners (3rd, 2nd,
 1st), then the weekly hero last. Season 0 goes by artist (roster
 position), then rarity from basic to legend. Only cards that exist get a
-number, and a season's numbers never shift once its weeks reached the
-Trading Post: a new week's cards come after them. Nothing is stored: the
+number, and a season's numbers never shift once its weeks are in it: a
+new week's cards come after them. Nothing is stored: the
 numbers come from the frozen worlds, the crowns and the setup drawings.
 Speed mode sessions have no weeks, and no album."""
 
@@ -117,7 +118,7 @@ def entries(session: Session, server: Server, day: int) -> list[Entry]:
         for n, c in enumerate(_setup(session, server), 1)
     ]
     worlds = sorted(
-        trading_post.open_worlds(session, server, day), key=lambda w: w.week
+        trading_post.card_worlds(session, server, day), key=lambda w: w.week
     )
     if not worlds:
         return result

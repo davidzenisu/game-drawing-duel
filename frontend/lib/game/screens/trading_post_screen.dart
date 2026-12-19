@@ -42,6 +42,11 @@ class TradingPostScreen extends StatefulWidget {
       ? 'A medal pack'
       : "Today's pack";
 
+  /// When the next week's calls to arms start: its cards are out, its heroes
+  /// call a week later.
+  static String nextCallsText(int week, int day) =>
+      'The calls to arms for week $week start on day $day.';
+
   /// The packs' text: the daily ones while any waits, then the medal packs.
   static String packsText(int packs, {int medalPacks = 0}) => [
     if (packs > medalPacks)
@@ -267,42 +272,58 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                   ),
                                 ),
                               )
-                            else if (cards == null || cards.calls.isEmpty)
-                              const Card(
-                                child: ListTile(
-                                  leading: Icon(Icons.flag_outlined),
-                                  title: Text('No calls yet'),
-                                  subtitle: Text(
-                                    "They come with the heroes of the weeks that reach the Trading Post.",
-                                  ),
-                                ),
-                              )
-                            else
-                              for (final call in cards.calls)
+                            else ...[
+                              if (c.tradingPost case TradingPostStatus(
+                                nextCallsWeek: final week?,
+                                nextCallsOn: final day?,
+                              ))
                                 Card(
                                   child: ListTile(
-                                    leading: SizedBox(
-                                      width: 48,
-                                      height: 56,
-                                      child: FittedBox(child: Standee(card: call.hero, width: 96)),
+                                    leading: const Icon(Icons.schedule_rounded),
+                                    title: Text(
+                                      TradingPostScreen.nextCallsText(c.weekOf(week), day),
                                     ),
-                                    title: Text("${call.hero.subject}'s ${call.hero.title}"),
-                                    subtitle: Text(
-                                      call.answered
-                                          ? '${'★' * call.heroStars} · Week ${c.weekOf(call.week)} · Answered'
-                                          : '${'★' * call.heroStars} · Week ${c.weekOf(call.week)} · '
-                                                '${call.size} cards, ${call.target} ★'
-                                                '${call.orders.isEmpty ? '' : ', ${call.orders.length} '
-                                                          '${call.orders.length == 1 ? 'order' : 'orders'}'}',
-                                    ),
-                                    trailing: Icon(
-                                      call.answered
-                                          ? Icons.check_circle_rounded
-                                          : Icons.chevron_right_rounded,
-                                    ),
-                                    onTap: () => _answer(call, cards.cards),
                                   ),
                                 ),
+                              if (cards == null || cards.calls.isEmpty)
+                                const Card(
+                                  child: ListTile(
+                                    leading: Icon(Icons.flag_outlined),
+                                    title: Text('No calls yet'),
+                                    subtitle: Text(
+                                      "They come with the heroes of the weeks that reach the Trading Post.",
+                                    ),
+                                  ),
+                                )
+                              else
+                                for (final call in cards.calls)
+                                  Card(
+                                    child: ListTile(
+                                      leading: SizedBox(
+                                        width: 48,
+                                        height: 56,
+                                        child: FittedBox(
+                                          child: Standee(card: call.hero, width: 96),
+                                        ),
+                                      ),
+                                      title: Text("${call.hero.subject}'s ${call.hero.title}"),
+                                      subtitle: Text(
+                                        call.answered
+                                            ? '${'★' * call.heroStars} · Week ${c.weekOf(call.week)} · Answered'
+                                            : '${'★' * call.heroStars} · Week ${c.weekOf(call.week)} · '
+                                                  '${call.size} cards, ${call.target} ★'
+                                                  '${call.orders.isEmpty ? '' : ', ${call.orders.length} '
+                                                            '${call.orders.length == 1 ? 'order' : 'orders'}'}',
+                                      ),
+                                      trailing: Icon(
+                                        call.answered
+                                            ? Icons.check_circle_rounded
+                                            : Icons.chevron_right_rounded,
+                                      ),
+                                      onTap: () => _answer(call, cards.cards),
+                                    ),
+                                  ),
+                            ],
                           ],
                         ),
                       ),

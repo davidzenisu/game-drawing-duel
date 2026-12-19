@@ -157,6 +157,8 @@ class TradingPostApiTests(ArenaTestCase):
                 "pack_week": None,
                 "pack_weeks": [],
                 "medal_packs": 0,
+                "next_calls_week": 7,
+                "next_calls_on": 22,
                 "trade_offers": 0,
             },
         )
@@ -178,6 +180,8 @@ class TradingPostApiTests(ArenaTestCase):
                 "pack_week": 7,
                 "pack_weeks": [7],
                 "medal_packs": 0,
+                "next_calls_week": 14,
+                "next_calls_on": 29,
                 "trade_offers": 0,
             },
         )

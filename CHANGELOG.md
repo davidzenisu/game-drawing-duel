@@ -9,6 +9,16 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.93.0] - 2026-12-19
+
+### Changed
+- **Medal packs hold the newest campaign world's cards straight away**: a
+  stage's three medals give a pack of its world's cards as soon as you earn
+  them, a week before that week's cards come in the daily packs. The album
+  shows the newest world's cards from then on, and you can trade for them.
+- **The calls to arms say when the next week's start**: "The calls to arms
+  for week 3 start on day 29."
+
 ## [0.92.0] - 2026-12-19
 
 ### Added
