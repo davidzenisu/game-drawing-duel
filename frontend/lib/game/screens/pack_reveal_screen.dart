@@ -63,7 +63,7 @@ class PackRevealScreen extends StatefulWidget {
   /// A day's week number, for the cards' faces.
   final int Function(int day) weekOf;
 
-  /// The week the pack's rate up is for, printed on its wrapper.
+  /// The week whose cards the pack holds, printed on its wrapper.
   final int? week;
 
   @override

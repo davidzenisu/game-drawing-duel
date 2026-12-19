@@ -342,9 +342,8 @@ enum Tutorial {
         icon: Icons.inventory_2_rounded,
         title: 'A pack a day',
         text:
-            'Every day brings a free pack of ${TradingPost.packSize} cards, drawn from every week that '
-            'reached the Trading Post, with a rate up: each card has a ${(TradingPost.rateUp * 100).round()}% '
-            'chance to be from the newest week. A pack waits ${TradingPost.packsKept} days for you, so you can '
+            'Every day brings a free pack of ${TradingPost.packSize} cards of the newest week that reached '
+            'the Trading Post: the more stars a card has, the rarer it is. A pack waits ${TradingPost.packsKept} days for you, so you can '
             'skip a few days without losing any. Find your cards under Heroes, Cards.',
       ),
       TutorialPage(

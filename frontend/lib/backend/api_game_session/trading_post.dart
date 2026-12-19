@@ -265,8 +265,8 @@ TradingPostStatus? _tradingPostStatusOf(api.TradingPostStatus? status) => switch
     open: status.open,
     // Older servers only tell whether one is ready.
     packs: status.packReady ? (status.packs > 0 ? status.packs : 1) : 0,
-    rateUpWeek: status.rateUpWeek,
-    packRateUpWeeks: status.packRateUpWeeks,
+    packWeek: status.packWeek,
+    packWeeks: status.packWeeks,
     tradeOffers: status.tradeOffers,
   ),
 };

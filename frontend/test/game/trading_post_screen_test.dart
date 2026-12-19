@@ -140,12 +140,12 @@ void main() {
     expect(game.tradingPost?.open, isTrue);
     expect(game.tradingPost?.packReady, isTrue);
 
-    expect(game.tradingPost?.rateUpWeek, 7, reason: 'week 1, the newest (and only) one');
+    expect(game.tradingPost?.packWeek, 7, reason: 'week 1, the newest (and only) one');
 
     await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
     await tester.pumpAndSettle();
     expect(find.text('None yet'), findsOneWidget);
-    expect(find.text("Rate up: Week 1's cards · 50%"), findsOneWidget);
+    expect(find.text(TradingPostScreen.packWeekText(1)), findsOneWidget);
     await tester.tap(find.text('Open pack'));
     // It's ripped open full screen, printed with its rate up's week.
     await tester.pump();
@@ -197,7 +197,7 @@ void main() {
       await game.markTutorialSeen(key);
     }
     expect(game.tradingPost?.packs, 4, reason: 'days 22 to 25');
-    expect(game.tradingPost?.nextPackRateUpWeek, 7);
+    expect(game.tradingPost?.nextPackWeek, 7);
 
     await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
     await tester.pumpAndSettle();
@@ -236,7 +236,7 @@ void main() {
       TradingPost.packsKept,
       reason: "days 27 to 31: day 26's is gone",
     );
-    expect(game.tradingPost?.packRateUpWeeks, [
+    expect(game.tradingPost?.packWeeks, [
       7,
       7,
       14,
@@ -300,42 +300,30 @@ void main() {
     );
   });
 
-  test(
-    "a pack rates up the newest week: each card is one of its with 50% chance, else an older week's",
-    () {
-      final cards = [
-        for (final week in [7, 14, 21]) ...List.generate(20, (i) => (week, i)),
-      ];
-      final rng = Random(546);
-      final packs = [for (var i = 0; i < 2000; i++) TradingPost.drawPack(cards, (c) => c.$1, rng)];
-      expect(packs.every((p) => p.length == TradingPost.packSize), isTrue);
-      final drawn = packs.expand((p) => p).toList();
-      expect(
-        drawn.where((c) => c.$1 == 21).length / drawn.length,
-        closeTo(TradingPost.rateUp, 0.02),
-      );
-      expect(
-        drawn.where((c) => c.$1 == 7).length,
-        greaterThan(drawn.length ~/ 5),
-        reason: 'the older weeks share the rest',
-      );
-      expect(drawn.where((c) => c.$1 == 14).length, greaterThan(drawn.length ~/ 5));
-      expect(
-        {for (final p in packs) p.where((c) => c.$1 == 21).length},
-        {for (var n = 0; n <= TradingPost.packSize; n++) n},
-        reason: 'each card on its own: from none to all of a pack',
-      );
-      final only = TradingPost.drawPack(
-        [
-          for (final c in cards)
-            if (c.$1 == 7) c,
-        ],
-        (c) => c.$1,
-        rng,
-      );
-      expect(only.every((c) => c.$1 == 7), isTrue, reason: "all of it while it's the only week");
-    },
-  );
+  test("a pack holds the newest world's cards only, the more stars the rarer", () {
+    // (week, stars, n)
+    final cards = [
+      for (final week in [7, 14]) ...List.generate(10, (i) => (week, 3, i)),
+      (21, 3, 0),
+      (21, 3, 1),
+      (21, 6, 2),
+      (21, 12, 3),
+    ];
+    final rng = Random(546);
+    final packs = [
+      for (var i = 0; i < 3000; i++) TradingPost.drawPack(cards, (c) => c.$1, (c) => c.$2, rng),
+    ];
+    expect(packs.every((p) => p.length == TradingPost.packSize), isTrue);
+    final drawn = packs.expand((p) => p).toList();
+    expect(drawn.every((c) => c.$1 == 21), isTrue, reason: 'only the newest world');
+    // Weights 1/3, 1/3, 1/6 and 1/12, out of 11/12.
+    double share(int stars) => drawn.where((c) => c.$2 == stars).length / drawn.length;
+    expect(share(3), closeTo(8 / 11, 0.02));
+    expect(share(6), closeTo(2 / 11, 0.02));
+    expect(share(12), closeTo(1 / 11, 0.02), reason: 'a quarter as likely as a 3 star one');
+    expect(TradingPost.cardWeight(4), 0.25);
+    expect(TradingPost.cardWeight(0), 1, reason: 'never divides by zero');
+  });
 
   test('the album numbers every card, crowned hero and setup drawing by season', () async {
     final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);

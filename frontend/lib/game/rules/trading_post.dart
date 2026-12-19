@@ -18,31 +18,38 @@ abstract final class TradingPost {
   /// (`app.rules.CARD_PACKS_KEPT`).
   static const packsKept = 5;
 
-  /// A pack's rate up: each of its cards is one of the newest week's with
-  /// this chance, else one of the older weeks' ([drawPack]).
-  static const rateUp = 0.5;
+  /// How likely a card with [stars] is to be drawn in a pack, against the
+  /// others of its world: 1 / its stars, so the more stars, the rarer. Like
+  /// the server's (`app.trading_post.card_weight`).
+  static double cardWeight(int stars) => 1 / max(stars, 1);
 
-  /// A pack's [packSize] cards out of [cards], the same one any number of
-  /// times: each, with [rateUp] chance, one of the newest week's (by
-  /// [weekOf]), else one of the older weeks'; all the newest week's while
-  /// it's the only one. Like the server's (`app.trading_post.draw_pack`).
-  static List<T> drawPack<T>(List<T> cards, int Function(T card) weekOf, Random rng) {
+  /// A pack's [packSize] cards out of [cards]: only the newest week's (by
+  /// [weekOf]), the same one any number of times, each drawn with a weight
+  /// of [cardWeight] of its stars (by [starsOf]). Like the server's
+  /// (`app.trading_post.draw_pack`).
+  static List<T> drawPack<T>(
+    List<T> cards,
+    int Function(T card) weekOf,
+    int Function(T card) starsOf,
+    Random rng,
+  ) {
     final newest = cards.map(weekOf).reduce(max);
-    final ratedUp = [
+    final world = [
       for (final c in cards)
         if (weekOf(c) == newest) c,
     ];
-    final older = [
-      for (final c in cards)
-        if (weekOf(c) != newest) c,
-    ];
-    return [
-      for (var i = 0; i < packSize; i++)
-        if (older.isEmpty || rng.nextDouble() < rateUp)
-          ratedUp[rng.nextInt(ratedUp.length)]
-        else
-          older[rng.nextInt(older.length)],
-    ];
+    final weights = [for (final c in world) cardWeight(starsOf(c))];
+    final total = weights.fold(0.0, (a, b) => a + b);
+    T draw() {
+      var left = rng.nextDouble() * total;
+      for (final (i, c) in world.indexed) {
+        left -= weights[i];
+        if (left < 0) return c;
+      }
+      return world.last;
+    }
+
+    return [for (var i = 0; i < packSize; i++) draw()];
   }
 
   /// A card is silver from this many stars, gold from the second; common
@@ -170,8 +177,8 @@ class TradingPostStatus {
     required this.opensOn,
     required this.open,
     this.packs = 0,
-    this.rateUpWeek,
-    this.packRateUpWeeks = const [],
+    this.packWeek,
+    this.packWeeks = const [],
     this.tradeOffers = 0,
   });
 
@@ -186,20 +193,20 @@ class TradingPostStatus {
   /// A pack is there to open.
   bool get packReady => packs > 0;
 
-  /// The week (its last day) today's pack's rate up is for: the newest one
+  /// The week (its last day) whose cards today's pack holds: the newest one
   /// whose cards reached it ([TradingPost.drawPack]); null until it opens.
-  final int? rateUpWeek;
+  final int? packWeek;
 
   /// The same for each pack waiting, oldest first: its own day's.
-  final List<int> packRateUpWeeks;
+  final List<int> packWeeks;
 
-  /// [packRateUpWeeks]' for the next pack to open, the oldest waiting; null
+  /// [packWeeks]' for the next pack to open, the oldest waiting; null
   /// without one.
-  int? get nextPackRateUpWeek => packRateUpWeeks.firstOrNull;
+  int? get nextPackWeek => packWeeks.firstOrNull;
 
-  /// [packRateUpWeeks]' for the pack waiting at [index], oldest first; null
+  /// [packWeeks]' for the pack waiting at [index], oldest first; null
   /// if the server didn't tell.
-  int? packRateUpWeek(int index) => index < packRateUpWeeks.length ? packRateUpWeeks[index] : null;
+  int? packWeekAt(int index) => index < packWeeks.length ? packWeeks[index] : null;
 
   /// Other players' open trades you can accept: you have the card they
   /// want ([Trade]).
@@ -210,8 +217,8 @@ class TradingPostStatus {
     opensOn: opensOn,
     open: open,
     packs: packs,
-    rateUpWeek: rateUpWeek,
-    packRateUpWeeks: packRateUpWeeks,
+    packWeek: packWeek,
+    packWeeks: packWeeks,
     tradeOffers: tradeOffers,
   );
 
@@ -221,16 +228,14 @@ class TradingPostStatus {
       other.opensOn == opensOn &&
       other.open == open &&
       other.packs == packs &&
-      other.rateUpWeek == rateUpWeek &&
+      other.packWeek == packWeek &&
       other.tradeOffers == tradeOffers &&
-      other.packRateUpWeeks.length == packRateUpWeeks.length &&
-      [
-        for (final (i, week) in packRateUpWeeks.indexed) other.packRateUpWeeks[i] == week,
-      ].every((same) => same);
+      other.packWeeks.length == packWeeks.length &&
+      [for (final (i, week) in packWeeks.indexed) other.packWeeks[i] == week].every((same) => same);
 
   @override
   int get hashCode =>
-      Object.hash(opensOn, open, packs, rateUpWeek, tradeOffers, Object.hashAll(packRateUpWeeks));
+      Object.hash(opensOn, open, packs, packWeek, tradeOffers, Object.hashAll(packWeeks));
 }
 
 /// Where a trade between players stands.
