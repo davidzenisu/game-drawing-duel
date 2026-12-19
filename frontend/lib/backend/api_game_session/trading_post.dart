@@ -231,7 +231,7 @@ mixin _TradingPost on _ApiSessionBase {
               players: [for (final position in order.positions) _seat(server, position).name],
             ),
         ],
-        answered: call.answered,
+        owned: call.owned,
       );
 
   Future<TradingCard> _tradingCard(ServerSession server, api.TradingCardResponse card) async =>

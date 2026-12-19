@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.94.0] - 2026-12-19
+
+### Changed
+- **A call to arms is for heroes you don't have yet**: the calls you
+  answered leave the list, and the calls of heroes you already have show
+  greyed out ("You have this hero"), still there to look at, without
+  sending an army.
+
 ## [0.93.0] - 2026-12-19
 
 ### Changed

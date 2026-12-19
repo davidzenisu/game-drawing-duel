@@ -19,6 +19,7 @@ from app import (
     campaign_worlds,
     days,
     finale,
+    pulls,
     rules,
     speed,
     trades,
@@ -165,8 +166,13 @@ def _calls(
     foes = {w.week: campaign_worlds.foes_of(w) for w in worlds}
     roles = {w.week: campaign.roles(w.data) for w in worlds}
     answered = armies.answered(session, seat)
+    owned = pulls.copies(session, seat)
     result = []
-    for row in rows:
+    # The ones you answered left out, and the ones for heroes you have last.
+    for row in sorted(
+        (r for r in rows if r.id not in answered),
+        key=lambda r: r.character_id in owned,
+    ):
         call = armies.call_of(row)
         result.append(
             CallToArmsResponse(
@@ -196,7 +202,7 @@ def _calls(
                     )
                     for o in call.orders
                 ],
-                answered=row.id in answered,
+                owned=row.character_id in owned,
             )
         )
     return result

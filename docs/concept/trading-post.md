@@ -83,7 +83,7 @@ A setup drawing shows only who drew it, its Rarity and its Type. The arrows at t
 
 ## Raising an army
 
-From week X + 3 on, week X's crowned heroes (the weekly hero and the Arena's top 3) are raising an army, and each joins whoever assembles it for them. Every hero has a **call to arms**: the army it asks for, drawn when its week reaches the Trading Post and frozen then, the same for every player, so friends can compare how they solved it. It stays open for good (there's no deadline). The weeks before the Trading Post came get theirs too.
+From week X + 3 on, week X's crowned heroes (the weekly hero and the Arena's top 3) are raising an army, and each joins whoever assembles it for them. Every hero has a **call to arms**: the army it asks for, drawn when its week reaches the Trading Post and frozen then, the same for every player, so friends can compare how they solved it. It stays open for good (there's no deadline). The weeks before the Trading Post came get theirs too. A call is only for the players who **don't have its hero yet**: the server refuses an army for a hero you have ("You already have this hero").
 
 An army is a handful of cards that together meet every one of the call's rules:
 
@@ -107,7 +107,7 @@ The other cards can be any of that week's you own. The wanted cards bring few st
 
 **Every call can be answered.** Before a call is frozen, the server looks through the hero's week's cards for an army that meets it. If none does, it draws the wanted cards and orders again, then tries fewer orders, then fewer wanted cards, and if not even the strongest army reaches the target (a small week of evenly boosted challengers), the target becomes the most stars one can reach. Whether you own those cards is up to your packs. (The calls drawn before armies took only the hero's week's cards, when any week's would do, were drawn again then, unless someone had answered them.)
 
-At the Trading Post, below your cards, **Calls to arms** lists every call, the newest week's first, below when the next week's calls start ("The calls to arms for week 3 start on day 29."): the hero's drawing, who it portrays and its title, its stars and week, and what it asks for ("6 cards, 40 ★, 2 orders"), or "Answered". Tapping one opens it: For now only accounts that manage servers see the calls: everyone else finds a **Coming soon** sign in their place ("Soon the heroes you missed in the summons send calls to arms: raise an army of your cards to win them over. Keep collecting!").
+At the Trading Post, below your cards, **Calls to arms** lists the calls you can answer, the newest week's first, below when the next week's calls start ("The calls to arms for week 3 start on day 29.", always shown): the hero's drawing, who it portrays and its title, its stars and week, and what it asks for ("6 cards, 40 ★, 2 orders"). A call you answered is gone. Then come, greyed out, the calls of heroes you have another way (pulled in a summons, say), "You have this hero" in place of what they ask: they open to the hero and the rules, with "You have this hero already: its call to arms is for players who don't." in place of your army. A hero you get while working on its call just turns greyed out: no card is used before the army is sent. With none, "No calls to answer". Tapping one opens it: For now only accounts that manage servers see the calls: everyone else finds a **Coming soon** sign in their place ("Soon the heroes you missed in the summons send calls to arms: raise an army of your cards to win them over. Keep collecting!").
 
 - the hero's card, with its stars, the week that crowned it, and how many cards its army takes;
 - **Your army**: a slot for each card it asks for, the wanted ones first, shown as silhouettes with their names and themes until you add them, then the others, the first empty one marked with a crown ("Boss") while no boss leads the army; tapping a filled slot takes its card out;
@@ -118,9 +118,9 @@ At the Trading Post, below your cards, **Calls to arms** lists every call, the n
 
 For each wanted card you don't have, **Missing Pirate Toad? Put up a trade for it** below the rules opens a new trade for that card (see below); your cards load again when you come back.
 
-**Send the army** asks first ("Send the army?", its cards are used up and the hero joins you, once per call), then the hero greets you ("Pirate Toad joins you!") and the call shows as answered. The Trading Post's intro has a page on raising an army, marked as coming soon ("Raise an army (coming soon)").
+**Send the army** asks first ("Send the army?", its cards are used up and the hero joins you, once per call), then the hero greets you ("Pirate Toad joins you!") and the call leaves the list. The Trading Post's intro has a page on raising an army, marked as coming soon ("Raise an army (coming soon)").
 
-The hero comes as a copy: a new hero for the roster, or a duplicate that counts for its upgrades, like a summoned one. Raising an army is not a pull, though: it doesn't count towards the summons' pity (see [Gacha Rates](./gacha-rates.md)), and the summons don't change what an army costs. Each player answers a call **once**.
+The hero comes as a new hero for the roster, like a summoned one (never a duplicate: its call is only for players who don't have it). Raising an army is not a pull, though: it doesn't count towards the summons' pity (see [Gacha Rates](./gacha-rates.md)), and the summons don't change what an army costs. Each player answers a call **once**.
 
 ## Trading cards
 

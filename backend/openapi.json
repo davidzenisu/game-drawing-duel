@@ -1051,10 +1051,6 @@
       "CallToArmsResponse": {
         "description": "A crowned hero's call to arms: the army it asks for\n(`app.armies`).",
         "properties": {
-          "answered": {
-            "title": "Answered",
-            "type": "boolean"
-          },
           "hero": {
             "$ref": "#/components/schemas/CharacterResponse"
           },
@@ -1073,6 +1069,11 @@
             },
             "title": "Orders",
             "type": "array"
+          },
+          "owned": {
+            "default": false,
+            "title": "Owned",
+            "type": "boolean"
           },
           "size": {
             "title": "Size",
@@ -1102,8 +1103,7 @@
           "size",
           "target",
           "wanted",
-          "orders",
-          "answered"
+          "orders"
         ],
         "title": "CallToArmsResponse",
         "type": "object"
@@ -5133,7 +5133,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.93.0"
+    "version": "0.94.0"
   },
   "openapi": "3.1.0",
   "paths": {
