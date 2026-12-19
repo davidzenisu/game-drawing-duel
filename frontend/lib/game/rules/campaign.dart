@@ -832,6 +832,7 @@ class CampaignFightResult {
     this.cleared = false,
     this.pulls = 0,
     this.medals = const {},
+    this.cardPack = false,
   });
 
   /// The world with your progress after it.
@@ -844,6 +845,10 @@ class CampaignFightResult {
   /// The pulls of a first clear, and the medals earned for the first time.
   final int pulls;
   final Set<CampaignMedal> medals;
+
+  /// Whether it earned the stage's last medal, which gives a card pack of the
+  /// world's cards at the Trading Post (once).
+  final bool cardPack;
 
   int get stars => medals.fold(0, (sum, m) => sum + m.stars);
 }

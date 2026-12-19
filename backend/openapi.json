@@ -1180,8 +1180,13 @@
         "type": "object"
       },
       "CampaignFightResult": {
-        "description": "What a campaign fight did: the world after it, the fight, and, once\nit cleared the stage, the pulls of a first clear and the medals earned\nfor the first time, given out with it; `tickets` and `stars` are the\npulls and stars you have after it.",
+        "description": "What a campaign fight did: the world after it, the fight, and, once\nit cleared the stage, the pulls of a first clear and the medals earned\nfor the first time, given out with it, and `card_pack` once they\ncomplete the stage's three: its medal pack waits at the Trading Post\n(`app.trading_post.medal_packs`); `tickets` and `stars` are the pulls\nand stars you have after it.",
         "properties": {
+          "card_pack": {
+            "default": false,
+            "title": "Card Pack",
+            "type": "boolean"
+          },
           "cleared": {
             "title": "Cleared",
             "type": "boolean"
@@ -4751,6 +4756,11 @@
       "TradingPostStatus": {
         "description": "The Trading Post (`app.trading_post`) today.",
         "properties": {
+          "medal_packs": {
+            "default": 0,
+            "title": "Medal Packs",
+            "type": "integer"
+          },
           "open": {
             "title": "Open",
             "type": "boolean"
@@ -5101,7 +5111,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.91.0"
+    "version": "0.92.0"
   },
   "openapi": "3.1.0",
   "paths": {

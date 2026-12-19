@@ -179,6 +179,7 @@ class TradingPostStatus {
     this.packs = 0,
     this.packWeek,
     this.packWeeks = const [],
+    this.medalPacks = 0,
     this.tradeOffers = 0,
   });
 
@@ -187,8 +188,13 @@ class TradingPostStatus {
   final bool open;
 
   /// The packs waiting to be opened: those of the last
-  /// [TradingPost.packsKept] days you haven't opened.
+  /// [TradingPost.packsKept] days you haven't opened, then the medal packs.
   final int packs;
+
+  /// How many of [packs] are medal packs, the last ones: one for each
+  /// campaign stage you earned all three medals of, of its world's cards,
+  /// waiting until opened.
+  final int medalPacks;
 
   /// A pack is there to open.
   bool get packReady => packs > 0;
@@ -219,6 +225,7 @@ class TradingPostStatus {
     packs: packs,
     packWeek: packWeek,
     packWeeks: packWeeks,
+    medalPacks: medalPacks,
     tradeOffers: tradeOffers,
   );
 
@@ -229,13 +236,21 @@ class TradingPostStatus {
       other.open == open &&
       other.packs == packs &&
       other.packWeek == packWeek &&
+      other.medalPacks == medalPacks &&
       other.tradeOffers == tradeOffers &&
       other.packWeeks.length == packWeeks.length &&
       [for (final (i, week) in packWeeks.indexed) other.packWeeks[i] == week].every((same) => same);
 
   @override
-  int get hashCode =>
-      Object.hash(opensOn, open, packs, packWeek, tradeOffers, Object.hashAll(packWeeks));
+  int get hashCode => Object.hash(
+    opensOn,
+    open,
+    packs,
+    packWeek,
+    medalPacks,
+    tradeOffers,
+    Object.hashAll(packWeeks),
+  );
 }
 
 /// Where a trade between players stands.

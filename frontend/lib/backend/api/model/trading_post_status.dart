@@ -9,6 +9,7 @@ part of '../api.dart';
 
 class TradingPostStatus {
   TradingPostStatus({
+    this.medalPacks = 0,
     required this.open,
     required this.opensOn,
     required this.packReady,
@@ -17,6 +18,8 @@ class TradingPostStatus {
     this.packs = 0,
     this.tradeOffers = 0,
   });
+
+  int medalPacks;
 
   bool open;
 
@@ -33,6 +36,7 @@ class TradingPostStatus {
   int tradeOffers;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
+    r'medal_packs': medalPacks,
     r'open': open,
     r'opens_on': opensOn,
     r'pack_ready': packReady,
@@ -51,6 +55,7 @@ class TradingPostStatus {
     }
     final json = value.cast<String, dynamic>();
     return TradingPostStatus(
+      medalPacks: mapValueOfType<int>(json, r'medal_packs') ?? 0,
       open: mapValueOfType<bool>(json, r'open')!,
       opensOn: mapValueOfType<int>(json, r'opens_on')!,
       packReady: mapValueOfType<bool>(json, r'pack_ready')!,

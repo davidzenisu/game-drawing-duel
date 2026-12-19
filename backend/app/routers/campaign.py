@@ -23,6 +23,7 @@ from app import (
     pulls,
     speed,
     stars,
+    trading_post,
     upgrades,
 )
 from app.auth import CurrentPlayer
@@ -30,6 +31,7 @@ from app.deps import Code, DbSession, running_game
 from app.models import (
     CampaignProgress,
     CampaignWorld,
+    Card,
     Character,
     PullGrant,
     Server,
@@ -477,6 +479,7 @@ def fight(
     cleared = result.fighters_win and last
     medals: list[str] = []
     stage_pulls = 0
+    card_pack = False
     if cleared:
         played = [
             (
@@ -498,6 +501,20 @@ def fight(
         if first and current.support:
             campaign_support.thank(session, seat, world, stage, current.support)
         current.cleared = True
+        full = {m.value for m in campaign.Medal}
+        # Unless its pack was opened before its progress was reset.
+        card_pack = (
+            bool(medals)
+            and full <= {*current.medals, *medals}
+            and not session.scalar(
+                select(Card.id)
+                .where(
+                    Card.seat_id == seat.id,
+                    Card.pack == trading_post.medal_pack(world.week, stage.number),
+                )
+                .limit(1)
+            )
+        )
         current.medals = sorted({*current.medals, *medals})
         current.attempt = []
         current.support = None
@@ -517,6 +534,7 @@ def fight(
         cleared=cleared,
         pulls=stage_pulls,
         medals=medals,
+        card_pack=card_pack,
         tickets=pulls.tickets(session, seat.id),
         stars=stars.balance(session, seat.id),
     )

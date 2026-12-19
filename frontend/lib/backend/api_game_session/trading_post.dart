@@ -267,6 +267,7 @@ TradingPostStatus? _tradingPostStatusOf(api.TradingPostStatus? status) => switch
     packs: status.packReady ? (status.packs > 0 ? status.packs : 1) : 0,
     packWeek: status.packWeek,
     packWeeks: status.packWeeks,
+    medalPacks: status.medalPacks,
     tradeOffers: status.tradeOffers,
   ),
 };

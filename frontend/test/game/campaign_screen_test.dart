@@ -122,6 +122,11 @@ void main() {
     expect(find.text('Photo Finish'), findsOneWidget);
     expect(find.text(stage.twist.label), findsOneWidget);
     expect(find.text('Thrifty'), findsOneWidget);
+    expect(
+      find.text("A card pack of this world's cards at the Trading Post"),
+      findsOneWidget,
+      reason: 'for all three',
+    );
     await tester.scrollUntilVisible(
       find.text('Win rates of this world'),
       200,
@@ -191,6 +196,8 @@ void main() {
 
       // A hero that fought this attempt can't be picked again: tapping it
       // says why.
+      await tester.ensureVisible(find.text('Fight 2 of ${stage.fights.length}'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Fight 2 of ${stage.fights.length}'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Heroes'));

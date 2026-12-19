@@ -35,8 +35,22 @@ class TradingPostScreen extends StatefulWidget {
   };
 
   /// The packs waiting: "Today's pack" while there's one at most, else
-  /// "3 packs waiting".
-  static String packsTitle(int packs) => packs > 1 ? '$packs packs waiting' : "Today's pack";
+  /// "3 packs waiting"; "A medal pack" when that's the only one.
+  static String packsTitle(int packs, {int medalPacks = 0}) => packs > 1
+      ? '$packs packs waiting'
+      : packs == 1 && medalPacks == 1
+      ? 'A medal pack'
+      : "Today's pack";
+
+  /// The packs' text: the daily ones while any waits, then the medal packs.
+  static String packsText(int packs, {int medalPacks = 0}) => [
+    if (packs > medalPacks)
+      '${TradingPost.packSize} cards from the newest week that reached the Trading Post, free '
+          'every day. A pack waits ${TradingPost.packsKept} days to be opened.',
+    if (medalPacks > 0)
+      '${medalPacks == 1 ? 'A medal pack' : '$medalPacks medal packs'} for all three medals of a '
+          "campaign stage: ${TradingPost.packSize} of its world's cards, waiting until opened.",
+  ].join(' ');
 
   @override
   State<TradingPostScreen> createState() => _TradingPostScreenState();
@@ -118,6 +132,7 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
         final text = Theme.of(context).textTheme;
         final packs = c.tradingPost?.packs ?? 0;
         final packReady = packs > 0;
+        final medalPacks = c.tradingPost?.medalPacks ?? 0;
         final packWeek = c.tradingPost?.packWeek;
         return Scaffold(
           appBar: AppBar(title: const Text('Trading Post')),
@@ -157,15 +172,16 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                       const Icon(Icons.inventory_2_rounded, size: 48),
                                     const SizedBox(height: 8),
                                     Text(
-                                      TradingPostScreen.packsTitle(packs),
+                                      TradingPostScreen.packsTitle(packs, medalPacks: medalPacks),
                                       style: text.titleLarge,
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
                                       packReady
-                                          ? '${TradingPost.packSize} cards from the newest week that reached '
-                                                'the Trading Post, free every day. A pack waits '
-                                                '${TradingPost.packsKept} days to be opened.'
+                                          ? TradingPostScreen.packsText(
+                                              packs,
+                                              medalPacks: medalPacks,
+                                            )
                                           : 'Opened. Come back tomorrow for the next one.',
                                       textAlign: TextAlign.center,
                                     ),

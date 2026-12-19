@@ -156,6 +156,7 @@ class TradingPostApiTests(ArenaTestCase):
                 "packs": 0,
                 "pack_week": None,
                 "pack_weeks": [],
+                "medal_packs": 0,
                 "trade_offers": 0,
             },
         )
@@ -176,6 +177,7 @@ class TradingPostApiTests(ArenaTestCase):
                 "packs": 1,
                 "pack_week": 7,
                 "pack_weeks": [7],
+                "medal_packs": 0,
                 "trade_offers": 0,
             },
         )

@@ -188,6 +188,49 @@ void main() {
     }
   });
 
+  testWidgets("a stage's three medals give a pack of its world's cards", (tester) async {
+    tester.view.physicalSize = const Size(500, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 15, drawing: true);
+    for (final key in Tutorial.values.map((t) => t.key)) {
+      await game.markTutorialSeen(key);
+    }
+    await game.campaignWorlds();
+    game.earnAllMedals(7, 1);
+    expect(game.tradingPost?.packs, 0, reason: "not before its world's cards reach it");
+    while (game.day < 22) {
+      if (game.promptToDraw != null) await game.submitChallenger(doodle);
+      await game.advanceDay();
+    }
+    expect(game.tradingPost?.packs, 2, reason: "the day's, then the medal pack");
+    expect(game.tradingPost?.medalPacks, 1);
+    expect(game.tradingPost?.packWeeks, [7, 7]);
+
+    await game.openCardPack();
+    expect(
+      (await game.tradingPostCards()).cards.map((c) => c.id),
+      everyElement(startsWith('card-22')),
+    );
+    await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
+    await tester.pumpAndSettle();
+    expect(find.text('A medal pack'), findsOneWidget);
+    expect(find.textContaining('all three medals of a campaign stage'), findsOneWidget);
+    await tester.tap(find.text('Open pack'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    final cards = (await game.tradingPostCards()).cards;
+    expect(cards, hasLength(2 * TradingPost.packSize));
+    expect(cards.take(TradingPost.packSize).map((c) => c.week), everyElement(7));
+    expect(game.tradingPost?.packs, 0);
+    expect(game.openCardPack, throwsStateError, reason: 'opened once');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('packs wait 5 days, the oldest opening first', (tester) async {
     tester.view.physicalSize = const Size(500, 1600);
     tester.view.devicePixelRatio = 1;

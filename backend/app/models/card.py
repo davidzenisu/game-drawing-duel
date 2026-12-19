@@ -6,6 +6,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    String,
     UniqueConstraint,
     Uuid,
     func,
@@ -17,16 +18,18 @@ from app.randomness import new_id
 
 
 class Card(Base):
-    """A challenger's card (`app.trading_post`): one of the cards of the
-    daily pack of `day` a seat opened (`seat_id`), at its place in the pack
-    (`slot`), so each day's pack is opened once. `owner_id` is the seat that
+    """A challenger's card (`app.trading_post`): one of the cards of a pack
+    a seat opened (`seat_id`), at its place in the pack (`slot`). `pack` is
+    which: `daily` for the daily pack of `day`, so each day's is opened
+    once, or `medals:<week>:<stage>` for a stage's medal pack, opened on
+    `day`, so each stage's is opened once. `owner_id` is the seat that
     has it now: the one that opened it, until it's traded (`app.trades`).
     `week` is the week of the challenger's campaign world, whose frozen
     stars give the card its rarity. Once sent in an army (`recruit_id`),
     it's used up but stays, so its pack stays opened."""
 
     __tablename__ = "card"
-    __table_args__ = (UniqueConstraint("seat_id", "day", "slot"),)
+    __table_args__ = (UniqueConstraint("seat_id", "pack", "day", "slot"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     # The seat that opened its pack.
@@ -42,7 +45,13 @@ class Card(Base):
     )
     # The last day of the challenger's week, its world's week.
     week: Mapped[int] = mapped_column(Integer, nullable=False)
-    # The day whose pack it came in (opened then or a few days later).
+    # The pack it came in: "daily", or a stage's "medals:<week>:<stage>"
+    # (`app.trading_post.medal_pack`).
+    pack: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="daily", server_default="daily"
+    )
+    # The day whose daily pack it came in (opened then or a few days later),
+    # or the day a medal pack was opened.
     day: Mapped[int] = mapped_column(Integer, nullable=False)
     # Its place in that day's pack, from 0.
     slot: Mapped[int] = mapped_column(Integer, nullable=False)
