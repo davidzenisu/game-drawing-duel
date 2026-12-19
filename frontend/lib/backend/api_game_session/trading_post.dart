@@ -268,6 +268,8 @@ TradingPostStatus? _tradingPostStatusOf(api.TradingPostStatus? status) => switch
     packWeek: status.packWeek,
     packWeeks: status.packWeeks,
     medalPacks: status.medalPacks,
+    nextCallsWeek: status.nextCallsWeek,
+    nextCallsOn: status.nextCallsOn,
     tradeOffers: status.tradeOffers,
   ),
 };

@@ -99,7 +99,7 @@ def offer(
     now: datetime,
 ) -> Trade:
     """Puts up `seat`'s card `card_id` for a copy of challenger
-    `wanted_id`, one of the cards that reached the Trading Post. Doesn't
+    `wanted_id`, one of the cards there are (`trading_post.card_worlds`). Doesn't
     commit; the seat is locked, so the same card can't be put up twice at
     once."""
     pulls.lock(session, seat.id)
@@ -110,7 +110,7 @@ def offer(
         raise TradeError("That card is up in another trade of yours")
     cards = {
         d.character_id
-        for d in trading_post.pool(trading_post.open_worlds(session, server, day))
+        for d in trading_post.pool(trading_post.card_worlds(session, server, day))
     }
     if wanted_id not in cards:
         raise TradeError("No such card at the Trading Post")

@@ -27,6 +27,11 @@ class TradingPostStatus(BaseModel):
     # The same for each pack waiting, oldest (the next to open) first: a
     # daily pack's own day's, a medal pack's its stage's world's.
     pack_weeks: list[int] = []
+    # The next week whose calls to arms are to come (its last day), and the
+    # day they come: a week after its cards (`app.trading_post.next_calls`).
+    # None without one.
+    next_calls_week: int | None = None
+    next_calls_on: int | None = None
     # The open trades of other players you could accept: you have the card
     # they want (`app.trades`).
     trade_offers: int = 0

@@ -2039,6 +2039,19 @@ class MockGameSession extends GameSession {
   /// The day a week's cards reach the Trading Post: a week after its world.
   static int _cardsOn(int week) => week + 7 + TradingPost.opensAfterArena;
 
+  /// The oldest week whose world is open but whose calls to arms aren't
+  /// yet: they come with its cards at the Trading Post ([_cardsOn]).
+  int? get _nextCallsWeek => [
+    for (final world in _campaignWorlds.values)
+      if (_cardsOn(world.week) > _day) world.week,
+  ].fold<int?>(null, (oldest, week) => oldest == null ? week : min(oldest, week));
+
+  /// Whether week [week]'s challengers are cards by today: from the day its
+  /// world opens (the day after its Arena), once the Trading Post is open.
+  /// Only medal packs hold them before they reach the Trading Post. Like the
+  /// server's.
+  bool _hasCards(int week) => _day >= _tradingPostOpensOn && week + 8 <= _day;
+
   /// The day the first week's cards come: a week after its world opens
   /// (day 22 for a game launched on a Monday).
   int get _tradingPostOpensOn {
@@ -2051,6 +2064,14 @@ class MockGameSession extends GameSession {
   /// the Trading Post, with its role and stars there.
   @visibleForTesting
   List<TradingCard> get cardPool => _cardPool();
+
+  /// Every card there is by today ([_hasCards]): the packs' weeks' and the
+  /// campaign's newest, whose cards only medal packs hold.
+  @visibleForTesting
+  List<TradingCard> get cardsOut => [
+    for (final world in _campaignWorlds.values)
+      if (_hasCards(world.week)) ..._worldCards(world),
+  ];
 
   List<TradingCard> _cardPool([int? day]) => [
     for (final world in _campaignWorlds.values)
@@ -2073,12 +2094,12 @@ class MockGameSession extends GameSession {
   ];
 
   /// The medal packs waiting for you, as (week, stage), oldest world
-  /// first: one for each stage you earned all three medals of, once its
-  /// world's cards reached the Trading Post, until you open it. Like the
+  /// first: one for each stage you earned all three medals of, from the
+  /// day its world opens ([_hasCards]), until you open it. Like the
   /// server's.
   List<(int, int)> get _medalPacks => [
     for (final week in _campaignProgress.keys.toList()..sort())
-      if (_campaignWorlds.containsKey(week) && _cardsOn(week) <= _day)
+      if (_campaignWorlds.containsKey(week) && _hasCards(week))
         for (final stage in _campaignProgress[week]!.keys.toList()..sort())
           if (_campaignProgress[week]![stage]!.medals.length == CampaignMedal.values.length &&
               !_openedMedalPacks.contains((week, stage)))
@@ -2152,6 +2173,11 @@ class MockGameSession extends GameSession {
             for (final (week, _) in _medalPacks) week,
           ],
           medalPacks: _medalPacks.length,
+          nextCallsWeek: _nextCallsWeek,
+          nextCallsOn: switch (_nextCallsWeek) {
+            final week? => _cardsOn(week),
+            null => null,
+          },
           // Like online, only for those who may trade.
           tradeOffers: _tradeOffers,
         );
@@ -2248,7 +2274,7 @@ class MockGameSession extends GameSession {
     final numbers = <int, int>{};
     final weeks = [
       for (final world in _campaignWorlds.values)
-        if (_cardsOn(world.week) <= _day) world.week,
+        if (_hasCards(world.week)) world.week,
     ]..sort();
     for (final week in weeks) {
       final season = Seasons.of(weekOf(week));
