@@ -6,7 +6,7 @@ repo:
 title: trading-post
 category: concept
 ---
-*Cards, their daily pack and medal packs, the album and trading cards with other players are built, for every player. Raising an army is built too, for now only for accounts that manage servers (`manage:servers`), while it's tried out: the server lists the calls to arms to no one else and takes armies from no one else, and the app shows everyone else a **Coming soon** sign in their place.* The mockup's **Start on day 22**, on the sign-up screen, starts with it open.
+*Cards, their daily pack and medal packs, the album and trading cards with other players are built, for every player. Raising an army is built too, for now only for accounts that manage servers (`manage:servers`), while it's tried out: the server lists the calls to arms to no one else and takes armies from no one else, and the app shows everyone else a **Coming soon** sign in their place.* The mockup's **Start on day 22**, on the sign-up screen, starts with it open, and in the mockup each call to arms has a **Mockup: hand me an army** button: it hands you cards of the hero's week that answer the call, and picks them, to try sending an army without collecting one first.
 
 The Trading Post is the fourth and last phase of a week's drawings. A week's challengers go through four weeks:
 
@@ -118,7 +118,10 @@ At the Trading Post, below your cards, **Calls to arms** lists the calls you can
 
 For each wanted card you don't have, **Missing Pirate Toad? Put up a trade for it** below the rules opens a new trade for that card (see below); your cards load again when you come back.
 
-**Send the army** asks first ("Send the army?", its cards are used up and the hero joins you, once per call), then the hero greets you ("Pirate Toad joins you!") and the call leaves the list. The Trading Post's intro has a page on raising an army, marked as coming soon ("Raise an army (coming soon)").
+**Send the army** asks first ("Send the army?", its cards are used up and the hero joins you, once per call), then the army fights the hero, and the call leaves the list:
+
+- **The fight** plays like a daily fight, on the boss's theme's scenery, and the army always wins: the hero stands alone at the top, the army below it in up to three rows (the boss, then the wanted cards, then the others; a row with none is left out, and the cards shrink to fit). It shows only everyone's life, no stars, and ends with the hero's K.O., without an outcome or a stat report. **Skip** jumps to the end; with animations off it goes straight to the hero. It isn't kept: there's no replay of it.
+- **The hero** then comes out of a box like a single summon's, labelled **CALL TO ARMS** and taped in a war banner's blue, always as a new hero. Closing it leads back to the Trading Post. The Trading Post's intro has a page on raising an army, marked as coming soon ("Raise an army (coming soon)").
 
 The hero comes as a new hero for the roster, like a summoned one (never a duplicate: its call is only for players who don't have it). Raising an army is not a pull, though: it doesn't count towards the summons' pity (see [Gacha Rates](./gacha-rates.md)), and the summons don't change what an army costs. Each player answers a call **once**.
 

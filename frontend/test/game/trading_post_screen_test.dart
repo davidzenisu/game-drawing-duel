@@ -8,6 +8,7 @@ import 'package:frontend/game/rules/daily_loop.dart';
 import 'package:frontend/game/rules/themes.dart';
 import 'package:frontend/game/rules/trading_post.dart';
 import 'package:frontend/game/screens/album_detail_screen.dart';
+import 'package:frontend/game/screens/army_fight_screen.dart';
 import 'package:frontend/game/screens/call_to_arms_screen.dart';
 import 'package:frontend/game/screens/cards_screen.dart';
 import 'package:frontend/game/screens/daily_hub_screen.dart';
@@ -17,6 +18,7 @@ import 'package:frontend/game/screens/trading_post_screen.dart';
 import 'package:frontend/game/tutorials.dart';
 import 'package:frontend/game/unavailable.dart';
 import 'package:frontend/game/widgets/booster_pack.dart';
+import 'package:frontend/game/widgets/gacha_box.dart';
 import 'package:frontend/game/widgets/hub_tile.dart';
 import 'package:frontend/game/widgets/collectible_card.dart';
 import 'package:frontend/game/widgets/trading_card_tile.dart';
@@ -1015,15 +1017,55 @@ void main() {
     send().onPressed!();
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Send the army').last);
-    await tester.pumpAndSettle();
-    expect(find.text('${call.hero.title} joins you!'), findsOneWidget);
-    await tester.tap(find.text('Welcome'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    // The army beats the hero, who then comes out of its box.
+    expect(find.byType(ArmyFightScreen), findsOneWidget);
+    await tester.tap(find.text('Skip'));
+    for (var i = 0; i < 40 && find.byType(GachaBox).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(tester.widget<GachaBox>(find.byType(GachaBox).first).label, 'CALL TO ARMS');
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+    expect(find.text(call.hero.subject), findsWidgets);
+    await tester.tap(find.text('Tap to continue'));
     await tester.pumpAndSettle();
 
     expect(find.byType(CallToArmsScreen), findsNothing);
     expect(game.collection.firstWhere((o) => o.card.id == call.hero.id).copies, 1);
     final after = await game.tradingPostCards();
     expect(after.calls.map((c) => c.id), isNot(contains(call.id)), reason: 'answered: gone');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('in the mockup, a call to arms can hand you an army to try sending one', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(500, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    final call = (await game.tradingPostCards()).calls.firstWhere((c) => !c.owned);
+    final before = (await game.tradingPostCards()).cards.length;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CallToArmsScreen(
+          controller: game,
+          call: call,
+          cards: (await game.tradingPostCards()).cards,
+        ),
+      ),
+    );
+    FilledButton send() =>
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Send the army'));
+    expect(send().onPressed, isNull);
+
+    await tester.tap(find.text('Mockup: hand me an army'));
+    await tester.pumpAndSettle();
+    expect(send().onPressed, isNotNull, reason: 'picked, every rule met');
+    expect((await game.tradingPostCards()).cards.length, before + call.size);
     expect(tester.takeException(), isNull);
   });
 

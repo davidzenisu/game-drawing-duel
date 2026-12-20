@@ -6,6 +6,7 @@ import '../rules/trading_post.dart';
 import '../widgets/card_art.dart';
 import '../widgets/game_action.dart';
 import '../widgets/trading_card_tile.dart';
+import 'army_fight_screen.dart';
 import 'trade_offer_screen.dart';
 
 /// A crowned hero's call to arms (`docs/concept/trading-post.md`): a slot
@@ -65,6 +66,18 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
     });
   }
 
+  /// Mockup only: hands you an army that answers the call and picks it.
+  Future<void> _mockupArmy() async {
+    final army = await runGameQuery(context, () => widget.controller.mockupArmy(_call));
+    if (!mounted || army == null) return;
+    setState(() {
+      _cards = [...army, ..._cards];
+      _army
+        ..clear()
+        ..addAll({for (final c in army) c.theme: c});
+    });
+  }
+
   List<TradingCard> get _picked => [for (final theme in DailyTheme.values) ?_army[theme]];
 
   void _toggle(TradingCard card) => setState(() {
@@ -94,31 +107,19 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    final picked = _picked;
     TradingPostCards? sent;
     await runGameAction(
       context,
-      () async => sent = await widget.controller.sendArmy(_call, _picked),
+      () async => sent = await widget.controller.sendArmy(_call, picked),
     );
     if (!mounted || sent == null) return;
-    final hero = sent!.recruited ?? _call.hero;
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('${hero.title} joins you!'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Standee(card: hero, width: 140),
-            const SizedBox(height: 8),
-            Nameplate(name: hero.subject, title: hero.title, compact: true),
-            const SizedBox(height: 8),
-            const Text('A new hero for your collection.'),
-          ],
-        ),
-        actions: [
-          FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Welcome')),
-        ],
-      ),
+    // The army beats the hero, who then comes out of its box.
+    await ArmyFightScreen.show(
+      context,
+      call: _call,
+      army: picked,
+      hero: sent!.recruited ?? _call.hero,
     );
     if (mounted) Navigator.of(context).pop(sent);
   }
@@ -175,6 +176,14 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
                         ),
                       ],
                     const SizedBox(height: 12),
+                    if (widget.controller.isMockup) ...[
+                      OutlinedButton.icon(
+                        onPressed: _mockupArmy,
+                        icon: const Icon(Icons.auto_fix_high_rounded),
+                        label: const Text('Mockup: hand me an army'),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     FilledButton.icon(
                       onPressed: problems.isEmpty ? _send : null,
                       icon: const Icon(Icons.flag_rounded),

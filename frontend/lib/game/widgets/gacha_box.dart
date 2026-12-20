@@ -110,6 +110,9 @@ class GachaBox extends StatelessWidget {
   /// The Arena banner's tape: red, like its banner.
   static const arenaTape = Color(0xFFD8402F);
 
+  /// A call to arms' tape: a war banner's blue.
+  static const callToArmsTape = Color(0xFF2F5FD8);
+
   /// Where a point [below] the top of its opening, in its middle, shows:
   /// where cards come out.
   static Offset inside(BoxCamera camera, {double below = 0}) =>

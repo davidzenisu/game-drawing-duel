@@ -48,6 +48,7 @@ Future<ValueNotifier<bool>> _open(
   List<PullOutcome> outcomes, {
   Map<String, OwnedCard> owned = const {},
   GachaBanner banner = GachaBanner.standard,
+  PullBox? box,
 }) async {
   tester.view.physicalSize = const Size(400, 800);
   tester.view.devicePixelRatio = 1;
@@ -60,7 +61,8 @@ Future<ValueNotifier<bool>> _open(
           onPressed: () async {
             await Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => PullRevealScreen(outcomes: outcomes, owned: owned, banner: banner),
+                builder: (_) =>
+                    PullRevealScreen(outcomes: outcomes, owned: owned, banner: banner, box: box),
               ),
             );
             closed.value = true;
@@ -287,6 +289,17 @@ void main() {
 
     await _open(tester, [_outcome('Sam', Rarity.hero)]);
     expect(tester.widget<GachaBox>(find.byType(GachaBox).first).tape, GachaBox.plainTape);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets("a call to arms' hero comes in a box of its own", (tester) async {
+    await _open(tester, [_outcome('Sam', Rarity.hero)], box: PullBox.callToArms);
+    final box = _theBox(tester);
+    expect((box.tape, box.label), (GachaBox.callToArmsTape, 'CALL TO ARMS'));
+    await tester.tap(find.text('Skip'));
+    await tester.pump();
+    expect(find.text('Sam'), findsOneWidget);
+    expect(find.text('New character!'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
