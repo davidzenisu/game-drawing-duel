@@ -6,6 +6,7 @@ import '../widgets/game_action.dart';
 import '../widgets/session_builder.dart';
 import '../widgets/booster_pack.dart';
 import '../widgets/card_art.dart';
+import '../widgets/corner_badge.dart';
 import '../widgets/trading_card_tile.dart';
 import 'call_to_arms_screen.dart';
 import 'cards_screen.dart';
@@ -39,6 +40,37 @@ class TradingPostScreen extends StatefulWidget {
       : packs == 1 && medalPacks == 1
       ? 'A medal pack'
       : "Today's pack";
+
+  /// How long the daily pack waiting at [index] (oldest first) of
+  /// [dailyPacks] has left: packs open oldest first, so the ones waiting are
+  /// the last [dailyPacks] days', today's the newest, and each goes away at
+  /// the end of its [TradingPost.packsKept]th day. Today ends at [dayEndsAt],
+  /// else at midnight UTC.
+  static Duration packTimeLeft({
+    required int index,
+    required int dailyPacks,
+    required DateTime now,
+    DateTime? dayEndsAt,
+  }) {
+    final utc = now.toUtc();
+    final todayEnds = dayEndsAt ?? DateTime.utc(utc.year, utc.month, utc.day + 1);
+    return todayEnds
+        .add(Duration(days: TradingPost.packsKept - dailyPacks + index))
+        .difference(now);
+  }
+
+  /// A waiting pack's time left, under it: "4d", or "7h" in its last day.
+  static String packTimeLeftText(Duration left) =>
+      left.inHours >= 24 ? '${left.inDays}d' : '${left.inHours.clamp(1, 23)}h';
+
+  /// [packTimeLeftText]'s in words, for its tooltip: "Expires in 4 days".
+  static String packTimeLeftTooltip(Duration left) => switch (left.inHours) {
+    >= 48 => 'Expires in ${left.inDays} days',
+    >= 24 => 'Expires in 1 day',
+    1 => 'Expires in 1 hour',
+    < 1 => 'Expires within the hour',
+    final hours => 'Expires in $hours hours',
+  };
 
   /// A call of a hero you have: greyed out, no army can be sent for it.
   static const ownedText = 'You have this hero';
@@ -168,13 +200,40 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                         spacing: 6,
                                         children: [
                                           for (var i = 0; i < packs; i++)
-                                            BoosterPack(
-                                              width: 34,
-                                              // Each in its own day's rate-up week's colours.
-                                              week: switch (c.tradingPost?.packWeekAt(i)) {
-                                                final week? => c.weekOf(week),
-                                                null => null,
-                                              },
+                                            Stack(
+                                              clipBehavior: Clip.none,
+                                              children: [
+                                                // Room for the badge over its corner.
+                                                Padding(
+                                                  padding: const EdgeInsets.only(
+                                                    top: 10,
+                                                    right: 10,
+                                                  ),
+                                                  child: BoosterPack(
+                                                    width: 34,
+                                                    // Each in its own day's rate-up week's colours.
+                                                    week: switch (c.tradingPost?.packWeekAt(i)) {
+                                                      final week? => c.weekOf(week),
+                                                      null => null,
+                                                    },
+                                                  ),
+                                                ),
+                                                // A daily pack's time left; medal
+                                                // packs, the last ones, wait on.
+                                                if (i < packs - medalPacks)
+                                                  Positioned(
+                                                    top: 0,
+                                                    right: 0,
+                                                    child: _TimeLeftBadge(
+                                                      left: TradingPostScreen.packTimeLeft(
+                                                        index: i,
+                                                        dailyPacks: packs - medalPacks,
+                                                        now: DateTime.now(),
+                                                        dayEndsAt: c.dayEndsAt,
+                                                      ),
+                                                    ),
+                                                  ),
+                                              ],
                                             ),
                                         ],
                                       )
@@ -358,4 +417,19 @@ class _Opened extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A waiting daily pack's time left, in a bubble on its top right like a
+/// resting character's days: a clock and "4d", or "7h" in its last day.
+class _TimeLeftBadge extends StatelessWidget {
+  const _TimeLeftBadge({required this.left});
+
+  final Duration left;
+
+  @override
+  Widget build(BuildContext context) => CornerBadge(
+    icon: Icons.schedule_rounded,
+    text: TradingPostScreen.packTimeLeftText(left),
+    tooltip: TradingPostScreen.packTimeLeftTooltip(left),
+  );
 }

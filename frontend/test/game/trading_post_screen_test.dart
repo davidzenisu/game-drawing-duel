@@ -19,6 +19,7 @@ import 'package:frontend/game/tutorials.dart';
 import 'package:frontend/game/widgets/tutorial_dialog.dart';
 import 'package:frontend/game/unavailable.dart';
 import 'package:frontend/game/widgets/booster_pack.dart';
+import 'package:frontend/game/widgets/corner_badge.dart';
 import 'package:frontend/game/widgets/gacha_box.dart';
 import 'package:frontend/game/widgets/hub_tile.dart';
 import 'package:frontend/game/widgets/collectible_card.dart';
@@ -216,6 +217,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
     await tester.pumpAndSettle();
     expect(find.text('A medal pack'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^\d+[dh]$')), findsNothing, reason: 'it waits on');
     expect(find.textContaining('all three medals of a campaign stage'), findsOneWidget);
     await tester.tap(find.text('Open pack'));
     await tester.pump();
@@ -283,6 +285,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('4 packs waiting'), findsOneWidget);
     expect(find.byType(BoosterPack), findsNWidgets(4), reason: 'one for each');
+    expect(
+      find.textContaining(RegExp(r'^\d+[dh]$')),
+      findsNWidgets(4),
+      reason: 'each with its time left',
+    );
+    expect(
+      find.descendant(of: find.byType(CornerBadge), matching: find.byIcon(Icons.schedule_rounded)),
+      findsNWidgets(4),
+      reason: 'with a clock, in a bubble',
+    );
     await tester.tap(find.text('Open pack'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -341,6 +353,29 @@ void main() {
       tester.widget<HubTile>(find.widgetWithText(HubTile, 'Trading Post')).badge,
       TradingPost.packsKept,
     );
+  });
+
+  test("a waiting pack's time left: whole days, then hours in its last", () {
+    final now = DateTime.utc(2026, 12, 20, 17);
+    Duration left(int index, int dailyPacks, {DateTime? dayEndsAt}) =>
+        TradingPostScreen.packTimeLeft(
+          index: index,
+          dailyPacks: dailyPacks,
+          now: now,
+          dayEndsAt: dayEndsAt,
+        );
+    // Today's pack, alone: today and the next 4 days.
+    expect(left(0, 1), const Duration(days: 4, hours: 7));
+    expect(TradingPostScreen.packTimeLeftText(left(0, 1)), '4d');
+    // The oldest of 5 goes at midnight UTC.
+    expect(left(0, 5), const Duration(hours: 7));
+    expect(TradingPostScreen.packTimeLeftText(left(0, 5)), '7h');
+    expect(TradingPostScreen.packTimeLeftText(left(4, 5)), '4d');
+    expect(TradingPostScreen.packTimeLeftText(left(1, 3)), '3d');
+    expect(left(0, 5, dayEndsAt: now.add(const Duration(hours: 2))), const Duration(hours: 2));
+    expect(TradingPostScreen.packTimeLeftText(const Duration(minutes: 20)), '1h');
+    expect(TradingPostScreen.packTimeLeftTooltip(left(0, 1)), 'Expires in 4 days');
+    expect(TradingPostScreen.packTimeLeftTooltip(left(0, 5)), 'Expires in 7 hours');
   });
 
   test("a pack's new cards: the first of a challenger you had none of", () {
