@@ -208,8 +208,7 @@ class FakeBackend {
   final Map<String, api.CampaignWorldResponse> campaignRetries = {};
 
   /// The Trading Post by server code: what `GET trading-post/status`,
-  /// `GET trading-post` and opening a pack answer; tests set them up. Only
-  /// accounts that manage servers reach them, like the API.
+  /// `GET trading-post` and opening a pack answer; tests set them up.
   final Map<String, api.TradingPostStatus> tradingPostStatus = {};
   final Map<String, api.TradingPostResponse> tradingPost = {};
   final Map<String, api.TradingPostResponse> tradingPostPacks = {};
@@ -893,10 +892,6 @@ class FakeBackend {
         }
       }
       if (path.length >= 3 && path[2] == 'trading-post') {
-        // Calls to arms are for now only for accounts that manage servers.
-        if (path.last == 'army' && !serverManagers.contains(token)) {
-          return _json(403, {'detail': 'Missing permission manage:servers'});
-        }
         if (path.length >= 4 && path[3] == 'trades') return _json(200, trades[code]!);
         if (request.method == 'GET' && path.last == 'status') {
           // Closed until the first week's cards come, unless a test opens it.

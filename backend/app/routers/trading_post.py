@@ -1,12 +1,10 @@
 """The Trading Post (`app.trading_post`): its status today, your cards,
 the packs waiting for you, the calls to arms (`app.armies`) and trades with
-other players (`app.trades`). The calls to arms are for now only for
-accounts that manage servers, while they're tried out (`armies_open`)."""
+other players (`app.trades`)."""
 
 import uuid
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -25,7 +23,7 @@ from app import (
     trades,
     trading_post,
 )
-from app.auth import ADMIN_PERMISSION, CurrentPlayer, TokenClaims, require_server_admin
+from app.auth import CurrentPlayer
 from app.database import utc_now
 from app.deps import Code, DbSession, running_game
 from app.models import Card, Character, Server, ServerSeat, TradeStatus
@@ -48,16 +46,6 @@ from app.schemas import (
 )
 
 router = APIRouter(prefix="/servers", tags=["trading-post"])
-
-
-def armies_open(claims: TokenClaims) -> bool:
-    """Whether you may answer the calls to arms: for now only accounts
-    with the admin permission, while they're tried out; the others don't
-    see them."""
-    return ADMIN_PERMISSION in claims["permissions"]
-
-
-ArmiesOpen = Annotated[bool, Depends(armies_open)]
 
 
 def trading_post_status(
@@ -213,7 +201,6 @@ def _response(
     server: Server,
     seat: ServerSeat,
     opened: list[Card],
-    armies_open: bool,
     recruited: CharacterResponse | None = None,
 ) -> TradingPostResponse:
     day = days.current_day(server)
@@ -222,7 +209,7 @@ def _response(
         status=trading_post_status(session, server, seat, day),
         cards=_cards(session, server, trading_post.cards_of(session, seat), entries),
         opened=_cards(session, server, opened, entries),
-        calls=_calls(session, server, seat) if armies_open else [],
+        calls=_calls(session, server, seat),
         recruited=recruited,
     )
 
@@ -239,17 +226,16 @@ def get_status(
 
 @router.get("/{code}/trading-post", response_model=TradingPostResponse)
 def get_trading_post(
-    code: Code, player: CurrentPlayer, session: DbSession, armies: ArmiesOpen
+    code: Code, player: CurrentPlayer, session: DbSession
 ) -> TradingPostResponse:
-    """Your cards, the packs there to open, and the calls to arms (for now
-    only for accounts that manage servers)."""
+    """Your cards, the packs there to open, and the calls to arms."""
     server, seat = _game(session, code, player.id)
-    return _response(session, server, seat, [], armies)
+    return _response(session, server, seat, [])
 
 
 @router.post("/{code}/trading-post/pack", response_model=TradingPostResponse)
 def open_pack(
-    code: Code, player: CurrentPlayer, session: DbSession, armies: ArmiesOpen
+    code: Code, player: CurrentPlayer, session: DbSession
 ) -> TradingPostResponse:
     """Opens the oldest pack of cards waiting for you: a pack comes every
     day and waits a few days."""
@@ -265,14 +251,12 @@ def open_pack(
         raise HTTPException(
             status.HTTP_409_CONFLICT, detail="That pack is already open"
         ) from None
-    return _response(session, server, seat, opened, armies)
+    return _response(session, server, seat, opened)
 
 
 @router.post(
     "/{code}/trading-post/calls/{call_id}/army",
     response_model=TradingPostResponse,
-    # For now only for accounts that manage servers, see `armies_open`.
-    dependencies=[Depends(require_server_admin)],
 )
 def send_army(
     code: Code,
@@ -297,7 +281,7 @@ def send_army(
             status.HTTP_409_CONFLICT, detail="You already answered this call"
         ) from None
     hero = session.get(Character, recruit.character_id)
-    return _response(session, server, seat, [], True, character_response(hero))
+    return _response(session, server, seat, [], character_response(hero))
 
 
 def _trades(session: Session, server: Server, seat: ServerSeat) -> TradesResponse:

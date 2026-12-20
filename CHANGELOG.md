@@ -9,6 +9,19 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.94.0] - 2026-12-20
+
+### Added
+- **Calls to arms**: from three weeks after a week, its crowned heroes (the
+  weekly hero and the Arena's top 3) call to arms at the Trading Post. A
+  call is only for players who don't have its hero yet. Assemble the army it
+  asks for from your cards of the hero's week: one card per theme, enough
+  stars, a boss to lead it, its two wanted cards and its orders. Missing a
+  wanted card? Put up a trade for it. Send the army and it beats the hero in
+  a fight, then the hero comes out of a **CALL TO ARMS** box and joins your
+  roster. New intros explain calls to arms and trading cards the first time
+  you open them, and they're under **How to play** too.
+
 ## [0.93.0] - 2026-12-19
 
 ### Changed

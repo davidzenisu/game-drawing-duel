@@ -356,7 +356,13 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
               IconButton(
                 onPressed: () => _open(
                   HowToPlayScreen(
-                    hidden: {if (_controller.tradingPost == null) Tutorial.tradingPost},
+                    hidden: {
+                      if (_controller.tradingPost == null) ...[
+                        Tutorial.tradingPost,
+                        Tutorial.trading,
+                        Tutorial.callsToArms,
+                      ],
+                    },
                   ),
                 ),
                 tooltip: 'How to play',

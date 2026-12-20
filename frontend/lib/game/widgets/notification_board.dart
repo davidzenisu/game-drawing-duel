@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../theme/palette.dart';
 import '../game_session.dart';
 import '../screens/trades_screen.dart';
+import '../tutorials.dart';
 import 'game_action.dart';
+import 'tutorial_dialog.dart';
 import 'ticket_chip.dart';
 
 /// App bar button opening the notification board; its badge counts the
@@ -98,8 +100,9 @@ class NotificationBoard extends StatelessWidget {
                         ),
                         subtitle: const Text('Someone wants a card you have.'),
                         trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () {
+                        onTap: () async {
                           final navigator = Navigator.of(context)..pop();
+                          await showTutorialOnce(navigator.context, session, Tutorial.trading);
                           navigator.push(
                             MaterialPageRoute<void>(
                               builder: (_) => TradesScreen(controller: session),
