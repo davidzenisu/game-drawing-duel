@@ -19,6 +19,7 @@ import 'package:frontend/game/tutorials.dart';
 import 'package:frontend/game/widgets/tutorial_dialog.dart';
 import 'package:frontend/game/unavailable.dart';
 import 'package:frontend/game/widgets/booster_pack.dart';
+import 'package:frontend/game/widgets/corner_badge.dart';
 import 'package:frontend/game/widgets/gacha_box.dart';
 import 'package:frontend/game/widgets/hub_tile.dart';
 import 'package:frontend/game/widgets/collectible_card.dart';
@@ -289,6 +290,11 @@ void main() {
       findsNWidgets(4),
       reason: 'each with its time left',
     );
+    expect(
+      find.descendant(of: find.byType(CornerBadge), matching: find.byIcon(Icons.schedule_rounded)),
+      findsNWidgets(4),
+      reason: 'with a clock, in a bubble',
+    );
     await tester.tap(find.text('Open pack'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -368,6 +374,8 @@ void main() {
     expect(TradingPostScreen.packTimeLeftText(left(1, 3)), '3d');
     expect(left(0, 5, dayEndsAt: now.add(const Duration(hours: 2))), const Duration(hours: 2));
     expect(TradingPostScreen.packTimeLeftText(const Duration(minutes: 20)), '1h');
+    expect(TradingPostScreen.packTimeLeftTooltip(left(0, 1)), 'Expires in 4 days');
+    expect(TradingPostScreen.packTimeLeftTooltip(left(0, 5)), 'Expires in 7 hours');
   });
 
   test("a pack's new cards: the first of a challenger you had none of", () {
