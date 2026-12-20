@@ -141,8 +141,10 @@ class AlbumEntryResponse(BaseModel):
     # The day it was fought and its week's last day; 0 for a setup drawing.
     day: int
     week: int
-    # Its name, shown even as a blank: who it portrays and its title.
+    # Its name, shown even as a blank: who it portrays, who drew it (by
+    # roster position) and its title.
     subject_position: int
+    artist_position: int
     title: str
     # Its theme, for a challenger.
     theme: str | None = None

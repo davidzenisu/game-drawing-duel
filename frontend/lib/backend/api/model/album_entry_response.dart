@@ -14,6 +14,7 @@ class AlbumEntryResponse {
     this.arenaMineTotal,
     this.arenaStars,
     this.arenaTotal,
+    required this.artistPosition,
     this.boostStars,
     this.character,
     required this.copies,
@@ -45,6 +46,8 @@ class AlbumEntryResponse {
   int? arenaStars;
 
   int? arenaTotal;
+
+  int artistPosition;
 
   int? boostStars;
 
@@ -92,6 +95,7 @@ class AlbumEntryResponse {
     r'arena_mine_total': arenaMineTotal,
     r'arena_stars': arenaStars,
     r'arena_total': arenaTotal,
+    r'artist_position': artistPosition,
     r'boost_stars': boostStars,
     r'character': character,
     r'copies': copies,
@@ -128,6 +132,7 @@ class AlbumEntryResponse {
       arenaMineTotal: mapValueOfType<int>(json, r'arena_mine_total'),
       arenaStars: mapValueOfType<int>(json, r'arena_stars'),
       arenaTotal: mapValueOfType<int>(json, r'arena_total'),
+      artistPosition: mapValueOfType<int>(json, r'artist_position')!,
       boostStars: mapValueOfType<int>(json, r'boost_stars'),
       character: CharacterResponse.fromJson(json[r'character']),
       copies: mapValueOfType<int>(json, r'copies')!,
@@ -159,6 +164,7 @@ class AlbumEntryResponse {
 
   /// The keys a JSON object must have.
   static const requiredKeys = <String>{
+    'artist_position',
     'copies',
     'day',
     'id',

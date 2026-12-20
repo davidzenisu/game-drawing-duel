@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.96.0] - 2026-12-20
+
+### Added
+- **Who drew each card, at a glance**: at the Trading Post, every card in a
+  grid (today's pack, the album, trades, calls to arms) shows its artist by
+  a brush under its drawing, and a card you don't have yet says who drew it
+  ("by Kim"), next to its number, who it portrays and its stars.
+
 ## [0.95.0] - 2026-12-20
 
 ### Added

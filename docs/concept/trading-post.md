@@ -37,7 +37,7 @@ A card looks like a **collectible card** (a mockup on [issue #544](https://githu
 - its **stars**, colored as in its campaign fights (the ones every challenger is drawn with, its boost stars, its Arena stars; a hero's or setup drawing's are its rarity's, plain), with their total in a stat box;
 - along the bottom, its album **number** (`#1-12`), its artist by a brush icon and its week (season 0's "Season 0").
 
-In grids (today's pack, the album, raising an army) a card shows **reduced**: its frame, name, drawing, number and total stars, with how many of it you have ("×2").
+In grids (today's pack, the album, trades, raising an army) a card shows **reduced**: its frame, name, drawing, its artist by a brush icon, number and total stars, with how many of it you have ("×2").
 
 ## Getting cards
 
@@ -67,7 +67,7 @@ The album shows them by day, the newest first, with a button to show the oldest 
 
 - a card you have shows as a reduced card, with how many of it you have ("×2");
 - a crowned hero or setup drawing you own a copy of shows as one too, in its rarity's frame: it's in the album, but not a card, so it doesn't trade or go in an army;
-- the others are **blanks**: only their number and name (title and who it portrays), no drawing, and a card's stars ("★ 6"), to know what it's worth, in a trade too.
+- the others are **blanks**: only their number and name (title and who it portrays), who drew it ("by Kim"), no drawing, and a card's stars ("★ 6"), to know what it's worth, in a trade too.
 
 **Jump to** (the button beside the sort) opens a sheet to get anywhere quickly: the seasons as a row of buttons, the chosen season's weeks as chips, and the chosen week's days, each with its number and theme ("Day 16 · Misty Jungle"). A day, or **Go to week 3** (the week's first day in the album's order), scrolls the album to it; nothing is filtered out. Season 0 has a single **Setup drawings**. Along the right edge, a thumb drags through the whole album like a photo timeline, with a bubble saying where you are ("Season 1 · Week 3 · Day 16 · Misty Jungle").
 

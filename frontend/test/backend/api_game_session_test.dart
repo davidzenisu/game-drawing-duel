@@ -1864,6 +1864,7 @@ void main() {
           day: 9,
           week: 7,
           subjectPosition: b.subjectPosition,
+          artistPosition: b.artistPosition,
           title: b.title,
           copies: 0,
           role: 'dud',
@@ -1937,6 +1938,7 @@ void main() {
               day: 0,
               week: 0,
               subjectPosition: b.subjectPosition,
+              artistPosition: b.artistPosition,
               title: b.title,
               copies: 2,
               character: b,
@@ -1951,6 +1953,7 @@ void main() {
               day: 9,
               week: 7,
               subjectPosition: b.subjectPosition,
+              artistPosition: b.artistPosition,
               title: b.title,
               theme: 'beach',
               copies: 1,
@@ -1985,6 +1988,7 @@ void main() {
               day: 9,
               week: 7,
               subjectPosition: a.subjectPosition,
+              artistPosition: a.artistPosition,
               title: a.title,
               theme: 'beach',
               copies: 1,
@@ -2003,6 +2007,7 @@ void main() {
               day: 9,
               week: 7,
               subjectPosition: a.subjectPosition,
+              artistPosition: a.artistPosition,
               title: a.title,
               theme: 'beach',
               copies: 0,
@@ -2031,6 +2036,7 @@ void main() {
           ('#1-1', AlbumKind.card, null, false, CardRole.boss, CardRarity.gold, DailyTheme.beach),
         );
         expect(blank.subject, admin.server.players[a.subjectPosition].name);
+        expect(blank.artist, admin.server.players[a.artistPosition].name, reason: 'even a blank');
         expect(starter.own, isTrue);
         final name = admin.server.players[a.subjectPosition].name;
         expect(

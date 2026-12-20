@@ -267,6 +267,10 @@
             ],
             "title": "Arena Total"
           },
+          "artist_position": {
+            "title": "Artist Position",
+            "type": "integer"
+          },
           "boost_stars": {
             "anyOf": [
               {
@@ -414,6 +418,7 @@
           "day",
           "week",
           "subject_position",
+          "artist_position",
           "title",
           "copies",
           "rarity"
@@ -5133,7 +5138,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.95.0"
+    "version": "0.96.0"
   },
   "openapi": "3.1.0",
   "paths": {
