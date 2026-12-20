@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.95.0] - 2026-12-20
+
+### Added
+- **How long each pack has left**: at the Trading Post, every daily pack
+  waiting shows the time it has left below it, "4d" or, in its last day,
+  "7h". Medal packs wait until opened, so they show none.
+
 ## [0.94.0] - 2026-12-20
 
 ### Added

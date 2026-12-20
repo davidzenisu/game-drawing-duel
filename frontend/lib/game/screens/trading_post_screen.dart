@@ -40,6 +40,28 @@ class TradingPostScreen extends StatefulWidget {
       ? 'A medal pack'
       : "Today's pack";
 
+  /// How long the daily pack waiting at [index] (oldest first) of
+  /// [dailyPacks] has left: packs open oldest first, so the ones waiting are
+  /// the last [dailyPacks] days', today's the newest, and each goes away at
+  /// the end of its [TradingPost.packsKept]th day. Today ends at [dayEndsAt],
+  /// else at midnight UTC.
+  static Duration packTimeLeft({
+    required int index,
+    required int dailyPacks,
+    required DateTime now,
+    DateTime? dayEndsAt,
+  }) {
+    final utc = now.toUtc();
+    final todayEnds = dayEndsAt ?? DateTime.utc(utc.year, utc.month, utc.day + 1);
+    return todayEnds
+        .add(Duration(days: TradingPost.packsKept - dailyPacks + index))
+        .difference(now);
+  }
+
+  /// A waiting pack's time left, under it: "4d", or "7h" in its last day.
+  static String packTimeLeftText(Duration left) =>
+      left.inHours >= 24 ? '${left.inDays}d' : '${left.inHours.clamp(1, 23)}h';
+
   /// A call of a hero you have: greyed out, no army can be sent for it.
   static const ownedText = 'You have this hero';
 
@@ -168,13 +190,32 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                         spacing: 6,
                                         children: [
                                           for (var i = 0; i < packs; i++)
-                                            BoosterPack(
-                                              width: 34,
-                                              // Each in its own day's rate-up week's colours.
-                                              week: switch (c.tradingPost?.packWeekAt(i)) {
-                                                final week? => c.weekOf(week),
-                                                null => null,
-                                              },
+                                            Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                BoosterPack(
+                                                  width: 34,
+                                                  // Each in its own day's rate-up week's colours.
+                                                  week: switch (c.tradingPost?.packWeekAt(i)) {
+                                                    final week? => c.weekOf(week),
+                                                    null => null,
+                                                  },
+                                                ),
+                                                // A daily pack's time left; medal
+                                                // packs, the last ones, wait on.
+                                                if (i < packs - medalPacks)
+                                                  Text(
+                                                    TradingPostScreen.packTimeLeftText(
+                                                      TradingPostScreen.packTimeLeft(
+                                                        index: i,
+                                                        dailyPacks: packs - medalPacks,
+                                                        now: DateTime.now(),
+                                                        dayEndsAt: c.dayEndsAt,
+                                                      ),
+                                                    ),
+                                                    style: text.labelSmall,
+                                                  ),
+                                              ],
                                             ),
                                         ],
                                       )
