@@ -86,8 +86,11 @@ class TradingPostScreen extends StatefulWidget {
       '${TradingPost.packSize} cards from the newest week that reached the Trading Post, free '
           'every day. A pack waits ${TradingPost.packsKept} days to be opened.',
     if (medalPacks > 0)
-      '${medalPacks == 1 ? 'A medal pack' : '$medalPacks medal packs'} for all three medals of a '
-          "campaign stage: ${TradingPost.packSize} of its world's cards, waiting until opened.",
+      medalPacks == 1
+          ? 'A medal pack for earning all three medals of a campaign stage, one pack per stage: '
+                "${TradingPost.packSize} of its world's cards, waiting until opened."
+          : '$medalPacks medal packs, one per campaign stage you earned all three medals of: '
+                "${TradingPost.packSize} of its world's cards each, waiting until opened.",
   ].join(' ');
 
   @override

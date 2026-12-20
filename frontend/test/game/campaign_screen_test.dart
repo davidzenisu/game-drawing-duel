@@ -10,6 +10,7 @@ import 'package:frontend/game/widgets/card_art.dart';
 import 'package:frontend/game/widgets/hub_tile.dart';
 
 import 'package:frontend/mockup/mock_game_session.dart';
+import 'package:frontend/theme/palette.dart';
 
 import '../helpers.dart';
 import '../mockup/mock_campaign_test.dart' show RichGame;
@@ -26,6 +27,50 @@ void main() {
       expect(icons[i].icon, earned ? Icons.military_tech_rounded : Icons.military_tech_outlined);
       expect(icons[i].color, earned ? medalColor(medal.stars) : Colors.white24);
     }
+  });
+
+  testWidgets("a stage's card pack is lit once won, a dim outline until then", (tester) async {
+    for (final won in [false, true]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CardPackIcon(won: won, unwon: Colors.white24),
+        ),
+      );
+      final icon = tester.widget<Icon>(find.byType(Icon));
+      expect(icon.icon, won ? Icons.card_giftcard_rounded : Icons.card_giftcard_outlined);
+      expect(icon.color, won ? AppPalette.rarityLegend : Colors.white24);
+    }
+    expect(const StageProgress(medals: {CampaignMedal.twist}).cardPackWon, isFalse);
+    expect(StageProgress(medals: CampaignMedal.values.toSet()).cardPackWon, isTrue);
+  });
+
+  testWidgets("a world and its stage show their card pack won for all three medals", (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(420, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(create: RichGame.new, day: 15, drawing: true) as RichGame;
+    final world = (await game.campaignWorlds()).single;
+    game.earnAllMedals(world.week, 1);
+
+    await tester.pumpWidget(MaterialApp(home: CampaignScreen(controller: game)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('· 1 of ${world.stages.length} card packs'), findsOneWidget);
+    await tester.tap(find.text(world.title));
+    await tester.pumpAndSettle();
+    Finder packIcon(String label) =>
+        find.byWidgetPredicate((w) => w is Icon && w.semanticLabel == label);
+    expect(packIcon('Card pack won'), findsOneWidget);
+    expect(packIcon('Card pack not won yet'), findsNWidgets(world.stages.length - 1));
+    await tester.tap(find.text(world.stages.first.title));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Won'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Won'), findsOneWidget);
   });
 
   testWidgets('the hub opens the campaign in the mockup, below Heroes', (tester) async {
@@ -122,11 +167,9 @@ void main() {
     expect(find.text('Photo Finish'), findsOneWidget);
     expect(find.text(stage.twist.label), findsOneWidget);
     expect(find.text('Thrifty'), findsOneWidget);
-    expect(
-      find.text("A card pack of this world's cards at the Trading Post"),
-      findsOneWidget,
-      reason: 'for all three',
-    );
+    expect(find.text('Card pack: all three medals'), findsOneWidget);
+    expect(find.textContaining('none for one or two'), findsOneWidget, reason: 'a single pack');
+    expect(find.text('0 of 3 medals'), findsOneWidget, reason: 'not won yet');
     await tester.scrollUntilVisible(
       find.text('Win rates of this world'),
       200,

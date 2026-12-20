@@ -9,6 +9,21 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.97.0] - 2026-12-20
+
+### Added
+- **See which card packs you've won in the campaign**: a stage's single card
+  pack, for earning all three of its medals, now shows next to its medals in
+  the world's stage list, lit once won. The stage's medal list ends with it:
+  "Won", or how many of the three medals you have so far. A world counts its
+  packs won ("2 of 7 card packs"), and the campaign intro's *Pulls and
+  medals* page explains them.
+
+### Changed
+- **Clearer card pack wording**: the campaign and the Trading Post now say
+  plainly that a stage gives one card pack, only once all three of its medals
+  are earned, none for one or two.
+
 ## [0.96.0] - 2026-12-20
 
 ### Added
@@ -42,8 +57,9 @@ the game is in early development (0.x), versions stay below 1.0.
 
 ### Changed
 - **Medal packs hold the newest campaign world's cards straight away**: a
-  stage's three medals give a pack of its world's cards as soon as you earn
-  them, a week before that week's cards come in the daily packs. The album
+  stage gives its single pack of its world's cards as soon as you've earned
+  all three of its medals, a week before that week's cards come in the daily
+  packs. The album
   shows the newest world's cards from then on, and you can trade for them.
 - **The calls to arms say when the next week's start**: "The calls to arms
   for week 3 start on day 29."
@@ -51,10 +67,11 @@ the game is in early development (0.x), versions stay below 1.0.
 ## [0.92.0] - 2026-12-19
 
 ### Added
-- **A card pack for all three medals of a campaign stage**: 3 of the stage's
-  world's cards, waiting at the Trading Post until you open it, outside the
-  daily packs' 5 days. Stages whose three medals you already earned give
-  theirs too. The clear that earns a stage's last medal shows it.
+- **A card pack for earning all three medals of a campaign stage**: one pack
+  per stage, not one per medal, and none for one or two medals. It holds 3
+  of the stage's world's cards and waits at the Trading Post until you open
+  it, outside the daily packs' 5 days. Stages whose three medals you already
+  earned give theirs too. The clear that earns a stage's last medal shows it.
 
 ## [0.91.0] - 2026-12-19
 
