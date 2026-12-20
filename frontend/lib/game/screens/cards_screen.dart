@@ -575,8 +575,8 @@ class AlbumTile extends StatelessWidget {
   }
 }
 
-/// A card you don't have yet: only its number and name, and a card's
-/// stars.
+/// A card you don't have yet: only its number and name, who drew it, and
+/// a card's stars.
 class _Blank extends StatelessWidget {
   const _Blank({required this.entry});
 
@@ -599,18 +599,33 @@ class _Blank extends StatelessWidget {
           children: [
             Text(entry.label, style: theme.textTheme.headlineSmall?.copyWith(color: faint)),
             const SizedBox(height: 8),
-            Text(
-              entry.title,
-              style: theme.textTheme.bodyMedium,
-              textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
+            // Its title gives way first where the tile is short.
+            Flexible(
+              child: Text(
+                entry.title,
+                style: theme.textTheme.bodyMedium,
+                textAlign: TextAlign.center,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             if (entry.subject case final subject?)
               Text(
                 subject,
                 style: theme.textTheme.labelSmall?.copyWith(color: faint),
                 textAlign: TextAlign.center,
+              ),
+            if (entry.artist case final artist?)
+              Text(
+                'by $artist',
+                key: const ValueKey('blank-artist'),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: faint,
+                  fontStyle: FontStyle.italic,
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             // A card's stars, to know what to give for it in a trade.
             if ((entry.kind, entry.stars) case (AlbumKind.card, final stars?)) ...[

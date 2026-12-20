@@ -883,15 +883,33 @@ class AlbumApiTests(ArmyApiTests):
                 "the crowned heroes last",
             )
 
-        # The ids aren't sent for blanks, so match the titles in order.
+        # The ids aren't sent for blanks, so match the titles in order. Even
+        # a blank says who it portrays and who drew it.
         with self.session_factory() as session:
             server = self.server(session)
             expected = [
-                (e.season, e.number, e.kind.value, e.character.title)
+                (
+                    e.season,
+                    e.number,
+                    e.kind.value,
+                    e.character.title,
+                    e.character.subject.position,
+                    e.character.artist.position,
+                )
                 for e in album.entries(session, server, 22)
             ]
         self.assertEqual(
-            [(e["season"], e["number"], e["kind"], e["title"]) for e in entries],
+            [
+                (
+                    e["season"],
+                    e["number"],
+                    e["kind"],
+                    e["title"],
+                    e["subject_position"],
+                    e["artist_position"],
+                )
+                for e in entries
+            ],
             expected,
         )
         with self.session_factory() as session:

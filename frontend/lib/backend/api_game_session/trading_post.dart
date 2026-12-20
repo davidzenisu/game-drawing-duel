@@ -94,6 +94,7 @@ mixin _TradingPost on _ApiSessionBase {
         week: entry.week,
         title: entry.title,
         subject: _seat(server, entry.subjectPosition).name,
+        artist: _seat(server, entry.artistPosition).name,
         theme: switch (entry.theme) {
           final name? => _theme(name),
           null => null,

@@ -8,6 +8,7 @@ import 'package:frontend/game/screens/trade_offer_screen.dart';
 import 'package:frontend/game/screens/trades_screen.dart';
 import 'package:frontend/game/screens/trading_post_screen.dart';
 import 'package:frontend/game/tutorials.dart';
+import 'package:frontend/game/widgets/collectible_card.dart';
 import 'package:frontend/game/widgets/tutorial_dialog.dart';
 import 'package:frontend/game/widgets/notification_board.dart';
 import 'package:frontend/mockup/mock_game_session.dart';
@@ -133,18 +134,30 @@ void main() {
       findsOneWidget,
       reason: "a card you don't have shows its stars, to know what to give for it",
     );
+    expect(wanted.artist, isNotNull);
+    expect(
+      find.descendant(of: tile, matching: find.text('by ${wanted.artist}')),
+      findsOneWidget,
+      reason: "and who drew it",
+    );
     await tester.tap(tile);
     await tester.pumpAndSettle();
 
     expect(find.byType(TradeOfferScreen), findsOneWidget);
     expect(find.text('Pick a card below'), findsOneWidget);
     expect(find.byKey(const ValueKey('blank-stars')), findsOneWidget, reason: 'You want');
+    expect(find.byKey(const ValueKey('blank-artist')), findsOneWidget, reason: 'You want');
     FilledButton put() => tester.widget<FilledButton>(find.byType(FilledButton).last);
     expect(put().onPressed, isNull, reason: 'nothing picked yet');
     final given = board.cards.first;
     await tester.tap(find.byKey(ValueKey('yours-${given.id}')));
     await tester.pump();
     expect(find.text('Pick a card below'), findsNothing);
+    expect(
+      find.descendant(of: find.byType(CollectibleCardTile), matching: find.text(given.card.artist)),
+      findsWidgets,
+      reason: 'a card shows who drew it',
+    );
     await tester.tap(find.text('Put up trade'));
     await tester.pumpAndSettle();
 

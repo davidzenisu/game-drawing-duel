@@ -487,8 +487,8 @@ class CollectibleCardBack extends StatelessWidget {
 
 const _backGold = Color(0xFFD9B45A);
 
-/// A collectible card in a grid: its frame, name, drawing, number and
-/// total stars, with how many of it you have ([copies], from 2 on).
+/// A collectible card in a grid: its frame, name, drawing, artist, number
+/// and total stars, with how many of it you have ([copies], from 2 on).
 class CollectibleCardTile extends StatelessWidget {
   const CollectibleCardTile({super.key, required this.face, this.copies = 1});
 
@@ -500,7 +500,9 @@ class CollectibleCardTile extends StatelessWidget {
     final frame = face.frame;
     final card = face.card;
     return Semantics(
-      label: '${face.number} · ${card.subject} · ${face.type} · ${face.stars} stars',
+      label:
+          '${face.number} · ${card.subject} · drawn by ${card.artist} · '
+          '${face.type} · ${face.stars} stars',
       child: ExcludeSemantics(
         child: Stack(
           clipBehavior: Clip.none,
@@ -565,7 +567,27 @@ class CollectibleCardTile extends StatelessWidget {
                               ),
                             ),
                           ),
-                          SizedBox(height: 5 * s),
+                          SizedBox(height: 3 * s),
+                          Row(
+                            key: const ValueKey('tile-artist'),
+                            children: [
+                              Icon(Icons.brush_rounded, size: 10 * s, color: frame.ink),
+                              SizedBox(width: 3 * s),
+                              Expanded(
+                                child: Text(
+                                  card.artist,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: frame.ink,
+                                    fontSize: 11 * s,
+                                    fontStyle: FontStyle.italic,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: 3 * s),
                           Row(
                             children: [
                               Expanded(

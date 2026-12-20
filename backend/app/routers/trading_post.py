@@ -482,6 +482,7 @@ class _AlbumEntries:
             day=entry.day,
             week=entry.week,
             subject_position=c.subject.position,
+            artist_position=c.artist.position,
             title=c.title,
             theme=c.theme,
             copies=n,

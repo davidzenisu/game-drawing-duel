@@ -702,6 +702,7 @@ class AlbumEntry {
     required this.title,
     required this.copies,
     this.subject,
+    this.artist,
     this.theme,
     this.card,
     this.role,
@@ -736,8 +737,9 @@ class AlbumEntry {
 
   final String title;
 
-  /// The player it depicts.
+  /// The player it depicts, and the one who drew it.
   final String? subject;
+  final String? artist;
   final DailyTheme? theme;
 
   /// Your cards of it, or your copies of a hero or setup drawing.
@@ -811,6 +813,7 @@ class AlbumEntry {
     title: title,
     copies: copies,
     subject: subject,
+    artist: artist,
     theme: theme,
     card: card,
     role: role,
