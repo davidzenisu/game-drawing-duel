@@ -6,7 +6,7 @@ repo:
 title: trading-post
 category: concept
 ---
-*Cards, their daily pack and medal packs, the album and trading cards with other players are built, for every player. Raising an army is built too, for now only for accounts that manage servers (`manage:servers`), while it's tried out: the server lists the calls to arms to no one else and takes armies from no one else, and the app shows everyone else a **Coming soon** sign in their place.* The mockup's **Start on day 22**, on the sign-up screen, starts with it open.
+*Cards, their daily pack and medal packs, the album and trading cards with other players are built, for every player. Raising an army is built too, for now only for accounts that manage servers (`manage:servers`), while it's tried out: the server lists the calls to arms to no one else and takes armies from no one else, and the app shows everyone else a **Coming soon** sign in their place.* The mockup's **Start on day 22**, on the sign-up screen, starts with it open, and in the mockup each call to arms has a **Mockup: hand me an army** button: it hands you cards of the hero's week that answer the call, and picks them, to try sending an army without collecting one first.
 
 The Trading Post is the fourth and last phase of a week's drawings. A week's challengers go through four weeks:
 

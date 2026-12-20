@@ -1040,6 +1040,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('in the mockup, a call to arms can hand you an army to try sending one', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(500, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    final call = (await game.tradingPostCards()).calls.firstWhere((c) => !c.owned);
+    final before = (await game.tradingPostCards()).cards.length;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CallToArmsScreen(
+          controller: game,
+          call: call,
+          cards: (await game.tradingPostCards()).cards,
+        ),
+      ),
+    );
+    FilledButton send() =>
+        tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Send the army'));
+    expect(send().onPressed, isNull);
+
+    await tester.tap(find.text('Mockup: hand me an army'));
+    await tester.pumpAndSettle();
+    expect(send().onPressed, isNotNull, reason: 'picked, every rule met');
+    expect((await game.tradingPostCards()).cards.length, before + call.size);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets("a hero you have calls you greyed out, with its rules but no army", (tester) async {
     tester.view.physicalSize = const Size(500, 1600);
     tester.view.devicePixelRatio = 1;

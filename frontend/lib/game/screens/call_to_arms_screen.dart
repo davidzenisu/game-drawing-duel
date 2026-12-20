@@ -66,6 +66,18 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
     });
   }
 
+  /// Mockup only: hands you an army that answers the call and picks it.
+  Future<void> _mockupArmy() async {
+    final army = await runGameQuery(context, () => widget.controller.mockupArmy(_call));
+    if (!mounted || army == null) return;
+    setState(() {
+      _cards = [...army, ..._cards];
+      _army
+        ..clear()
+        ..addAll({for (final c in army) c.theme: c});
+    });
+  }
+
   List<TradingCard> get _picked => [for (final theme in DailyTheme.values) ?_army[theme]];
 
   void _toggle(TradingCard card) => setState(() {
@@ -164,6 +176,14 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
                         ),
                       ],
                     const SizedBox(height: 12),
+                    if (widget.controller.isMockup) ...[
+                      OutlinedButton.icon(
+                        onPressed: _mockupArmy,
+                        icon: const Icon(Icons.auto_fix_high_rounded),
+                        label: const Text('Mockup: hand me an army'),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     FilledButton.icon(
                       onPressed: problems.isEmpty ? _send : null,
                       icon: const Icon(Icons.flag_rounded),

@@ -957,6 +957,12 @@ abstract class GameSession extends ChangeNotifier {
   Future<void> startOnDayTwentyTwo(String firstName) =>
       throw UnsupportedError('Only the mockup simulates the first weeks.');
 
+  /// Mockup only, see [isMockup]: hands you the cards of an army that
+  /// answers [call], from its hero's week, and returns them, to try sending
+  /// an army without collecting it first.
+  Future<List<TradingCard>> mockupArmy(CallToArms call) =>
+      throw UnsupportedError('Only the mockup hands out armies.');
+
   /// Creates a server with a prepopulated roster; the creator is the admin,
   /// named [yourName] there (by default [accountName]). A [speed] server is
   /// a one-off session on timers, see [SpeedMode]. Test sessions ([isTest])

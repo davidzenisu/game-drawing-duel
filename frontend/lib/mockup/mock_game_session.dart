@@ -2509,6 +2509,23 @@ class MockGameSession extends GameSession {
   }
 
   @override
+  Future<List<TradingCard>> mockupArmy(CallToArms call) async {
+    final world = _campaignWorlds[call.week] ?? (throw StateError('No such week.'));
+    final weekCards = _worldCards(world);
+    final army = Army.solve(call, [for (final c in weekCards) ArmyCard.of(c)]);
+    if (army == null) throw StateError('No army answers this call.');
+    final handed = [
+      for (final (i, picked) in army.indexed)
+        weekCards
+            .firstWhere((c) => c.card.id == picked.id)
+            .copy(id: 'card-army-${call.hero.id}-$_day-${_tradingCards.length}-$i', day: _day),
+    ];
+    _tradingCards.insertAll(0, handed);
+    notifyListeners();
+    return handed;
+  }
+
+  @override
   Future<TradingPostCards> sendArmy(CallToArms call, List<TradingCard> army) async {
     if (tradingPost == null) throw StateError('No Trading Post here.');
     if (!canRaiseArmies) throw StateError('Calls to arms are coming soon.');
