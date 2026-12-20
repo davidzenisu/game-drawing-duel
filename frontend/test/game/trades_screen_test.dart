@@ -8,6 +8,7 @@ import 'package:frontend/game/screens/trade_offer_screen.dart';
 import 'package:frontend/game/screens/trades_screen.dart';
 import 'package:frontend/game/screens/trading_post_screen.dart';
 import 'package:frontend/game/tutorials.dart';
+import 'package:frontend/game/widgets/tutorial_dialog.dart';
 import 'package:frontend/game/widgets/notification_board.dart';
 import 'package:frontend/mockup/mock_game_session.dart';
 
@@ -17,6 +18,7 @@ import '../helpers.dart';
 Future<MockGameSession> _tradingGame({
   MockGameSession Function()? create,
   bool drawing = false,
+  Set<Tutorial> unseen = const {},
 }) async {
   final game = await launchedGame(
     create: create,
@@ -24,8 +26,8 @@ Future<MockGameSession> _tradingGame({
     day: 22,
     drawing: drawing,
   );
-  for (final key in Tutorial.values.map((t) => t.key)) {
-    await game.markTutorialSeen(key);
+  for (final tutorial in Tutorial.values) {
+    if (!unseen.contains(tutorial)) await game.markTutorialSeen(tutorial.key);
   }
   await game.openCardPack();
   return game;
@@ -213,23 +215,34 @@ void main() {
     expect(find.byType(TradesScreen), findsOneWidget);
   });
 
-  testWidgets('every player trades, while calls to arms are coming soon', (tester) async {
+  testWidgets('every player trades, after an intro the first time', (tester) async {
     tester.view.physicalSize = const Size(400, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final game = await _tradingGame(create: _NoAdmin.new);
+    final game = await _tradingGame(create: _NoAdmin.new, unseen: {Tutorial.trading});
     final board = await game.trades();
     expect(game.tradingPost!.tradeOffers, board.forYou.length);
     await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text(TradingPostScreen.comingSoon),
+      find.text('Trades'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Trades'), findsOneWidget);
     await tester.tap(find.text('Trades'));
     await tester.pumpAndSettle();
+    expect(find.byType(TutorialDialog), findsOneWidget);
+    expect(find.text(Tutorial.trading.pages.first.title), findsOneWidget);
+    Navigator.of(tester.element(find.byType(TutorialDialog))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(TradesScreen), findsOneWidget);
+
+    // Only the first time.
+    Navigator.of(tester.element(find.byType(TradesScreen))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trades'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TutorialDialog), findsNothing);
     expect(find.byType(TradesScreen), findsOneWidget);
   });
 

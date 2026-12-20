@@ -86,12 +86,8 @@ class CardRuleTests(SeededTestCase):
         self.assertEqual(trading_post.card_weight(0), 1, "never divides by zero")
 
 
-# For now the calls to arms are only for accounts that manage servers.
-MANAGER = ["read:api", "manage:servers"]
-
-
-def manager(subject: str = ADMIN) -> dict[str, str]:
-    return bearer(make_token(subject, permissions=MANAGER))
+def player(subject: str = ADMIN) -> dict[str, str]:
+    return bearer(make_token(subject))
 
 
 class TradingPostApiTests(ArenaTestCase):
@@ -99,21 +95,21 @@ class TradingPostApiTests(ArenaTestCase):
 
     def trading_post(self, subject: str = ADMIN) -> dict:
         response = self.client.get(
-            f"/servers/{self.code}/trading-post", headers=manager(subject)
+            f"/servers/{self.code}/trading-post", headers=player(subject)
         )
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()
 
     def status(self, subject: str = ADMIN) -> dict:
         response = self.client.get(
-            f"/servers/{self.code}/trading-post/status", headers=manager(subject)
+            f"/servers/{self.code}/trading-post/status", headers=player(subject)
         )
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()
 
     def open_pack(self, subject: str = ADMIN):
         return self.client.post(
-            f"/servers/{self.code}/trading-post/pack", headers=manager(subject)
+            f"/servers/{self.code}/trading-post/pack", headers=player(subject)
         )
 
     def to_the_first_world(self) -> None:
@@ -122,27 +118,15 @@ class TradingPostApiTests(ArenaTestCase):
         self.vote_all_week()
         self.next_day()
 
-    def test_for_everyone_but_the_calls_to_arms_for_now(self) -> None:
+    def test_for_every_player_calls_to_arms_included(self) -> None:
         self.to_the_first_world()
         self.go_to_day(22)
-        player = bearer(make_token(ADMIN))
-        response = self.client.get(
-            f"/servers/{self.code}/trading-post/status", headers=player
-        )
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["packs"], 1)
-        response = self.client.post(
-            f"/servers/{self.code}/trading-post/pack", headers=player
-        )
+        self.assertEqual(self.status()["packs"], 1)
+        response = self.open_pack()
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(len(response.json()["opened"]), rules.CARD_PACK_SIZE)
-        self.assertEqual(response.json()["calls"], [], "not for other accounts yet")
-        response = self.client.get(f"/servers/{self.code}/trading-post", headers=player)
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["calls"], [])
-        self.assertNotEqual(
-            self.trading_post()["calls"], [], "for accounts that manage servers"
-        )
+        self.assertNotEqual(response.json()["calls"], [], "for everyone")
+        self.assertNotEqual(self.trading_post()["calls"], [])
         self.assertNotIn("trading_post", self.today(), "the day doesn't tell")
 
     def test_closed_until_the_first_week_reaches_it(self) -> None:
@@ -568,7 +552,7 @@ class ArmyApiTests(TradingPostApiTests):
     def send(self, call_id: str, card_ids: list[str], subject: str = ADMIN):
         return self.client.post(
             f"/servers/{self.code}/trading-post/calls/{call_id}/army",
-            headers=manager(subject),
+            headers=player(subject),
             json={"card_ids": card_ids},
         )
 
@@ -742,14 +726,6 @@ class ArmyApiTests(TradingPostApiTests):
         self.assertIn("already have this hero", response.json()["detail"])
         self.assertEqual(len(self.trading_post()["cards"]), len(army), "kept")
 
-    def test_answering_is_only_for_accounts_that_manage_servers_for_now(self) -> None:
-        response = self.client.post(
-            f"/servers/{self.code}/trading-post/calls/{uuid.uuid4()}/army",
-            headers=bearer(make_token(ADMIN)),
-            json={"card_ids": []},
-        )
-        self.assertEqual(response.status_code, 403)
-
 
 def trading_post_cards(session, server) -> list[armies.ArmyCard]:
     worlds = trading_post.open_worlds(session, server, 10_000)
@@ -816,7 +792,7 @@ class AlbumApiTests(ArmyApiTests):
 
     def album(self, subject: str = ADMIN) -> list[dict]:
         response = self.client.get(
-            f"/servers/{self.code}/trading-post/album", headers=manager(subject)
+            f"/servers/{self.code}/trading-post/album", headers=player(subject)
         )
         self.assertEqual(response.status_code, 200, response.text)
         return response.json()["entries"]

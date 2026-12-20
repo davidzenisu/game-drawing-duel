@@ -34,7 +34,9 @@ enum Tutorial {
   gacha('gacha', 'Summoning', Icons.auto_awesome_rounded),
   upgrades('upgrades', 'Duplicates and upgrades', Icons.collections_rounded),
   campaign('campaign', 'The campaign', Icons.map_rounded),
-  tradingPost('trading-post', 'The Trading Post', Icons.storefront_rounded);
+  tradingPost('trading-post', 'The Trading Post', Icons.storefront_rounded),
+  trading('trading', 'Trading cards', Icons.swap_horiz_rounded),
+  callsToArms('calls-to-arms', 'Calls to arms', Icons.flag_rounded);
 
   const Tutorial(this.key, this.title, this.icon);
 
@@ -354,21 +356,71 @@ enum Tutorial {
             'together: common up to ${TradingPost.silverStars - 1} ★, silver from ${TradingPost.silverStars} ★ '
             'and gold from ${TradingPost.goldStars} ★.',
       ),
-      TutorialPage(
+      const TutorialPage(
         icon: Icons.flag_rounded,
-        title: 'Raise an army (coming soon)',
+        title: 'Raise an army, trade cards',
         text:
-            "Soon, each week's heroes send a call to arms: ${Army.sizes[2]} to ${Army.sizes[4]} cards of the hero's "
-            'own week, one per theme, whose stars add up to its target, led by a boss, with its two wanted cards and '
-            'its orders met. Send the army, its cards are used up, and the hero joins you, once per call.',
+            "Each week's crowned heroes send calls to arms: assemble the army one asks for with your cards, "
+            'and the hero joins you. Trade cards with the other players for the ones you miss.',
+      ),
+    ],
+    trading => [
+      const TutorialPage(
+        icon: Icons.swap_horiz_rounded,
+        title: 'One card for one',
+        text:
+            'Missing a card? Tap New trade under Trades, or put up a trade for a wanted card from its call '
+            "to arms: pick the card you want, then one of yours to give for it. Your trade joins the "
+            "server's open trades.",
       ),
       TutorialPage(
-        icon: Icons.swap_horiz_rounded,
-        title: 'Trade cards',
+        icon: Icons.handshake_rounded,
+        title: 'Accept a trade',
         text:
-            'Trade cards with the other players, one for one: pick a card you want in the album and put '
-            'up one of yours for it. Anyone who has the card can accept within '
-            '${TradingPost.tradeHours} hours. Each player makes up to ${TradingPost.tradesPerDay} trades a day.',
+            "Every player sees the open trades. Anyone who has the card wanted can accept: the two cards "
+            'change hands at once. The bell at the top tells you when someone wants a card you have.',
+      ),
+      TutorialPage(
+        icon: Icons.timer_outlined,
+        title: 'Open for ${TradingPost.tradeHours} hours',
+        text:
+            'A trade expires after ${TradingPost.tradeHours} hours, and you can withdraw yours before. You take '
+            'part in up to ${TradingPost.tradesPerDay} trades a day, putting them up or accepting them. A card '
+            'in one of your trades stays yours until '
+            "it's traded: if it goes into an army first, the trade is cancelled.",
+      ),
+    ],
+    callsToArms => [
+      const TutorialPage(
+        icon: Icons.flag_rounded,
+        title: 'Heroes raising an army',
+        text:
+            "Three weeks after a week, its crowned heroes, the weekly hero and the Arena's top 3, send "
+            "calls to arms. A call is for players who don't have its hero yet: assemble the army it asks "
+            'for, and the hero joins you.',
+      ),
+      TutorialPage(
+        icon: Icons.style_rounded,
+        title: 'The army',
+        text:
+            '${Army.sizes[2]} to ${Army.sizes[4]} cards, the rarer the hero the more, all of the '
+            "hero's own week and each of a different theme. Their stars add up to at least the "
+            "call's target, and at least one boss leads them.",
+      ),
+      const TutorialPage(
+        icon: Icons.person_search_rounded,
+        title: 'Wanted cards and orders',
+        text:
+            "Two wanted cards, the hero's comrades from its week, must join the army: missing one? Put up a "
+            'trade for it. The orders ask for more, like cards portraying many different players or '
+            'drawn by the hero\'s artist. Each rule ticks once your army meets it.',
+      ),
+      const TutorialPage(
+        icon: Icons.emoji_events_rounded,
+        title: 'Send the army',
+        text:
+            "Once every rule is met, send it: its cards are used up, it beats the hero in a fight, and "
+            'the hero joins your roster as a new hero. You answer each call once, and there\'s no deadline.',
       ),
     ],
   };

@@ -16,6 +16,7 @@ import 'package:frontend/game/screens/heroes_menu_screen.dart';
 import 'package:frontend/game/screens/pack_reveal_screen.dart';
 import 'package:frontend/game/screens/trading_post_screen.dart';
 import 'package:frontend/game/tutorials.dart';
+import 'package:frontend/game/widgets/tutorial_dialog.dart';
 import 'package:frontend/game/unavailable.dart';
 import 'package:frontend/game/widgets/booster_pack.dart';
 import 'package:frontend/game/widgets/gacha_box.dart';
@@ -44,30 +45,25 @@ void main() {
   });
 
   testWidgets(
-    'accounts that don\'t manage servers get the Trading Post, its calls to arms coming soon',
+    "every player gets the Trading Post and its calls to arms, and the first call's intro",
     (tester) async {
       tester.view.physicalSize = const Size(400, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final game = await launchedGame(create: _NoAdmin.new, launchDate: firstMonday, day: 22);
-      for (final key in Tutorial.values.map((t) => t.key)) {
+      for (final key in [Tutorial.welcome, Tutorial.tradingPost].map((t) => t.key)) {
         await game.markTutorialSeen(key);
       }
       expect(game.tradingPost?.packReady, isTrue);
-      expect(game.canRaiseArmies, isFalse);
       await tester.pumpWidget(MaterialApp(home: DailyHubScreen(controller: game)));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Trading Post'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Trading Post'), findsOneWidget);
       tester
           .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.help_outline_rounded))
           .onPressed!();
       await tester.pumpAndSettle();
-      expect(find.text(Tutorial.tradingPost.title), findsOneWidget, reason: 'its intro too');
+      for (final intro in [Tutorial.tradingPost, Tutorial.trading, Tutorial.callsToArms]) {
+        expect(find.text(intro.title), findsOneWidget, reason: 'under How to play');
+      }
 
       await tester.pumpWidget(
         MaterialApp(
@@ -76,21 +72,24 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Open pack'), findsOneWidget);
+      final calls = (await game.tradingPostCards()).calls;
+      expect(calls, isNotEmpty, reason: 'for everyone');
+      expect(find.text('Coming soon'), findsNothing);
+      final title = "${calls.first.hero.subject}'s ${calls.first.hero.title}";
       await tester.scrollUntilVisible(
-        find.text(TradingPostScreen.comingSoon),
+        find.text(title),
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Calls to arms'), findsOneWidget);
-      expect(
-        find.text(TradingPostScreen.comingSoon),
-        findsOneWidget,
-        reason: 'in place of the calls',
-      );
-      expect(find.text('No calls to answer'), findsNothing);
-      final cards = await game.tradingPostCards();
-      expect(cards.calls, isEmpty);
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+      expect(find.byType(TutorialDialog), findsOneWidget, reason: 'the first call shows its intro');
+      expect(find.text(Tutorial.callsToArms.pages.first.title), findsOneWidget);
+      expect(game.tutorialsSeen, contains(Tutorial.callsToArms.key));
+      Navigator.of(tester.element(find.byType(TutorialDialog))).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(CallToArmsScreen), findsOneWidget, reason: 'then the call');
+      expect(tester.takeException(), isNull);
     },
   );
 

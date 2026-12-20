@@ -1707,7 +1707,7 @@ void main() {
     });
 
     test(
-      'the Trading Post: its status with the day, your cards and a pack; calls to arms for accounts that manage servers',
+      'the Trading Post: its status with the day, your cards, a pack and the calls to arms',
       () async {
         backend.tradingPostStatus['123456'] = api.TradingPostStatus(
           opensOn: 22,
@@ -1736,12 +1736,6 @@ void main() {
           nextCallsOn: 29,
         );
         expect(admin.tradingPost, status, reason: 'for everyone');
-        expect(admin.canRaiseArmies, isFalse, reason: 'not for other accounts, for now');
-
-        backend.serverManagers.add('alex');
-        admin = await signedUpAgain('alex');
-        expect(admin.tradingPost, status);
-        expect(admin.canRaiseArmies, isTrue);
 
         final [a, b, ...] = [for (final d in backend.drawings.values) d.character];
         api.TradingCardResponse card(

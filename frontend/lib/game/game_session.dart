@@ -769,11 +769,6 @@ abstract class GameSession extends ChangeNotifier {
   /// the day; null in speed mode, which has none.
   TradingPostStatus? get tradingPost => null;
 
-  /// Whether you may answer the Trading Post's calls to arms: for now only
-  /// accounts that manage servers ([canManageServers]), while they're tried
-  /// out; the others see a sign that they're coming soon.
-  bool get canRaiseArmies => canManageServers;
-
   /// Loads your cards from the Trading Post.
   Future<TradingPostCards> tradingPostCards() => Future.error(UnsupportedError(_noTradingPost));
 

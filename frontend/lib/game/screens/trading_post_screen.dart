@@ -11,6 +11,8 @@ import 'call_to_arms_screen.dart';
 import 'cards_screen.dart';
 import 'pack_reveal_screen.dart';
 import 'trades_screen.dart';
+import '../tutorials.dart';
+import '../widgets/tutorial_dialog.dart';
 
 /// The Trading Post (`docs/concept/trading-post.md`): the free packs of
 /// cards waiting for you, and the way to your cards, to trades with other
@@ -22,10 +24,6 @@ class TradingPostScreen extends StatefulWidget {
 
   /// The week whose cards the pack holds: "Week 3's cards · more stars, rarer".
   static String packWeekText(int week) => "Week $week's cards · more stars, rarer";
-
-  /// The sign in place of the calls to arms and trades for those who
-  /// can't use them yet ([GameSession.canRaiseArmies]).
-  static const comingSoon = 'Coming soon';
 
   /// The trades tile's subtitle: the trades you can accept.
   static String tradesText(int offers) => switch (offers) {
@@ -85,6 +83,8 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
   }
 
   Future<void> _trades() async {
+    await showTutorialOnce(context, widget.controller, Tutorial.trading);
+    if (!mounted) return;
     await Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => TradesScreen(controller: widget.controller)));
@@ -93,6 +93,8 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
   }
 
   Future<void> _answer(CallToArms call, List<TradingCard> cards) async {
+    await showTutorialOnce(context, widget.controller, Tutorial.callsToArms);
+    if (!mounted) return;
     final sent = await Navigator.of(context).push(
       MaterialPageRoute<TradingPostCards>(
         builder: (_) => CallToArmsScreen(controller: widget.controller, call: call, cards: cards),
@@ -263,82 +265,64 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                               style: text.bodySmall,
                             ),
                             const SizedBox(height: 8),
-                            if (!c.canRaiseArmies)
-                              // For now only for accounts that manage servers.
+                            if (c.tradingPost case TradingPostStatus(
+                              nextCallsWeek: final week?,
+                              nextCallsOn: final day?,
+                            ))
                               Card(
                                 child: ListTile(
-                                  leading: const Icon(Icons.construction_rounded),
-                                  title: const Text(TradingPostScreen.comingSoon),
-                                  subtitle: const Text(
-                                    "Soon the heroes you missed in the summons send calls to arms: raise an army "
-                                    'of your cards to win them over. Keep collecting!',
+                                  leading: const Icon(Icons.schedule_rounded),
+                                  title: Text(TradingPostScreen.nextCallsText(c.weekOf(week), day)),
+                                ),
+                              ),
+                            if (cards == null || cards.calls.isEmpty)
+                              const Card(
+                                child: ListTile(
+                                  leading: Icon(Icons.flag_outlined),
+                                  title: Text('No calls to answer'),
+                                  subtitle: Text(
+                                    "They come with the heroes of the weeks that reach the Trading Post, "
+                                    "from the heroes you don't have yet.",
                                   ),
                                 ),
                               )
-                            else ...[
-                              if (c.tradingPost case TradingPostStatus(
-                                nextCallsWeek: final week?,
-                                nextCallsOn: final day?,
-                              ))
+                            else
+                              for (final call in cards.calls)
                                 Card(
+                                  // A hero you have: greyed out, still there to look at.
+                                  color: call.owned
+                                      ? Theme.of(context).colorScheme.surfaceContainerLow
+                                      : null,
                                   child: ListTile(
-                                    leading: const Icon(Icons.schedule_rounded),
-                                    title: Text(
-                                      TradingPostScreen.nextCallsText(c.weekOf(week), day),
-                                    ),
-                                  ),
-                                ),
-                              if (cards == null || cards.calls.isEmpty)
-                                const Card(
-                                  child: ListTile(
-                                    leading: Icon(Icons.flag_outlined),
-                                    title: Text('No calls to answer'),
-                                    subtitle: Text(
-                                      "They come with the heroes of the weeks that reach the Trading Post, "
-                                      "from the heroes you don't have yet.",
-                                    ),
-                                  ),
-                                )
-                              else
-                                for (final call in cards.calls)
-                                  Card(
-                                    // A hero you have: greyed out, still there to look at.
-                                    color: call.owned
-                                        ? Theme.of(context).colorScheme.surfaceContainerLow
-                                        : null,
-                                    child: ListTile(
-                                      textColor: call.owned
-                                          ? Theme.of(context).disabledColor
-                                          : null,
-                                      leading: Opacity(
-                                        opacity: call.owned ? 0.4 : 1,
-                                        child: SizedBox(
-                                          width: 48,
-                                          height: 56,
-                                          child: FittedBox(
-                                            child: Standee(card: call.hero, width: 96),
-                                          ),
+                                    textColor: call.owned ? Theme.of(context).disabledColor : null,
+                                    leading: Opacity(
+                                      opacity: call.owned ? 0.4 : 1,
+                                      child: SizedBox(
+                                        width: 48,
+                                        height: 56,
+                                        child: FittedBox(
+                                          child: Standee(card: call.hero, width: 96),
                                         ),
                                       ),
-                                      title: Text("${call.hero.subject}'s ${call.hero.title}"),
-                                      subtitle: Text(
-                                        call.owned
-                                            ? '${'★' * call.heroStars} · Week ${c.weekOf(call.week)} · '
-                                                  '${TradingPostScreen.ownedText}'
-                                            : '${'★' * call.heroStars} · Week ${c.weekOf(call.week)} · '
-                                                  '${call.size} cards, ${call.target} ★'
-                                                  '${call.orders.isEmpty ? '' : ', ${call.orders.length} '
-                                                            '${call.orders.length == 1 ? 'order' : 'orders'}'}',
-                                      ),
-                                      trailing: Icon(
-                                        call.owned
-                                            ? Icons.lock_outline_rounded
-                                            : Icons.chevron_right_rounded,
-                                      ),
-                                      onTap: () => _answer(call, cards.cards),
                                     ),
+                                    title: Text("${call.hero.subject}'s ${call.hero.title}"),
+                                    subtitle: Text(
+                                      call.owned
+                                          ? '${'★' * call.heroStars} · Week ${c.weekOf(call.week)} · '
+                                                '${TradingPostScreen.ownedText}'
+                                          : '${'★' * call.heroStars} · Week ${c.weekOf(call.week)} · '
+                                                '${call.size} cards, ${call.target} ★'
+                                                '${call.orders.isEmpty ? '' : ', ${call.orders.length} '
+                                                          '${call.orders.length == 1 ? 'order' : 'orders'}'}',
+                                    ),
+                                    trailing: Icon(
+                                      call.owned
+                                          ? Icons.lock_outline_rounded
+                                          : Icons.chevron_right_rounded,
+                                    ),
+                                    onTap: () => _answer(call, cards.cards),
                                   ),
-                            ],
+                                ),
                           ],
                         ),
                       ),

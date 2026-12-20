@@ -2205,8 +2205,7 @@ class MockGameSession extends GameSession {
       status: tradingPost!,
       cards: List.unmodifiable(numbered(_tradingCards)),
       opened: numbered(opened),
-      // Like online, only for those who may answer them.
-      calls: canRaiseArmies ? _callsToArms() : [],
+      calls: _callsToArms(),
       recruited: recruited,
     );
   }
@@ -2528,7 +2527,6 @@ class MockGameSession extends GameSession {
   @override
   Future<TradingPostCards> sendArmy(CallToArms call, List<TradingCard> army) async {
     if (tradingPost == null) throw StateError('No Trading Post here.');
-    if (!canRaiseArmies) throw StateError('Calls to arms are coming soon.');
     if (_answered.contains(call.id)) throw StateError('You already answered this call.');
     if (_owned.containsKey(call.hero.id)) throw StateError('You already have this hero.');
     // By id: the cards it hands out carry their album number.

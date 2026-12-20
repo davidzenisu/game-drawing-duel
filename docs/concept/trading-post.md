@@ -6,7 +6,7 @@ repo:
 title: trading-post
 category: concept
 ---
-*Cards, their daily pack and medal packs, the album and trading cards with other players are built, for every player. Raising an army is built too, for now only for accounts that manage servers (`manage:servers`), while it's tried out: the server lists the calls to arms to no one else and takes armies from no one else, and the app shows everyone else a **Coming soon** sign in their place.* The mockup's **Start on day 22**, on the sign-up screen, starts with it open, and in the mockup each call to arms has a **Mockup: hand me an army** button: it hands you cards of the hero's week that answer the call, and picks them, to try sending an army without collecting one first.
+*Cards, their daily pack and medal packs, the album, trading cards with other players and raising an army are built, for every player.* The mockup's **Start on day 22**, on the sign-up screen, starts with it open, and in the mockup each call to arms has a **Mockup: hand me an army** button: it hands you cards of the hero's week that answer the call, and picks them, to try sending an army without collecting one first.
 
 The Trading Post is the fourth and last phase of a week's drawings. A week's challengers go through four weeks:
 
@@ -50,7 +50,7 @@ A week's challengers become cards the day its campaign world opens, the Monday o
 
 ## The app
 
-Except in speed mode, the hub has a **Trading Post** button below Campaign, greyed out until the first week's cards come ("The Trading Post opens on day 22, a week after the first campaign world, with its week's cards."), and with a badge counting the packs waiting to be opened. The first time, an intro shows (replayable under **How to play**): *Every challenger a card*, *A pack a day* (with its rate up), *Common, silver and gold*.
+Except in speed mode, the hub has a **Trading Post** button below Campaign, greyed out until the first week's cards come ("The Trading Post opens on day 22, a week after the first campaign world, with its week's cards."), and with a badge counting the packs waiting to be opened. The first time, an intro shows (see [Intros](#intros)).
 
 The Trading Post shows **today's pack**, or **"3 packs waiting"** with more than one (or **"A medal pack"** when that's the only one), the waiting packs side by side as small booster packs, oldest first and medal packs last, each in the colour of its own day's week (a medal pack its world's), with the week whose cards today's pack holds ("Week 3's cards · more stars, rarer"), what they hold (the daily packs' 3 cards and 5 days, then "A medal pack for all three medals of a campaign stage: 3 of its world's cards, waiting until opened."), and **Open pack** while one is waiting (once none is, "Opened. Come back tomorrow for the next one."). Opening it rips the pack open full screen, much like a summon's 10-pull (see [Gacha Rates](./gacha-rates.md)), and its 3 cards then show below it. **Your cards** (with how many you have) opens the album (see below).
 
@@ -107,7 +107,7 @@ The other cards can be any of that week's you own. The wanted cards bring few st
 
 **Every call can be answered.** Before a call is frozen, the server looks through the hero's week's cards for an army that meets it. If none does, it draws the wanted cards and orders again, then tries fewer orders, then fewer wanted cards, and if not even the strongest army reaches the target (a small week of evenly boosted challengers), the target becomes the most stars one can reach. Whether you own those cards is up to your packs. (The calls drawn before armies took only the hero's week's cards, when any week's would do, were drawn again then, unless someone had answered them.)
 
-At the Trading Post, below your cards, **Calls to arms** lists the calls you can answer, the newest week's first, below when the next week's calls start ("The calls to arms for week 3 start on day 29.", always shown): the hero's drawing, who it portrays and its title, its stars and week, and what it asks for ("6 cards, 40 ★, 2 orders"). A call you answered is gone. Then come, greyed out, the calls of heroes you have another way (pulled in a summons, say), "You have this hero" in place of what they ask: they open to the hero and the rules, with "You have this hero already: its call to arms is for players who don't." in place of your army. A hero you get while working on its call just turns greyed out: no card is used before the army is sent. With none, "No calls to answer". Tapping one opens it: For now only accounts that manage servers see the calls: everyone else finds a **Coming soon** sign in their place ("Soon the heroes you missed in the summons send calls to arms: raise an army of your cards to win them over. Keep collecting!").
+At the Trading Post, below your cards, **Calls to arms** lists the calls you can answer, the newest week's first, below when the next week's calls start ("The calls to arms for week 3 start on day 29.", always shown): the hero's drawing, who it portrays and its title, its stars and week, and what it asks for ("6 cards, 40 ★, 2 orders"). A call you answered is gone. Then come, greyed out, the calls of heroes you have another way (pulled in a summons, say), "You have this hero" in place of what they ask: they open to the hero and the rules, with "You have this hero already: its call to arms is for players who don't." in place of your army. A hero you get while working on its call just turns greyed out: no card is used before the army is sent. With none, "No calls to answer". Tapping one opens it, after the **Calls to arms** intro the first time (see [Intros](#intros)):
 
 - the hero's card, with its stars, the week that crowned it, and how many cards its army takes;
 - **Your army**: a slot for each card it asks for, the wanted ones first, shown as silhouettes with their names and themes until you add them, then the others, the first empty one marked with a crown ("Boss") while no boss leads the army; tapping a filled slot takes its card out;
@@ -121,7 +121,7 @@ For each wanted card you don't have, **Missing Pirate Toad? Put up a trade for i
 **Send the army** asks first ("Send the army?", its cards are used up and the hero joins you, once per call), then the army fights the hero, and the call leaves the list:
 
 - **The fight** plays like a daily fight, on the boss's theme's scenery, and the army always wins: the hero stands alone at the top, the army below it in up to three rows (the boss, then the wanted cards, then the others; a row with none is left out, and the cards shrink to fit). It shows only everyone's life, no stars, and ends with the hero's K.O., without an outcome or a stat report. **Skip** jumps to the end; with animations off it goes straight to the hero. It isn't kept: there's no replay of it.
-- **The hero** then comes out of a box like a single summon's, labelled **CALL TO ARMS** and taped in a war banner's blue, always as a new hero. Closing it leads back to the Trading Post. The Trading Post's intro has a page on raising an army, marked as coming soon ("Raise an army (coming soon)").
+- **The hero** then comes out of a box like a single summon's, labelled **CALL TO ARMS** and taped in a war banner's blue, always as a new hero. Closing it leads back to the Trading Post.
 
 The hero comes as a new hero for the roster, like a summoned one (never a duplicate: its call is only for players who don't have it). Raising an army is not a pull, though: it doesn't count towards the summons' pity (see [Gacha Rates](./gacha-rates.md)), and the summons don't change what an army costs. Each player answers a call **once**.
 
@@ -140,7 +140,17 @@ In the app, the Trading Post has **Trades** below your cards, with a badge and "
 
 **New trade** (greyed out with no trades left today) opens the album, titled **Pick the card you want**, where only cards can be tapped; tapping one opens **Give a card for it**: **You give** and **You want** side by side (beside your cards on wide screens), your cards below in a grid (those up in another trade of yours greyed out, "Up for trade"), tapped to pick, and **Put up trade**. It then shows your trades again.
 
-The Trading Post's intro has a page on trading ("Trade cards"). In the mockup, your friends open their packs every day like you and two of them put up a trade a day, often for a card you have; they accept your open trades once you look at your trades again, when one of them has the card you want, and a day stands for the 24 hours, so open trades of an earlier day expire.
+Opening **Trades** the first time, from the Trading Post or the notification board, shows the **Trading cards** intro first (see [Intros](#intros)). In the mockup, your friends open their packs every day like you and two of them put up a trade a day, often for a card you have; they accept your open trades once you look at your trades again, when one of them has the card you want, and a day stands for the 24 hours, so open trades of an earlier day expire.
+
+## Intros
+
+Three intros explain the Trading Post, each shown once, the first time it's needed, and replayable under **How to play** (where they're hidden in speed mode, which has no Trading Post):
+
+- **The Trading Post**, the first time it's opened: *Every challenger a card*, *A pack a day* (with its rate up), *Common, silver and gold*, and *Raise an army, trade cards*, pointing to the other two.
+- **Trading cards**, the first time **Trades** is opened: *One card for one* (picking the card wanted, from **New trade** or a call's wanted card, and one of yours for it), *Accept a trade* (everyone sees the open trades, the bell tells you when one wants a card you have) and *Open for 24 hours* (expiring, withdrawing, 3 trades a day, a card going into an army cancelling its trade).
+- **Calls to arms**, the first time a call is opened: *Heroes raising an army* (whose calls they are, and that they're for players without the hero), *The army* (its size, the hero's week, one card per theme, the target, a boss), *Wanted cards and orders* (trading for a missing wanted card, the orders, the rules ticking) and *Send the army* (the cards used up, the fight, the hero joining you once, with no deadline).
+
+Players who saw the Trading Post's intro before the other two came still get them, the first time they open Trades or a call.
 
 ## Open ideas
 
