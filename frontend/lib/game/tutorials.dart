@@ -328,8 +328,9 @@ enum Tutorial {
         text:
             "A stage's first clear earns ${Campaign.stagePulls} pull. Its three medals earn stars once each: "
             'Photo Finish, every fight won by exactly 1 ★ (${CampaignMedal.photoFinish.stars} ★), its twist '
-            '(${CampaignMedal.twist.stars} ★) and Thrifty, few heroes (${CampaignMedal.thrifty.stars} ★). Play a '
-            'cleared stage again for the ones missing.',
+            '(${CampaignMedal.twist.stars} ★) and Thrifty, few heroes (${CampaignMedal.thrifty.stars} ★). Earn all '
+            "three and the stage gives one card pack of its world's cards at the Trading Post: a single pack, "
+            'none for one or two medals. Play a cleared stage again for the ones missing.',
       ),
     ],
     tradingPost => [

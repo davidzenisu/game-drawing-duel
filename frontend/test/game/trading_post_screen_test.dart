@@ -218,7 +218,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('A medal pack'), findsOneWidget);
     expect(find.textContaining(RegExp(r'^\d+[dh]$')), findsNothing, reason: 'it waits on');
-    expect(find.textContaining('all three medals of a campaign stage'), findsOneWidget);
+    expect(
+      find.textContaining('all three medals of a campaign stage, one pack per stage'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Open pack'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));

@@ -267,7 +267,8 @@ class _WorldCard extends StatelessWidget {
                         ),
                         Text(
                           '${world.stagesCleared} of ${world.stages.length} stages cleared · '
-                          '${world.medalsEarned} of ${world.stages.length * CampaignMedal.values.length} medals',
+                          '${world.medalsEarned} of ${world.stages.length * CampaignMedal.values.length} medals · '
+                          '${world.cardPacksWon} of ${world.stages.length} card packs',
                           style: text.bodySmall,
                         ),
                       ],
@@ -438,7 +439,14 @@ class _StageCard extends StatelessWidget {
                         size: 32,
                       ),
                       const SizedBox(height: 6),
-                      MedalRow(earned: progress.medals),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          MedalRow(earned: progress.medals),
+                          const SizedBox(width: 4),
+                          CardPackIcon(won: progress.cardPackWon, unwon: Colors.white24),
+                        ],
+                      ),
                     ],
                   ),
                 ],
@@ -605,6 +613,24 @@ class WorldWinRates extends StatelessWidget {
   }
 }
 
+/// A stage's card pack, a single one for all three of its medals: in color
+/// once won, else a dim outline.
+class CardPackIcon extends StatelessWidget {
+  const CardPackIcon({super.key, required this.won, required this.unwon, this.size = 20});
+
+  final bool won;
+  final Color unwon;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Icon(
+    won ? Icons.card_giftcard_rounded : Icons.card_giftcard_outlined,
+    color: won ? AppPalette.rarityLegend : unwon,
+    size: size,
+    semanticLabel: won ? 'Card pack won' : 'Card pack not won yet',
+  );
+}
+
 /// A stage's three medals, the earned ones in color.
 class MedalRow extends StatelessWidget {
   const MedalRow({super.key, required this.earned, this.size = 20});
@@ -755,8 +781,10 @@ class _StageScreenState extends State<StageScreen> {
             const ListTile(
               dense: true,
               leading: Icon(Icons.card_giftcard_rounded),
-              title: Text('+1 card pack for all three medals'),
-              subtitle: Text("This world's cards, waiting at the Trading Post"),
+              title: Text("+1 card pack: you've earned all three medals"),
+              subtitle: Text(
+                "The stage's only pack, of this world's cards, waiting at the Trading Post",
+              ),
             ),
           if (result.pulls == 0 && result.medals.isEmpty) const Text('No new medals this time.'),
         ],
@@ -937,11 +965,35 @@ class _StageScreenState extends State<StageScreen> {
                             ],
                           ),
                         ),
-                      const ListTile(
+                      ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: Icon(Icons.card_giftcard_rounded, size: 32),
-                        title: Text('All three'),
-                        subtitle: Text("A card pack of this world's cards at the Trading Post"),
+                        leading: CardPackIcon(
+                          won: progress.cardPackWon,
+                          unwon: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.24),
+                          size: 32,
+                        ),
+                        title: const Text('Card pack: all three medals'),
+                        subtitle: const Text(
+                          "One pack of this world's cards at the Trading Post, only once you've "
+                          'earned all three medals: none for one or two',
+                        ),
+                        trailing: progress.cardPackWon
+                            ? const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.check_rounded,
+                                    size: 16,
+                                    color: AppPalette.rarityLegend,
+                                    semanticLabel: 'Won',
+                                  ),
+                                  SizedBox(width: 4),
+                                  Text('Won'),
+                                ],
+                              )
+                            : Text(
+                                '${progress.medals.length} of ${CampaignMedal.values.length} medals',
+                              ),
                       ),
                       if (stage.gallery.isNotEmpty) ...[
                         const SizedBox(height: 16),

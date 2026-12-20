@@ -747,6 +747,10 @@ class StageProgress {
 
   bool get failed => attempt.isNotEmpty && !attempt.last.fightersWin;
 
+  /// Whether the stage's card pack is won: a single one, for earning all
+  /// three of its medals (none for one or two).
+  bool get cardPackWon => medals.length == CampaignMedal.values.length;
+
   /// A supporting hero can be picked, or changed, before the attempt's
   /// first fight.
   bool get canPickSupport => attempt.isEmpty;
@@ -809,6 +813,9 @@ class CampaignWorld {
 
   int get medalsEarned => stages.fold(0, (sum, s) => sum + progressOf(s).medals.length);
 
+  /// The stages whose card pack is won: one per stage, for all three medals.
+  int get cardPacksWon => stages.where((s) => progressOf(s).cardPackWon).length;
+
   bool get cleared => stages.isNotEmpty && stagesCleared == stages.length;
 
   CampaignWorld withProgress(Map<int, StageProgress> progress) => CampaignWorld(
@@ -846,8 +853,8 @@ class CampaignFightResult {
   final int pulls;
   final Set<CampaignMedal> medals;
 
-  /// Whether it earned the stage's last medal, which gives a card pack of the
-  /// world's cards at the Trading Post (once).
+  /// Whether it earned the last of the stage's three medals, which gives the
+  /// stage's single card pack of the world's cards at the Trading Post (once).
   final bool cardPack;
 
   int get stars => medals.fold(0, (sum, m) => sum + m.stars);
