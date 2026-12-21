@@ -36,7 +36,7 @@ Finder _bannerArt(GachaBanner banner) =>
     find.byWidgetPredicate((w) => w is BannerArt && w.banner == banner);
 
 void main() {
-  testWidgets('the weekly hero and its player\'s legends are rate-up, on summon and in the pool', (
+  testWidgets("the weekly hero and its player's setup legend are rate-up, on summon and in pool", (
     tester,
   ) async {
     tester.view.physicalSize = const Size(400, 800);
@@ -46,12 +46,12 @@ void main() {
     final heroes = [for (final hero in controller.weeklyHeroes) hero.card];
     expect([for (final hero in heroes) hero.rarity], [Rarity.hero]);
     final hero = heroes.single;
-    // The starter legends of the player it portrays join it.
+    // The starter legend of the player it portrays joins it.
     final legends = [
       for (final card in controller.pool)
-        if (card.rarity == Rarity.legend && card.subject == hero.subject) card,
+        if (card.day == 0 && card.rarity == Rarity.legend && card.subject == hero.subject) card,
     ];
-    expect(legends, isNotEmpty);
+    expect(legends, hasLength(1));
     expect(controller.rateUp, {hero.id, for (final card in legends) card.id});
     final featured = [hero, ...legends];
     final chances = GachaMachine.characterChances(controller.pool, controller.rateUp);

@@ -124,14 +124,15 @@ class MockGameSession extends GameSession {
   @override
   GachaStatus get gachaStatus => _gacha.status;
 
-  /// Like online: the latest finale's hero, and the legends of the pool
-  /// portraying the same player (none for a finale that crowned more).
+  /// Like online: the latest finale's hero, and the setup legend portraying
+  /// the same player (none for a finale that crowned more).
   @override
   Set<String> get rateUp => switch (_weeklyHeroes) {
     [final hero] => {
       hero.card.id,
       for (final card in _pool)
-        if (card.rarity == Rarity.legend && card.subject == hero.card.subject) card.id,
+        if (card.day == 0 && card.rarity == Rarity.legend && card.subject == hero.card.subject)
+          card.id,
     },
     final heroes => {for (final hero in heroes) hero.card.id},
   };

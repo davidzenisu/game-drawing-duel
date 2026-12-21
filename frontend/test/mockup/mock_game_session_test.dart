@@ -1032,13 +1032,13 @@ void main() {
       final pool = {for (final c in game.pool) c.id: c.rarity};
       expect(pool[ranked[0].card.id], Rarity.hero, reason: 'pulled as a hero');
       expect(pool.keys, isNot(contains(ranked[1].card.id)), reason: 'the 2nd stays out');
-      // Rate-up: the hero and the legends of the player it portrays.
+      // Rate-up: the hero and the setup legend of the player it portrays.
       expect(game.rateUp, {
         ranked[0].card.id,
         for (final c in game.pool)
           if (c.rarity == Rarity.legend && c.subject == ranked[0].card.subject) c.id,
       });
-      expect(game.rateUp.length, greaterThan(1));
+      expect(game.rateUp, hasLength(2), reason: "the hero and its player's setup legend");
       expect(pool.keys, isNot(contains(ranked.last.card.id)));
     },
   );
