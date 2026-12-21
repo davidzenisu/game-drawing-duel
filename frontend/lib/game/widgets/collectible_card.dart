@@ -269,13 +269,19 @@ class CollectibleCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(18 * s),
               ),
               child: CustomPaint(
-                painter: CardPatternPainter(frame.pattern, color: frame.ink),
+                painter: CardPatternPainter(
+                  frame.pattern,
+                  color: frame.ink,
+                  unit: constraints.maxWidth,
+                ),
                 child: Padding(
                   padding: EdgeInsets.all(12 * s),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Container(
+                      _Panel(
+                        frame: frame,
+                        unit: 380 * s,
                         padding: EdgeInsets.symmetric(horizontal: 12 * s, vertical: 6 * s),
                         decoration: paper,
                         child: Row(
@@ -312,7 +318,9 @@ class CollectibleCard extends StatelessWidget {
                       ),
                       SizedBox(height: 8 * s),
                       Expanded(
-                        child: Container(
+                        child: _Panel(
+                          frame: frame,
+                          unit: 380 * s,
                           decoration: BoxDecoration(
                             color: AppPalette.cardboard,
                             borderRadius: BorderRadius.circular(4 * s),
@@ -331,7 +339,9 @@ class CollectibleCard extends StatelessWidget {
                         ),
                       ),
                       SizedBox(height: 8 * s),
-                      Container(
+                      _Panel(
+                        frame: frame,
+                        unit: 380 * s,
                         padding: EdgeInsets.symmetric(horizontal: 12 * s, vertical: 5 * s),
                         decoration: paper.copyWith(borderRadius: BorderRadius.circular(7 * s)),
                         child: Row(
@@ -356,7 +366,9 @@ class CollectibleCard extends StatelessWidget {
                         ),
                       ),
                       SizedBox(height: 8 * s),
-                      Container(
+                      _Panel(
+                        frame: frame,
+                        unit: 380 * s,
                         padding: EdgeInsets.fromLTRB(12 * s, 5 * s, 5 * s, 5 * s),
                         decoration: paper.copyWith(borderRadius: BorderRadius.circular(7 * s)),
                         child: Row(
@@ -562,13 +574,19 @@ class CollectibleCardTile extends StatelessWidget {
                           borderRadius: BorderRadius.circular(10 * s),
                         ),
                         child: CustomPaint(
-                          painter: CardPatternPainter(frame.pattern, color: frame.ink),
+                          painter: CardPatternPainter(
+                            frame.pattern,
+                            color: frame.ink,
+                            unit: constraints.maxWidth,
+                          ),
                           child: Padding(
                             padding: EdgeInsets.all(7 * s),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Container(
+                                _Panel(
+                                  frame: frame,
+                                  unit: 148 * s,
                                   padding: EdgeInsets.symmetric(horizontal: 7 * s, vertical: 3 * s),
                                   decoration: BoxDecoration(
                                     color: _paper,
@@ -587,7 +605,9 @@ class CollectibleCardTile extends StatelessWidget {
                                 ),
                                 SizedBox(height: 5 * s),
                                 Expanded(
-                                  child: Container(
+                                  child: _Panel(
+                                    frame: frame,
+                                    unit: 148 * s,
                                     decoration: BoxDecoration(
                                       color: AppPalette.cardboard,
                                       borderRadius: BorderRadius.circular(3 * s),
@@ -801,6 +821,37 @@ extension StarBandLook on StarBand {
   };
 }
 
+/// A panel of a card (its name, its drawing's cardboard, its type, its
+/// stars), its frame's pattern printed faintly across it behind [child], in
+/// the frame's colour, so the pattern runs across the whole card.
+class _Panel extends StatelessWidget {
+  const _Panel({
+    required this.frame,
+    required this.unit,
+    required this.decoration,
+    required this.child,
+    this.padding = EdgeInsets.zero,
+  });
+
+  final CardFrame frame;
+
+  /// The card's width, which sizes the pattern.
+  final double unit;
+  final BoxDecoration decoration;
+  final EdgeInsetsGeometry padding;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    clipBehavior: Clip.antiAlias,
+    decoration: decoration,
+    child: CustomPaint(
+      painter: CardPatternPainter(frame.pattern, color: frame.gem, unit: unit, strength: 0.5),
+      child: Padding(padding: padding, child: child),
+    ),
+  );
+}
+
 /// The pattern printed over a card's frame, by its type: specks for a dud,
 /// chevrons for an enemy, dragon scales for a boss; sparkles for a crowned
 /// hero or setup drawing.
@@ -808,21 +859,28 @@ enum CardPattern { none, dots, chevrons, scales, sparkles }
 
 /// Paints a [CardPattern] faintly, in [color], scaled to the card.
 class CardPatternPainter extends CustomPainter {
-  const CardPatternPainter(this.pattern, {required this.color});
+  const CardPatternPainter(this.pattern, {required this.color, this.unit, this.strength = 1});
 
   final CardPattern pattern;
   final Color color;
 
+  /// The card's width, which sizes the pattern; the painted area's own
+  /// width without it.
+  final double? unit;
+
+  /// How strongly it's printed, from 0 to 1.
+  final double strength;
+
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final w = size.width;
+    final w = unit ?? size.width;
     switch (pattern) {
       case CardPattern.none:
         return;
       case CardPattern.dots:
         // Halftone specks, every other row shifted.
-        final paint = Paint()..color = color.withValues(alpha: 0.16);
+        final paint = Paint()..color = color.withValues(alpha: 0.16 * strength);
         final step = w / 14;
         var row = 0;
         for (var y = step / 2; y < size.height; y += step, row++) {
@@ -833,7 +891,7 @@ class CardPatternPainter extends CustomPainter {
       case CardPattern.chevrons:
         // Rows of chevrons pointing up, like a banner's stripes.
         final paint = Paint()
-          ..color = color.withValues(alpha: 0.16)
+          ..color = color.withValues(alpha: 0.16 * strength)
           ..style = PaintingStyle.stroke
           ..strokeWidth = w / 90
           ..strokeJoin = StrokeJoin.miter;
@@ -850,7 +908,7 @@ class CardPatternPainter extends CustomPainter {
       case CardPattern.scales:
         // Overlapping dragon scales, every other row shifted by half a scale.
         final paint = Paint()
-          ..color = color.withValues(alpha: 0.2)
+          ..color = color.withValues(alpha: 0.2 * strength)
           ..style = PaintingStyle.stroke
           ..strokeWidth = w / 110;
         final r = w / 18;
@@ -862,7 +920,7 @@ class CardPatternPainter extends CustomPainter {
         }
       case CardPattern.sparkles:
         // Four-pointed sparkles, staggered, every other one smaller.
-        final paint = Paint()..color = color.withValues(alpha: 0.28);
+        final paint = Paint()..color = color.withValues(alpha: 0.28 * strength);
         final step = w / 9;
         var row = 0;
         for (var y = step / 2; y < size.height + step; y += step, row++) {
@@ -889,7 +947,8 @@ class CardPatternPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(CardPatternPainter old) => old.pattern != pattern || old.color != color;
+  bool shouldRepaint(CardPatternPainter old) =>
+      old.pattern != pattern || old.color != color || old.unit != unit || old.strength != strength;
 }
 
 /// A card you can tilt: hovering it with a mouse or dragging a finger

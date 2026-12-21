@@ -36,7 +36,7 @@ Every challenger of a campaign world is a card, crowned ones left out (they're h
 | Gold | 10 to 14 ★ |
 | Orange silver | 15 ★ and up |
 
-A card looks like a **collectible card** (a mockup on [issue #544](https://github.com/davidzenisu/game-drawing-duel/issues/544)), in a frame by its rarity, its type's pattern printed faintly over it: grey for a dud, steel blue for an enemy, crimson for a boss; a crowned hero's or setup drawing's goes by its rarity: grey for basic, green for adventurer, purple for hero, yellow for legend, all printed with the same sparkles in their frame's colours. Its text is printed in a serif. It prints, from the top:
+A card looks like a **collectible card** (a mockup on [issue #544](https://github.com/davidzenisu/game-drawing-duel/issues/544)), in a frame by its rarity, its type's pattern printed faintly across the whole card (the frame in its light ink, the panels and the drawing's cardboard in the frame's colour): grey for a dud, steel blue for an enemy, crimson for a boss; a crowned hero's or setup drawing's goes by its rarity: grey for basic, green for adventurer, purple for hero, yellow for legend, all printed with the same sparkles in their frame's colours. Its text is printed in a serif. It prints, from the top:
 
 - its **name** and title, with a rarity gem (hollow for a hero or setup drawing, which doesn't trade);
 - its **drawing**, on its white cardboard;
