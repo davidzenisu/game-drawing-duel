@@ -6,7 +6,7 @@ repo:
 title: trading-post
 category: concept
 ---
-*Cards, their daily pack and medal packs, the album, trading cards with other players and raising an army are built, for every player.* The mockup's **Start on day 22**, on the sign-up screen, starts with it open, and in the mockup each call to arms has a **Mockup: hand me an army** button: it hands you cards of the hero's week that answer the call, and picks them, to try sending an army without collecting one first.
+*Cards, their daily pack and medal packs, the album, trading cards with other players and raising an army are built, for every player.* The mockup's **Start on day 22**, on the sign-up screen, starts with it open (its friends draw too few challengers for a world to leave any unfought, so each of its stages gets a dud of its own, drawn that day and never fought), and in the mockup each call to arms has a **Mockup: hand me an army** button: it hands you cards of the hero's week that answer the call, and picks them, to try sending an army without collecting one first.
 
 The Trading Post is the fourth and last phase of a week's drawings. A week's challengers go through four weeks:
 
@@ -27,7 +27,7 @@ Every challenger of a campaign world is a card, crowned ones left out (they're h
 |---|---|---|
 | Dud | grey | halftone specks |
 | Enemy | steel blue, with a foil sheen | rows of chevrons |
-| Boss (rarest) | crimson, with a strong foil sheen | a sunburst from behind the drawing |
+| Boss (rarest) | crimson, with a strong foil sheen | dragon scales |
 
 | Star marker | Stars |
 |---|---|
@@ -36,7 +36,7 @@ Every challenger of a campaign world is a card, crowned ones left out (they're h
 | Gold | 10 to 14 ★ |
 | Orange silver | 15 ★ and up |
 
-A card looks like a **collectible card** (a mockup on [issue #544](https://github.com/davidzenisu/game-drawing-duel/issues/544)), in a frame by its rarity, its type's pattern printed faintly over it: grey for a dud, steel blue for an enemy, crimson for a boss; a crowned hero's or setup drawing's goes by its rarity: grey for basic, green for adventurer, purple for hero, yellow for legend. Its text is printed in a serif. It prints, from the top:
+A card looks like a **collectible card** (a mockup on [issue #544](https://github.com/davidzenisu/game-drawing-duel/issues/544)), in a frame by its rarity, its type's pattern printed faintly over it: grey for a dud, steel blue for an enemy, crimson for a boss; a crowned hero's or setup drawing's goes by its rarity: grey for basic, green for adventurer, purple for hero, yellow for legend, all printed with the same sparkles in their frame's colours. Its text is printed in a serif. It prints, from the top:
 
 - its **name** and title, with a rarity gem (hollow for a hero or setup drawing, which doesn't trade);
 - its **drawing**, on its white cardboard;

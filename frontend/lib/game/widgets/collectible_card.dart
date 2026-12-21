@@ -35,7 +35,7 @@ enum CardFrame {
     gem: AppPalette.cardBoss,
     ink: Color(0xFFFFF1E0),
     foil: 0.8,
-    pattern: CardPattern.sunburst,
+    pattern: CardPattern.scales,
     colors: [
       Color(0xFFFF7A5C),
       Color(0xFF8E1418),
@@ -46,6 +46,7 @@ enum CardFrame {
   ),
   // A crowned hero's or setup drawing's, by its rarity: it doesn't trade.
   basic(
+    pattern: CardPattern.sparkles,
     gem: AppPalette.rarityBasic,
     ink: Color(0xFFF4F6F8),
     foil: 0.25,
@@ -53,6 +54,7 @@ enum CardFrame {
     colors: [Color(0xFF9AA5B0), Color(0xFF5F6A75), Color(0xFF8A96A2)],
   ),
   adventurer(
+    pattern: CardPattern.sparkles,
     gem: AppPalette.rarityAdventurer,
     ink: Color(0xFFEFFFF6),
     foil: 0.35,
@@ -60,6 +62,7 @@ enum CardFrame {
     colors: [Color(0xFF5FCB98), Color(0xFF1F7A51), Color(0xFF45B07E)],
   ),
   hero(
+    pattern: CardPattern.sparkles,
     gem: AppPalette.rarityHero,
     ink: Color(0xFFF3ECFF),
     foil: 0.45,
@@ -67,6 +70,7 @@ enum CardFrame {
     colors: [Color(0xFF9A6CE8), Color(0xFF4A2A8C), Color(0xFF8A5CF0)],
   ),
   legend(
+    pattern: CardPattern.sparkles,
     gem: AppPalette.rarityLegend,
     ink: Color(0xFF3A2A05),
     foil: 0.8,
@@ -100,8 +104,8 @@ enum CardFrame {
   final double foil;
   final List<Color> colors;
 
-  /// The pattern printed over it, by a card's type; none for a crowned
-  /// hero's or setup drawing's.
+  /// The pattern printed over it: a card's by its type, sparkles on every
+  /// crowned hero's and setup drawing's, in its own colours.
   final CardPattern pattern;
 
   /// A card's frame, which trades; not a crowned hero's or setup drawing's.
@@ -798,8 +802,9 @@ extension StarBandLook on StarBand {
 }
 
 /// The pattern printed over a card's frame, by its type: specks for a dud,
-/// chevrons for an enemy, a sunburst for a boss.
-enum CardPattern { none, dots, chevrons, sunburst }
+/// chevrons for an enemy, dragon scales for a boss; sparkles for a crowned
+/// hero or setup drawing.
+enum CardPattern { none, dots, chevrons, scales, sparkles }
 
 /// Paints a [CardPattern] faintly, in [color], scaled to the card.
 class CardPatternPainter extends CustomPainter {
@@ -842,23 +847,43 @@ class CardPatternPainter extends CustomPainter {
           }
           canvas.drawPath(path, paint);
         }
-      case CardPattern.sunburst:
-        // Rays from behind the drawing, alternately lit.
-        final centre = Offset(w / 2, size.height * 0.42);
-        final reach = size.longestSide;
-        final paint = Paint()..color = color.withValues(alpha: 0.14);
-        const rays = 28;
-        for (var i = 0; i < rays; i += 2) {
-          final a = 2 * pi * i / rays;
-          final b = 2 * pi * (i + 1) / rays;
-          canvas.drawPath(
-            Path()
-              ..moveTo(centre.dx, centre.dy)
-              ..lineTo(centre.dx + reach * cos(a), centre.dy + reach * sin(a))
-              ..lineTo(centre.dx + reach * cos(b), centre.dy + reach * sin(b))
-              ..close(),
-            paint,
-          );
+      case CardPattern.scales:
+        // Overlapping dragon scales, every other row shifted by half a scale.
+        final paint = Paint()
+          ..color = color.withValues(alpha: 0.2)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = w / 110;
+        final r = w / 18;
+        var row = 0;
+        for (var y = 0.0; y < size.height + r; y += r * 0.9, row++) {
+          for (var x = row.isEven ? 0.0 : r; x < w + 2 * r; x += 2 * r) {
+            canvas.drawArc(Rect.fromCircle(center: Offset(x, y), radius: r), 0, pi, false, paint);
+          }
+        }
+      case CardPattern.sparkles:
+        // Four-pointed sparkles, staggered, every other one smaller.
+        final paint = Paint()..color = color.withValues(alpha: 0.28);
+        final step = w / 9;
+        var row = 0;
+        for (var y = step / 2; y < size.height + step; y += step, row++) {
+          var i = 0;
+          for (var x = row.isEven ? step / 2 : step; x < w + step; x += step, i++) {
+            final r = (row + i).isEven ? w / 42 : w / 70;
+            final t = r / 4;
+            canvas.drawPath(
+              Path()
+                ..moveTo(x, y - r)
+                ..lineTo(x + t, y - t)
+                ..lineTo(x + r, y)
+                ..lineTo(x + t, y + t)
+                ..lineTo(x, y + r)
+                ..lineTo(x - t, y + t)
+                ..lineTo(x - r, y)
+                ..lineTo(x - t, y - t)
+                ..close(),
+              paint,
+            );
+          }
         }
     }
   }

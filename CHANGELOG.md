@@ -16,8 +16,9 @@ the game is in early development (0.x), versions stay below 1.0.
   coloured by how many stars it has, like a set symbol: black up to 5 ★,
   silver from 6 ★, gold from 10 ★ and orange silver from 15 ★. Its details
   show its stars with the marker's colour ("12 ★ · Gold").
-- **A pattern by type**: duds' frames are printed with fine specks,
-  enemies' with chevrons and bosses' with a sunburst.
+- **Patterns on card frames**: duds' frames are printed with fine specks,
+  enemies' with chevrons and bosses' with dragon scales. Crowned heroes and
+  setup drawings get sparkles, in their own frame's colours.
 
 ### Changed
 - **Card rarity is now the card's type**: duds, enemies and bosses, the

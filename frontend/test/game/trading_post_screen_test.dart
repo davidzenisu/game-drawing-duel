@@ -47,7 +47,7 @@ void main() {
     );
     expect(
       [for (final r in CardRarity.values) CardFrame.of(r).pattern],
-      [CardPattern.dots, CardPattern.chevrons, CardPattern.sunburst],
+      [CardPattern.dots, CardPattern.chevrons, CardPattern.scales],
       reason: 'a pattern by type',
     );
   });
@@ -68,6 +68,31 @@ void main() {
         StarBand.orange,
       ],
     );
+  });
+
+  test('in the mockup, every campaign stage leaves a dud, so duds show up in packs', () async {
+    final game = await launchedGame(launchDate: firstMonday, day: 29, drawing: true);
+    final worlds = await game.campaignWorlds();
+    final cards = (await game.cardAlbum()).where((e) => e.kind == AlbumKind.card).toList();
+    for (final world in worlds) {
+      final fought = {
+        for (final stage in world.stages)
+          for (final fight in stage.fights)
+            for (final foe in fight.foes) foe.card.id,
+      };
+      for (final stage in world.stages) {
+        expect(
+          stage.gallery.where((c) => !fought.contains(c.card.id)),
+          isNotEmpty,
+          reason: 'week ${world.week}, ${stage.theme.label}',
+        );
+      }
+      expect(
+        cards.where((e) => e.week == world.week && e.role == CardRole.dud),
+        hasLength(world.stages.length),
+        reason: 'a dud card per stage',
+      );
+    }
   });
 
   test('speed mode has no Trading Post', () async {
@@ -681,7 +706,12 @@ void main() {
       expect([for (final r in CardRarity.values) CardFrame.of(r).tradeable], everyElement(isTrue));
       expect(face.stars, starter.rarity!.stars);
       expect(face.starColors, everyElement(AppPalette.star));
-      expect((face.band, face.frame.pattern), (null, CardPattern.none), reason: 'not a card');
+      expect(face.band, isNull, reason: 'not a card');
+      expect(
+        [for (final r in Rarity.values) CardFrame.ofRarity(r).pattern],
+        everyElement(CardPattern.sparkles),
+        reason: 'the same pattern on every hero and setup drawing, in its colours',
+      );
     },
   );
 

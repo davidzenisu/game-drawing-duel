@@ -287,7 +287,14 @@ void main() {
     await tester.tap(find.text('Put up trade'));
     await tester.pumpAndSettle();
     expect(find.byType(CallToArmsScreen), findsOneWidget);
-    expect((await game.trades()).yours.single.wanted.id, missing.card.id);
+    // Yours, open, or already accepted by a friend who has the card.
+    expect(
+      [
+        for (final t in (await game.trades()).trades)
+          if (t.mine) t.wanted.id,
+      ],
+      [missing.card.id],
+    );
     expect(tester.takeException(), isNull);
   });
 }

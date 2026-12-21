@@ -1987,7 +1987,7 @@ class MockGameSession extends GameSession {
   CampaignWorld _generateWorld(ArenaRanking arena) {
     final week = arena.week;
     final ranking = _week(week);
-    return Campaign.generate(
+    final world = Campaign.generate(
       id: 'world-$week',
       week: week,
       number: weekOf(week),
@@ -2010,6 +2010,60 @@ class MockGameSession extends GameSession {
       themes: [
         for (var day = max(week - 6, 1); day <= week; day++)
           if (_drawnOn(day - 2)) _days.themeOf(day),
+      ],
+    );
+    return _withDuds(world);
+  }
+
+  /// [world] with a dud in each stage that has none ([DemoDays.dud]): a
+  /// challenger drawn for its theme that no fight of the world uses, with a
+  /// few stars.
+  CampaignWorld _withDuds(CampaignWorld world) {
+    final fought = {
+      for (final stage in world.stages)
+        for (final fight in stage.fights)
+          for (final foe in fight.foes) foe.card.id,
+    };
+    int drawnOn(DailyTheme theme) {
+      for (var day = max(world.week - 6, 1); day <= world.week; day++) {
+        if (_days.themeOf(day) == theme) return day - 2;
+      }
+      return world.week - 2;
+    }
+
+    return CampaignWorld(
+      id: world.id,
+      week: world.week,
+      number: world.number,
+      name: world.name,
+      winRates: world.winRates,
+      presenter: world.presenter,
+      stages: [
+        for (final stage in world.stages)
+          if (stage.gallery.any((c) => !fought.contains(c.card.id)))
+            stage
+          else
+            CampaignStage(
+              number: stage.number,
+              theme: stage.theme,
+              name: stage.name,
+              fights: stage.fights,
+              gallery: [
+                ...stage.gallery,
+                () {
+                  final day = drawnOn(stage.theme);
+                  return RankedChallenger(
+                    card: _days.dud(day),
+                    stars: Stars.challengerBase + day % 3,
+                    fights: 0,
+                    wins: 0,
+                  );
+                }(),
+              ],
+              twist: stage.twist,
+              heroPar: stage.heroPar,
+              ability: stage.ability,
+            ),
       ],
     );
   }
