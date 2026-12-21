@@ -13,12 +13,11 @@ import '../widgets/key_controls.dart';
 import '../widgets/reveal_effects.dart';
 
 /// How a card of [rarity] builds up, shakes and sounds as its pack opens:
-/// a common card like a basic pull, a silver one like a hero, a gold one
-/// like a legend.
+/// a dud like a basic pull, an enemy like a hero, a boss like a legend.
 Rarity revealRarity(CardRarity rarity) => switch (rarity) {
-  CardRarity.common => Rarity.basic,
-  CardRarity.silver => Rarity.hero,
-  CardRarity.gold => Rarity.legend,
+  CardRarity.dud => Rarity.basic,
+  CardRarity.enemy => Rarity.hero,
+  CardRarity.boss => Rarity.legend,
 };
 
 /// The colour a card's back glows in, and its reveal bursts in: its frame's.
@@ -41,7 +40,7 @@ enum _Stage { rip, buildUp, out, reveal, results }
 /// tear. The strip flies off, the pack shakes harder the rarer its best card
 /// and the cards slide up out of it and fan out face down, every back
 /// glowing in its frame's colour. Each then flips into its collectible card
-/// and bursts, gold ones out of a white flash, and it ends on an overview of
+/// and bursts, bosses out of a white flash, and it ends on an overview of
 /// the pack.
 class PackRevealScreen extends StatefulWidget {
   const PackRevealScreen({
@@ -566,7 +565,7 @@ class _PackRevealScreenState extends State<PackRevealScreen> with TickerProvider
 }
 
 /// One card of the pack: its back glowing in its frame's colour flips into
-/// the collectible card, which bursts in that colour, gold cards out of a
+/// the collectible card, which bursts in that colour, bosses out of a
 /// white flash. Shorter than a pulled hero's, since a pack comes every day.
 /// Tap to see it all, then to move on; once revealed, it tilts in the light.
 class _CardReveal extends StatefulWidget {
@@ -675,8 +674,8 @@ class _CardRevealState extends State<_CardReveal> with TickerProviderStateMixin 
           final burst = _burst.value;
           final angle = Curves.easeInOut.transform(_flip.value) * pi;
           final showFront = angle > pi / 2;
-          // Gold cards burst out of a white flash.
-          final flash = widget.face.frame == CardFrame.gold && burst > 0 && widget.animate
+          // Bosses burst out of a white flash.
+          final flash = widget.face.frame == CardFrame.boss && burst > 0 && widget.animate
               ? 0.9 * (1 - const Interval(0, 0.35).transform(burst))
               : 0.0;
           final pop = 1 + 0.06 * sin(pi * const Interval(0, 0.5).transform(burst));
@@ -692,7 +691,7 @@ class _CardRevealState extends State<_CardReveal> with TickerProviderStateMixin 
                     burst: widget.animate
                         ? Curves.easeOut.transform(const Interval(0, 0.7).transform(burst))
                         : 0,
-                    sparkle: widget.face.frame != CardFrame.common,
+                    sparkle: widget.face.frame != CardFrame.dud,
                   ),
                 ),
               ),

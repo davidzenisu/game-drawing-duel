@@ -52,11 +52,6 @@ abstract final class TradingPost {
     return [for (var i = 0; i < packSize; i++) draw()];
   }
 
-  /// A card is silver from this many stars, gold from the second; common
-  /// below.
-  static const silverStars = 6;
-  static const goldStars = 10;
-
   /// A week's cards come this many days after its Arena's last day.
   static const opensAfterArena = 8;
 
@@ -69,21 +64,41 @@ abstract final class TradingPost {
   static const tradeHours = 24;
 }
 
-/// A card's rarity, from its challenger's stars in its campaign world.
+/// A card's rarity: its type, what its challenger was in its campaign
+/// world ([CardRole]), from the commonest to the rarest. Like the server's
+/// (`app.rules.CardRarity`).
 enum CardRarity {
-  common('Common'),
-  silver('Silver'),
-  gold('Gold');
+  dud('Dud'),
+  enemy('Enemy'),
+  boss('Boss');
 
   const CardRarity(this.label);
 
   final String label;
 
-  static CardRarity ofStars(int stars) => stars >= TradingPost.goldStars
-      ? gold
-      : stars >= TradingPost.silverStars
-      ? silver
-      : common;
+  static CardRarity ofRole(CardRole role) => switch (role) {
+    CardRole.dud => dud,
+    CardRole.enemy => enemy,
+    CardRole.boss => boss,
+  };
+}
+
+/// The colour of a card's star marker, by its stars in its world: black up
+/// to [silver]'s, silver, gold, then orange silver from [orange]'s.
+enum StarBand {
+  black('Black', 0),
+  silver('Silver', 6),
+  gold('Gold', 10),
+  orange('Orange silver', 15);
+
+  const StarBand(this.label, this.from);
+
+  final String label;
+
+  /// The fewest stars of the band.
+  final int from;
+
+  static StarBand of(int stars) => values.lastWhere((band) => stars >= band.from);
 }
 
 /// What a card's challenger was in its campaign world.

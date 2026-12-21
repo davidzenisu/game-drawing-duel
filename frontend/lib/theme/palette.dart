@@ -47,10 +47,16 @@ abstract final class AppPalette {
   static const enemyBoostStar = Color(0xFFFFD23F);
   static const enemyArenaStar = Color(0xFFFF5A5A);
 
-  /// A Trading Post card's frame, by its rarity.
-  static const cardCommon = Color(0xFF8E9BA8);
-  static const cardSilver = Color(0xFFC9D3DD);
-  static const cardGold = Color(0xFFFFB627);
+  /// A Trading Post card's frame, by its rarity: its type.
+  static const cardDud = Color(0xFF8E9BA8);
+  static const cardEnemy = Color(0xFF3E8EDE);
+  static const cardBoss = Color(0xFFE0413A);
+
+  /// A card's star marker, by its stars' band.
+  static const starBlack = Color(0xFF26262B);
+  static const starSilver = Color(0xFFC9D3DD);
+  static const starGold = Color(0xFFFFB627);
+  static const starOrange = Color(0xFFFF7A1A);
   static const hpHigh = Color(0xFF3FB27F);
   static const hpLow = Color(0xFFE5484D);
 

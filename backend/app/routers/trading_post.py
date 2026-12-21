@@ -175,7 +175,7 @@ def _calls(
                         character=character_response(characters[uuid.UUID(id)]),
                         role=roles[row.week][id].value,
                         stars=foes[row.week][id].total,
-                        rarity=rules.card_tier(foes[row.week][id].total).value,
+                        rarity=rules.card_tier(roles[row.week][id]).value,
                         theme=foes[row.week][id].theme,
                     )
                     for id in call.wanted
@@ -490,8 +490,8 @@ class _AlbumEntries:
             role=entry.role.value if entry.role else None,
             stars=entry.stars,
             rarity=(
-                rules.card_tier(entry.stars).value
-                if entry.stars is not None
+                rules.card_tier(entry.role).value
+                if entry.role is not None
                 else rules.card_rarity(c.rarity)
             ),
             **details,

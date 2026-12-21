@@ -8,8 +8,8 @@ their campaign world opened. Every day brings each player a pack of
 pack of its world's cards, which waits until opened (`medal_packs`): from
 the day its world opens, so a world's cards exist from then on
 (`card_worlds`), in the album and trades too. A
-card's rarity goes by its challenger's stars in its world
-(`rules.card_tier`), and its role there (boss, enemy or dud) stays with it.
+card keeps its challenger's role there (boss, enemy or dud), which is its
+rarity (`rules.card_tier`), and its stars there.
 Speed mode sessions have no weeks, and no Trading Post."""
 
 import random
@@ -291,7 +291,7 @@ class CardInfo:
 
     @property
     def rarity(self) -> rules.CardRarity:
-        return rules.card_tier(self.stars)
+        return rules.card_tier(self.role)
 
 
 def describe(session: Session, server: Server, cards: list[Card]) -> list[CardInfo]:

@@ -2157,7 +2157,7 @@ class MockGameSession extends GameSession {
           day: _day,
           role: roles[id]!,
           stars: stars[id]!,
-          rarity: CardRarity.ofStars(stars[id]!),
+          rarity: CardRarity.ofRole(roles[id]!),
           theme: cards[id]!.scenery,
           // Numbered by the album ([_numbered]).
           season: 0,

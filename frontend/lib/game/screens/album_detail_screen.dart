@@ -99,13 +99,10 @@ class AlbumDetails extends StatelessWidget {
   final AlbumEntry entry;
   final int Function(int day) weekOf;
 
-  /// What it is: "Gold card · Boss", "Arena winner, 1st (Legend)",
-  /// "Weekly hero (Hero)" or "Setup drawing (Basic)".
+  /// What it is: "Boss card", "Arena winner, 1st (Legend)", "Weekly hero
+  /// (Hero)" or "Setup drawing (Basic)".
   static String kindText(AlbumEntry entry) => switch (entry.kind) {
-    AlbumKind.card => [
-      '${entry.cardRarity?.label ?? CardRarity.common.label} card',
-      if (entry.role case final role?) role.label,
-    ].join(' · '),
+    AlbumKind.card => '${(entry.cardRarity ?? CardRarity.dud).label} card',
     AlbumKind.hero => switch (entry.crown) {
       AlbumCrown.arena =>
         'Arena winner, ${_ordinal(entry.crownPlace ?? 1)} (${entry.rarity?.label})',
@@ -122,16 +119,23 @@ class AlbumDetails extends StatelessWidget {
     _ => '${place}th',
   };
 
-  /// How rare it is as a trading card: a card's "Common", "Silver" or
-  /// "Gold"; "Unavailable" for a crowned hero or setup drawing, which
-  /// doesn't trade.
+  /// How rare it is as a trading card: a card's type, its role in its
+  /// world ("Dud", "Enemy", "Boss"); "Unavailable" for a crowned hero or
+  /// setup drawing, which doesn't trade.
   static String rarityText(AlbumEntry entry) => switch (entry.kind) {
-    AlbumKind.card => (entry.cardRarity ?? CardRarity.common).label,
+    AlbumKind.card => (entry.cardRarity ?? CardRarity.dud).label,
     _ => 'Unavailable',
   };
 
-  /// What it is: a card's role in its world ("Dud", "Enemy", "Boss"), a
-  /// hero's or setup drawing's rarity ("Basic" to "Legend").
+  /// A card's stars in its world, with its star marker's colour: "12 ★ ·
+  /// Gold"; null for a hero or setup drawing.
+  static String? starsText(AlbumEntry entry) => switch ((entry.kind, entry.stars)) {
+    (AlbumKind.card, final stars?) => '$stars ★ · ${StarBand.of(stars).label}',
+    _ => null,
+  };
+
+  /// What a hero or setup drawing is: its rarity ("Basic" to "Legend"); a
+  /// card's type is its rarity ([rarityText]).
   static String typeText(AlbumEntry entry) => switch (entry.kind) {
     AlbumKind.card => (entry.role ?? CardRole.enemy).label,
     _ => (entry.rarity ?? entry.card?.rarity)?.label ?? '',
@@ -243,7 +247,10 @@ class AlbumDetails extends StatelessWidget {
                   ),
                 ],
                 DetailLine(icon: Icons.style_rounded, label: 'Rarity', value: rarityText(entry)),
-                DetailLine(icon: Icons.category_rounded, label: 'Type', value: typeText(entry)),
+                if (starsText(entry) case final stars?)
+                  DetailLine(icon: Icons.star_rounded, label: 'Stars', value: stars)
+                else
+                  DetailLine(icon: Icons.category_rounded, label: 'Type', value: typeText(entry)),
                 if (!starter) ...[
                   DetailLine(
                     icon: Icons.emoji_events_rounded,
