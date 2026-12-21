@@ -38,13 +38,13 @@ from tests.test_fights import ADMIN, ROBIN
 class CardRuleTests(SeededTestCase):
     """The cards' rarities, see `app/rules.py`."""
 
-    def test_a_card_s_rarity_goes_by_its_stars(self) -> None:
-        self.assertEqual(rules.card_tier(3), rules.CardRarity.COMMON)
-        self.assertEqual(rules.card_tier(5), rules.CardRarity.COMMON)
-        self.assertEqual(rules.card_tier(6), rules.CardRarity.SILVER)
-        self.assertEqual(rules.card_tier(9), rules.CardRarity.SILVER)
-        self.assertEqual(rules.card_tier(10), rules.CardRarity.GOLD)
-        self.assertEqual(rules.card_tier(15), rules.CardRarity.GOLD)
+    def test_a_card_s_rarity_is_its_type(self) -> None:
+        self.assertEqual(rules.card_tier(campaign.Role.DUD), rules.CardRarity.DUD)
+        self.assertEqual(rules.card_tier(campaign.Role.ENEMY), rules.CardRarity.ENEMY)
+        self.assertEqual(rules.card_tier(campaign.Role.BOSS), rules.CardRarity.BOSS)
+        self.assertEqual(
+            list(rules.CardRarity), [r for r in reversed(campaign.Role)], "rarest last"
+        )
 
     def test_a_week_reaches_the_trading_post_a_week_after_its_world(self) -> None:
         # Week 7's Arena runs to day 14, its world opens on day 15.
@@ -197,7 +197,7 @@ class TradingPostApiTests(ArenaTestCase):
             self.assertEqual(card["day"], 22)
             self.assertEqual(card["role"], roles[id].value)
             self.assertEqual(card["stars"], foes[id].total)
-            self.assertEqual(card["rarity"], rules.card_tier(foes[id].total).value)
+            self.assertEqual(card["rarity"], roles[id].value)
             self.assertEqual(
                 card["character"]["rarity"], "hero", "shown as a challenger"
             )
@@ -947,7 +947,7 @@ class AlbumApiTests(ArmyApiTests):
                 sum(c["character"]["id"] == e["character"]["id"] for c in opened),
             )
             self.assertIn(e["role"], ("boss", "enemy", "dud"))
-            self.assertEqual(e["rarity"], rules.card_tier(e["stars"]).value)
+            self.assertEqual(e["rarity"], e["role"])
         # Your setup drawings are yours.
         with self.session_factory() as session:
             copies = pulls.copies(session, self.seat_of(session, ADMIN))

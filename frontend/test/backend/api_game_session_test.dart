@@ -1764,7 +1764,7 @@ void main() {
         expect((await admin.tradingPostCards()).cards, isEmpty);
         expect(backend.requests.last.url.path, '/servers/123456/trading-post');
 
-        final opened = [card('c1', a, 'boss', 11, 'gold'), card('c2', b, 'dud', 3, 'common')];
+        final opened = [card('c1', a, 'boss', 11, 'boss'), card('c2', b, 'dud', 3, 'dud')];
         backend.tradingPostPacks['123456'] = api.TradingPostResponse(
           status: api.TradingPostStatus(opensOn: 22, open: true, packReady: false),
           cards: opened,
@@ -1777,10 +1777,10 @@ void main() {
         final [boss, dud] = cards.opened;
         expect(
           (boss.card.id, boss.role, boss.stars, boss.rarity, boss.week),
-          (a.id, CardRole.boss, 11, CardRarity.gold, 7),
+          (a.id, CardRole.boss, 11, CardRarity.boss, 7),
         );
         expect((boss.label, boss.starParts), ('#2-11', const ChallengerStars(boost: 8)));
-        expect((dud.role, dud.rarity), (CardRole.dud, CardRarity.common));
+        expect((dud.role, dud.rarity), (CardRole.dud, CardRarity.dud));
         expect(admin.tradingPost!.packReady, isFalse, reason: 'the hub knows too');
 
         // A call to arms, and answering it with an army.
@@ -1796,7 +1796,7 @@ void main() {
               character: a,
               role: 'boss',
               stars: 11,
-              rarity: 'gold',
+              rarity: 'boss',
               theme: 'forest',
             ),
           ],
@@ -1869,7 +1869,7 @@ void main() {
           copies: 0,
           role: 'dud',
           stars: 3,
-          rarity: 'common',
+          rarity: 'dud',
         );
         final expires = DateTime.utc(2026, 10, 27, 9);
         backend.trades['123456'] = api.TradesResponse(
@@ -1995,7 +1995,7 @@ void main() {
               character: a,
               role: 'enemy',
               stars: 11,
-              rarity: 'gold',
+              rarity: 'enemy',
               boostStars: 6,
               arenaStars: 2,
             ),
@@ -2013,7 +2013,7 @@ void main() {
               copies: 0,
               role: 'boss',
               stars: 11,
-              rarity: 'gold',
+              rarity: 'boss',
             ),
           ],
         );
@@ -2033,7 +2033,7 @@ void main() {
             blank.cardRarity,
             blank.theme,
           ),
-          ('#1-1', AlbumKind.card, null, false, CardRole.boss, CardRarity.gold, DailyTheme.beach),
+          ('#1-1', AlbumKind.card, null, false, CardRole.boss, CardRarity.boss, DailyTheme.beach),
         );
         expect(blank.subject, admin.server.players[a.subjectPosition].name);
         expect(blank.artist, admin.server.players[a.artistPosition].name, reason: 'even a blank');

@@ -346,16 +346,18 @@ enum Tutorial {
         title: 'A pack a day',
         text:
             'Every day brings a free pack of ${TradingPost.packSize} cards of the newest week that reached '
-            'the Trading Post: the more stars a card has, the rarer it is. A pack waits ${TradingPost.packsKept} days for you, so you can '
+            'the Trading Post: the more stars a card has, the less often it comes. A pack waits ${TradingPost.packsKept} days for you, so you can '
             'skip a few days without losing any. Find your cards under Heroes, Cards.',
       ),
       TutorialPage(
         icon: Icons.workspace_premium_rounded,
-        title: 'Common, silver and gold',
+        title: 'Duds, enemies and bosses',
         text:
-            "A card's rarity comes from its challenger's stars in its world, drawn, boost and Arena stars "
-            'together: common up to ${TradingPost.silverStars - 1} ★, silver from ${TradingPost.silverStars} ★ '
-            'and gold from ${TradingPost.goldStars} ★.',
+            "A card's rarity is its type, what its challenger was in its world: a dud in a grey frame, an "
+            'enemy in blue, a boss in red, the rarest. Its star marker shows its stars there, drawn, boost and '
+            'Arena stars together: black up to ${StarBand.silver.from - 1} ★, silver from '
+            '${StarBand.silver.from} ★, gold from ${StarBand.gold.from} ★ and orange silver from '
+            '${StarBand.orange.from} ★.',
       ),
       const TutorialPage(
         icon: Icons.flag_rounded,

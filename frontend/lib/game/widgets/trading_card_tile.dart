@@ -6,9 +6,9 @@ import 'collectible_card.dart';
 
 /// A card's rarity colour.
 Color cardRarityColor(CardRarity rarity) => switch (rarity) {
-  CardRarity.common => AppPalette.cardCommon,
-  CardRarity.silver => AppPalette.cardSilver,
-  CardRarity.gold => AppPalette.cardGold,
+  CardRarity.dud => AppPalette.cardDud,
+  CardRarity.enemy => AppPalette.cardEnemy,
+  CardRarity.boss => AppPalette.cardBoss,
 };
 
 /// A Trading Post card as a reduced collectible card

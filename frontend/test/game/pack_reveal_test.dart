@@ -34,8 +34,8 @@ TradingCard _card(int i, CardRarity rarity) => TradingCard(
   number: i + 1,
 );
 
-/// A pack with one silver and one gold card.
-final _pack = [_card(0, CardRarity.common), _card(1, CardRarity.silver), _card(2, CardRarity.gold)];
+/// A pack with a dud, an enemy and a boss.
+final _pack = [_card(0, CardRarity.dud), _card(1, CardRarity.enemy), _card(2, CardRarity.boss)];
 
 /// Lets [time] pass frame by frame, so chained animations follow each other.
 Future<void> _wait(WidgetTester tester, Duration time) async {
@@ -120,15 +120,12 @@ List<String> _buzzes(WidgetTester tester) {
 }
 
 void main() {
-  test(
-    'a common card opens like a basic pull, a silver one like a hero, a gold one like a legend',
-    () {
-      expect(
-        [for (final rarity in CardRarity.values) revealRarity(rarity)],
-        [Rarity.basic, Rarity.hero, Rarity.legend],
-      );
-    },
-  );
+  test('a dud opens like a basic pull, an enemy like a hero, a boss like a legend', () {
+    expect(
+      [for (final rarity in CardRarity.values) revealRarity(rarity)],
+      [Rarity.basic, Rarity.hero, Rarity.legend],
+    );
+  });
 
   test("a pack's wrapper takes its week's colour, a different one each week", () {
     final colors = [
@@ -185,7 +182,7 @@ void main() {
         'summon_flip.mp3',
         'summon_reveal_basic.mp3',
       ]);
-      // On to the silver card.
+      // On to the enemy.
       await tester.tapAt(const Offset(200, 420));
       await _wait(tester, const Duration(seconds: 2));
       expect(sound.played.skip(8), ['summon_flip.mp3', 'summon_reveal_hero.mp3']);
@@ -224,14 +221,14 @@ void main() {
       expect(
         (pack.glow, pack.leak),
         (Colors.white, pack.rip),
-        reason: "the gold only comes at the end",
+        reason: "the boss's red only comes at the end",
       );
       expect(buzzes.first, 'HapticFeedback.vibrate HapticFeedbackType.heavyImpact');
 
-      // Through: the gold shines out, the strip flies off and it shakes.
+      // Through: the boss's red shines out, the strip flies off and it shakes.
       await _swipe(tester);
       pack = _thePack(tester);
-      expect((pack.rip, pack.glow), (1, CardFrame.gold.gem));
+      expect((pack.rip, pack.glow), (1, CardFrame.boss.gem));
       expect(find.text('Tap to hurry'), findsOneWidget);
       await _wait(tester, const Duration(milliseconds: 500));
       expect(_thePack(tester).fly, 1, reason: 'the strip is gone');

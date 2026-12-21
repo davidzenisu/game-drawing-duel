@@ -31,12 +31,68 @@ import 'package:frontend/theme/palette.dart';
 import '../helpers.dart';
 
 void main() {
-  test('a card is common, silver or gold by its stars', () {
-    expect(CardRarity.ofStars(3), CardRarity.common);
-    expect(CardRarity.ofStars(5), CardRarity.common);
-    expect(CardRarity.ofStars(6), CardRarity.silver);
-    expect(CardRarity.ofStars(9), CardRarity.silver);
-    expect(CardRarity.ofStars(10), CardRarity.gold);
+  test('a card is a dud, an enemy or a boss by its type', () {
+    expect(
+      [for (final role in CardRole.values) CardRarity.ofRole(role)],
+      [CardRarity.boss, CardRarity.enemy, CardRarity.dud],
+    );
+    expect(CardRarity.values, [
+      CardRarity.dud,
+      CardRarity.enemy,
+      CardRarity.boss,
+    ], reason: 'rarest last');
+    expect(
+      [for (final r in CardRarity.values) CardFrame.of(r)],
+      [CardFrame.dud, CardFrame.enemy, CardFrame.boss],
+    );
+    expect(
+      [for (final r in CardRarity.values) CardFrame.of(r).pattern],
+      [CardPattern.dots, CardPattern.chevrons, CardPattern.scales],
+      reason: 'a pattern by type',
+    );
+  });
+
+  test("a card's star marker is black, silver, gold or orange silver by its stars", () {
+    expect(
+      [
+        for (final stars in [3, 5, 6, 9, 10, 14, 15, 16]) StarBand.of(stars),
+      ],
+      [
+        StarBand.black,
+        StarBand.black,
+        StarBand.silver,
+        StarBand.silver,
+        StarBand.gold,
+        StarBand.gold,
+        StarBand.orange,
+        StarBand.orange,
+      ],
+    );
+  });
+
+  test('in the mockup, every campaign stage leaves a dud, so duds show up in packs', () async {
+    final game = await launchedGame(launchDate: firstMonday, day: 29, drawing: true);
+    final worlds = await game.campaignWorlds();
+    final cards = (await game.cardAlbum()).where((e) => e.kind == AlbumKind.card).toList();
+    for (final world in worlds) {
+      final fought = {
+        for (final stage in world.stages)
+          for (final fight in stage.fights)
+            for (final foe in fight.foes) foe.card.id,
+      };
+      for (final stage in world.stages) {
+        expect(
+          stage.gallery.where((c) => !fought.contains(c.card.id)),
+          isNotEmpty,
+          reason: 'week ${world.week}, ${stage.theme.label}',
+        );
+      }
+      expect(
+        cards.where((e) => e.week == world.week && e.role == CardRole.dud),
+        hasLength(world.stages.length),
+        reason: 'a dud card per stage',
+      );
+    }
   });
 
   test('speed mode has no Trading Post', () async {
@@ -186,7 +242,7 @@ void main() {
     final cards = await game.tradingPostCards();
     for (final card in cards.cards) {
       expect(card.week, 7, reason: "week 1's challengers, the only ones that reached it");
-      expect(card.rarity, CardRarity.ofStars(card.stars));
+      expect(card.rarity, CardRarity.ofRole(card.role));
     }
   });
 
@@ -397,7 +453,7 @@ void main() {
       day: 22,
       role: CardRole.enemy,
       stars: 3,
-      rarity: CardRarity.common,
+      rarity: CardRarity.dud,
       theme: DailyTheme.values.first,
       season: 1,
       number: 1,
@@ -650,6 +706,12 @@ void main() {
       expect([for (final r in CardRarity.values) CardFrame.of(r).tradeable], everyElement(isTrue));
       expect(face.stars, starter.rarity!.stars);
       expect(face.starColors, everyElement(AppPalette.star));
+      expect(face.band, isNull, reason: 'not a card');
+      expect(
+        [for (final r in Rarity.values) CardFrame.ofRarity(r).pattern],
+        everyElement(CardPattern.sparkles),
+        reason: 'the same pattern on every hero and setup drawing, in its colours',
+      );
     },
   );
 
@@ -705,8 +767,9 @@ void main() {
       expect(find.textContaining('${first.label} · '), findsWidgets);
       expect(find.text('1 / ${opens.length}'), findsOneWidget);
       if (first.kind == AlbumKind.card) {
+        expect(first.cardRarity!.label, first.role!.label, reason: 'its rarity is its type');
         expect(find.text(first.cardRarity!.label), findsOneWidget, reason: 'its rarity');
-        expect(find.text(first.role!.label), findsOneWidget, reason: 'its type');
+        expect(find.text(AlbumDetails.starsText(first)!), findsOneWidget, reason: 'its stars');
         expect(find.text(AlbumDetails.arenaText(first)), findsOneWidget);
       }
       for (final gone in [
@@ -911,7 +974,8 @@ void main() {
       copies: 1,
       card: card,
       role: kind == AlbumKind.card ? CardRole.enemy : null,
-      cardRarity: kind == AlbumKind.card ? CardRarity.silver : null,
+      cardRarity: kind == AlbumKind.card ? CardRarity.enemy : null,
+      stars: kind == AlbumKind.card ? 7 : null,
       rarity: rarity,
       crown: crown,
       arena: arena,
@@ -923,7 +987,14 @@ void main() {
     const unranked = ArenaStanding(place: 12, score: 1, matchups: 3, qualified: false);
 
     final silver = entry(arena: ranked, mine: const ArenaStanding(place: 4, score: 2, matchups: 3));
-    expect((AlbumDetails.rarityText(silver), AlbumDetails.typeText(silver)), ('Silver', 'Enemy'));
+    expect(
+      (
+        AlbumDetails.kindText(silver),
+        AlbumDetails.rarityText(silver),
+        AlbumDetails.starsText(silver),
+      ),
+      ('Enemy card', 'Enemy', '7 ★ · Silver'),
+    );
     expect(AlbumDetails.arenaText(silver), 'Place 5 of 14');
     expect(AlbumDetails.yourVotesText(silver), '4 of 12');
     expect(

@@ -55,19 +55,15 @@ def card_rarity(stored: str) -> str:
 
 
 class CardRarity(StrEnum):
-    """A Trading Post card's rarity (`app.trading_post`), from its
-    challenger's stars in its campaign world."""
+    """A Trading Post card's rarity (`app.trading_post`): its type, its
+    challenger's role in its campaign world (`app.campaign.Role`), from the
+    commonest to the rarest."""
 
-    COMMON = "common"
-    SILVER = "silver"
-    GOLD = "gold"
+    DUD = "dud"
+    ENEMY = "enemy"
+    BOSS = "boss"
 
 
-# A card is silver from this many stars (its challenger's own, boost and
-# Arena stars, as its world froze them, `app.campaign.Foe.total`), gold
-# from the second; common below.
-CARD_SILVER_STARS = 6
-CARD_GOLD_STARS = 10
 # The cards in the daily pack.
 CARD_PACK_SIZE = 3
 # How many days a pack waits to be opened, the day it comes included: the
@@ -99,13 +95,10 @@ ARMY_DISTINCT = {2: 3, 3: 4, 4: 5}
 ARMY_WANTED = 2
 
 
-def card_tier(stars: int) -> CardRarity:
-    """The rarity of a card whose challenger had `stars` in its world."""
-    if stars >= CARD_GOLD_STARS:
-        return CardRarity.GOLD
-    if stars >= CARD_SILVER_STARS:
-        return CardRarity.SILVER
-    return CardRarity.COMMON
+def card_tier(role: str) -> CardRarity:
+    """The rarity of a card whose challenger had `role` in its world
+    (`app.campaign.Role`): its type."""
+    return CardRarity(role)
 
 
 class SetupPrompt(StrEnum):

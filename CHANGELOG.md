@@ -9,6 +9,25 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.98.0] - 2026-12-21
+
+### Added
+- **Star markers on cards**: a card's star total now sits in a marker
+  coloured by how many stars it has, like a set symbol: black up to 5 ★,
+  silver from 6 ★, gold from 10 ★ and orange silver from 15 ★. Its details
+  show its stars with the marker's colour ("12 ★ · Gold").
+- **Patterns on card frames**: duds' frames are printed with fine specks,
+  enemies' with chevrons and bosses' with dragon scales. Crowned heroes and
+  setup drawings get sparkles, in their own frame's colours.
+
+### Changed
+- **Card rarity is now the card's type**: duds, enemies and bosses, the
+  rarest, instead of common, silver and gold by stars. Duds come in a grey
+  frame, enemies in steel blue and bosses in crimson. Opening a pack now
+  builds up, shines and sounds by its best card's type, and the Trading
+  Post intro explains the new rarities. How often a card comes in a pack
+  still goes by its stars.
+
 ## [0.97.1] - 2026-12-21
 
 ### Fixed

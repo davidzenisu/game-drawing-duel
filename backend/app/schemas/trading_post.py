@@ -49,7 +49,7 @@ class TradingCardResponse(BaseModel):
     role: str
     # Its challenger's own, boost and Arena stars in its world.
     stars: int
-    # Its rarity by those stars (`app.rules.CardRarity`).
+    # Its rarity: its role (`app.rules.CardRarity`).
     rarity: str
     # Its theme in its world, the one an army counts.
     theme: str

@@ -90,6 +90,24 @@ class DemoDays {
         );
       });
 
+  /// A challenger a friend drew on [day] that never fought: a campaign
+  /// stage's dud. The mockup's friends draw too few challengers for a world
+  /// to leave any of them out, as one on a server with more players does.
+  CharacterCard dud(int day) => _cards.putIfAbsent('demo-dud-$day', () {
+    final artist = friends[(day + slots) % friends.length];
+    return CharacterCard(
+      id: 'demo-dud-$day',
+      subject: _subjectFor(artist, day + slots).name,
+      title: titles[(day * slots + slots) % titles.length],
+      rarity: Rarity.hero,
+      prompt: 'Challenger: ${themeOf(day + 2).label}',
+      artist: artist.name,
+      sketch: bots.doodle('challenger'),
+      day: day,
+      theme: themeOf(day + 2),
+    );
+  });
+
   /// The boost stars friends gave a challenger: 0 to 4, varying by day and
   /// slot, so some fights are won and some lost. The second one drawn on day
   /// 2, 9, 16… gets 8 and the first one drawn on day 3, 10, 17… 6: every

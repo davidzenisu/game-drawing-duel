@@ -23,8 +23,8 @@ class TradingPostScreen extends StatefulWidget {
 
   final GameSession controller;
 
-  /// The week whose cards the pack holds: "Week 3's cards · more stars, rarer".
-  static String packWeekText(int week) => "Week $week's cards · more stars, rarer";
+  /// The week whose cards the pack holds: "Week 3's cards · more stars, less often".
+  static String packWeekText(int week) => "Week $week's cards · more stars, less often";
 
   /// The trades tile's subtitle: the trades you can accept.
   static String tradesText(int offers) => switch (offers) {
