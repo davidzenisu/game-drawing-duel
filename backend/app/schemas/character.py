@@ -95,6 +95,16 @@ Title = Annotated[
 ]
 
 
+# The most drawings one request loads.
+MAX_SKETCHES_AT_ONCE = 100
+
+
+class SketchesRequest(BaseModel):
+    """The characters whose drawings to load in one request."""
+
+    ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_SKETCHES_AT_ONCE)
+
+
 class DrawingSubmit(BaseModel):
     title: Title
     sketch: SketchData

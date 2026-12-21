@@ -396,6 +396,7 @@ rarity path in order (`upgrade` rows, one per effect), each step costing
 at least as many duplicates as the one before (`UPGRADE_COSTS`: 1, 2, 3, 5,
 7 and 10 for the six steps of a 1 star, about 30 to max out a 1 or 2 star). Only the mockup unlocks upgrades on credit.
 | `GET /characters/{id}/sketch` | The strokes of a drawn character, for the players of its server |
+| `POST /characters/sketches` | The strokes of up to 100 characters at once, by id (`{"ids": [...]}`); characters you can't see and missing drawings are left out |
 
 ### Database schema
 

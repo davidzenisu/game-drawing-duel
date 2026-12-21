@@ -4035,6 +4035,26 @@
         "title": "SketchData",
         "type": "object"
       },
+      "SketchesRequest": {
+        "description": "The characters whose drawings to load in one request.",
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "SketchesRequest",
+        "type": "object"
+      },
       "StandardRateUpRequest": {
         "properties": {
           "character_id": {
@@ -5138,10 +5158,53 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.98.0"
+    "version": "0.99.0"
   },
   "openapi": "3.1.0",
   "paths": {
+    "/characters/sketches": {
+      "post": {
+        "description": "The strokes of many characters at once, by character id: one request\ninstead of one per drawing, for the screens that show many.\n\nCharacters you can't see (not of your servers) and drawings missing from\nstorage are left out; asking for one of them alone (`GET\n/characters/{character_id}/sketch`) says which it is.",
+        "operationId": "get_sketches_characters_sketches_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SketchesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Sketches",
+        "tags": [
+          "characters"
+        ]
+      }
+    },
     "/characters/{character_id}/sketch": {
       "get": {
         "description": "The strokes of a character, for the players of its server.\n\nA character never changes (redrawing creates a new one), so it can be\ncached for good.",

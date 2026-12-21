@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 
@@ -99,6 +100,11 @@ abstract class _ApiSessionBase extends GameSession {
   /// The drawings being loaded, by character id, so a character that shows
   /// up twice, or in two answers at once, loads once.
   final Map<String, Future<Sketch>> _sketchLoads = {};
+
+  /// The drawings waiting to be downloaded together, by character id, and
+  /// the timer that sends them ([_downloadSketch]).
+  final Map<String, Completer<Object?>> _sketchBatch = {};
+  Timer? _sketchBatchTimer;
 
   // Servers and setup: the state of servers.dart.
 
@@ -309,6 +315,19 @@ abstract class _ApiSessionBase extends GameSession {
     }
   }
 
+  /// [_post] for a request that changes nothing, tried again like
+  /// [_getRetrying].
+  Future<Object?> _postRetrying(String path, Object body) async {
+    for (var attempt = 0; ; attempt++) {
+      try {
+        return await _post(path, body);
+      } catch (error) {
+        if (attempt >= _retries || !_isTransient(error)) rethrow;
+        await Future<void>.delayed(retryDelay * (1 << attempt));
+      }
+    }
+  }
+
   Future<Object?> _put(String path, Object body) => _guard(() => _api!.put(path, body));
 
   Future<Object?> _post(String path, [Object? body]) => _guard(() => _api!.post(path, body));
@@ -387,9 +406,9 @@ abstract class _ApiSessionBase extends GameSession {
   };
 
   /// The drawing of character [id]: from an earlier visit, or else
-  /// downloaded from [path] and kept for the next one. A character's drawing
-  /// never changes.
-  Future<Sketch> _sketch(String id, String path) async {
+  /// downloaded with [download] and kept for the next one. A character's
+  /// drawing never changes.
+  Future<Sketch> _sketch(String id, Future<Object?> Function() download) async {
     try {
       if (await _sketchStore.read(id) case final String json) {
         return SketchJson.decode(jsonDecode(json));
@@ -397,7 +416,7 @@ abstract class _ApiSessionBase extends GameSession {
     } catch (_) {
       // A broken or unreadable copy: download it again.
     }
-    final json = await _getRetrying(path);
+    final json = await download();
     final sketch = SketchJson.decode(json);
     unawaited(_keep(id, json));
     return sketch;
@@ -406,12 +425,63 @@ abstract class _ApiSessionBase extends GameSession {
   /// The drawing of character [id], loaded once however many ask for it.
   Future<Sketch> _characterSketch(String id) {
     if (_sketches[id] case final sketch?) return Future.value(sketch);
-    return _sketchLoads[id] ??= _sketch(id, '/characters/$id/sketch')
+    return _sketchLoads[id] ??= _sketch(id, () => _downloadSketch(id))
         .then((sketch) => _sketches[id] = sketch)
         .whenComplete(() {
           // A block: returning the removed future would wait on itself.
           _sketchLoads.remove(id);
         });
+  }
+
+  /// Downloads the drawing of character [id] together with the others asked
+  /// for at about the same time: one request for up to
+  /// [_sketchesPerRequest] of them instead of one each, which the browser
+  /// would queue (at most six at a time to one host over HTTP/1.1, each with
+  /// its own CORS preflight) ahead of the game's other calls.
+  Future<Object?> _downloadSketch(String id) {
+    final waiting = _sketchBatch[id] ??= Completer<Object?>();
+    _sketchBatchTimer ??= Timer(_sketchBatchWindow, _downloadSketchBatch);
+    return waiting.future;
+  }
+
+  void _downloadSketchBatch() {
+    _sketchBatchTimer = null;
+    final batch = Map.of(_sketchBatch);
+    _sketchBatch.clear();
+    final ids = batch.keys.toList();
+    for (var start = 0; start < ids.length; start += _sketchesPerRequest) {
+      final chunk = ids.sublist(start, min(start + _sketchesPerRequest, ids.length));
+      unawaited(_downloadSketches({for (final id in chunk) id: batch[id]!}));
+    }
+  }
+
+  Future<void> _downloadSketches(Map<String, Completer<Object?>> waiting) async {
+    final Object? json;
+    try {
+      json = await _postRetrying(
+        '/characters/sketches',
+        api.SketchesRequest(ids: waiting.keys.toList()).toJson(),
+      );
+    } catch (error, stack) {
+      if (error case ApiException(statusCode: 404 || 405)) {
+        // A backend older than that: one drawing at a time.
+        for (final MapEntry(key: id, value: completer) in waiting.entries) {
+          completer.complete(_getRetrying('/characters/$id/sketch'));
+        }
+      } else {
+        for (final completer in waiting.values) {
+          completer.completeError(error, stack);
+        }
+      }
+      return;
+    }
+    final found = json is Map ? json : const {};
+    for (final MapEntry(key: id, value: completer) in waiting.entries) {
+      // Left out: asked for alone, its answer says why (not yours, or gone).
+      completer.complete(
+        found.containsKey(id) ? found[id] : _getRetrying('/characters/$id/sketch'),
+      );
+    }
   }
 
   /// Starts loading the drawing of every character in [json] at once,
@@ -646,6 +716,13 @@ abstract class _ApiSessionBase extends GameSession {
 }
 
 const _retries = 2;
+
+/// The most drawings one request downloads: the API's limit.
+const _sketchesPerRequest = 100;
+
+/// How long a drawing waits for others to download with: the drawings of an
+/// answer come from the device's storage first, one by one.
+const _sketchBatchWindow = Duration(milliseconds: 20);
 
 /// A failure that may well pass on a second try: no response at all (the
 /// browser's "Failed to fetch"), a timeout, or the API being overloaded.

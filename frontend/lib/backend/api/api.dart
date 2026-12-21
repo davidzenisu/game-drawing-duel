@@ -115,6 +115,7 @@ part 'model/setup_hint_draft.dart';
 part 'model/setup_hint_item.dart';
 part 'model/setup_prompt.dart';
 part 'model/sketch_data.dart';
+part 'model/sketches_request.dart';
 part 'model/standard_rate_up_request.dart';
 part 'model/streak_response.dart';
 part 'model/stroke_data.dart';

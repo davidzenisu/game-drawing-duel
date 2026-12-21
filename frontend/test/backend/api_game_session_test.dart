@@ -464,12 +464,12 @@ void main() {
       await admin.startSetup();
       await admin.submitSetupDrawing(admin.assignments.first, doodle, 'Basic');
       final id = admin.setupDrawing(admin.assignments.first)!.id;
-      backend.failures['/characters/$id/sketch'] = [null, 503];
+      backend.failures['/characters/sketches'] = [null, 503];
 
       final again = await signedUpAgain('alex');
       expect(again.phase, GamePhase.setup);
       expect(again.setupDrawing(again.assignments.first)!.sketch.strokes, hasLength(1));
-      expect(backend.requests.where((r) => r.url.path == '/characters/$id/sketch'), hasLength(3));
+      expect(backend.sketchDownloads.where((d) => d == id), hasLength(3));
     });
 
     test('a drawing download gives up after a few tries, or right away when it is gone', () async {
@@ -477,16 +477,42 @@ void main() {
       await admin.startSetup();
       await admin.submitSetupDrawing(admin.assignments.first, doodle, 'Basic');
       final id = admin.setupDrawing(admin.assignments.first)!.id;
-      final path = '/characters/$id/sketch';
 
-      backend.failures[path] = [503, 503, 503];
+      backend.failures['/characters/sketches'] = [503, 503, 503];
       expect((await signedUpAgain('alex')).phase, GamePhase.loadFailed);
-      expect(backend.requests.where((r) => r.url.path == path), hasLength(3));
+      expect(backend.sketchDownloads.where((d) => d == id), hasLength(3));
+
+      // Left out of the batch, then asked for alone: gone, not tried again.
+      backend.requests.clear();
+      backend.missingSketches.add(id);
+      expect((await signedUpAgain('alex')).phase, GamePhase.loadFailed);
+      expect(backend.sketchDownloads.where((d) => d == id), hasLength(2));
+      expect(backend.requests.where((r) => r.url.path == '/characters/$id/sketch'), hasLength(1));
+    });
+
+    test('drawings download in one request, or one by one from an older backend', () async {
+      await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
+      await admin.startSetup();
+      for (final assignment in admin.assignments) {
+        await admin.submitSetupDrawing(assignment, doodle, assignment.prompt.label);
+      }
+      final ids = {for (final a in admin.assignments) admin.setupDrawing(a)!.id};
+      expect(ids.length, greaterThan(1));
 
       backend.requests.clear();
-      backend.failures[path] = [404];
-      expect((await signedUpAgain('alex')).phase, GamePhase.loadFailed);
-      expect(backend.requests.where((r) => r.url.path == path), hasLength(1));
+      final again = await signedUpAgain('alex');
+      expect(again.setupDrawing(again.assignments.last)!.sketch.strokes, hasLength(1));
+      expect(backend.requests.where((r) => r.url.path.endsWith('/sketch')), isEmpty);
+      expect(backend.requests.where((r) => r.url.path == '/characters/sketches'), hasLength(1));
+      expect(backend.sketchDownloads.toSet(), ids);
+
+      store = FakeSketchStore();
+      backend
+        ..noSketchBatches = true
+        ..requests.clear();
+      final older = await signedUpAgain('alex');
+      expect(older.setupDrawing(older.assignments.last)!.sketch.strokes, hasLength(1));
+      expect(backend.requests.where((r) => r.url.path.endsWith('/sketch')), hasLength(ids.length));
     });
 
     test('drawings are kept on the device and not downloaded again', () async {
@@ -494,14 +520,13 @@ void main() {
       await admin.startSetup();
       await admin.submitSetupDrawing(admin.assignments.first, doodle, 'Basic');
       final id = admin.setupDrawing(admin.assignments.first)!.id;
-      final path = '/characters/$id/sketch';
 
       // The first visit on this device downloads it, and keeps it.
       expect(
         (await signedUpAgain('alex')).setupDrawing(admin.assignments.first)!.sketch.strokes,
         hasLength(1),
       );
-      expect(backend.requests.where((r) => r.url.path == path), hasLength(1));
+      expect(backend.sketchDownloads, [id]);
       await pumpEventQueue();
       expect(store.sketches.keys, [id]);
 
@@ -511,7 +536,7 @@ void main() {
         again.setupDrawing(again.assignments.first)!.sketch.strokes.single.points,
         doodle.strokes.single.points,
       );
-      expect(backend.requests.where((r) => r.url.path == path), isEmpty);
+      expect(backend.sketchDownloads, isEmpty);
 
       await again.signOut();
       expect(store.sketches, isEmpty, reason: 'the next player on this device starts fresh');
@@ -525,7 +550,7 @@ void main() {
       await pumpEventQueue();
       final id = alex.setupDrawing(alex.assignments.first)!.id;
       expect(store.sketches.keys, [id]);
-      expect(backend.requests.where((r) => r.url.path.endsWith('/sketch')), isEmpty);
+      expect(backend.sketchDownloads, isEmpty);
     });
 
     test('a broken copy is downloaded again', () async {
@@ -537,7 +562,7 @@ void main() {
 
       final again = await signedUpAgain('alex');
       expect(again.setupDrawing(again.assignments.first)!.sketch.strokes, hasLength(1));
-      expect(backend.requests.where((r) => r.url.path == '/characters/$id/sketch'), hasLength(1));
+      expect(backend.sketchDownloads, [id]);
       await pumpEventQueue();
       expect(store.sketches[id], isNot(contains('nope')));
     });
@@ -1552,10 +1577,7 @@ void main() {
       backend.sketchesDownloaded = 0;
       await device.fightsOn(4);
       backend.slow = false;
-      final sketches = [
-        for (final r in backend.requests)
-          if (r.url.path.endsWith('/sketch')) r.url.path,
-      ];
+      final sketches = backend.sketchDownloads;
       expect(sketches.toSet(), hasLength(sketches.length), reason: 'each once');
       expect(device.challengers, isNotEmpty, reason: 'drawings beyond the pool too');
       expect(backend.sketchesStartedLate, 0);

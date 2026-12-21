@@ -1,7 +1,9 @@
 import json
+import uuid
 
 from app import randomness
 from app.main import app
+from app.schemas.character import MAX_SKETCHES_AT_ONCE
 from app.storage import StorageUnavailable, get_file_store
 from tests.helpers import bearer, make_token
 from tests.test_setup import ADMIN, FRIEND_SUBJECTS, SetupTestCase
@@ -113,6 +115,44 @@ class DrawingUploadTests(SetupTestCase):
         self.assertEqual(
             self.sketch(character["id"]).json()["detail"], "The drawing is missing"
         )
+
+    def sketches(self, ids: list[str], subject: str = ADMIN):
+        return self.client.post(
+            "/characters/sketches",
+            json={"ids": ids},
+            headers=bearer(make_token(subject)),
+        )
+
+    def test_many_sketches_load_in_one_request(self) -> None:
+        legend = self.draw(self.by_prompt["legend"]["id"]).json()
+        other = {"strokes": [SKETCH["strokes"][0]]}
+        knight = self.draw(self.by_prompt["knight"]["id"], sketch=other).json()
+        unknown = "00000000-0000-0000-0000-000000000000"
+
+        response = self.sketches([legend["id"], knight["id"], unknown, legend["id"]])
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json(), {legend["id"]: SKETCH, knight["id"]: other})
+
+        # Not your server's, or missing from storage: left out.
+        self.sign_up("auth0|stranger", "Pat")
+        self.assertEqual(self.sketches([legend["id"]], "auth0|stranger").json(), {})
+        del self.files.files[knight["id"]]
+        self.assertEqual(
+            self.sketches([legend["id"], knight["id"]]).json(), {legend["id"]: SKETCH}
+        )
+
+    def test_sketches_are_asked_for_in_bounded_batches(self) -> None:
+        self.assertEqual(self.sketches([]).status_code, 422)
+        many = [str(uuid.UUID(int=i)) for i in range(MAX_SKETCHES_AT_ONCE + 1)]
+        self.assertEqual(self.sketches(many).status_code, 422)
+        self.assertEqual(self.sketches(many[:-1]).status_code, 200)
+
+    def test_sketches_report_a_storage_failure(self) -> None:
+        character = self.draw(self.by_prompt["legend"]["id"]).json()
+        app.dependency_overrides[get_file_store] = FailingFileStore
+        response = self.sketches([character["id"]])
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["detail"], "Couldn't load the drawings")
 
     def test_you_only_draw_your_own_assignments(self) -> None:
         self.sign_up(FRIEND_SUBJECTS[0], "Sam")
