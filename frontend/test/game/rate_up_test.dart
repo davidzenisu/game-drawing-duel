@@ -36,94 +36,93 @@ Finder _bannerArt(GachaBanner banner) =>
     find.byWidgetPredicate((w) => w is BannerArt && w.banner == banner);
 
 void main() {
-  testWidgets(
-    'the weekly hero and its player\'s setup legend are rate-up, on summon and in the pool',
-    (tester) async {
-      tester.view.physicalSize = const Size(400, 800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final controller = await _afterTheFinale();
-      final heroes = [for (final hero in controller.weeklyHeroes) hero.card];
-      expect([for (final hero in heroes) hero.rarity], [Rarity.hero]);
-      final hero = heroes.single;
-      // The starter legend of the player it portrays joins it.
-      final legends = [
-        for (final card in controller.pool)
-          if (card.day == 0 && card.rarity == Rarity.legend && card.subject == hero.subject) card,
-      ];
-      expect(legends, hasLength(1));
-      expect(controller.rateUp, {hero.id, for (final card in legends) card.id});
-      final featured = [hero, ...legends];
-      final chances = GachaMachine.characterChances(controller.pool, controller.rateUp);
+  testWidgets("the weekly hero and its player's setup legend are rate-up, on summon and in pool", (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final controller = await _afterTheFinale();
+    final heroes = [for (final hero in controller.weeklyHeroes) hero.card];
+    expect([for (final hero in heroes) hero.rarity], [Rarity.hero]);
+    final hero = heroes.single;
+    // The starter legend of the player it portrays joins it.
+    final legends = [
+      for (final card in controller.pool)
+        if (card.day == 0 && card.rarity == Rarity.legend && card.subject == hero.subject) card,
+    ];
+    expect(legends, hasLength(1));
+    expect(controller.rateUp, {hero.id, for (final card in legends) card.id});
+    final featured = [hero, ...legends];
+    final chances = GachaMachine.characterChances(controller.pool, controller.rateUp);
 
-      await tester.pumpWidget(MaterialApp(home: GachaScreen(controller: controller)));
-      await tester.pump();
-      final banner = find.ancestor(of: find.text('Rate up this week'), matching: find.byType(Card));
-      expect(banner, findsOneWidget);
+    await tester.pumpWidget(MaterialApp(home: GachaScreen(controller: controller)));
+    await tester.pump();
+    final banner = find.ancestor(of: find.text('Rate up this week'), matching: find.byType(Card));
+    expect(banner, findsOneWidget);
+    expect(
+      find.descendant(of: banner, matching: find.text(hero.subject)),
+      findsNWidgets(featured.length),
+    );
+    // Titles can repeat: the premade ones of a description are shared.
+    final titles = featured.map((card) => card.title);
+    for (final title in titles.toSet()) {
       expect(
-        find.descendant(of: banner, matching: find.text(hero.subject)),
-        findsNWidgets(featured.length),
+        find.descendant(of: banner, matching: find.text(title)),
+        findsNWidgets(titles.where((t) => t == title).length),
+        reason: 'named, summoned or not',
       );
-      // Titles can repeat: the premade ones of a description are shared.
-      final titles = featured.map((card) => card.title);
-      for (final title in titles.toSet()) {
-        expect(
-          find.descendant(of: banner, matching: find.text(title)),
-          findsNWidgets(titles.where((t) => t == title).length),
-          reason: 'named, summoned or not',
-        );
-      }
-      expect(tester.takeException(), isNull, reason: 'fits a phone');
-      // The pulls are pinned to the bottom of the screen: in view without
-      // scrolling, and still there once scrolled down to the rates.
-      final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
-      void expectPullsInView(String reason) {
-        for (final label in ['Pull ×1', 'Pull ×10']) {
-          final rect = tester.getRect(find.text(label));
-          expect(rect.top >= 0 && rect.bottom <= screen.height, isTrue, reason: '$label $reason');
-        }
-      }
-
-      expectPullsInView('without scrolling');
-      // With the summon button's look while they can be pressed.
+    }
+    expect(tester.takeException(), isNull, reason: 'fits a phone');
+    // The pulls are pinned to the bottom of the screen: in view without
+    // scrolling, and still there once scrolled down to the rates.
+    final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+    void expectPullsInView(String reason) {
       for (final label in ['Pull ×1', 'Pull ×10']) {
-        expect(
-          find.ancestor(of: find.text(label), matching: find.byType(SummonGlow)),
-          findsOneWidget,
-          reason: label,
-        );
+        final rect = tester.getRect(find.text(label));
+        expect(rect.top >= 0 && rect.bottom <= screen.height, isTrue, reason: '$label $reason');
       }
-      await tester.drag(find.byType(ListView), const Offset(0, -600));
-      await tester.pump();
-      expectPullsInView('once scrolled down');
-      expect(find.text('Rates'), findsOneWidget);
-      await tester.drag(find.byType(ListView), const Offset(0, 600));
-      await tester.pump();
-      // The weekly banner shows them off, drawings and all.
-      final art = tester.widget<BannerArt>(_bannerArt(GachaBanner.weekly));
-      expect({for (final card in art.featured) card.id}, controller.rateUp);
-      final standees = tester.widgetList<Standee>(
-        find.descendant(of: _bannerArt(GachaBanner.weekly), matching: find.byType(Standee)),
-      );
-      expect(standees.map((s) => s.card.id).toSet(), controller.rateUp);
-      expect(standees.every((s) => !s.hidden), isTrue, reason: 'a spoiler of what you can pull');
+    }
 
-      final open = find.text('See what you can pull');
-      await tester.ensureVisible(open);
-      await tester.pump();
-      await tester.tap(open);
-      // Upgrade effects keep animating, so the screen never settles.
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Rate up'), findsNWidgets(controller.rateUp.length));
-      expect(find.text('Weekly hero'), findsOneWidget);
+    expectPullsInView('without scrolling');
+    // With the summon button's look while they can be pressed.
+    for (final label in ['Pull ×1', 'Pull ×10']) {
       expect(
-        chances[hero.id],
-        greaterThan(chances[controller.pool.firstWhere((c) => c.rarity == Rarity.basic).id]!),
+        find.ancestor(of: find.text(label), matching: find.byType(SummonGlow)),
+        findsOneWidget,
+        reason: label,
       );
-      await tester.pumpWidget(const SizedBox());
-    },
-  );
+    }
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.pump();
+    expectPullsInView('once scrolled down');
+    expect(find.text('Rates'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, 600));
+    await tester.pump();
+    // The weekly banner shows them off, drawings and all.
+    final art = tester.widget<BannerArt>(_bannerArt(GachaBanner.weekly));
+    expect({for (final card in art.featured) card.id}, controller.rateUp);
+    final standees = tester.widgetList<Standee>(
+      find.descendant(of: _bannerArt(GachaBanner.weekly), matching: find.byType(Standee)),
+    );
+    expect(standees.map((s) => s.card.id).toSet(), controller.rateUp);
+    expect(standees.every((s) => !s.hidden), isTrue, reason: 'a spoiler of what you can pull');
+
+    final open = find.text('See what you can pull');
+    await tester.ensureVisible(open);
+    await tester.pump();
+    await tester.tap(open);
+    // Upgrade effects keep animating, so the screen never settles.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Rate up'), findsNWidgets(controller.rateUp.length));
+    expect(find.text('Weekly hero'), findsOneWidget);
+    expect(
+      chances[hero.id],
+      greaterThan(chances[controller.pool.firstWhere((c) => c.rarity == Rarity.basic).id]!),
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('the standard banner is always there, the weekly one from the first finale on', (
     tester,
