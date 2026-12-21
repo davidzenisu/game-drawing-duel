@@ -8,6 +8,7 @@ from sqlalchemy import delete, select
 from app import finale, pulls, rules
 from app.gacha import Banner
 from app.models import (
+    ArenaHero,
     Boost,
     Character,
     PullGrant,
@@ -171,9 +172,23 @@ class FinaleTests(FinaleTestCase):
             [(r["place"], r["hero_rarity"]) for r in ranking["challengers"]],
             [(1, "hero")] + [(place, None) for place in range(2, 7)],
         )
-        # Rate-up: the hero and the pool's legends of the player it portrays.
+        # Rate-up: the hero and the setup legend of the player it portrays,
+        # not the crowned legends portraying them too (an Arena winner here).
         with self.session_factory() as session:
             hero = session.get(Character, uuid.UUID(first))
+            arena_winner = session.get(Character, uuid.UUID(second))
+            arena_winner.subject_seat_id = hero.subject_seat_id
+            arena_winner.rarity = rules.Rarity.LEGEND.value
+            session.add(
+                ArenaHero(
+                    server_id=hero.server_id,
+                    week=0,
+                    character_id=arena_winner.id,
+                    place=1,
+                    rarity=rules.Rarity.LEGEND.value,
+                )
+            )
+            session.commit()
             legends = {
                 str(c.id)
                 for c in session.scalars(
@@ -185,6 +200,7 @@ class FinaleTests(FinaleTestCase):
                     )
                 )
             }
+        self.assertEqual(len(legends), 1, "one setup legend per player")
         rate_up = self.get(f"/servers/{self.code}/gacha").json()["rate_up"]
         self.assertEqual(set(rate_up), {first} | legends)
         for subject in PLAYERS:

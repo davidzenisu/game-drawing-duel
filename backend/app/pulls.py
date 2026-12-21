@@ -40,7 +40,8 @@ def in_pool():
 
 def rate_up(session: Session, server_id: uuid.UUID) -> set[uuid.UUID]:
     """This week's rate-up characters: the hero of the latest finale
-    (`app.finale`) and the legends of the pool drawn of the same player.
+    (`app.finale`) and the setup legend portraying the same player (not the
+    crowned legends portraying them, Arena winners or old finale 4 stars).
     A finale from before that crowned three heroes features them alone,
     without legends. They rotate every Monday with the finale; a week
     without a hero has none."""
@@ -58,7 +59,7 @@ def rate_up(session: Session, server_id: uuid.UUID) -> set[uuid.UUID]:
     legends = session.scalars(
         select(Character.id).where(
             Character.server_id == server_id,
-            in_pool(),
+            Character.assignment_id.is_not(None),
             Character.rarity == Rarity.LEGEND.value,
             Character.subject_seat_id == subject,
         )

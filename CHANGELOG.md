@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.97.1] - 2026-12-21
+
+### Fixed
+- **The weekly banner rates up one legend again**: next to the weekly hero,
+  it features only the starter legend portraying the same player, no longer
+  every legend portraying them (like Arena winners), which shared its
+  rate-up.
+
 ## [0.97.0] - 2026-12-20
 
 ### Added
