@@ -62,6 +62,10 @@ abstract final class TradingPost {
   /// the server's (`app.rules.TRADES_PER_DAY`, `TRADE_HOURS`).
   static const tradesPerDay = 3;
   static const tradeHours = 24;
+
+  /// The stars for sleeving a week's cards, once a week. Like the server's
+  /// (`app.rules.SLEEVE_STARS`).
+  static const sleeveStars = 3;
 }
 
 /// A card's rarity: its type, what its challenger was in its campaign
@@ -127,6 +131,7 @@ class TradingCard {
     required this.number,
     this.boostStars = 0,
     this.arenaStars = 0,
+    this.sleeved = false,
   });
 
   final String id;
@@ -152,6 +157,10 @@ class TradingCard {
   final int boostStars;
   final int arenaStars;
 
+  /// Sleeved with its week's other cards ([GameSession.sleeveWeek]): yours
+  /// for good, it doesn't trade or go in an army.
+  final bool sleeved;
+
   /// Its number in the album, like `#1-12`.
   String get label => '#$season-$number';
 
@@ -159,7 +168,7 @@ class TradingCard {
   TradingCard numbered(int season, int number) => copy(season: season, number: number);
 
   /// This card, with what's given changed.
-  TradingCard copy({String? id, int? day, int? season, int? number}) => TradingCard(
+  TradingCard copy({String? id, int? day, int? season, int? number, bool? sleeved}) => TradingCard(
     id: id ?? this.id,
     card: card,
     week: week,
@@ -172,6 +181,7 @@ class TradingCard {
     number: number ?? this.number,
     boostStars: boostStars,
     arenaStars: arenaStars,
+    sleeved: sleeved ?? this.sleeved,
   );
 
   /// Its [stars] by where they come from, as its fights showed them.
@@ -735,6 +745,7 @@ class AlbumEntry {
     this.arenaTotal,
     this.arenaMineTotal,
     this.own = false,
+    this.sleeved = false,
   });
 
   final int season;
@@ -800,6 +811,9 @@ class AlbumEntry {
   /// Whether you drew it.
   final bool own;
 
+  /// A card you sleeved a copy of ([GameSession.sleeveWeek]).
+  final bool sleeved;
+
   bool get owned => copies > 0;
 
   /// Whether its details can be opened: only once you have it.
@@ -846,7 +860,71 @@ class AlbumEntry {
     arenaTotal: arenaTotal,
     arenaMineTotal: arenaMineTotal,
     own: own,
+    sleeved: sleeved,
   );
+}
+
+/// A week of the album's cards, to sleeve ([GameSession.sleeveWeek]): once
+/// you have every one of its cards, you can sleeve it, once, for
+/// [TradingPost.sleeveStars] stars.
+class AlbumWeek {
+  const AlbumWeek(this.week, this.cards);
+
+  /// Every week of [entries] with cards, by the last day of the week.
+  static Map<int, AlbumWeek> of(List<AlbumEntry> entries) {
+    final cards = <int, List<AlbumEntry>>{};
+    for (final e in entries) {
+      if (e.kind == AlbumKind.card) cards.putIfAbsent(e.week, () => []).add(e);
+    }
+    return {for (final MapEntry(:key, :value) in cards.entries) key: AlbumWeek(key, value)};
+  }
+
+  /// The last day of the week, like [AlbumEntry.week].
+  final int week;
+
+  /// Its cards, whether you have them or not.
+  final List<AlbumEntry> cards;
+
+  int get collected => cards.where((c) => c.owned).length;
+
+  /// You have every one of its cards.
+  bool get complete => cards.isNotEmpty && collected == cards.length;
+
+  /// You sleeved it.
+  bool get sleeved => cards.any((c) => c.sleeved);
+
+  /// You can sleeve it now.
+  bool get sleevable => complete && !sleeved;
+
+  /// How many of your trades on [board] sleeving it withdraws: one for each
+  /// of its cards whose every copy you have is up in a trade.
+  int tradesWithdrawn(TradeBoard board) {
+    final ids = {for (final e in cards) e.id};
+    final up = board.upForTrade;
+    final copies = <String, List<TradingCard>>{};
+    for (final card in board.cards) {
+      if (ids.contains(card.card.id) && !card.sleeved) {
+        copies.putIfAbsent(card.card.id, () => []).add(card);
+      }
+    }
+    return copies.values.where((cs) => cs.every((c) => up.contains(c.id))).length;
+  }
+}
+
+/// A week you just sleeved ([GameSession.sleeveWeek]): its stars, the
+/// trades it withdrew (their card was your last copy), and the album.
+class SleevedWeek {
+  const SleevedWeek({
+    required this.week,
+    required this.stars,
+    required this.withdrawn,
+    required this.album,
+  });
+
+  final int week;
+  final int stars;
+  final int withdrawn;
+  final List<AlbumEntry> album;
 }
 
 /// A day of the album: season 0's setup drawings are one, day 0.

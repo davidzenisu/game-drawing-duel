@@ -84,6 +84,26 @@ mixin _TradingPost on _ApiSessionBase {
     return [for (final entry in album.entries) await _albumEntry(server, entry)];
   }
 
+  @override
+  Future<SleevedWeek> sleeveWeek(int week) async {
+    final server = this.server;
+    final sleeved = _read(
+      'sleeved week',
+      await _post('/servers/${server.code}/trading-post/sleeves/$week'),
+      api.SleeveResponse.fromJson,
+      api.SleeveResponse.requiredKeys,
+    );
+    // The stars it brought.
+    _stars += sleeved.stars;
+    notifyListeners();
+    return SleevedWeek(
+      week: sleeved.week,
+      stars: sleeved.stars,
+      withdrawn: sleeved.withdrawn,
+      album: [for (final entry in sleeved.album.entries) await _albumEntry(server, entry)],
+    );
+  }
+
   Future<AlbumEntry> _albumEntry(ServerSession server, api.AlbumEntryResponse entry) async =>
       AlbumEntry(
         season: entry.season,
@@ -128,6 +148,7 @@ mixin _TradingPost on _ApiSessionBase {
         arenaTotal: entry.arenaTotal,
         arenaMineTotal: entry.arenaMineTotal,
         own: entry.own,
+        sleeved: entry.sleeved,
       );
 
   @override
@@ -249,6 +270,7 @@ mixin _TradingPost on _ApiSessionBase {
         number: card.number,
         boostStars: card.boostStars,
         arenaStars: card.arenaStars,
+        sleeved: card.sleeved,
       );
 }
 

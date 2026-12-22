@@ -213,6 +213,19 @@ def owned(
     return cards, pulls.copies(session, seat)
 
 
+def sleeved(session: Session, seat: ServerSeat) -> set[uuid.UUID]:
+    """The challengers you sleeved a card of (`app.sleeves`)."""
+    return set(
+        session.scalars(
+            select(Card.character_id).where(
+                Card.owner_id == seat.id,
+                Card.recruit_id.is_(None),
+                Card.sleeve_id.is_not(None),
+            )
+        )
+    )
+
+
 def copies_of(
     entry: Entry, cards: Counter[uuid.UUID], copies: dict[uuid.UUID, int]
 ) -> int:

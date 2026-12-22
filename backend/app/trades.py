@@ -5,8 +5,8 @@ change hands at once, one for one. A trade stays open
 `rules.TRADE_HOURS` hours, and the player who put it up can withdraw it
 until it's accepted. Each player takes part in `rules.TRADES_PER_DAY`
 trades a day at most (`trades_left`). Any card you have and haven't used up
-in an army trades, but a card is up in one trade at a time; one sent in an
-army cancels its trade (`cancel_holding`)."""
+in an army or sleeved trades, but a card is up in one trade at a time; one
+sent in an army cancels its trade (`cancel_holding`)."""
 
 import uuid
 from collections.abc import Iterable
@@ -68,8 +68,8 @@ def copy_to_give(
     session: Session, seat: ServerSeat, wanted_id: uuid.UUID
 ) -> Card | None:
     """The card of challenger `wanted_id` you'd give to accept a trade: one
-    you have, haven't used up and haven't put up in a trade of your own,
-    the most recent first."""
+    you have, haven't used up or sleeved and haven't put up in a trade of
+    your own, the most recent first."""
     held = in_open_trades(session, seat)
     return next(
         (
@@ -80,6 +80,7 @@ def copy_to_give(
                     Card.owner_id == seat.id,
                     Card.character_id == wanted_id,
                     Card.recruit_id.is_(None),
+                    Card.sleeve_id.is_(None),
                 )
                 .order_by(Card.day.desc(), Card.slot, Card.id)
             )
@@ -106,6 +107,8 @@ def offer(
     card = session.get(Card, card_id)
     if card is None or card.owner_id != seat.id or card.recruit_id is not None:
         raise TradeError("That isn't your card any more")
+    if card.sleeve_id is not None:
+        raise TradeError("That card is sleeved: only its duplicates trade")
     if card_id in in_open_trades(session, seat):
         raise TradeError("That card is up in another trade of yours")
     cards = {
@@ -193,7 +196,11 @@ def accept(
     if trades_left(session, seat, day) == 0:
         raise TradeError(f"You've made your {rules.TRADES_PER_DAY} trades for today")
     card = session.get(Card, trade.card_id)
-    if card.owner_id != trade.sender_id or card.recruit_id is not None:
+    if (
+        card.owner_id != trade.sender_id
+        or card.recruit_id is not None
+        or card.sleeve_id is not None
+    ):
         raise TradeError("That card is gone")
     given = copy_to_give(session, seat, trade.wanted_id)
     if given is None:
@@ -267,6 +274,7 @@ def acceptable(
         select(Card.id, Card.character_id).where(
             Card.owner_id == seat.id,
             Card.recruit_id.is_(None),
+            Card.sleeve_id.is_(None),
             Card.character_id.in_(set(open_trades)),
         )
     ):

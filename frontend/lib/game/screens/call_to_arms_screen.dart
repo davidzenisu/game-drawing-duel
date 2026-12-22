@@ -167,7 +167,7 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
                     const SizedBox(height: 12),
                     _Rules(call: _call, army: army, problems: problems),
                     for (final wanted in _call.wanted)
-                      if (!_cards.any((c) => c.card.id == wanted.card.id)) ...[
+                      if (!_cards.any((c) => c.card.id == wanted.card.id && !c.sleeved)) ...[
                         const SizedBox(height: 8),
                         OutlinedButton.icon(
                           onPressed: () => _trade(wanted),
@@ -201,8 +201,9 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
                     const SizedBox(height: 8),
                     _YourCards(
                       cards: [
+                        // Sleeved cards stay in their sleeve.
                         for (final c in _cards)
-                          if (c.week == _call.week) c,
+                          if (c.week == _call.week && !c.sleeved) c,
                       ],
                       week: widget.controller.weekOf(_call.week),
                       army: _army,

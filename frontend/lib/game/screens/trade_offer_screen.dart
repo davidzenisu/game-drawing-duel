@@ -85,7 +85,8 @@ class _TradeOfferScreenState extends State<TradeOfferScreen> {
                   itemCount: cards.length,
                   itemBuilder: (context, i) {
                     final card = cards[i];
-                    final isUp = up.contains(card.id);
+                    // A sleeved card stays yours: only its duplicates trade.
+                    final isUp = up.contains(card.id) || card.sleeved;
                     final picked = given?.id == card.id;
                     return Opacity(
                       key: ValueKey('yours-${card.id}'),
@@ -133,7 +134,7 @@ class _TradeOfferScreenState extends State<TradeOfferScreen> {
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Text(
-                                        'Up for trade',
+                                        card.sleeved ? 'Sleeved' : 'Up for trade',
                                         style: Theme.of(context).textTheme.labelSmall,
                                       ),
                                     ),

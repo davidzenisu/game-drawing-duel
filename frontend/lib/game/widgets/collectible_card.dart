@@ -142,6 +142,7 @@ class CardFace {
     this.starParts,
     this.band,
     this.week,
+    this.sleeved = false,
   });
 
   /// A Trading Post card, from its challenger's [week] number.
@@ -155,6 +156,7 @@ class CardFace {
     starParts: card.starParts,
     band: StarBand.of(card.stars),
     week: week,
+    sleeved: card.sleeved,
   );
 
   /// An album entry you have, a card or not, from its [week] number.
@@ -171,6 +173,7 @@ class CardFace {
         starParts: entry.starParts,
         band: StarBand.of(entry.stars ?? 0),
         week: week,
+        sleeved: entry.sleeved,
       ),
       AlbumKind.hero => CardFace(
         card: card,
@@ -214,6 +217,10 @@ class CardFace {
   /// Its week number; null for a setup drawing.
   final int? week;
 
+  /// A card sleeved with its week's other cards: it shows in its sleeve
+  /// ([CardSleeve]).
+  final bool sleeved;
+
   bool get tradeable => frame.tradeable;
 
   /// Its stars' colours, one each.
@@ -249,192 +256,196 @@ class CollectibleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final frame = face.frame;
     final card = face.card;
-    return AspectRatio(
-      aspectRatio: aspectRatio,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // Everything scales with the card, from 380 wide.
-          final s = constraints.maxWidth / 380;
-          final paper = BoxDecoration(
-            color: _paper,
-            borderRadius: BorderRadius.circular(8 * s),
-            border: Border.all(color: Colors.black.withValues(alpha: 0.25), width: 2 * s),
-          );
-          return DefaultTextStyle.merge(
-            style: const TextStyle(fontFamily: CollectibleCard.font),
-            child: Container(
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                gradient: frame.gradient,
-                borderRadius: BorderRadius.circular(18 * s),
-              ),
-              child: CustomPaint(
-                painter: CardPatternPainter(frame.pattern, color: frame.ink),
-                child: Padding(
-                  padding: EdgeInsets.all(12 * s),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Container(
-                        padding: EdgeInsets.symmetric(horizontal: 12 * s, vertical: 6 * s),
-                        decoration: paper,
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    card.subject,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: _paperInk,
-                                      fontSize: 23 * s,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.6 * s,
-                                      height: 1.15,
-                                    ),
-                                  ),
-                                  Text(
-                                    card.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(color: _paperFaint, fontSize: 14 * s),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            SizedBox(width: 8 * s),
-                            _Gem(color: frame.gem, size: 24 * s, tradeable: face.tradeable),
-                          ],
-                        ),
-                      ),
-                      SizedBox(height: 8 * s),
-                      Expanded(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: AppPalette.cardboard,
-                            borderRadius: BorderRadius.circular(4 * s),
-                            border: Border.all(
-                              color: Colors.black.withValues(alpha: 0.35),
-                              width: 3 * s,
-                            ),
-                          ),
-                          padding: EdgeInsets.all(6 * s),
-                          child: Center(
-                            child: AspectRatio(
-                              aspectRatio: cardAspectRatio,
-                              child: SketchView(card.sketch),
-                            ),
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: 8 * s),
-                      Container(
-                        padding: EdgeInsets.symmetric(horizontal: 12 * s, vertical: 5 * s),
-                        decoration: paper.copyWith(borderRadius: BorderRadius.circular(7 * s)),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '${face.type} — ${face.theme}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: _paperInk,
-                                  fontSize: 15 * s,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            Text(
-                              face.tradeable ? 'Tradeable' : 'Not tradeable',
-                              style: TextStyle(color: _paperFaint, fontSize: 14 * s),
-                            ),
-                          ],
-                        ),
-                      ),
-                      SizedBox(height: 8 * s),
-                      Container(
-                        padding: EdgeInsets.fromLTRB(12 * s, 5 * s, 5 * s, 5 * s),
-                        decoration: paper.copyWith(borderRadius: BorderRadius.circular(7 * s)),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Semantics(
-                                label: '${face.stars} stars',
-                                child: ExcludeSemantics(
-                                  child: Wrap(
-                                    children: [
-                                      for (final color in face.starColors)
-                                        Icon(Icons.star_rounded, size: 20 * s, color: color),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: 8 * s),
-                            ExcludeSemantics(
-                              child: _StarTotal(
-                                stars: face.stars,
-                                ring: frame.gem,
-                                band: face.band,
-                                scale: s,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      SizedBox(height: 6 * s),
-                      DefaultTextStyle.merge(
-                        style: TextStyle(
-                          color: frame.ink,
-                          fontSize: 13 * s,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 4 * s),
+    return CardSleeve(
+      sleeved: face.sleeved,
+      radius: 18 / 380,
+      child: AspectRatio(
+        aspectRatio: aspectRatio,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Everything scales with the card, from 380 wide.
+            final s = constraints.maxWidth / 380;
+            final paper = BoxDecoration(
+              color: _paper,
+              borderRadius: BorderRadius.circular(8 * s),
+              border: Border.all(color: Colors.black.withValues(alpha: 0.25), width: 2 * s),
+            );
+            return DefaultTextStyle.merge(
+              style: const TextStyle(fontFamily: CollectibleCard.font),
+              child: Container(
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  gradient: frame.gradient,
+                  borderRadius: BorderRadius.circular(18 * s),
+                ),
+                child: CustomPaint(
+                  painter: CardPatternPainter(frame.pattern, color: frame.ink),
+                  child: Padding(
+                    padding: EdgeInsets.all(12 * s),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          padding: EdgeInsets.symmetric(horizontal: 12 * s, vertical: 6 * s),
+                          decoration: paper,
                           child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(face.number),
-                              Flexible(
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      card.subject,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: _paperInk,
+                                        fontSize: 23 * s,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.6 * s,
+                                        height: 1.15,
+                                      ),
+                                    ),
+                                    Text(
+                                      card.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(color: _paperFaint, fontSize: 14 * s),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              SizedBox(width: 8 * s),
+                              _Gem(color: frame.gem, size: 24 * s, tradeable: face.tradeable),
+                            ],
+                          ),
+                        ),
+                        SizedBox(height: 8 * s),
+                        Expanded(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: AppPalette.cardboard,
+                              borderRadius: BorderRadius.circular(4 * s),
+                              border: Border.all(
+                                color: Colors.black.withValues(alpha: 0.35),
+                                width: 3 * s,
+                              ),
+                            ),
+                            padding: EdgeInsets.all(6 * s),
+                            child: Center(
+                              child: AspectRatio(
+                                aspectRatio: cardAspectRatio,
+                                child: SketchView(card.sketch),
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: 8 * s),
+                        Container(
+                          padding: EdgeInsets.symmetric(horizontal: 12 * s, vertical: 5 * s),
+                          decoration: paper.copyWith(borderRadius: BorderRadius.circular(7 * s)),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${face.type} — ${face.theme}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: _paperInk,
+                                    fontSize: 15 * s,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                face.tradeable ? 'Tradeable' : 'Not tradeable',
+                                style: TextStyle(color: _paperFaint, fontSize: 14 * s),
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(height: 8 * s),
+                        Container(
+                          padding: EdgeInsets.fromLTRB(12 * s, 5 * s, 5 * s, 5 * s),
+                          decoration: paper.copyWith(borderRadius: BorderRadius.circular(7 * s)),
+                          child: Row(
+                            children: [
+                              Expanded(
                                 child: Semantics(
-                                  label: 'Drawn by ${card.artist}',
+                                  label: '${face.stars} stars',
                                   child: ExcludeSemantics(
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
+                                    child: Wrap(
                                       children: [
-                                        Icon(Icons.brush_rounded, size: 13 * s, color: frame.ink),
-                                        SizedBox(width: 3 * s),
-                                        Flexible(
-                                          child: Text(
-                                            card.artist,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
+                                        for (final color in face.starColors)
+                                          Icon(Icons.star_rounded, size: 20 * s, color: color),
                                       ],
                                     ),
                                   ),
                                 ),
                               ),
-                              Text(switch (face.week) {
-                                final week? => 'Week $week',
-                                null => 'Season 0',
-                              }),
+                              SizedBox(width: 8 * s),
+                              ExcludeSemantics(
+                                child: _StarTotal(
+                                  stars: face.stars,
+                                  ring: frame.gem,
+                                  band: face.band,
+                                  scale: s,
+                                ),
+                              ),
                             ],
                           ),
                         ),
-                      ),
-                    ],
+                        SizedBox(height: 6 * s),
+                        DefaultTextStyle.merge(
+                          style: TextStyle(
+                            color: frame.ink,
+                            fontSize: 13 * s,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 4 * s),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(face.number),
+                                Flexible(
+                                  child: Semantics(
+                                    label: 'Drawn by ${card.artist}',
+                                    child: ExcludeSemantics(
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.brush_rounded, size: 13 * s, color: frame.ink),
+                                          SizedBox(width: 3 * s),
+                                          Flexible(
+                                            child: Text(
+                                              card.artist,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Text(switch (face.week) {
+                                  final week? => 'Week $week',
+                                  null => 'Season 0',
+                                }),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -532,155 +543,162 @@ class CollectibleCardTile extends StatelessWidget {
     return Semantics(
       label:
           '${face.number} · ${card.subject} · drawn by ${card.artist} · '
-          '${face.type} · ${face.stars} stars',
+          '${face.type} · ${face.stars} stars${face.sleeved ? ' · sleeved' : ''}',
       child: ExcludeSemantics(
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            AspectRatio(
-              aspectRatio: CollectibleCard.aspectRatio,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final s = constraints.maxWidth / 148;
-                  return DefaultTextStyle.merge(
-                    style: const TextStyle(fontFamily: CollectibleCard.font),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(10 * s),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.35),
-                            blurRadius: 10 * s,
-                            offset: Offset(0, 4 * s),
-                          ),
-                        ],
-                      ),
+            CardSleeve(
+              sleeved: face.sleeved,
+              radius: 10 / 148,
+              child: AspectRatio(
+                aspectRatio: CollectibleCard.aspectRatio,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final s = constraints.maxWidth / 148;
+                    return DefaultTextStyle.merge(
+                      style: const TextStyle(fontFamily: CollectibleCard.font),
                       child: Container(
-                        clipBehavior: Clip.antiAlias,
                         decoration: BoxDecoration(
-                          gradient: frame.gradient,
                           borderRadius: BorderRadius.circular(10 * s),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.35),
+                              blurRadius: 10 * s,
+                              offset: Offset(0, 4 * s),
+                            ),
+                          ],
                         ),
-                        child: CustomPaint(
-                          painter: CardPatternPainter(frame.pattern, color: frame.ink),
-                          child: Padding(
-                            padding: EdgeInsets.all(7 * s),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Container(
-                                  padding: EdgeInsets.symmetric(horizontal: 7 * s, vertical: 3 * s),
-                                  decoration: BoxDecoration(
-                                    color: _paper,
-                                    borderRadius: BorderRadius.circular(5 * s),
-                                  ),
-                                  child: Text(
-                                    card.subject,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: _paperInk,
-                                      fontSize: 14 * s,
-                                      fontWeight: FontWeight.w700,
+                        child: Container(
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(
+                            gradient: frame.gradient,
+                            borderRadius: BorderRadius.circular(10 * s),
+                          ),
+                          child: CustomPaint(
+                            painter: CardPatternPainter(frame.pattern, color: frame.ink),
+                            child: Padding(
+                              padding: EdgeInsets.all(7 * s),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 7 * s,
+                                      vertical: 3 * s,
                                     ),
-                                  ),
-                                ),
-                                SizedBox(height: 5 * s),
-                                Expanded(
-                                  child: Container(
                                     decoration: BoxDecoration(
-                                      color: AppPalette.cardboard,
-                                      borderRadius: BorderRadius.circular(3 * s),
-                                      border: Border.all(
-                                        color: Colors.black.withValues(alpha: 0.3),
-                                        width: 2 * s,
-                                      ),
+                                      color: _paper,
+                                      borderRadius: BorderRadius.circular(5 * s),
                                     ),
-                                    padding: EdgeInsets.all(3 * s),
-                                    child: Center(
-                                      child: AspectRatio(
-                                        aspectRatio: cardAspectRatio,
-                                        child: SketchView(card.sketch),
+                                    child: Text(
+                                      card.subject,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: _paperInk,
+                                        fontSize: 14 * s,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                   ),
-                                ),
-                                SizedBox(height: 3 * s),
-                                Row(
-                                  key: const ValueKey('tile-artist'),
-                                  children: [
-                                    Icon(Icons.brush_rounded, size: 10 * s, color: frame.ink),
-                                    SizedBox(width: 3 * s),
-                                    Expanded(
-                                      child: Text(
-                                        card.artist,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: frame.ink,
-                                          fontSize: 11 * s,
-                                          fontStyle: FontStyle.italic,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                SizedBox(height: 3 * s),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        face.number,
-                                        style: TextStyle(
-                                          color: frame.ink,
-                                          fontSize: 13 * s,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                    Container(
-                                      key: const ValueKey('tile-stars'),
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: 6 * s,
-                                        vertical: 1 * s,
-                                      ),
+                                  SizedBox(height: 5 * s),
+                                  Expanded(
+                                    child: Container(
                                       decoration: BoxDecoration(
-                                        color: face.band == null ? _paper : null,
-                                        gradient: face.band?.gradient,
-                                        borderRadius: BorderRadius.circular(5 * s),
-                                        border: face.band == null
-                                            ? null
-                                            : Border.all(color: _paperInk.withValues(alpha: 0.5)),
+                                        color: AppPalette.cardboard,
+                                        borderRadius: BorderRadius.circular(3 * s),
+                                        border: Border.all(
+                                          color: Colors.black.withValues(alpha: 0.3),
+                                          width: 2 * s,
+                                        ),
                                       ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.star_rounded,
-                                            size: 12 * s,
-                                            color: face.band?.star ?? const Color(0xFFB8860B),
-                                          ),
-                                          Text(
-                                            ' ${face.stars}',
-                                            style: TextStyle(
-                                              color: face.band?.ink ?? _paperInk,
-                                              fontSize: 13 * s,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ],
+                                      padding: EdgeInsets.all(3 * s),
+                                      child: Center(
+                                        child: AspectRatio(
+                                          aspectRatio: cardAspectRatio,
+                                          child: SketchView(card.sketch),
+                                        ),
                                       ),
                                     ),
-                                  ],
-                                ),
-                              ],
+                                  ),
+                                  SizedBox(height: 3 * s),
+                                  Row(
+                                    key: const ValueKey('tile-artist'),
+                                    children: [
+                                      Icon(Icons.brush_rounded, size: 10 * s, color: frame.ink),
+                                      SizedBox(width: 3 * s),
+                                      Expanded(
+                                        child: Text(
+                                          card.artist,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: frame.ink,
+                                            fontSize: 11 * s,
+                                            fontStyle: FontStyle.italic,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  SizedBox(height: 3 * s),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          face.number,
+                                          style: TextStyle(
+                                            color: frame.ink,
+                                            fontSize: 13 * s,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                      Container(
+                                        key: const ValueKey('tile-stars'),
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: 6 * s,
+                                          vertical: 1 * s,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: face.band == null ? _paper : null,
+                                          gradient: face.band?.gradient,
+                                          borderRadius: BorderRadius.circular(5 * s),
+                                          border: face.band == null
+                                              ? null
+                                              : Border.all(color: _paperInk.withValues(alpha: 0.5)),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.star_rounded,
+                                              size: 12 * s,
+                                              color: face.band?.star ?? const Color(0xFFB8860B),
+                                            ),
+                                            Text(
+                                              ' ${face.stars}',
+                                              style: TextStyle(
+                                                color: face.band?.ink ?? _paperInk,
+                                                fontSize: 13 * s,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               ),
             ),
             if (copies > 1)
@@ -758,6 +776,104 @@ class _StarTotal extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// A card in its sleeve, once its week is sleeved: a clear, glossy sleeve
+/// with a silver edge over the card, a sheen across it, and a small seal in
+/// its top corner. [radius] is the card's corner radius over its width.
+class CardSleeve extends StatelessWidget {
+  const CardSleeve({super.key, required this.sleeved, required this.radius, required this.child});
+
+  final bool sleeved;
+  final double radius;
+  final Widget child;
+
+  /// The sleeve's silver edge, its light inner line, and its seal.
+  static const edge = Color(0xFFA9B6C6);
+  static const shine = Color(0xFFF4F7FB);
+  static const seal = Color(0xFF2B3442);
+
+  @override
+  Widget build(BuildContext context) {
+    if (!sleeved) return child;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth.isFinite ? constraints.maxWidth : 148.0;
+        final r = radius * w;
+        final width = max(2.0, w / 50);
+        return Stack(
+          key: const ValueKey('card-sleeve'),
+          clipBehavior: Clip.none,
+          children: [
+            // A silver glow around the sleeve, behind the card.
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(r),
+                  boxShadow: [BoxShadow(color: edge.withValues(alpha: 0.7), blurRadius: w / 25)],
+                ),
+              ),
+            ),
+            child,
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(r),
+                    border: Border.all(color: edge, width: width),
+                    // A faint sheen across the sleeve.
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Colors.white.withValues(alpha: 0.16),
+                        Colors.white.withValues(alpha: 0),
+                        Colors.white.withValues(alpha: 0),
+                        Colors.white.withValues(alpha: 0.1),
+                        Colors.white.withValues(alpha: 0),
+                      ],
+                      stops: const [0, 0.22, 0.6, 0.68, 0.76],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Padding(
+                  padding: EdgeInsets.all(width),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(max(0, r - width)),
+                      border: Border.all(color: shine, width: max(1, width / 2)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              right: -w * 0.03,
+              top: -w * 0.03,
+              child: IgnorePointer(
+                child: Semantics(
+                  label: 'Sleeved',
+                  child: Container(
+                    padding: EdgeInsets.all(w / 80),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: seal,
+                      border: Border.all(color: shine, width: max(1, w / 120)),
+                    ),
+                    child: Icon(Icons.verified_rounded, size: max(10, w / 10), color: shine),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

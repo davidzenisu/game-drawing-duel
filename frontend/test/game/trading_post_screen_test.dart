@@ -812,6 +812,87 @@ void main() {
     },
   );
 
+  testWidgets('a complete week sleeves from the album, once you confirm, for 3 stars', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(500, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    await game.openCardPack();
+    // The newest week of cards, at the top of the album.
+    final week = [
+      for (final e in await game.cardAlbum())
+        if (e.kind == AlbumKind.card) e.week,
+    ].reduce(max);
+    final number = game.weekOf(week);
+    await tester.pumpWidget(MaterialApp(home: CardsScreen(controller: game)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(ValueKey('sleeve-week-$week')), findsNothing, reason: 'not complete');
+
+    // The mockup completes it.
+    await tester.tap(find.byKey(ValueKey('mockup-complete-$week')));
+    await tester.pumpAndSettle();
+    expect(AlbumWeek.of(await game.cardAlbum())[week]!.sleevable, isTrue);
+    final stars = game.stars;
+
+    await tester.tap(find.byKey(ValueKey('sleeve-week-$week')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sleeve week $number?'), findsOneWidget);
+    expect(find.textContaining('no longer trade or go in an army'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(game.stars, stars, reason: 'nothing without confirming');
+
+    await tester.tap(find.byKey(ValueKey('sleeve-week-$week')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('sleeve-confirm')));
+    await tester.pumpAndSettle();
+    expect(game.stars, stars + TradingPost.sleeveStars);
+    expect(find.textContaining('Week $number sleeved: +3 ★.'), findsOneWidget);
+    expect(find.byKey(ValueKey('week-sleeved-$week')), findsOneWidget);
+    expect(find.byKey(ValueKey('sleeve-week-$week')), findsNothing, reason: 'once');
+    expect(find.byKey(const ValueKey('card-sleeve')), findsWidgets, reason: 'in their sleeve');
+    expect(tester.takeException(), isNull);
+
+    final board = await game.trades();
+    final sleeved = board.cards.where((c) => c.sleeved).toList();
+    expect(
+      sleeved,
+      hasLength(
+        (await game.cardAlbum()).where((e) => e.week == week && e.kind == AlbumKind.card).length,
+      ),
+    );
+    final wanted = (await game.cardAlbum()).firstWhere(
+      (e) => e.kind == AlbumKind.card && e.id != sleeved.first.card.id,
+    );
+    await expectLater(game.offerTrade(sleeved.first, wanted), throwsStateError);
+    await expectLater(game.sleeveWeek(week), throwsStateError, reason: 'once');
+  });
+
+  test('in the mockup, sleeving withdraws the trade of your only copy', () async {
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    final album = await game.cardAlbum();
+    final week = album.firstWhere((e) => e.kind == AlbumKind.card).week;
+    await expectLater(game.sleeveWeek(week), throwsStateError, reason: 'not complete');
+    await game.mockupCompleteWeek(week);
+    final yours = (await game.trades()).cards;
+    final mine = yours.firstWhere(
+      (c) => c.week == week && yours.where((o) => o.card.id == c.card.id).length == 1,
+    );
+    final wanted = album.firstWhere((e) => e.kind == AlbumKind.card && e.id != mine.card.id);
+    final offered = await game.offerTrade(mine, wanted);
+    final weekOf = AlbumWeek.of(await game.cardAlbum())[week]!;
+    expect(weekOf.tradesWithdrawn(offered), 1, reason: 'your only copy is up');
+    final sleeved = await game.sleeveWeek(week);
+    expect(sleeved.withdrawn, 1);
+    expect(
+      sleeved.album.where((e) => e.week == week && e.kind == AlbumKind.card && !e.sleeved),
+      isEmpty,
+    );
+  });
+
   test('a setup drawing shows only who drew it and its rarity', () async {
     final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
     final starter = (await game.cardAlbum()).firstWhere(

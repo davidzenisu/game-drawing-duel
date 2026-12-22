@@ -497,7 +497,7 @@ def send(
         raise ArmyError("You already have this hero")
     if len(set(card_ids)) != len(card_ids):
         raise ArmyError("A card can only be sent once")
-    # Yours, and not used up in an army already.
+    # Yours, not used up in an army already, and not sleeved.
     owned = (
         list(
             session.scalars(
@@ -505,6 +505,7 @@ def send(
                     Card.id.in_(card_ids),
                     Card.owner_id == seat.id,
                     Card.recruit_id.is_(None),
+                    Card.sleeve_id.is_(None),
                 )
             )
         )
@@ -512,6 +513,15 @@ def send(
         else []
     )
     if len(owned) != len(card_ids):
+        if (
+            card_ids
+            and session.scalars(
+                select(Card.id).where(
+                    Card.id.in_(card_ids), Card.sleeve_id.is_not(None)
+                )
+            ).first()
+        ):
+            raise ArmyError("Sleeved cards stay in their sleeve: send a duplicate")
         raise ArmyError("Those aren't all your cards")
     worlds = [
         w

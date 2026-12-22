@@ -8,11 +8,16 @@
 part of '../api.dart';
 
 class AlbumResponse {
-  AlbumResponse({this.entries = const []});
+  AlbumResponse({this.entries = const [], this.sleevedWeeks = const []});
 
   List<AlbumEntryResponse> entries;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{r'entries': entries};
+  List<int> sleevedWeeks;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'entries': entries,
+    r'sleeved_weeks': sleevedWeeks,
+  };
 
   /// Returns a new [AlbumResponse] read from [value] if it's a [Map], null
   /// otherwise.
@@ -22,7 +27,12 @@ class AlbumResponse {
       return null;
     }
     final json = value.cast<String, dynamic>();
-    return AlbumResponse(entries: AlbumEntryResponse.listFromJson(json[r'entries']));
+    return AlbumResponse(
+      entries: AlbumEntryResponse.listFromJson(json[r'entries']),
+      sleevedWeeks: json[r'sleeved_weeks'] is Iterable
+          ? (json[r'sleeved_weeks'] as Iterable).cast<int>().toList(growable: false)
+          : const [],
+    );
   }
 
   static List<AlbumResponse> listFromJson(dynamic json, {bool growable = false}) => <AlbumResponse>[

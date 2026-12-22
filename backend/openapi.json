@@ -375,6 +375,11 @@
             "title": "Season",
             "type": "integer"
           },
+          "sleeved": {
+            "default": false,
+            "title": "Sleeved",
+            "type": "boolean"
+          },
           "stars": {
             "anyOf": [
               {
@@ -434,6 +439,14 @@
               "$ref": "#/components/schemas/AlbumEntryResponse"
             },
             "title": "Entries",
+            "type": "array"
+          },
+          "sleeved_weeks": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Sleeved Weeks",
             "type": "array"
           }
         },
@@ -4055,6 +4068,34 @@
         "title": "SketchesRequest",
         "type": "object"
       },
+      "SleeveResponse": {
+        "description": "A week you just sleeved (`app.sleeves`): the stars it brought, the\ntrades it withdrew (their card was your last copy), and the album.",
+        "properties": {
+          "album": {
+            "$ref": "#/components/schemas/AlbumResponse"
+          },
+          "stars": {
+            "title": "Stars",
+            "type": "integer"
+          },
+          "week": {
+            "title": "Week",
+            "type": "integer"
+          },
+          "withdrawn": {
+            "title": "Withdrawn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "week",
+          "stars",
+          "withdrawn",
+          "album"
+        ],
+        "title": "SleeveResponse",
+        "type": "object"
+      },
       "StandardRateUpRequest": {
         "properties": {
           "character_id": {
@@ -4702,6 +4743,11 @@
             "title": "Season",
             "type": "integer"
           },
+          "sleeved": {
+            "default": false,
+            "title": "Sleeved",
+            "type": "boolean"
+          },
           "stars": {
             "title": "Stars",
             "type": "integer"
@@ -5158,7 +5204,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.99.0"
+    "version": "0.100.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -9964,6 +10010,64 @@
           }
         ],
         "summary": "Open Pack",
+        "tags": [
+          "trading-post"
+        ]
+      }
+    },
+    "/servers/{code}/trading-post/sleeves/{week}": {
+      "post": {
+        "description": "Sleeves a week whose every card you have, once, for a few stars: a\ncopy of each stays yours for good, and no longer trades or goes in an\narmy. A trade holding your last copy of one is withdrawn.",
+        "operationId": "sleeve_week_servers__code__trading_post_sleeves__week__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "week",
+            "required": true,
+            "schema": {
+              "title": "Week",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SleeveResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sleeve Week",
         "tags": [
           "trading-post"
         ]

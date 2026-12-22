@@ -455,6 +455,7 @@ class MockGameSession extends GameSession {
     _campaignWorlds.clear();
     _campaignProgress.clear();
     _tradingCards.clear();
+    _sleevedWeeks.clear();
     _openedPacks.clear();
     _openedMedalPacks.clear();
     _worldRanks.clear();
@@ -2085,6 +2086,9 @@ class MockGameSession extends GameSession {
   /// Your cards, the latest pack's first.
   final List<TradingCard> _tradingCards = [];
 
+  /// The weeks you sleeved ([sleeveWeek]).
+  final Set<int> _sleevedWeeks = {};
+
   /// The days whose packs you opened, used up in an army or not.
   final Set<int> _openedPacks = {};
 
@@ -2380,6 +2384,7 @@ class MockGameSession extends GameSession {
             arenaTotal: held > 0 && arena.containsKey(card.card.id) ? arena.length : null,
             arenaMineTotal: held > 0 && mine.containsKey(card.card.id) ? mine.length : null,
             own: held > 0 && card.card.artist == you.name,
+            sleeved: _tradingCards.any((c) => c.card.id == card.card.id && c.sleeved),
           ),
           card.card.id,
         ));
@@ -2583,6 +2588,20 @@ class MockGameSession extends GameSession {
   }
 
   @override
+  Future<void> mockupCompleteWeek(int week) async {
+    final world = _campaignWorlds[week];
+    if (world == null || !_hasCards(week)) throw StateError('No such week at the Trading Post.');
+    final held = {for (final c in _tradingCards) c.card.id};
+    final handed = [
+      for (final (i, c) in _worldCards(world).indexed)
+        if (!held.contains(c.card.id))
+          c.copy(id: 'card-week-$week-$_day-${_tradingCards.length}-$i', day: _day),
+    ];
+    _tradingCards.insertAll(0, handed);
+    notifyListeners();
+  }
+
+  @override
   Future<TradingPostCards> sendArmy(CallToArms call, List<TradingCard> army) async {
     if (tradingPost == null) throw StateError('No Trading Post here.');
     if (_answered.contains(call.id)) throw StateError('You already answered this call.');
@@ -2591,6 +2610,9 @@ class MockGameSession extends GameSession {
     final ids = {for (final c in army) c.id};
     if (!ids.every((id) => _tradingCards.any((c) => c.id == id))) {
       throw StateError("Those aren't all your cards.");
+    }
+    if (_tradingCards.any((c) => ids.contains(c.id) && c.sleeved)) {
+      throw StateError('Sleeved cards stay in their sleeve: send a duplicate.');
     }
     final unmet = call.problems([for (final c in army) ArmyCard.of(c)]);
     if (unmet.isNotEmpty) throw StateError("The army doesn't meet the call: ${unmet.join(', ')}");
@@ -2706,7 +2728,9 @@ class MockGameSession extends GameSession {
   TradingCard? _copyToGive(Player? owner, String wantedId) {
     final up = _upForTrade(owner);
     final cards = owner == null ? _tradingCards : _friendCards[owner.id] ?? const [];
-    return cards.where((c) => c.card.id == wantedId && !up.contains(c.id)).firstOrNull;
+    return cards
+        .where((c) => c.card.id == wantedId && !up.contains(c.id) && !c.sleeved)
+        .firstOrNull;
   }
 
   /// A day in the mockup stands for the trades' 24 hours: the open trades
@@ -2849,11 +2873,57 @@ class MockGameSession extends GameSession {
     return _tradeBoard();
   }
 
+  /// Like online, see `backend/app/sleeves.py`.
+  @override
+  Future<SleevedWeek> sleeveWeek(int week) async {
+    if (tradingPost == null) throw StateError('No Trading Post here.');
+    _tradeOffers;
+    if (_sleevedWeeks.contains(week)) throw StateError('You already sleeved that week.');
+    final world = _campaignWorlds[week];
+    if (world == null || !_hasCards(week)) throw StateError('No such week at the Trading Post.');
+    final wanted = {for (final c in _worldCards(world)) c.card.id};
+    final up = _upForTrade(null);
+    // The oldest copy of each, one not up in a trade if there's one.
+    final chosen = <String, TradingCard>{};
+    for (final c in [..._tradingCards]..sort((a, b) => a.day.compareTo(b.day))) {
+      if (c.sleeved || !wanted.contains(c.card.id)) continue;
+      final best = chosen[c.card.id];
+      if (best == null || (up.contains(best.id) && !up.contains(c.id))) chosen[c.card.id] = c;
+    }
+    final missing = wanted.length - chosen.length;
+    if (missing > 0) {
+      throw StateError("You're missing $missing of the week's ${wanted.length} cards.");
+    }
+    final ids = {for (final c in chosen.values) c.id};
+    var withdrawn = 0;
+    for (final t in _trades) {
+      if (t.isOpen && t.owner.id == you.id && ids.contains(t.offered.id)) {
+        t.close(TradeStatus.withdrawn, _day);
+        withdrawn++;
+      }
+    }
+    for (final (i, c) in _tradingCards.indexed) {
+      if (ids.contains(c.id)) _tradingCards[i] = c.copy(sleeved: true);
+    }
+    _sleevedWeeks.add(week);
+    _stars += TradingPost.sleeveStars;
+    notifyListeners();
+    return SleevedWeek(
+      week: week,
+      stars: TradingPost.sleeveStars,
+      withdrawn: withdrawn,
+      album: await cardAlbum(),
+    );
+  }
+
   @override
   Future<TradeBoard> offerTrade(TradingCard offered, AlbumEntry wanted) async {
     _tradeOffers;
     if (!_tradingCards.any((c) => c.id == offered.id)) {
       throw StateError("That isn't your card any more.");
+    }
+    if (_tradingCards.any((c) => c.id == offered.id && c.sleeved)) {
+      throw StateError('That card is sleeved: only its duplicates trade.');
     }
     if (_upForTrade(null).contains(offered.id)) {
       throw StateError('That card is up in another trade of yours.');

@@ -88,6 +88,12 @@ The album shows them by day, the newest first, with a button to show the oldest 
 
 A setup drawing shows only who drew it, its Rarity and its Type. The arrows at the top, swiping and the ← → keys step to the one before or after, through the ones you have, in the album's order ("3 / 14").
 
+## Sleeving a week
+
+Once you have **every card of a week** (all its campaign world's challengers, duds included), you can **sleeve** it, once, for **3 stars** (a week, not a card). Sleeving puts a copy of each of its cards in a sleeve for good: there's no taking them out. A sleeved card still counts as yours in the album, but it **doesn't trade or go in an army**; only its duplicates do. The server picks, for each card, your oldest copy not up in a trade of yours; if your only copy of one is up in a trade, sleeving **withdraws that trade**. Older complete weeks can be sleeved too.
+
+In the album, the header of a complete week's first day (in the album's order) has **Sleeve +3 ★**. It asks first ("Sleeve week 3?"): you have all its cards, a copy of each stays yours for good, for 3 stars, sleeved cards no longer trade or go in an army and can't be taken out of their sleeve, and, when it does, that the trade holding your only copy of one is withdrawn ("Your only copy of one of them is up in a trade: that trade is withdrawn."). Then "Week 3 sleeved: +3 ★." (with "A trade was withdrawn." when one was). A sleeved week's header shows **Complete · sleeved** in the sleeve's dark seal colour, and its cards show **in their sleeve**: a silver edge with a light inner line around the card, a faint sheen and glow, and a small seal in the top corner. In the mockup, a week that isn't complete has **Mockup: complete** there, which hands you its missing cards to try it.
+
 ## Raising an army
 
 From week X + 3 on, week X's crowned heroes (the weekly hero and the Arena's top 3) are raising an army, and each joins whoever assembles it for them. Every hero has a **call to arms**: the army it asks for, drawn when its week reaches the Trading Post and frozen then, the same for every player, so friends can compare how they solved it. It stays open for good (there's no deadline). The weeks before the Trading Post came get theirs too. A call is only for the players who **don't have its hero yet**: the server refuses an army for a hero you have ("You already have this hero").
@@ -121,7 +127,7 @@ At the Trading Post, below your cards, **Calls to arms** lists the calls you can
 - a star bar filling up to the target ("34 / 40 ★");
 - every rule, each ticked once the army meets it: the cards of the hero's week, one per theme, the stars, the boss, the wanted cards, and each order with what it asks for ("Kin: another portrait of Sam");
 - **Send the army**, only once every rule is met;
-- **Your cards of week 3**, the hero's week, by theme ("No cards of week 3 yet: they come in the Trading Post's packs." when you have none), each character once with its copies, the strongest first: tapping one puts it in the army, in place of the one of its theme.
+- **Your cards of week 3**, the hero's week, by theme ("No cards of week 3 yet: they come in the Trading Post's packs." when you have none), each character once with its copies, the strongest first, leaving out sleeved cards, which stay in their sleeve (the server refuses them: "Sleeved cards stay in their sleeve: send a duplicate"): tapping one puts it in the army, in place of the one of its theme.
 
 For each wanted card you don't have, **Missing Pirate Toad? Put up a trade for it** below the rules opens a new trade for that card (see below); your cards load again when you come back.
 
@@ -134,7 +140,7 @@ The hero comes as a new hero for the roster, like a summoned one (never a duplic
 
 ## Trading cards
 
-Players trade cards with each other, for the cards they miss in a call to arms, **one card for one**. A player picks a card they want in the album, then one of their own to give for it, and **puts up the trade**: it joins the server's **open trades**, which every player of the server sees. Any other player who has a copy of the wanted card can **accept** it: the two cards change hands at once, the accepter giving their newest unused copy. Any card you have and haven't used up in an army trades, your last copy of a challenger too; the wanted card is any card of the Trading Post's open worlds, but not the one you give. A trade stays open **24 hours**, then **expires**; its sender can **withdraw** it before that. A card is up in one of your open trades at a time, and a copy up in one of your trades isn't the one you give when accepting another; once it goes into an army, the trade holding it is **cancelled**.
+Players trade cards with each other, for the cards they miss in a call to arms, **one card for one**. A player picks a card they want in the album, then one of their own to give for it, and **puts up the trade**: it joins the server's **open trades**, which every player of the server sees. Any other player who has a copy of the wanted card can **accept** it: the two cards change hands at once, the accepter giving their newest unused copy. Any card you have and haven't used up in an army trades, your last copy of a challenger too, but not a sleeved one (see [Sleeving a week](#sleeving-a-week)); the wanted card is any card of the Trading Post's open worlds, but not the one you give. A trade stays open **24 hours**, then **expires**; its sender can **withdraw** it before that. A card is up in one of your open trades at a time, and a copy up in one of your trades isn't the one you give when accepting another; once it goes into an army, the trade holding it is **cancelled**.
 
 Each player takes part in up to **3 trades a day**, so packs keep their pull: a trade counts the day it's put up, for its sender (accepted or not, withdrawn too), and the day it's accepted, for the player accepting it. A traded card keeps its pack: it counts as opened for whoever opened it, never for whoever got it.
 
@@ -145,7 +151,7 @@ In the app, the Trading Post has **Trades** below your cards, with a badge and "
 - **Open trades**: other players' trades wanting a card you don't have ("You don't have this card");
 - **Lately**: the trades you took part in over the last 3 days, with how they ended (accepted, withdrawn, expired, or "Cancelled: its card went into an army").
 
-**New trade** (greyed out with no trades left today) opens the album, titled **Pick the card you want**, where only cards can be tapped; tapping one opens **Give a card for it**: **You give** and **You want** side by side (beside your cards on wide screens), your cards below in a grid (those up in another trade of yours greyed out, "Up for trade"), tapped to pick, and **Put up trade**. It then shows your trades again.
+**New trade** (greyed out with no trades left today) opens the album, titled **Pick the card you want**, where only cards can be tapped; tapping one opens **Give a card for it**: **You give** and **You want** side by side (beside your cards on wide screens), your cards below in a grid (those up in another trade of yours greyed out, "Up for trade", and sleeved ones too, "Sleeved"), tapped to pick, and **Put up trade**. It then shows your trades again.
 
 Opening **Trades** the first time, from the Trading Post or the notification board, shows the **Trading cards** intro first (see [Intros](#intros)). In the mockup, your friends open their packs every day like you and two of them put up a trade a day, often for a card you have; they accept your open trades once you look at your trades again, when one of them has the card you want, and a day stands for the 24 hours, so open trades of an earlier day expire.
 
