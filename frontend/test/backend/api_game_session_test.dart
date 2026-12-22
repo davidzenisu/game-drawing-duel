@@ -2033,6 +2033,7 @@ void main() {
               title: a.title,
               theme: 'beach',
               copies: 0,
+              holders: 2,
               role: 'boss',
               stars: 11,
               rarity: 'boss',
@@ -2057,6 +2058,7 @@ void main() {
           ),
           ('#1-1', AlbumKind.card, null, false, CardRole.boss, CardRarity.boss, DailyTheme.beach),
         );
+        expect((blank.holders, owned.holders), (2, null));
         expect(blank.subject, admin.server.players[a.subjectPosition].name);
         expect(blank.artist, admin.server.players[a.artistPosition].name, reason: 'even a blank');
         expect(starter.own, isTrue);

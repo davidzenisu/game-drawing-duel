@@ -14,10 +14,13 @@ import 'package:frontend/game/screens/cards_screen.dart';
 import 'package:frontend/game/screens/daily_hub_screen.dart';
 import 'package:frontend/game/screens/heroes_menu_screen.dart';
 import 'package:frontend/game/screens/pack_reveal_screen.dart';
+import 'package:frontend/game/screens/trade_offer_screen.dart';
+import 'package:frontend/game/screens/trades_screen.dart';
 import 'package:frontend/game/screens/trading_post_screen.dart';
 import 'package:frontend/game/tutorials.dart';
 import 'package:frontend/game/widgets/tutorial_dialog.dart';
 import 'package:frontend/game/unavailable.dart';
+import 'package:frontend/game/widgets/army_card_tile.dart';
 import 'package:frontend/game/widgets/booster_pack.dart';
 import 'package:frontend/game/widgets/corner_badge.dart';
 import 'package:frontend/game/widgets/gacha_box.dart';
@@ -1317,13 +1320,327 @@ void main() {
     await tap(tile('Enemy B'));
     await tap(find.text('Boss A'));
     expect(find.textContaining("the army's only boss"), findsOneWidget);
-    expect(tester.widget<InkWell>(tile('Enemy A')).onTap, isNull, reason: 'greyed out');
+    expect(tester.widget<ArmyCardTile>(tile('Enemy A')).onTap, isNull, reason: 'greyed out');
     await tap(tile('Boss B'));
     expect(find.text('Boss B'), findsOneWidget);
     expect(find.text('Boss A'), findsNothing);
     // The other cards swap freely.
     await tap(find.text('Enemy B'));
     expect(find.textContaining("the army's only boss"), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('the orders of a call: who counts and why, and what a card brings', () {
+    ArmyCard card(String subject, String artist) => ArmyCard(
+      id: '$subject $artist',
+      theme: 'theme',
+      role: CardRole.enemy,
+      stars: 3,
+      subject: subject,
+      artist: artist,
+    );
+    final samByKim = card('Sam', 'Kim');
+    final miaByKim = card('Mia', 'Kim');
+    String text(ArmyOrder order) => order.description(heroPlayer: 'Alex', week: 3);
+
+    const rival = ArmyOrder(kind: ArmyOrderKind.rival, players: ['Sam', 'Tom']);
+    expect(text(rival), "A portrait of Sam or Tom. They beat Alex in week 3's Arena.");
+    expect(rival.tagOf(samByKim, others: const []), 'A rival');
+    expect(rival.tagOf(miaByKim, others: const []), isNull);
+    expect(rival.progress([samByKim]), isNull);
+
+    const settle = ArmyOrder(kind: ArmyOrderKind.settleTheScore, players: ['Mia']);
+    expect(text(settle), "A portrait of Mia. Alex beat them in week 3's Arena.");
+    expect(settle.tagOf(miaByKim, others: const []), 'Settle the score');
+
+    const kin = ArmyOrder(kind: ArmyOrderKind.kin, players: ['Kim']);
+    expect(kin.tagOf(samByKim, others: const []), isNull, reason: 'drawn by Kim, not of Kim');
+    const hand = ArmyOrder(kind: ArmyOrderKind.artistsHand, players: ['Kim']);
+    expect(hand.tagOf(samByKim, others: const []), "The artist's hand");
+
+    const faces = ArmyOrder(kind: ArmyOrderKind.manyFaces, count: 2);
+    const hands = ArmyOrder(kind: ArmyOrderKind.manyHands, count: 2);
+    expect(faces.tagOf(miaByKim, others: [samByKim]), 'New face');
+    expect(hands.tagOf(miaByKim, others: [samByKim]), isNull);
+    expect(hands.tagOf(card('Mia', 'Tom'), others: [samByKim]), 'New artist');
+    expect(faces.progress([samByKim]), '1 of 2 players');
+    expect(hands.progress([samByKim, miaByKim]), '1 of 2 artists');
+    // Taking the place of the only portrait of Sam brings nothing.
+    expect(faces.helpedBy(miaByKim, others: const [], army: [samByKim]), isFalse);
+    expect(faces.helpedBy(miaByKim, others: [samByKim], army: [samByKim]), isTrue);
+  });
+
+  testWidgets('an order finds the cards that help meet it, yours and to trade for', (tester) async {
+    tester.view.physicalSize = const Size(400, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = _OwnCards();
+    await launchedGame(create: () => game, day: 22);
+    final [first, second, third, fourth, ...] = DailyTheme.values;
+    TradingCard card(
+      String id,
+      DailyTheme theme, {
+      String subject = 'Kim',
+      CardRole role = CardRole.enemy,
+      int stars = 5,
+    }) => TradingCard(
+      id: 'card-$id',
+      card: CharacterCard(
+        id: id,
+        subject: subject,
+        title: id,
+        rarity: Rarity.basic,
+        prompt: '',
+        artist: 'Kim',
+        sketch: doodle,
+      ),
+      week: 7,
+      day: 22,
+      role: role,
+      stars: stars,
+      rarity: CardRarity.values.byName(role.name),
+      theme: theme,
+      season: 1,
+      number: 1,
+    );
+    AlbumEntry entry(TradingCard c, {int copies = 0, int? holders, int week = 7}) => AlbumEntry(
+      season: 1,
+      number: 1,
+      id: c.card.id,
+      kind: AlbumKind.card,
+      day: 5,
+      week: week,
+      title: c.card.title,
+      subject: c.card.subject,
+      artist: c.card.artist,
+      theme: c.theme,
+      copies: copies,
+      holders: holders,
+      card: copies > 0 ? c.card : null,
+      role: c.role,
+      stars: c.stars,
+      cardRarity: c.rarity,
+    );
+    final boss = card('Boss', first, role: CardRole.boss);
+    final yourSam = card('Your Sam', second, subject: 'Sam');
+    final missing = card('Missing', third, role: CardRole.dud);
+    final taken = card('Taken theme', first, subject: 'Sam', stars: 9);
+    final weak = card('Weak', fourth, subject: 'Sam', stars: 3);
+    final strong = card('Strong', fourth, subject: 'Sam', stars: 7);
+    final offered = card('Offered', second, subject: 'Sam', stars: 6);
+    final wantedTheme = card('Wanted theme', third, subject: 'Sam');
+    final otherWeek = card('Other week', fourth, subject: 'Sam');
+    game
+      ..own = [boss, yourSam]
+      ..album = [
+        entry(boss, copies: 1),
+        entry(yourSam, copies: 1),
+        entry(missing, holders: 1),
+        entry(taken, holders: 2),
+        entry(weak, holders: 1),
+        entry(strong, holders: 0),
+        entry(offered, holders: 0),
+        entry(wantedTheme, holders: 1),
+        entry(otherWeek, holders: 1, week: 14),
+      ]
+      ..open = [
+        Trade(
+          id: 'trade',
+          owner: game.server.players.firstWhere((p) => !p.isYou),
+          mine: false,
+          offered: offered,
+          wanted: entry(boss, copies: 1),
+          status: TradeStatus.open,
+          expiresAt: DateTime.now().add(const Duration(hours: 20)),
+          canAccept: true,
+        ),
+      ];
+    final call = CallToArms(
+      id: 'call',
+      hero: game.collection.first.card,
+      heroStars: 2,
+      week: 7,
+      size: 3,
+      target: 10,
+      wanted: [
+        WantedCard(
+          card: missing.card,
+          role: CardRole.dud,
+          stars: 5,
+          rarity: CardRarity.dud,
+          theme: third,
+        ),
+      ],
+      orders: const [
+        ArmyOrder(kind: ArmyOrderKind.manyFaces, count: 2),
+        ArmyOrder(kind: ArmyOrderKind.rival, players: ['Sam']),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CallToArmsScreen(controller: game, call: call, cards: game.own),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> tap(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    Finder find_(String id) => find.byKey(ValueKey('find-card-$id'), skipOffstage: false);
+    Finder on(String id, String text) =>
+        find.descendant(of: find_(id), matching: find.textContaining(text), skipOffstage: false);
+    final findRival = find.byKey(const ValueKey('find-rival'));
+
+    expect(find.text('0 of 2 players'), findsOneWidget);
+    // The picker tags the cards with the orders they help.
+    await tap(find.text('Boss'));
+    final bossTile = find.byKey(const ValueKey('army-card-Boss'));
+    expect(find.descendant(of: bossTile, matching: find.text('New face')), findsOneWidget);
+    expect(find.descendant(of: bossTile, matching: find.text('A rival')), findsNothing);
+    await tap(bossTile);
+    expect(find.text('1 of 2 players'), findsOneWidget);
+
+    await tap(findRival);
+    expect(find.text('You have (1)'), findsOneWidget);
+    expect(find.text('You could trade for (4)'), findsOneWidget);
+    for (final id in ['Boss', 'Missing', 'Wanted theme', 'Other week']) {
+      expect(find_(id), findsNothing, reason: id);
+    }
+    expect(on('Weak', '1 player has it'), findsOneWidget);
+    expect(on('Strong', 'Nobody has it to trade'), findsOneWidget);
+    expect(on('Offered', 'gives it for your Boss'), findsOneWidget);
+    expect(on('Offered', 'Nobody has it'), findsNothing, reason: 'that player does');
+    expect(on('Taken theme', '2 players have it'), findsOneWidget);
+    expect(on('Taken theme', 'Replaces Boss'), findsOneWidget);
+    // Free themes first, then the most stars.
+    final ids = [
+      for (final e in tester.widgetList(
+        find.byWidgetPredicate(
+          (w) =>
+              w.key is ValueKey<String> &&
+              (w.key! as ValueKey<String>).value.startsWith('find-card-'),
+          skipOffstage: false,
+        ),
+      ))
+        (e.key! as ValueKey<String>).value.substring('find-card-'.length),
+    ];
+    expect(ids, ['Your Sam', 'Strong', 'Offered', 'Weak', 'Taken theme']);
+
+    // One to trade for opens the trade for it; one offered, the open trades.
+    await tap(find_('Weak'));
+    expect(tester.widget<TradeOfferScreen>(find.byType(TradeOfferScreen)).wanted.id, 'Weak');
+    Navigator.of(tester.element(find.byType(TradeOfferScreen))).pop();
+    await tester.pumpAndSettle();
+    await tap(findRival);
+    await tap(find_('Offered'));
+    expect(find.byType(TradesScreen), findsOneWidget);
+    Navigator.of(tester.element(find.byType(TradesScreen))).pop();
+    await tester.pumpAndSettle();
+
+    // Without trades left, only yours can be tapped: it joins the army.
+    game.left = 0;
+    await tap(findRival);
+    expect(find.text("You've made your 3 trades for today."), findsOneWidget);
+    await tap(find_('Weak'));
+    expect(find.byType(TradeOfferScreen), findsNothing);
+    await tap(find_('Your Sam'));
+    expect(find.text("Met by Sam's Your Sam"), findsOneWidget);
+    expect(find.text('2 of 2 players'), findsOneWidget);
+    expect(find.text('Find cards'), findsNothing, reason: 'every order is met');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("finding cards never takes the boss's slot, nor one too many", (tester) async {
+    tester.view.physicalSize = const Size(360, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = _OwnCards();
+    await launchedGame(create: () => game, day: 22);
+    final [first, second, third, ...] = DailyTheme.values;
+    TradingCard card(String id, DailyTheme theme, String subject, CardRole role) => TradingCard(
+      id: 'card-$id',
+      card: CharacterCard(
+        id: id,
+        subject: subject,
+        title: id,
+        rarity: Rarity.basic,
+        prompt: '',
+        artist: 'Kim',
+        sketch: doodle,
+      ),
+      week: 7,
+      day: 22,
+      role: role,
+      stars: 5,
+      rarity: CardRarity.values.byName(role.name),
+      theme: theme,
+      season: 1,
+      number: 1,
+    );
+    game.own = [
+      card('Plain', first, 'Kim', CardRole.enemy),
+      card('Boss', second, 'Kim', CardRole.boss),
+      card('Rival', third, 'Sam', CardRole.enemy),
+    ];
+    game.album = [
+      for (final c in game.own)
+        AlbumEntry(
+          season: 1,
+          number: 1,
+          id: c.card.id,
+          kind: AlbumKind.card,
+          day: 5,
+          week: 7,
+          title: c.card.title,
+          subject: c.card.subject,
+          artist: 'Kim',
+          theme: c.theme,
+          copies: 1,
+          card: c.card,
+          role: c.role,
+          stars: c.stars,
+          cardRarity: c.rarity,
+        ),
+    ];
+    final call = CallToArms(
+      id: 'call',
+      hero: game.collection.first.card,
+      heroStars: 2,
+      week: 7,
+      size: 2,
+      target: 10,
+      orders: const [
+        ArmyOrder(kind: ArmyOrderKind.rival, players: ['Sam']),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CallToArmsScreen(controller: game, call: call, cards: game.own),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> tap(Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.text('Any card'));
+    await tap(find.byKey(const ValueKey('army-card-Plain')));
+    await tap(find.text('Find cards'));
+    expect(find.textContaining("Would take the boss's slot"), findsOneWidget);
+    expect(find.text("No card you're missing helps with this."), findsOneWidget);
+    await tap(find.byKey(const ValueKey('find-card-Rival')));
+    expect(find.text('You have (1)'), findsOneWidget, reason: "it can't be tapped");
+    Navigator.of(tester.element(find.text('You have (1)'))).pop();
+    await tester.pumpAndSettle();
+
+    await tap(find.text('Boss'));
+    await tap(find.byKey(const ValueKey('army-card-Boss')));
+    await tap(find.text('Find cards'));
+    expect(find.textContaining('No slot left'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -1372,12 +1689,19 @@ class _NoAdmin extends MockGameSession {
   bool get canManageServers => false;
 }
 
-/// A game whose cards are [own], none up for trade.
+/// A game whose cards are [own], none up for trade, with [album] and other
+/// players' [open] trades.
 class _OwnCards extends MockGameSession {
   _OwnCards() : super(seed: 1, launchDate: firstMonday);
 
   List<TradingCard> own = const [];
+  List<AlbumEntry> album = const [];
+  List<Trade> open = const [];
+  int left = 3;
 
   @override
-  Future<TradeBoard> trades() async => TradeBoard(tradesLeft: 3, trades: const [], cards: own);
+  Future<List<AlbumEntry>> cardAlbum() async => album;
+
+  @override
+  Future<TradeBoard> trades() async => TradeBoard(tradesLeft: left, trades: open, cards: own);
 }

@@ -9,6 +9,24 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.102.0] - 2026-12-22
+
+### Added
+- **Find cards for an order**: in a call to arms, every order you haven't
+  met yet now has **Find cards**. It shows the cards that help: yours, to
+  put in the army with a tap, and the ones you could trade for.
+- **Who has it?** The cards you could trade for say how many players have
+  one to give ("2 players have it"), so no trade goes to waste on a card
+  nobody has. Who they are stays a secret.
+- **Cards show the orders they help with**: when you pick a card for your
+  army, a tick below it says which orders it meets, or that it brings a new
+  face or a new artist.
+
+### Changed
+- **Clearer orders**: A rival and Settle the score now say whose portrait
+  counts and who beat whom, by name. Every order shows how far your army
+  got, or which card meets it.
+
 ## [0.101.3] - 2026-12-22
 
 ### Fixed

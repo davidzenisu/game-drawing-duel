@@ -2299,6 +2299,9 @@ class MockGameSession extends GameSession {
   @override
   Future<List<AlbumEntry>> cardAlbum() async {
     if (server.isSpeed) throw UnsupportedError('This game has no Trading Post.');
+    // For who else has a card.
+    _openFriendPacks();
+    _expireTrades();
     return _album().$1;
   }
 
@@ -2367,6 +2370,9 @@ class MockGameSession extends GameSession {
             artist: card.card.artist,
             theme: card.theme,
             copies: held,
+            holders: held > 0
+                ? null
+                : _friends.where((f) => _copyToGive(f, card.card.id) != null).length,
             card: held > 0 ? card.card : null,
             role: card.role,
             stars: card.stars,
