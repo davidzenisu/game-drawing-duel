@@ -9,6 +9,16 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.101.0] - 2026-12-22
+
+### Added
+- **Trade straight from the album**: tapping a card you don't have opens a
+  trade for it, where you pick the card you give. No more looking for it
+  again under Trades.
+- **What a missing card is**: cards you don't have now show their type,
+  dud, enemy or boss, next to their stars. Heroes and setup drawings show
+  their rarity.
+
 ## [0.100.1] - 2026-12-22
 
 ### Fixed

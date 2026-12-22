@@ -4,16 +4,22 @@ import 'package:flutter/material.dart';
 
 import '../../theme/palette.dart';
 import '../game_session.dart';
+import '../rules/models.dart';
 import '../rules/trading_post.dart';
 import '../widgets/game_action.dart';
+import '../tutorials.dart';
 import '../widgets/collectible_card.dart';
+import '../widgets/tutorial_dialog.dart';
 import 'album_detail_screen.dart';
+import 'trade_offer_screen.dart';
+import 'trades_screen.dart';
 
 /// The card album (`docs/concept/trading-post.md`): every card of every
 /// week that reached the Trading Post, its crowned heroes and the setup
 /// drawings, each with its number (`#season-number`), by day, the newest
 /// first or the oldest. The ones you have show with their drawing, the
-/// others as blanks with their number and name. With [onPick], it picks
+/// others as blanks with their number, name and type; tapping a blank card
+/// opens a trade for it (`TradeOfferScreen`). With [onPick], it picks
 /// the card a trade wants: any card, had or not.
 class CardsScreen extends StatefulWidget {
   const CardsScreen({super.key, required this.controller, this.onPick});
@@ -63,6 +69,49 @@ class _CardsScreenState extends State<CardsScreen> {
   void dispose() {
     _scroll.dispose();
     super.dispose();
+  }
+
+  /// Whether a tapped blank's trade is opening, so a double tap opens one.
+  bool _trading = false;
+
+  /// Puts up a trade for [wanted], a card you don't have, then comes back
+  /// here.
+  Future<void> _trade(AlbumEntry wanted) async {
+    if (_trading) return;
+    _trading = true;
+    try {
+      final c = widget.controller;
+      await showTutorialOnce(context, c, Tutorial.trading);
+      if (!mounted) return;
+      final board = await runGameQuery(context, c.trades);
+      if (!mounted || board == null) return;
+      final sent = await Navigator.of(context).push(
+        MaterialPageRoute<TradeBoard>(
+          builder: (_) => TradeOfferScreen(controller: c, board: board, wanted: wanted),
+        ),
+      );
+      if (!mounted || sent == null) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Your trade for ${wanted.title} is up.'),
+            behavior: SnackBarBehavior.floating,
+            action: SnackBarAction(label: 'See trades', onPressed: _openTrades),
+          ),
+        );
+    } finally {
+      _trading = false;
+    }
+  }
+
+  Future<void> _openTrades() async {
+    if (!mounted) return;
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => TradesScreen(controller: widget.controller)));
+    // Your cards changed with the trades you made.
+    if (mounted) await _load();
   }
 
   Future<void> _load() async {
@@ -275,6 +324,8 @@ class _CardsScreenState extends State<CardsScreen> {
                                         entry,
                                       ),
                                       null when entry.opens => () => _open(days, entry),
+                                      null when !entry.owned && entry.kind == AlbumKind.card =>
+                                        () => _trade(entry),
                                       _ => null,
                                     },
                                   );
@@ -541,13 +592,14 @@ class _TimelineScrubberState extends State<TimelineScrubber> {
 }
 
 /// An album entry: the card, crowned hero or setup drawing if you have
-/// it, as a reduced collectible card, or a blank with its number and name.
+/// it, as a reduced collectible card, or a blank with its number, name and
+/// type.
 class AlbumTile extends StatelessWidget {
   const AlbumTile({super.key, required this.entry, required this.week, this.onTap});
 
   final AlbumEntry entry;
 
-  /// Opens its details; null for a blank.
+  /// Opens its details, or a trade for a blank card; null for neither.
   final VoidCallback? onTap;
 
   /// Its week number.
@@ -556,7 +608,7 @@ class AlbumTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tile = switch (entry.card) {
-      null => _Blank(entry: entry),
+      null => _Blank(entry: entry, trades: onTap != null),
       final card => Center(
         child: CollectibleCardTile(
           face: CardFace.ofEntry(entry, card, week: week),
@@ -568,25 +620,34 @@ class AlbumTile extends StatelessWidget {
       null => tile,
       final onTap => Semantics(
         button: true,
-        label: 'Show ${entry.label} in full',
+        label: entry.owned ? 'Show ${entry.label} in full' : 'Trade for ${entry.label}',
         child: InkWell(borderRadius: BorderRadius.circular(14), onTap: onTap, child: tile),
       ),
     };
   }
 }
 
-/// A card you don't have yet: only its number and name, who drew it, and
-/// a card's stars.
+/// A card you don't have yet: only its number and name, who drew it, its
+/// type and a card's stars, with a trade icon if tapping it [trades].
 class _Blank extends StatelessWidget {
-  const _Blank({required this.entry});
+  const _Blank({required this.entry, this.trades = false});
 
   final AlbumEntry entry;
+  final bool trades;
+
+  /// Its frame once you have it, for its type's colours.
+  CardFrame get _frame => switch (entry.kind) {
+    AlbumKind.card => CardFrame.of(entry.cardRarity ?? CardRarity.dud),
+    _ => CardFrame.ofRarity(entry.rarity ?? Rarity.basic),
+  };
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final faint = theme.colorScheme.onSurface.withValues(alpha: 0.5);
-    return DecoratedBox(
+    final frame = _frame;
+    final stars = entry.kind == AlbumKind.card ? entry.stars : null;
+    final blank = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: faint, width: 1.5),
@@ -627,30 +688,61 @@ class _Blank extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-            // A card's stars, to know what to give for it in a trade.
-            if ((entry.kind, entry.stars) case (AlbumKind.card, final stars?)) ...[
-              const SizedBox(height: 6),
-              Semantics(
-                label: '$stars stars',
-                child: ExcludeSemantics(
-                  child: FittedBox(
-                    key: const ValueKey('blank-stars'),
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.star_rounded, size: 16, color: AppPalette.star),
-                        const SizedBox(width: 2),
-                        Text('$stars', style: theme.textTheme.titleSmall),
-                      ],
+            const SizedBox(height: 6),
+            // Its type, and a card's stars, to know what to give for it in a
+            // trade.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    key: const ValueKey('blank-type'),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: frame.colors[1],
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      AlbumDetails.typeText(entry),
+                      style: theme.textTheme.labelMedium?.copyWith(color: frame.ink),
                     ),
                   ),
-                ),
+                  if (stars != null) ...[
+                    const SizedBox(width: 6),
+                    Semantics(
+                      label: '$stars stars',
+                      child: ExcludeSemantics(
+                        child: Row(
+                          key: const ValueKey('blank-stars'),
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.star_rounded, size: 16, color: AppPalette.star),
+                            const SizedBox(width: 2),
+                            Text('$stars', style: theme.textTheme.titleSmall),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
-            ],
+            ),
           ],
         ),
       ),
+    );
+    if (!trades) return blank;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        blank,
+        Positioned(
+          top: 8,
+          right: 8,
+          child: Icon(Icons.swap_horiz_rounded, size: 18, color: theme.colorScheme.primary),
+        ),
+      ],
     );
   }
 }
