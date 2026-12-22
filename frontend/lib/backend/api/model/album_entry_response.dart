@@ -22,6 +22,7 @@ class AlbumEntryResponse {
     this.crownPlace,
     required this.day,
     this.defaultPrompt = false,
+    this.holders,
     required this.id,
     required this.kind,
     required this.number,
@@ -63,6 +64,8 @@ class AlbumEntryResponse {
 
   bool defaultPrompt;
 
+  int? holders;
+
   String id;
 
   String kind;
@@ -103,6 +106,7 @@ class AlbumEntryResponse {
     r'crown_place': crownPlace,
     r'day': day,
     r'default_prompt': defaultPrompt,
+    r'holders': holders,
     r'id': id,
     r'kind': kind,
     r'number': number,
@@ -140,6 +144,7 @@ class AlbumEntryResponse {
       crownPlace: mapValueOfType<int>(json, r'crown_place'),
       day: mapValueOfType<int>(json, r'day')!,
       defaultPrompt: mapValueOfType<bool>(json, r'default_prompt') ?? false,
+      holders: mapValueOfType<int>(json, r'holders'),
       id: mapValueOfType<String>(json, r'id')!,
       kind: mapValueOfType<String>(json, r'kind')!,
       number: mapValueOfType<int>(json, r'number')!,

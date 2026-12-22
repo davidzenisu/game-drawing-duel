@@ -9,6 +9,7 @@ in an army trades, but a card is up in one trade at a time; one sent in an
 army cancels its trade (`cancel_holding`)."""
 
 import uuid
+from collections import Counter
 from collections.abc import Iterable
 from datetime import datetime, timedelta
 
@@ -87,6 +88,31 @@ def copy_to_give(
         ),
         None,
     )
+
+
+def holders(
+    session: Session, server: Server, seat: ServerSeat, now: datetime
+) -> Counter[uuid.UUID]:
+    """How many other players of `server` could give a card of each
+    challenger to accept a trade, as `copy_to_give` picks it: one they
+    have, haven't used up and haven't put up in an open trade."""
+    up = select(Trade.card_id).where(
+        Trade.server_id == server.id,
+        Trade.status == TradeStatus.OPEN.value,
+        Trade.expires_at > now,
+    )
+    rows = session.execute(
+        select(Card.character_id, func.count(Card.owner_id.distinct()))
+        .join(ServerSeat, ServerSeat.id == Card.owner_id)
+        .where(
+            ServerSeat.server_id == server.id,
+            Card.owner_id != seat.id,
+            Card.recruit_id.is_(None),
+            Card.id.not_in(up),
+        )
+        .group_by(Card.character_id)
+    )
+    return Counter({id: n for id, n in rows})
 
 
 def offer(

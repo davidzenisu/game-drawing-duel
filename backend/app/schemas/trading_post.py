@@ -152,6 +152,10 @@ class AlbumEntryResponse(BaseModel):
     # setup drawing. The character (and its drawing) only once you have one.
     copies: int
     character: CharacterResponse | None = None
+    # A card you don't have: how many other players could give one in a trade
+    # now (`app.trades.holders`), never who. Only in the album; null for the
+    # rest.
+    holders: int | None = None
     # A card's role, stars and rarity in its world (`app.rules.CardRarity`);
     # a hero's or setup drawing's rarity (`app.rules.Rarity`).
     role: str | None = None

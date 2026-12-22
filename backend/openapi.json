@@ -327,6 +327,17 @@
             "title": "Default Prompt",
             "type": "boolean"
           },
+          "holders": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holders"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -5158,7 +5169,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.101.3"
+    "version": "0.102.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -9804,7 +9815,7 @@
     },
     "/servers/{code}/trading-post/album": {
       "get": {
-        "description": "The card album: every card, crowned hero and setup drawing, each\nnumbered by season; the ones you have with their drawing and details\n(its prompt's author, its stars, its crown, its Arena standing), the\nothers only by name.",
+        "description": "The card album: every card, crowned hero and setup drawing, each\nnumbered by season; the ones you have with their drawing and details\n(its prompt's author, its stars, its crown, its Arena standing), the\nothers only by name, with how many other players could trade a card.",
         "operationId": "get_album_servers__code__trading_post_album_get",
         "parameters": [
           {

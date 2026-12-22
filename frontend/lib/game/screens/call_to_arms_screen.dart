@@ -5,15 +5,19 @@ import '../rules/themes.dart';
 import '../rules/trading_post.dart';
 import '../widgets/card_art.dart';
 import '../widgets/game_action.dart';
+import '../widgets/army_card_tile.dart';
 import '../widgets/trading_card_tile.dart';
 import 'army_fight_screen.dart';
+import 'find_army_cards_sheet.dart';
 import 'trade_offer_screen.dart';
+import 'trades_screen.dart';
 
 /// A crowned hero's call to arms (`docs/concept/trading-post.md`): a slot
 /// for each card its army takes, tapped to pick one of your cards for it
 /// ([_SlotSheet]), the stars they add up to, and the rules and orders it
 /// sets. The wanted cards you have are in from the start, with a trade to put
-/// up for each one you're missing. Pops with your cards once the army is
+/// up for each one you're missing; and for an order not met yet, the cards
+/// that help meet it ([FindArmyCardsSheet]). Pops with your cards once the army is
 /// sent.
 class CallToArmsScreen extends StatefulWidget {
   const CallToArmsScreen({
@@ -88,12 +92,21 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
   /// Puts up a trade for [wanted], a wanted card you're missing; your
   /// cards load again after.
   Future<void> _trade(WantedCard wanted) async {
-    final c = widget.controller;
-    final loaded = await runGameQuery(context, () async => (await c.cardAlbum(), await c.trades()));
+    final loaded = await _loadAlbum();
     if (!mounted || loaded == null) return;
     final (album, board) = loaded;
     final entry = album.where((e) => e.id == wanted.card.id).firstOrNull;
-    if (entry == null) return;
+    if (entry != null) await _offer(entry, board);
+  }
+
+  Future<(List<AlbumEntry>, TradeBoard)?> _loadAlbum() {
+    final c = widget.controller;
+    return runGameQuery(context, () async => (await c.cardAlbum(), await c.trades()));
+  }
+
+  /// Picks the card you give for [entry].
+  Future<void> _offer(AlbumEntry entry, TradeBoard board) async {
+    final c = widget.controller;
     final sent = await Navigator.of(context).push(
       MaterialPageRoute<TradeBoard>(
         builder: (_) => TradeOfferScreen(
@@ -107,6 +120,98 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
     if (!mounted || sent == null) return;
     // Cards traded away leave the army.
     setState(() => _useBoard(sent));
+  }
+
+  /// The army's cards that stay when [theme]'s card joins it, taking the
+  /// place of the one of its theme, and of [swaps].
+  List<TradingCard> _staying(DailyTheme theme, {TradingCard? swaps}) => [
+    for (final c in _army.values)
+      if (c.theme != theme && c.theme != swaps?.theme) c,
+  ];
+
+  /// What [card] brings to the call's orders.
+  List<String> _tagsOf(TradingCard card, {TradingCard? swaps}) {
+    final others = [for (final c in _staying(card.theme, swaps: swaps)) ArmyCard.of(c)];
+    return [for (final o in _call.orders) ?o.tagOf(ArmyCard.of(card), others: others)];
+  }
+
+  /// Why [card] can't join the army as it is, or null: no slot is left, or
+  /// only the boss's.
+  String? _blocked(TradingCard card) {
+    final wanted = {for (final w in _call.wanted) w.card.id};
+    final after = [..._staying(card.theme), card];
+    final left =
+        _call.size - wanted.length - after.where((c) => !wanted.contains(c.card.id)).length;
+    if (left < 0) return 'No slot left';
+    if (left == 0 && !after.any((c) => c.role == CardRole.boss)) {
+      return "Would take the boss's slot";
+    }
+    return null;
+  }
+
+  /// Opens the cards that help meet [order]: yours to put in the army, the
+  /// others to trade for.
+  Future<void> _find(ArmyOrder order) async {
+    final loaded = await _loadAlbum();
+    if (!mounted || loaded == null) return;
+    final (album, board) = loaded;
+    setState(() => _useBoard(board));
+    final army = [for (final c in _army.values) ArmyCard.of(c)];
+    final wantedThemes = {for (final w in _call.wanted) w.theme};
+    final wantedIds = {for (final w in _call.wanted) w.card.id};
+    final found =
+        [
+          for (final e in album)
+            if (e.kind == AlbumKind.card &&
+                e.week == _call.week &&
+                // A wanted card takes its theme, so of those only itself, missing.
+                (!wantedThemes.contains(e.theme) || wantedIds.contains(e.id)) &&
+                !army.any((c) => c.id == e.id) &&
+                order.helpedBy(
+                  ArmyCard.ofEntry(e),
+                  others: [for (final c in _staying(e.theme!)) ArmyCard.of(c)],
+                  army: army,
+                ))
+              e,
+        ]..sort((a, b) {
+          final (takenA, takenB) = (_army.containsKey(a.theme), _army.containsKey(b.theme));
+          if (takenA != takenB) return takenA ? 1 : -1;
+          return b.stars!.compareTo(a.stars!);
+        });
+    final week = widget.controller.weekOf(_call.week);
+    final picked = await showModalBottomSheet<VoidCallback>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (context) => FindArmyCardsSheet(
+        title: order.kind.label,
+        text: order.description(heroPlayer: _call.hero.subject, week: week),
+        week: week,
+        yours: [for (final e in found) ?_copyOf(e.id)],
+        missing: [
+          for (final e in found)
+            if (_copyOf(e.id) == null) e,
+        ],
+        wanted: wantedIds,
+        board: board,
+        replaces: (theme) => _army[theme]?.card.title,
+        blocked: _blocked,
+        onPick: (card) => Navigator.pop(context, () => setState(() => _army[card.theme] = card)),
+        onOffer: (entry) => Navigator.pop(context, () => _offer(entry, board)),
+        onTrades: () => Navigator.pop(context, _openTrades),
+      ),
+    );
+    if (mounted) picked?.call();
+  }
+
+  /// The open trades, one of which gives a card found; your cards load
+  /// again after.
+  Future<void> _openTrades() async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => TradesScreen(controller: widget.controller)));
+    if (mounted) await _loadTrades();
   }
 
   /// Mockup only: hands you an army that answers the call and picks it.
@@ -169,6 +274,7 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
         weekOf: widget.controller.weekOf,
         isUp: (card) => _upForTrade.contains(card.id),
         replaces: (card) => swaps == null ? _army[card.theme]?.card.title : null,
+        tagsOf: (card) => _tagsOf(card, swaps: swaps),
         canPick: (card) => !bossOnly || card.role == CardRole.boss,
         onPick: (card) => Navigator.pop(
           context,
@@ -334,7 +440,12 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
                     ),
                     const SizedBox(height: 12),
                     // What it asks, to look at.
-                    _Rules(call: _call, army: const [], problems: _call.problems(const [])),
+                    _Rules(
+                      call: _call,
+                      week: widget.controller.weekOf(_call.week),
+                      picked: const [],
+                      problems: _call.problems(const []),
+                    ),
                   ] else ...[
                     Text('Your army', style: text.titleMedium),
                     const SizedBox(height: 8),
@@ -348,7 +459,13 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
                     const SizedBox(height: 12),
                     _StarBar(stars: stars, target: _call.target),
                     const SizedBox(height: 12),
-                    _Rules(call: _call, army: army, problems: problems),
+                    _Rules(
+                      call: _call,
+                      week: widget.controller.weekOf(_call.week),
+                      picked: picked,
+                      problems: problems,
+                      onFind: _find,
+                    ),
                     for (final wanted in _call.wanted)
                       if (!_cards.any((c) => c.card.id == wanted.card.id)) ...[
                         const SizedBox(height: 8),
@@ -651,16 +768,39 @@ class _StarBar extends StatelessWidget {
   }
 }
 
-/// Every rule of the call, each ticked once the army meets it.
+/// Every rule of the call, each ticked once the army meets it, the orders
+/// with how far it got.
 class _Rules extends StatelessWidget {
-  const _Rules({required this.call, required this.army, required this.problems});
+  const _Rules({
+    required this.call,
+    required this.week,
+    required this.picked,
+    required this.problems,
+    this.onFind,
+  });
 
   final CallToArms call;
-  final List<ArmyCard> army;
+
+  /// Its week's number.
+  final int week;
+  final List<TradingCard> picked;
   final List<String> problems;
+
+  /// Finds the cards that help meet an order; null for rules only to look
+  /// at, without the army's progress.
+  final void Function(ArmyOrder order)? onFind;
+
+  /// How far the army got with [order], or the card that meets it.
+  String? _progress(ArmyOrder order, List<ArmyCard> army) {
+    if (onFind == null) return null;
+    if (order.progress(army) case final progress?) return progress;
+    final by = picked.where((c) => order.metBy(ArmyCard.of(c))).firstOrNull;
+    return by == null ? null : "Met by ${by.card.subject}'s ${by.card.title}";
+  }
 
   @override
   Widget build(BuildContext context) {
+    final army = [for (final c in picked) ArmyCard.of(c)];
     bool met(String rule) => !problems.contains(rule);
     final wanted = [for (final w in call.wanted) "${w.card.subject}'s ${w.card.title}"];
     return Card(
@@ -688,7 +828,22 @@ class _Rules extends StatelessWidget {
               subtitle: "The hero's comrades from its week",
             ),
           for (final order in call.orders)
-            _Rule(met: order.met(army), title: order.kind.label, subtitle: order.description),
+            _Rule(
+              met: order.met(army),
+              title: order.kind.label,
+              subtitle: order.description(heroPlayer: call.hero.subject, week: week),
+              progress: _progress(order, army),
+              action: switch (onFind) {
+                final onFind? when !order.met(army) => TextButton.icon(
+                  key: ValueKey('find-${order.kind.key}'),
+                  onPressed: () => onFind(order),
+                  style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 12)),
+                  icon: const Icon(Icons.search_rounded, size: 18),
+                  label: const Text('Find cards'),
+                ),
+                _ => null,
+              },
+            ),
         ],
       ),
     );
@@ -696,11 +851,19 @@ class _Rules extends StatelessWidget {
 }
 
 class _Rule extends StatelessWidget {
-  const _Rule({required this.met, required this.title, required this.subtitle});
+  const _Rule({
+    required this.met,
+    required this.title,
+    required this.subtitle,
+    this.progress,
+    this.action,
+  });
 
   final bool met;
   final String title;
   final String subtitle;
+  final String? progress;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -713,7 +876,18 @@ class _Rule extends StatelessWidget {
         semanticLabel: met ? 'Met' : 'Not met yet',
       ),
       title: Text(title),
-      subtitle: Text(subtitle),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(subtitle),
+          if (progress case final progress?)
+            Text(
+              progress,
+              style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w700),
+            ),
+          ?action,
+        ],
+      ),
     );
   }
 }
@@ -730,6 +904,7 @@ class _SlotSheet extends StatelessWidget {
     required this.weekOf,
     required this.isUp,
     required this.replaces,
+    required this.tagsOf,
     required this.canPick,
     required this.onPick,
     required this.actions,
@@ -746,6 +921,9 @@ class _SlotSheet extends StatelessWidget {
 
   /// The title of the card it takes the place of, if any.
   final String? Function(TradingCard card) replaces;
+
+  /// What it brings to the call's orders.
+  final List<String> Function(TradingCard card) tagsOf;
 
   /// Whether it can be picked, else it's greyed out.
   final bool Function(TradingCard card) canPick;
@@ -776,34 +954,19 @@ class _SlotSheet extends StatelessWidget {
                   alignment: WrapAlignment.center,
                   children: [
                     for (final card in cards)
-                      SizedBox(
-                        width: 140,
-                        child: Opacity(
-                          opacity: canPick(card) ? 1 : 0.4,
-                          child: InkWell(
-                            key: ValueKey('army-card-${card.card.id}'),
-                            onTap: canPick(card) ? () => onPick(card) : null,
-                            borderRadius: BorderRadius.circular(14),
-                            child: Column(
-                              children: [
-                                TradingCardTile(
-                                  card: card,
-                                  week: weekOf(card.week),
-                                  copies: copiesOf(card),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  [
-                                    card.theme.label,
-                                    if (isUp(card)) 'Up for trade',
-                                    if (replaces(card) case final title?) 'Replaces $title',
-                                  ].join(' · '),
-                                  style: styles.labelSmall,
-                                  textAlign: TextAlign.center,
-                                ),
-                              ],
-                            ),
-                          ),
+                      ArmyCardTile(
+                        key: ValueKey('army-card-${card.card.id}'),
+                        onTap: canPick(card) ? () => onPick(card) : null,
+                        tags: tagsOf(card),
+                        notes: [
+                          card.theme.label,
+                          if (isUp(card)) 'Up for trade',
+                          if (replaces(card) case final title?) 'Replaces $title',
+                        ],
+                        child: TradingCardTile(
+                          card: card,
+                          week: weekOf(card.week),
+                          copies: copiesOf(card),
                         ),
                       ),
                   ],

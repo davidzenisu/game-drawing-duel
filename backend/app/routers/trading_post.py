@@ -3,6 +3,7 @@ the packs waiting for you, the calls to arms (`app.armies`) and trades with
 other players (`app.trades`)."""
 
 import uuid
+from collections import Counter
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
@@ -417,6 +418,8 @@ class _AlbumEntries:
         self.server = server
         self.seat = seat
         self.cards, self.copies = album.owned(session, seat)
+        # How many others could trade each card, once looked up (the album).
+        self.holders: Counter[uuid.UUID] | None = None
         self._authors: dict | None = None
         # Each week's decided Arena, everyone's ranking and yours, by
         # challenger.
@@ -487,6 +490,11 @@ class _AlbumEntries:
             theme=c.theme,
             copies=n,
             character=character_response(c) if n else None,
+            holders=(
+                self.holders[c.id]
+                if self.holders is not None and entry.kind == album.Kind.CARD and not n
+                else None
+            ),
             role=entry.role.value if entry.role else None,
             stars=entry.stars,
             rarity=(
@@ -503,11 +511,12 @@ def get_album(code: Code, player: CurrentPlayer, session: DbSession) -> AlbumRes
     """The card album: every card, crowned hero and setup drawing, each
     numbered by season; the ones you have with their drawing and details
     (its prompt's author, its stars, its crown, its Arena standing), the
-    others only by name."""
+    others only by name, with how many other players could trade a card."""
     server, seat = _game(session, code, player.id)
     entries = album.entries(session, server, days.current_day(server))
     builder = _AlbumEntries(session, server, seat)
     builder.authors(entries)
+    builder.holders = trades.holders(session, server, seat, utc_now())
     return AlbumResponse(entries=[builder.response(e) for e in entries])
 
 

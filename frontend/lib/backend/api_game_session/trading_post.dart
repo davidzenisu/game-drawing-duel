@@ -100,6 +100,7 @@ mixin _TradingPost on _ApiSessionBase {
           null => null,
         },
         copies: entry.copies,
+        holders: entry.holders,
         card: switch (entry.character) {
           final character? => await _card(server, character),
           null => null,

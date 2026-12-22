@@ -536,21 +536,54 @@ class ArmyOrder {
   final int count;
   final List<String> players;
 
-  bool met(List<ArmyCard> cards) => switch (kind) {
-    ArmyOrderKind.manyFaces => {for (final c in cards) c.subject}.length >= count,
-    ArmyOrderKind.manyHands => {for (final c in cards) c.artist}.length >= count,
-    ArmyOrderKind.artistsHand => cards.any((c) => players.contains(c.artist)),
-    _ => cards.any((c) => players.contains(c.subject)),
+  /// It counts different players or artists, rather than asking for a card.
+  bool get _counts => kind == ArmyOrderKind.manyFaces || kind == ArmyOrderKind.manyHands;
+
+  /// The one of [card] it looks at: the player it portrays or its artist.
+  String _who(ArmyCard card) => switch (kind) {
+    ArmyOrderKind.manyHands || ArmyOrderKind.artistsHand => card.artist,
+    _ => card.subject,
   };
 
-  /// What it asks for, e.g. "Cards portraying at least 4 different players".
-  String get description => switch (kind) {
+  int _different(List<ArmyCard> cards) => {for (final c in cards) _who(c)}.length;
+
+  /// Whether [card] meets it on its own; never for "many faces" and "many
+  /// hands", which take several.
+  bool metBy(ArmyCard card) => !_counts && players.contains(_who(card));
+
+  bool met(List<ArmyCard> cards) => _counts ? _different(cards) >= count : cards.any(metBy);
+
+  /// Whether putting a card in an army gets it closer to meeting this:
+  /// [army] before, [card] and the [others] it joins after (without the one
+  /// it replaces).
+  bool helpedBy(ArmyCard card, {required List<ArmyCard> others, required List<ArmyCard> army}) =>
+      _counts ? _different([...others, card]) > _different(army) : metBy(card);
+
+  /// What [card] brings to it next to the [others] of its army, e.g. "Kin"
+  /// or "New face"; null for nothing.
+  String? tagOf(ArmyCard card, {required List<ArmyCard> others}) {
+    if (!_counts) return metBy(card) ? kind.label : null;
+    if (others.any((c) => _who(c) == _who(card))) return null;
+    return kind == ArmyOrderKind.manyFaces ? 'New face' : 'New artist';
+  }
+
+  /// How far [cards] got, e.g. "3 of 4 players"; null for an order a single
+  /// card meets.
+  String? progress(List<ArmyCard> cards) => switch (kind) {
+    ArmyOrderKind.manyFaces => '${min(_different(cards), count)} of $count players',
+    ArmyOrderKind.manyHands => '${min(_different(cards), count)} of $count artists',
+    _ => null,
+  };
+
+  /// What it asks for: who counts, then why, with the player the hero
+  /// portrays ([heroPlayer]) and its [week]'s number.
+  String description({required String heroPlayer, required int week}) => switch (kind) {
     ArmyOrderKind.manyFaces => 'Cards portraying at least $count different players',
     ArmyOrderKind.manyHands => 'Cards drawn by at least $count different artists',
     ArmyOrderKind.rival =>
-      'A card portraying ${_either(players)}, who beat the hero\'s player in its Arena',
+      "A portrait of ${_either(players)}. They beat $heroPlayer in week $week's Arena.",
     ArmyOrderKind.settleTheScore =>
-      'A card portraying ${_either(players)}, beaten by the hero\'s player in its Arena',
+      "A portrait of ${_either(players)}. $heroPlayer beat them in week $week's Arena.",
     ArmyOrderKind.kin => 'Another portrait of ${_either(players)}',
     ArmyOrderKind.artistsHand => 'A card drawn by ${_either(players)}',
   };
@@ -584,6 +617,18 @@ class ArmyCard {
         subject: card.card.subject,
         artist: card.card.artist,
         week: card.week,
+      );
+
+  /// A card of the album ([AlbumKind.card]), even one you don't have.
+  ArmyCard.ofEntry(AlbumEntry entry)
+    : this(
+        id: entry.id,
+        theme: entry.theme!.name,
+        role: entry.role!,
+        stars: entry.stars!,
+        subject: entry.subject!,
+        artist: entry.artist!,
+        week: entry.week,
       );
 
   final String id;
@@ -719,6 +764,7 @@ class AlbumEntry {
     required this.week,
     required this.title,
     required this.copies,
+    this.holders,
     this.subject,
     this.artist,
     this.theme,
@@ -762,6 +808,10 @@ class AlbumEntry {
 
   /// Your cards of it, or your copies of a hero or setup drawing.
   final int copies;
+
+  /// How many other players could give one in a trade now; only for a card
+  /// you don't have, and null when unknown.
+  final int? holders;
 
   /// Its drawing, only when you have it.
   final CharacterCard? card;
@@ -830,6 +880,7 @@ class AlbumEntry {
     week: week,
     title: title,
     copies: copies,
+    holders: holders,
     subject: subject,
     artist: artist,
     theme: theme,

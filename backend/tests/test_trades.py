@@ -4,9 +4,9 @@ from unittest import mock
 
 from sqlalchemy import select
 
-from app import armies, rules
+from app import armies, rules, trades
 from app.database import utc_now
-from app.models import CallToArms, Card, Trade
+from app.models import CallToArms, Card, Recruit, Trade
 from tests import test_trading_post as tp
 from tests.helpers import bearer, make_token
 from tests.test_arena import ArenaTestCase
@@ -174,6 +174,51 @@ class TradeApiTests(ArenaTestCase):
         self.assertEqual(self.answer(robins["id"], subject=ADMIN).status_code, 200)
         self.assertEqual(self.owner(again[0]), self.seat_id(ROBIN))
         self.assertEqual(self.owner(mine[0]), self.seat_id(ADMIN))
+
+    def test_how_many_others_could_give_a_card(self) -> None:
+        wanted, other = self.pool[:2]
+
+        def holders(subject: str = ADMIN) -> int | None:
+            response = self.client.get(
+                f"/servers/{self.code}/trading-post/album", headers=player(subject)
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            entries = {e["id"]: e for e in response.json()["entries"]}
+            for entry in entries.values():
+                if entry["kind"] != "card" or entry["copies"]:
+                    self.assertIsNone(entry["holders"], "only cards you miss")
+            return entries[wanted]["holders"]
+
+        self.assertEqual(holders(), 0)
+        robins = self.give(ROBIN, [wanted, wanted])
+        self.assertEqual(holders(), 1, "a player with two copies counts once")
+        self.assertIsNone(holders(ROBIN), "Robin has it")
+        self.trade(robins[0], other, ROBIN)
+        self.assertEqual(holders(), 1, "the other copy is free")
+        trade = self.trade(robins[1], other, ROBIN)
+        self.assertEqual(holders(), 0, "both are up for trade")
+        self.assertEqual(self.answer(trade["id"], "withdraw").status_code, 200)
+        self.assertEqual(holders(), 1)
+        later = utc_now() + timedelta(hours=rules.TRADE_HOURS + 1)
+        with self.session_factory() as session:
+            server = self.server(session)
+            seat = self.seat_of(session, ADMIN)
+            card = session.get(Card, uuid.UUID(robins[1]))
+            call = session.scalars(select(CallToArms)).first()
+            recruit = Recruit(
+                seat_id=card.owner_id,
+                call_id=call.id,
+                character_id=call.character_id,
+                cards=[wanted],
+                day=22,
+            )
+            session.add(recruit)
+            session.flush()
+            card.recruit_id = recruit.id
+            session.commit()
+            free = trades.holders(session, server, seat, later)
+            self.assertEqual(free[uuid.UUID(wanted)], 1, "the trade expired")
+        self.assertEqual(holders(), 0, "one used up, one up for trade")
 
     def test_three_trades_a_day(self) -> None:
         cards = self.give(ADMIN, self.pool[: rules.TRADES_PER_DAY + 1])

@@ -416,7 +416,8 @@ enum Tutorial {
         text:
             "Two wanted cards, the hero's comrades from its week, must join the army. The ones you have "
             'are in it from the start; missing one? Put up a trade for it. The orders ask for more, like cards portraying many different players or '
-            'drawn by the hero\'s artist. Each rule ticks once your army meets it.',
+            'drawn by the hero\'s artist. Each rule ticks once your army meets it, and Find cards shows the '
+            'cards that help with an order, yours and those to trade for.',
       ),
       const TutorialPage(
         icon: Icons.emoji_events_rounded,
