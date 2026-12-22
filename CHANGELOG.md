@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.102.1] - 2026-12-22
+
+### Fixed
+- **Find cards opens right away**: in a call to arms, your own cards show
+  at once, and the ones you could trade for are usually there already too.
+  Putting up a trade for a missing wanted card is quicker as well.
+
 ## [0.102.0] - 2026-12-22
 
 ### Added

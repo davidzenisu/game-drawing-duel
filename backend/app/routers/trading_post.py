@@ -27,7 +27,7 @@ from app import (
 from app.auth import CurrentPlayer
 from app.database import utc_now
 from app.deps import Code, DbSession, running_game
-from app.models import Card, Character, Server, ServerSeat, TradeStatus
+from app.models import CallToArms, Card, Character, Server, ServerSeat, TradeStatus
 from app.responses import character_response
 from app.schemas import (
     AlbumEntryResponse,
@@ -518,6 +518,34 @@ def get_album(code: Code, player: CurrentPlayer, session: DbSession) -> AlbumRes
     builder.authors(entries)
     builder.holders = trades.holders(session, server, seat, utc_now())
     return AlbumResponse(entries=[builder.response(e) for e in entries])
+
+
+@router.get(
+    "/{code}/trading-post/calls/{call_id}/missing", response_model=AlbumResponse
+)
+def get_missing_cards(
+    code: Code, call_id: uuid.UUID, player: CurrentPlayer, session: DbSession
+) -> AlbumResponse:
+    """The cards an army for a call to arms could take that you don't have:
+    those of the hero's week, as the album shows them, with how many other
+    players could trade each. Unlike the album, cheap enough to load with
+    every call you open: no other week's cards, nor any details."""
+    # The call was drawn already, so there's nothing to settle (`_game`).
+    server, seat = running_game(session, code, player.id)
+    call = session.get(CallToArms, call_id)
+    if call is None or call.server_id != server.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="No such call to arms")
+    builder = _AlbumEntries(session, server, seat)
+    builder.holders = trades.holders(session, server, seat, utc_now())
+    return AlbumResponse(
+        entries=[
+            builder.response(e)
+            for e in album.entries_of(
+                session, server, days.current_day(server), call.week
+            )
+            if e.kind == album.Kind.CARD and e.character.id not in builder.cards
+        ]
+    )
 
 
 def _standing(place: int, s: arena.Standing) -> ArenaStanding:

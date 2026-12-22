@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -1540,8 +1541,15 @@ void main() {
     Navigator.of(tester.element(find.byType(TradesScreen))).pop();
     await tester.pumpAndSettle();
 
+    // Loaded with the screen, and again after a look at the trades only.
+    expect(game.loads, 2);
+
     // Without trades left, only yours can be tapped: it joins the army.
     game.left = 0;
+    await tap(findRival);
+    await tap(find_('Offered'));
+    Navigator.of(tester.element(find.byType(TradesScreen))).pop();
+    await tester.pumpAndSettle();
     await tap(findRival);
     expect(find.text("You've made your 3 trades for today."), findsOneWidget);
     await tap(find_('Weak'));
@@ -1550,6 +1558,71 @@ void main() {
     expect(find.text("Met by Sam's Your Sam"), findsOneWidget);
     expect(find.text('2 of 2 players'), findsOneWidget);
     expect(find.text('Find cards'), findsNothing, reason: 'every order is met');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('finding cards opens at once, the ones to trade for once loaded', (tester) async {
+    tester.view.physicalSize = const Size(400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = _OwnCards();
+    await launchedGame(create: () => game, day: 22);
+    AlbumEntry entry(String id) => AlbumEntry(
+      season: 1,
+      number: 1,
+      id: id,
+      kind: AlbumKind.card,
+      day: 5,
+      week: 7,
+      title: id,
+      subject: 'Sam',
+      artist: 'Kim',
+      theme: DailyTheme.values.first,
+      copies: 0,
+      holders: 1,
+      role: CardRole.enemy,
+      stars: 5,
+      cardRarity: CardRarity.enemy,
+    );
+    game.album = [entry('Rival')];
+    final first = Completer<void>();
+    game.wait = first.future;
+    final call = CallToArms(
+      id: 'call',
+      hero: game.collection.first.card,
+      heroStars: 2,
+      week: 7,
+      size: 2,
+      target: 10,
+      orders: const [
+        ArmyOrder(kind: ArmyOrderKind.rival, players: ['Sam']),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CallToArmsScreen(controller: game, call: call, cards: const []),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Find cards'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('You have (0)'), findsOneWidget, reason: 'before the rest is loaded');
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(game.loads, 1, reason: 'on its way since the screen opened');
+
+    first.completeError(StateError('offline'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    final second = Completer<void>();
+    game.wait = second.future;
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    second.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('You could trade for (1)'), findsOneWidget);
+    expect(find.text('1 player has it'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -1699,8 +1772,20 @@ class _OwnCards extends MockGameSession {
   List<Trade> open = const [];
   int left = 3;
 
+  /// How often the cards to trade for were loaded, and what the load waits
+  /// for.
+  int loads = 0;
+  Future<void>? wait;
+
   @override
-  Future<List<AlbumEntry>> cardAlbum() async => album;
+  Future<List<AlbumEntry>> missingCards(CallToArms call) async {
+    loads++;
+    await wait;
+    return [
+      for (final e in album)
+        if (e.week == call.week && !e.owned) e,
+    ];
+  }
 
   @override
   Future<TradeBoard> trades() async => TradeBoard(tradesLeft: left, trades: open, cards: own);

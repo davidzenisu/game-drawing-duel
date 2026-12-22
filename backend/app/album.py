@@ -25,17 +25,23 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app import (
-    arena,
     campaign,
     campaign_worlds,
     days,
-    finale,
     player_stats,
     pulls,
     rules,
     trading_post,
 )
-from app.models import Card, Character, Server, ServerSeat
+from app.models import (
+    ArenaHero,
+    CampaignWorld,
+    Card,
+    Character,
+    Server,
+    ServerSeat,
+    WeeklyHero,
+)
 
 
 class Kind(StrEnum):
@@ -110,6 +116,34 @@ def _setup(session: Session, server: Server) -> list[Character]:
     return sorted(drawings, key=order)
 
 
+def _crowns(
+    session: Session, server: Server, weeks: list[int]
+) -> dict[int, list[tuple[uuid.UUID, tuple, Crown, int]]]:
+    """The crowned heroes of each of `weeks`, with their rank in their day,
+    how they were crowned and their place: the weekly heroes last, after the
+    Arena's winners (3rd, 2nd, 1st). In two queries."""
+    crowns: dict[int, list[tuple[uuid.UUID, tuple, Crown, int]]] = {
+        week: [] for week in weeks
+    }
+    for week, id, place in session.execute(
+        select(ArenaHero.week, ArenaHero.character_id, ArenaHero.place).where(
+            ArenaHero.server_id == server.id,
+            ArenaHero.week.in_(weeks),
+            ArenaHero.character_id.is_not(None),
+        )
+    ):
+        crowns[week].append((id, (2, -(place or 0)), Crown.ARENA, place or 0))
+    for week, id, place in session.execute(
+        select(WeeklyHero.day, WeeklyHero.character_id, WeeklyHero.place).where(
+            WeeklyHero.server_id == server.id,
+            WeeklyHero.day.in_(weeks),
+            WeeklyHero.character_id.is_not(None),
+        )
+    ):
+        crowns[week].append((id, (3, 0), Crown.WEEK, place or 1))
+    return crowns
+
+
 def entries(session: Session, server: Server, day: int) -> list[Entry]:
     """The album by `day`: season 0, then each season's cards, oldest
     first, numbered."""
@@ -120,22 +154,41 @@ def entries(session: Session, server: Server, day: int) -> list[Entry]:
     worlds = sorted(
         trading_post.card_worlds(session, server, day), key=lambda w: w.week
     )
-    if not worlds:
-        return result
-    ids = [id for w in worlds for id in campaign_worlds.character_ids(w)]
-    crowns: dict[int, list[tuple[uuid.UUID, tuple, Crown, int]]] = {}
-    for w in worlds:
-        # The weekly hero last, after the Arena's winners (3rd, 2nd, 1st).
-        heroes = [
-            (id, (3, 0), Crown.WEEK, h.place or 1)
-            for id, h in finale.heroes_of(session, server, w.week).items()
-        ]
-        winners = [
-            (h.character_id, (2, -(h.place or 0)), Crown.ARENA, h.place or 0)
-            for h in arena.winners_of(session, server, w.week)
-        ]
-        crowns[w.week] = winners + heroes
-    crowned = [id for cs in crowns.values() for id, *_ in cs]
+    return result + _numbered(session, server, worlds, worlds)
+
+
+def entries_of(session: Session, server: Server, day: int, week: int) -> list[Entry]:
+    """The entries of `week` alone, numbered as in the album (`entries`),
+    without loading the other weeks' characters."""
+    season = rules.season_of(player_stats.week_number(server, week))
+    worlds = sorted(
+        (
+            w
+            for w in trading_post.card_worlds(session, server, day)
+            if w.week <= week
+            and rules.season_of(player_stats.week_number(server, w.week)) == season
+        ),
+        key=lambda w: w.week,
+    )
+    return _numbered(session, server, worlds, [w for w in worlds if w.week == week])
+
+
+def _numbered(
+    session: Session,
+    server: Server,
+    worlds: list[CampaignWorld],
+    shown: list[CampaignWorld],
+) -> list[Entry]:
+    """The entries of the worlds `shown`, numbered by season after those of
+    the `worlds` before them, which are only counted. Oldest first, as
+    `worlds` has to be."""
+    if not shown:
+        return []
+    result: list[Entry] = []
+    ids = [id for w in shown for id in campaign_worlds.character_ids(w)]
+    crowns = _crowns(session, server, [w.week for w in worlds])
+    crowned = [id for w in shown for id, *_ in crowns[w.week]]
+    weeks_shown = {w.week for w in shown}
     characters = {
         c.id: c
         for c in session.scalars(
@@ -147,6 +200,9 @@ def entries(session: Session, server: Server, day: int) -> list[Entry]:
     numbers: Counter[int] = Counter()
     for w in worlds:
         season = rules.season_of(player_stats.week_number(server, w.week))
+        if w.week not in weeks_shown:
+            numbers[season] += len(campaign_worlds.foes_of(w)) + len(crowns[w.week])
+            continue
         roles = campaign.roles(w.data)
         foes = campaign_worlds.foes_of(w)
         week: list[tuple[tuple, Entry]] = []

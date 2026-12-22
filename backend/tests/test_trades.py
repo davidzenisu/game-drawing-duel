@@ -2,11 +2,11 @@ import uuid
 from datetime import timedelta
 from unittest import mock
 
-from sqlalchemy import select
+from sqlalchemy import event, select
 
-from app import armies, rules, trades
+from app import album, armies, campaign_worlds, rules, trades
 from app.database import utc_now
-from app.models import CallToArms, Card, Recruit, Trade
+from app.models import CallToArms, CampaignWorld, Card, Recruit, Trade
 from tests import test_trading_post as tp
 from tests.helpers import bearer, make_token
 from tests.test_arena import ArenaTestCase
@@ -219,6 +219,74 @@ class TradeApiTests(ArenaTestCase):
             free = trades.holders(session, server, seat, later)
             self.assertEqual(free[uuid.UUID(wanted)], 1, "the trade expired")
         self.assertEqual(holders(), 0, "one used up, one up for trade")
+
+    def test_the_cards_you_miss_for_a_call(self) -> None:
+        call = self.trading_post()["calls"][0]
+        self.give(ADMIN, self.pool[:2])
+        self.give(ROBIN, self.pool[1:4])
+
+        def get(path: str, subject: str = ADMIN):
+            return self.client.get(
+                f"/servers/{self.code}/trading-post/{path}", headers=player(subject)
+            )
+
+        def missing(call: dict = call) -> list[dict]:
+            response = get(f"calls/{call['id']}/missing")
+            self.assertEqual(response.status_code, 200, response.text)
+            return response.json()["entries"]
+
+        def blanks(call: dict = call) -> list[dict]:
+            return [
+                e
+                for e in get("album").json()["entries"]
+                if e["kind"] == "card" and e["week"] == call["week"] and not e["copies"]
+            ]
+
+        self.assertEqual(missing(), blanks(), "as the album shows them")
+        self.assertEqual({e["holders"] for e in missing()}, {0, 1})
+        self.assertNotIn(str(self.pool[0]), {e["id"] for e in missing()})
+        self.assertEqual(get(f"calls/{uuid.uuid4()}/missing").status_code, 404)
+
+        def queries() -> int:
+            count = 0
+
+            def add(*_) -> None:
+                nonlocal count
+                count += 1
+
+            event.listen(self.engine, "before_cursor_execute", add)
+            try:
+                missing()
+            finally:
+                event.remove(self.engine, "before_cursor_execute", add)
+            return count
+
+        before = queries()
+        self.assertLess(before, 20)
+        self.give(ADMIN, self.pool[4:6])
+        # Later weeks don't change the numbers, nor cost more.
+        for _ in range(7):
+            self.next_day()
+        self.assertEqual(missing(), blanks())
+        self.assertEqual(queries(), before)
+        # A later week is numbered after the ones before it. This game has no
+        # challengers in its second week: it gets the first one's.
+        with self.session_factory() as session:
+            server = self.server(session)
+            [first] = [
+                w for w in campaign_worlds.worlds(session, server) if w.week == 7
+            ]
+            later = CampaignWorld(server_id=server.id, week=14, data=first.data)
+            with mock.patch(
+                "app.trading_post.card_worlds", return_value=[later, first]
+            ):
+                entries = album.entries(session, server, 29)
+                self.assertEqual({e.week for e in entries if e.season}, {7, 14})
+                for week in (7, 14):
+                    self.assertEqual(
+                        album.entries_of(session, server, 29, week),
+                        [e for e in entries if e.week == week],
+                    )
 
     def test_three_trades_a_day(self) -> None:
         cards = self.give(ADMIN, self.pool[: rules.TRADES_PER_DAY + 1])

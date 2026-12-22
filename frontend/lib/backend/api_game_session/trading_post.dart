@@ -84,6 +84,18 @@ mixin _TradingPost on _ApiSessionBase {
     return [for (final entry in album.entries) await _albumEntry(server, entry)];
   }
 
+  @override
+  Future<List<AlbumEntry>> missingCards(CallToArms call) async {
+    final server = this.server;
+    final cards = _read(
+      'missing cards',
+      await _get('/servers/${server.code}/trading-post/calls/${call.id}/missing'),
+      api.AlbumResponse.fromJson,
+      api.AlbumResponse.requiredKeys,
+    );
+    return [for (final entry in cards.entries) await _albumEntry(server, entry)];
+  }
+
   Future<AlbumEntry> _albumEntry(ServerSession server, api.AlbumEntryResponse entry) async =>
       AlbumEntry(
         season: entry.season,
