@@ -2,17 +2,60 @@
 once the Arena of its challengers is decided (`app.arena.settle`), frozen
 with its challengers' stars and ratings and its win rates. Generating one
 marks what it made of each of its challengers in its rarity
-(`campaign.Role`, `Character.rarity`)."""
+(`campaign.Role`, `Character.rarity`).
+
+A world's `data` never changes once it's saved, and it's by far the biggest
+thing the database holds, so each API process keeps the ones it read
+(`_DataCache`) and reads only the ones it doesn't have (#610)."""
 
 import dataclasses
+import threading
 import uuid
+from collections import OrderedDict
+from collections.abc import Iterable
 
-from sqlalchemy import select, update
+from sqlalchemy import inspect, select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app import arena, campaign, days, finale, pulls, speed, win_rates
 from app.models import ArenaHero, CampaignWorld, Character, Server
+from app.request_cache import cached
+
+# How many worlds' data a process keeps: a server gets one a week.
+KEPT_WORLDS = 200
+
+
+class _DataCache:
+    """The `data` of the `size` worlds used last, by world id. Shared by
+    every request of the process, on any thread: only ever read it."""
+
+    def __init__(self, size: int) -> None:
+        self._size = size
+        self._data: OrderedDict[uuid.UUID, dict] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def get(self, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, dict]:
+        """The data of those of `ids` it has."""
+        with self._lock:
+            found = {id: self._data[id] for id in ids if id in self._data}
+            for id in found:
+                self._data.move_to_end(id)
+            return found
+
+    def add(self, data: dict[uuid.UUID, dict]) -> None:
+        with self._lock:
+            self._data.update(data)
+            while len(self._data) > self._size:
+                self._data.popitem(last=False)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._data.clear()
+
+
+_kept = _DataCache(KEPT_WORLDS)
 
 
 def snapshot(
@@ -148,14 +191,42 @@ def mark_roles(session: Session, world: CampaignWorld) -> None:
 
 
 def worlds(session: Session, server: Server) -> list[CampaignWorld]:
-    """The server's worlds, newest first."""
+    """The server's worlds, newest first. Kept for the request
+    (`app.request_cache`), and their data for the process (`_DataCache`)."""
     return list(
-        session.scalars(
-            select(CampaignWorld)
-            .where(CampaignWorld.server_id == server.id)
-            .order_by(CampaignWorld.week.desc())
-        )
+        cached(session, ("worlds", server.id), lambda: _worlds(session, server))
     )
+
+
+def world_of(session: Session, server: Server, week: int) -> CampaignWorld | None:
+    """The server's world of `week`, if it's there."""
+    return next((w for w in worlds(session, server) if w.week == week), None)
+
+
+def _worlds(session: Session, server: Server) -> list[CampaignWorld]:
+    found = session.scalars(
+        select(CampaignWorld)
+        .where(CampaignWorld.server_id == server.id)
+        .order_by(CampaignWorld.week.desc())
+        .options(defer(CampaignWorld.data))
+    ).all()
+    without = [w for w in found if "data" in inspect(w).unloaded]
+    data = _kept.get(w.id for w in without)
+    if missing := [w.id for w in without if w.id not in data]:
+        read = {
+            id: world_data
+            for id, world_data in session.execute(
+                select(CampaignWorld.id, CampaignWorld.data).where(
+                    CampaignWorld.id.in_(missing)
+                )
+            )
+        }
+        _kept.add(read)
+        data |= read
+    for world in without:
+        if world.id in data:
+            set_committed_value(world, "data", data[world.id])
+    return list(found)
 
 
 def foes_of(world: CampaignWorld) -> dict[str, campaign.Foe]:

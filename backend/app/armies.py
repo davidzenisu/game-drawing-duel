@@ -400,15 +400,17 @@ def settle(session: Session, server: Server, day: int) -> None:
     by `day` and has none yet. Commits."""
     if speed.is_speed(server) or day < trading_post.first_day(server):
         return
-    worlds = trading_post.open_worlds(session, server, day)
+    weeks = trading_post.open_weeks(session, server, day)
     done = set(
         session.scalars(
             select(CallToArms.week).where(CallToArms.server_id == server.id)
         )
     )
-    todo = [w for w in worlds if w.week not in done]
-    if not todo:
+    # On every Trading Post request: the worlds only once there's one to do.
+    if weeks <= done:
         return
+    worlds = trading_post.open_worlds(session, server, day)
+    todo = [w for w in worlds if w.week not in done]
     heroes_by_week = {w.week: crowned(session, server, w.week) for w in todo}
     todo = [w for w in todo if heroes_by_week[w.week]]
     if not todo:

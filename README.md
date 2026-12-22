@@ -444,6 +444,13 @@ prompt, a day's prompts and hints, the challengers of a day, the one a seat
 drew, which challenger a seat fights, a week's balance) are kept in the session (`app.request_cache`) until it writes or
 ends its transaction. Nothing of it outlives the request.
 
+The one thing kept longer is the campaign worlds' `campaign_world.data`,
+which never changes once a world is saved: each API process keeps the ones
+it read in memory (`app.campaign_worlds`, the last 200 used), as reading them
+on every request was a big part of the database's egress. After changing one
+by hand, restart the Function App, or it keeps showing the old one. A
+migration that changes them needs nothing: its deployment restarts the app.
+
 To recalculate, e.g. after a rules fix or a data repair, clear a server's
 markers, stored balances and busy streaks with `POST /manage/servers/{code}/recalculate`
 (the `manage:servers` permission). `?complete=true` also runs the full passes right away, for the
