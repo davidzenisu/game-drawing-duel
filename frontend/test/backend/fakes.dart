@@ -418,9 +418,26 @@ class FakeBackend {
   int sketchesDownloaded = 0;
   int sketchesStartedLate = 0;
 
+  /// Characters whose drawing is missing from storage.
+  final Set<String> missingSketches = {};
+
+  /// Answers like a backend from before `POST /characters/sketches`.
+  bool noSketchBatches = false;
+
+  /// The character ids of every drawing downloaded, alone or in a batch, in
+  /// order.
+  List<String> get sketchDownloads => [
+    for (final r in requests)
+      if (r.url.path == '/characters/sketches')
+        ...((jsonDecode(r.body) as Map)['ids'] as List).cast<String>()
+      else if (r.url.pathSegments case ['characters', final id, 'sketch'])
+        id,
+  ];
+
   MockClient get client => MockClient((request) async {
     if (!slow) return _handle(request);
-    final sketch = request.url.path.endsWith('/sketch');
+    final sketch =
+        request.url.path.endsWith('/sketch') || request.url.path == '/characters/sketches';
     if (sketch && sketchesDownloaded > 0) sketchesStartedLate++;
     inFlight++;
     mostInFlight = max(mostInFlight, inFlight);
@@ -1305,9 +1322,21 @@ class FakeBackend {
         path[0] == 'characters' &&
         path[2] == 'sketch') {
       final drawing = drawings.values.where((d) => d.character.id == path[1]).firstOrNull;
-      return drawing == null
-          ? _json(404, {'detail': 'No such character'})
-          : _json(200, drawing.sketch);
+      if (drawing == null) return _json(404, {'detail': 'No such character'});
+      if (missingSketches.contains(path[1])) {
+        return _json(404, {'detail': 'The drawing is missing'});
+      }
+      return _json(200, drawing.sketch);
+    }
+    if (request.method == 'POST' && request.url.path == '/characters/sketches') {
+      if (noSketchBatches) return _json(405, {'detail': 'Method Not Allowed'});
+      final ids = (body!['ids'] as List).cast<String>();
+      if (ids.isEmpty || ids.length > 100) return _json(422, {'detail': 'Bad ids'});
+      return _json(200, {
+        for (final d in drawings.values)
+          if (ids.contains(d.character.id) && !missingSketches.contains(d.character.id))
+            d.character.id: d.sketch,
+      });
     }
     return _json(404, {'detail': 'No server with this code'});
   }

@@ -226,7 +226,7 @@ mixin _Editing on _ApiSessionBase {
 
   @override
   Future<Sketch> drawingSketch(String id) async =>
-      _sketches[id] ??= await _sketch(id, '/manage/characters/$id/sketch');
+      _sketches[id] ??= await _sketch(id, () => _getRetrying('/manage/characters/$id/sketch'));
 
   @override
   Future<List<GiftServer>> giftServers() async => [

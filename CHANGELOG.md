@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.99.0] - 2026-12-21
+
+### Changed
+- **Drawings load faster**: the game now downloads up to 100 drawings in one
+  go instead of one at a time, so screens full of cards (the pool, the
+  campaign, the Trading Post) fill in sooner after you sign in, and the
+  rest of the game no longer waits behind them.
+
 ## [0.98.0] - 2026-12-21
 
 ### Added
