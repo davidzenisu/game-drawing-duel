@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.101.3] - 2026-12-22
+
+### Fixed
+- **Lighter challengers list**: the game now looks up all your challengers'
+  fights in one go instead of one challenger at a time, so opening the game
+  and collecting their stars stay quick however many you've drawn.
+
 ## [0.101.2] - 2026-12-22
 
 ### Fixed

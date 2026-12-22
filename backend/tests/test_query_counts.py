@@ -53,6 +53,29 @@ class QueryCountTests(FinaleTestCase):
         self.assertEqual(len(self.reading(statements, "challenger_prompt")), 1)
         self.assertEqual(self.reading(statements, "hint_assignment"), [])
 
+    def test_your_challengers_load_their_fights_together(self) -> None:
+        # Three queries per challenger before (#611).
+        self.get_ok("challengers")
+        with self.queries() as statements:
+            listed = self.get_ok("challengers")
+        self.assertGreater(sum(c["fights"] > 0 for c in listed), 1)
+        self.assertEqual(len(self.reading(statements, "fight")), 1)
+        self.assertEqual(self.reading(statements, "fighter"), [])
+
+        # Collecting builds the list once, for the check and the answer.
+        lost = next(c for c in listed if c["stars_to_collect"])
+        with self.queries() as statements:
+            response = self.post(f"challengers/{lost['character']['id']}/stars")
+        self.assertEqual(response.status_code, 200, response.text)
+        items = {c["character"]["id"]: c for c in response.json()["items"]}
+        collected = items[lost["character"]["id"]]
+        self.assertEqual(collected["stars_to_collect"], 0)
+        self.assertEqual(collected["stars_collected"], lost["stars_to_collect"])
+        lists = [
+            s for s in self.reading(statements, "fight") if "challenger_id IN" in s
+        ]
+        self.assertEqual(len(lists), 1)
+
     def test_the_fights_of_a_day_load_together(self) -> None:
         self.get_ok("fights/8")
         with self.queries() as statements:

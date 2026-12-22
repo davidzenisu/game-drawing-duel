@@ -746,13 +746,14 @@ def get_challengers(
     server, seat = running_game(session, code, player.id)
     # Chance picks the fighters left of yesterday's fights first.
     fights.complete_fights(session, server, days.current_day(server) - 1)
-    return _challengers(session, server, seat)
+    return _challengers(
+        session, seat, fights.encountered_challengers(session, server, seat)
+    )
 
 
 def _challengers(
-    session: Session, server: Server, seat: ServerSeat
+    session: Session, seat: ServerSeat, records: list[fights.ChallengerRecord]
 ) -> list[ChallengerResponse]:
-    records = fights.encountered_challengers(session, server, seat)
     rewards = {r.challenger.id: stars.challenger_stars(r, seat.id) for r in records}
     collected = stars.granted(
         session, seat.id, [reason for won in rewards.values() for reason, _ in won]
@@ -788,14 +789,8 @@ def collect_challenger_stars(
     nothing."""
     server, seat = running_game(session, code, player.id)
     fights.complete_fights(session, server, days.current_day(server) - 1)
-    record = next(
-        (
-            r
-            for r in fights.encountered_challengers(session, server, seat)
-            if r.challenger.id == challenger_id
-        ),
-        None,
-    )
+    records = fights.encountered_challengers(session, server, seat)
+    record = next((r for r in records if r.challenger.id == challenger_id), None)
     if record is None or record.challenger.artist_seat_id != seat.id:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, detail="You didn't draw this challenger"
@@ -808,9 +803,11 @@ def collect_challenger_stars(
     try:
         session.commit()
     except IntegrityError:
-        session.rollback()  # Collected at the same time elsewhere.
+        # Collected at the same time elsewhere. What was loaded is stale now.
+        session.rollback()
+        records = fights.encountered_challengers(session, server, seat)
     return ChallengersCollected(
-        items=_challengers(session, server, seat), gacha=gacha_response(session, seat)
+        items=_challengers(session, seat, records), gacha=gacha_response(session, seat)
     )
 
 
