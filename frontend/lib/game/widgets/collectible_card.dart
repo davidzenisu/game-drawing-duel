@@ -183,6 +183,7 @@ class CardFace {
         number: entry.label,
         stars: rarity.stars,
         week: week,
+        sleeved: entry.sleeved,
       ),
       AlbumKind.starter => CardFace(
         card: card,
@@ -217,8 +218,8 @@ class CardFace {
   /// Its week number; null for a setup drawing.
   final int? week;
 
-  /// A card sleeved with its week's other cards: it shows in its sleeve
-  /// ([CardSleeve]).
+  /// A card sleeved with its day's other cards, or a hero of a sleeved day:
+  /// it shows in its sleeve ([CardSleeve]).
   final bool sleeved;
 
   bool get tradeable => frame.tradeable;
@@ -780,7 +781,7 @@ class _StarTotal extends StatelessWidget {
   }
 }
 
-/// A card in its sleeve, once its week is sleeved: a clear, glossy sleeve
+/// A card in its sleeve, once its day is sleeved: a clear, glossy sleeve
 /// with a silver edge over the card, a sheen across it, and a small seal in
 /// its top corner. [radius] is the card's corner radius over its width.
 class CardSleeve extends StatelessWidget {

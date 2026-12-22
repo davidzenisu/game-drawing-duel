@@ -86,6 +86,13 @@ class SleeveApiTests(ArenaTestCase):
         response = self.sleeve(self.crowned)
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["album"]["sleeved_days"], [self.crowned])
+        crowned = [
+            e
+            for e in response.json()["album"]["entries"]
+            if e["day"] == self.crowned and e["kind"] == "hero"
+        ]
+        self.assertTrue(crowned)
+        self.assertTrue(all(e["sleeved"] for e in crowned), "in their sleeve too")
 
     def test_a_copy_of_each_for_good_and_three_stars(self) -> None:
         before = self.balance()

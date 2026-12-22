@@ -849,7 +849,11 @@ void main() {
     expect(find.textContaining('Day $day sleeved: +3 ★.'), findsOneWidget);
     expect(find.byKey(ValueKey('day-sleeved-$day')), findsOneWidget);
     expect(find.byKey(ValueKey('sleeve-day-$day')), findsNothing, reason: 'once');
-    expect(find.byKey(const ValueKey('card-sleeve')), findsWidgets, reason: 'in their sleeve');
+    expect(
+      find.byKey(const ValueKey('card-sleeve')),
+      findsNWidgets(AlbumDay.group(await game.cardAlbum()).first.entries.length),
+      reason: 'its cards and crowned heroes in their sleeve',
+    );
     expect(tester.takeException(), isNull);
 
     final album = await game.cardAlbum();
@@ -879,7 +883,13 @@ void main() {
         AlbumDay(season: 1, day: after.day, week: after.week, theme: null, entries: entries);
     expect(with_(cards).complete, isTrue, reason: 'every card');
     expect(with_([...cards, ...unowned]).complete, isFalse, reason: 'a crowned hero missing');
-    expect((await game.sleeveDay(before.day)).stars, TradingPost.sleeveStars);
+    final sleeved = await game.sleeveDay(before.day);
+    expect(sleeved.stars, TradingPost.sleeveStars);
+    expect(
+      sleeved.album.where((e) => e.day == before.day && e.kind == AlbumKind.hero),
+      everyElement(predicate<AlbumEntry>((e) => e.sleeved)),
+      reason: 'its heroes in their sleeve too',
+    );
   });
 
   test('in the mockup, sleeving withdraws the trade of your only copy', () async {

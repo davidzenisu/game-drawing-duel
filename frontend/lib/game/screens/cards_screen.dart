@@ -45,6 +45,10 @@ class _CardsScreenState extends State<CardsScreen> {
   // without building it: the summary line, each day's header, the grid.
   static const _summaryHeight = 16.0 + 24;
   static const _headerHeight = 16.0 + 32 + 8;
+
+  /// The row below a day's header with its sleeve button or seal
+  /// ([_dayBadge]), when it has one.
+  static const _badgeHeight = 36.0;
   static const _tileExtent = 240.0;
   static const _maxTileWidth = 170.0;
   static const _spacing = 12.0;
@@ -127,59 +131,50 @@ class _CardsScreenState extends State<CardsScreen> {
       );
   }
 
-  /// The end of a day's header: its button to sleeve it once complete, or
-  /// its seal once sleeved.
+  /// The row below a day's header: its button to sleeve it once complete,
+  /// or its seal once sleeved; null for none.
   Widget? _dayBadge(AlbumDay day) {
     if (day.season == 0 || widget.onPick != null) return null;
     if (day.sleeved) {
-      return Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: Chip(
-          key: ValueKey('day-sleeved-${day.day}'),
-          avatar: const Icon(Icons.verified_rounded, size: 16, color: CardSleeve.shine),
-          label: const Text('Sleeved'),
-          labelStyle: const TextStyle(color: CardSleeve.shine, fontSize: 12),
-          backgroundColor: CardSleeve.seal,
-          side: BorderSide.none,
-          visualDensity: VisualDensity.compact,
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          padding: EdgeInsets.zero,
-        ),
+      return Chip(
+        key: ValueKey('day-sleeved-${day.day}'),
+        avatar: const Icon(Icons.verified_rounded, size: 16, color: CardSleeve.shine),
+        label: const Text('Sleeved'),
+        labelStyle: const TextStyle(color: CardSleeve.shine, fontSize: 12),
+        backgroundColor: CardSleeve.seal,
+        side: BorderSide.none,
+        visualDensity: VisualDensity.compact,
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: EdgeInsets.zero,
       );
     }
     if (!day.complete && widget.controller.isMockup) {
-      return Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: OutlinedButton(
-          key: ValueKey('mockup-complete-${day.day}'),
-          onPressed: () async {
-            await runGameAction(context, () => widget.controller.mockupCompleteDay(day.day));
-            await _load();
-          },
-          style: OutlinedButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            minimumSize: const Size(0, 30),
-          ),
-          child: const Text('Mockup: complete'),
+      return OutlinedButton(
+        key: ValueKey('mockup-complete-${day.day}'),
+        onPressed: () async {
+          await runGameAction(context, () => widget.controller.mockupCompleteDay(day.day));
+          await _load();
+        },
+        style: OutlinedButton.styleFrom(
+          visualDensity: VisualDensity.compact,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          minimumSize: const Size(0, 30),
         ),
+        child: const Text('Mockup: complete'),
       );
     }
     if (!day.sleevable) return null;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: FilledButton.tonalIcon(
-        key: ValueKey('sleeve-day-${day.day}'),
-        onPressed: () => _sleeve(day),
-        icon: const Icon(Icons.verified_outlined, size: 16),
-        label: Text('Sleeve +${TradingPost.sleeveStars} ★'),
-        style: FilledButton.styleFrom(
-          visualDensity: VisualDensity.compact,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          minimumSize: const Size(0, 30),
-        ),
+    return FilledButton.tonalIcon(
+      key: ValueKey('sleeve-day-${day.day}'),
+      onPressed: () => _sleeve(day),
+      icon: const Icon(Icons.verified_outlined, size: 16),
+      label: Text('Sleeve +${TradingPost.sleeveStars} ★'),
+      style: FilledButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        minimumSize: const Size(0, 30),
       ),
     );
   }
@@ -205,7 +200,12 @@ class _CardsScreenState extends State<CardsScreen> {
 
   /// Where each of [days] starts in a list [width] wide, as the grid lays
   /// it out (`SliverGridDelegateWithMaxCrossAxisExtent`).
-  static List<(AlbumDay, double)> offsetsOf(List<AlbumDay> days, double width) {
+  /// [badged] says which days have a row below their header ([_dayBadge]).
+  static List<(AlbumDay, double)> offsetsOf(
+    List<AlbumDay> days,
+    double width, {
+    bool Function(AlbumDay day)? badged,
+  }) {
     final columns = max(
       1,
       ((width - _padding - _rightPadding) / (_maxTileWidth + _spacing)).ceil(),
@@ -215,7 +215,11 @@ class _CardsScreenState extends State<CardsScreen> {
     for (final day in days) {
       offsets.add((day, offset));
       final rows = (day.entries.length / columns).ceil();
-      offset += _headerHeight + rows * _tileExtent + max(0, rows - 1) * _spacing;
+      offset +=
+          _headerHeight +
+          (badged?.call(day) ?? false ? _badgeHeight : 0) +
+          rows * _tileExtent +
+          max(0, rows - 1) * _spacing;
     }
     return offsets;
   }
@@ -319,7 +323,11 @@ class _CardsScreenState extends State<CardsScreen> {
             )
           : LayoutBuilder(
               builder: (context, constraints) {
-                _offsets = offsetsOf(days, constraints.maxWidth);
+                _offsets = offsetsOf(
+                  days,
+                  constraints.maxWidth,
+                  badged: (day) => _dayBadge(day) != null,
+                );
                 return Stack(
                   children: [
                     ScrollConfiguration(
@@ -362,7 +370,6 @@ class _CardsScreenState extends State<CardsScreen> {
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
-                                      ?_dayBadge(day),
                                       Text(
                                         '${day.entries.where((e) => e.owned).length}/${day.entries.length}',
                                         style: text.labelLarge,
@@ -372,6 +379,17 @@ class _CardsScreenState extends State<CardsScreen> {
                                 ),
                               ),
                             ),
+                            // Below the header, so it stays readable.
+                            if (_dayBadge(day) case final badge?)
+                              SliverPadding(
+                                padding: const EdgeInsets.fromLTRB(_padding, 0, _rightPadding, 0),
+                                sliver: SliverToBoxAdapter(
+                                  child: SizedBox(
+                                    height: _badgeHeight,
+                                    child: Align(alignment: Alignment.topLeft, child: badge),
+                                  ),
+                                ),
+                              ),
                             SliverPadding(
                               padding: const EdgeInsets.fromLTRB(_padding, 0, _rightPadding, 0),
                               sliver: SliverGrid.builder(

@@ -811,7 +811,8 @@ class AlbumEntry {
   /// Whether you drew it.
   final bool own;
 
-  /// A card you sleeved a copy of ([GameSession.sleeveDay]).
+  /// A card you sleeved a copy of, or a hero crowned from a day you
+  /// sleeved ([GameSession.sleeveDay]).
   final bool sleeved;
 
   bool get owned => copies > 0;

@@ -2420,6 +2420,7 @@ class MockGameSession extends GameSession {
             arenaTotal: copies(id) > 0 && arena.containsKey(id) ? arena.length : null,
             arenaMineTotal: copies(id) > 0 && mine.containsKey(id) ? mine.length : null,
             own: copies(id) > 0 && hero.artist == you.name,
+            sleeved: _sleevedDays.contains(day),
           ),
           null,
         ));

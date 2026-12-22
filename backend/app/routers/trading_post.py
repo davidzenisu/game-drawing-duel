@@ -421,6 +421,7 @@ class _AlbumEntries:
         self.seat = seat
         self.cards, self.copies = album.owned(session, seat)
         self.sleeved = album.sleeved(session, seat)
+        self.sleeved_days = sleeves.days(session, seat)
         self._authors: dict | None = None
         # Each week's decided Arena, everyone's ranking and yours, by
         # challenger.
@@ -498,7 +499,10 @@ class _AlbumEntries:
                 if entry.role is not None
                 else rules.card_rarity(c.rarity)
             ),
-            sleeved=entry.kind == album.Kind.CARD and c.id in self.sleeved,
+            # A card you sleeved a copy of, or a hero of a day you sleeved.
+            sleeved=c.id in self.sleeved
+            if entry.kind == album.Kind.CARD
+            else entry.kind == album.Kind.HERO and entry.day in self.sleeved_days,
             **details,
         )
 

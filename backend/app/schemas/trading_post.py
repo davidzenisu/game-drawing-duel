@@ -184,7 +184,8 @@ class AlbumEntryResponse(BaseModel):
     arena_mine_total: int | None = None
     # Whether you drew it.
     own: bool = False
-    # A card you sleeved a copy of (`app.sleeves`).
+    # A card you sleeved a copy of, or a hero crowned from a day you
+    # sleeved (`app.sleeves`).
     sleeved: bool = False
 
 
