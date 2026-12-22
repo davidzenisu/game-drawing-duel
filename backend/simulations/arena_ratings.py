@@ -81,7 +81,11 @@ def simulate_week(players: int, rng: random.Random) -> dict[str, list[float]]:
         for v in rng.sample(range(players), players):
             cap = rules.arena_daily_cap(pairs[v] - cast[v], arena.DAYS - day + 1)
             count = cap if v == 0 else min(cap, rng.choice(DAILY_VOTES))
-            for a, b in arena._matchups(server, seats[v], day, entries, votes, count):
+            voted = {(m.first_id, m.second_id) for m in arena._mine(votes, seats[v])}
+            tally = arena.Tally.of(entries, votes)
+            for a, b in arena._matchups(
+                server, seats[v], day, entries, voted, tally, count
+            ):
                 diff = seen[(v, a.id)] - seen[(v, b.id)]
                 winner = None
                 if abs(diff) >= CLOSE or rng.random() < 0.5:
