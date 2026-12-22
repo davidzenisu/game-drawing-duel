@@ -119,7 +119,7 @@ At the Trading Post, below your cards, **Calls to arms** lists the calls you can
 - the hero's card, with its stars, the week that crowned it, and how many cards its army takes;
 - **Your army**: a slot for each card it asks for, the wanted ones first, then the others, the first empty one marked with a crown ("Boss") while no boss leads the army. The wanted cards you have are in it from the start and stay in; one you miss shows as a silhouette with its name and theme, outlined in red ("You don't have this card"). **Tapping a slot** opens a sheet with your cards of the hero's week that fit it, each character once with its copies and its theme, the strongest first, and tapping one puts it in the army:
   - an empty slot offers your cards of the themes not taken yet (the wanted cards take theirs, missing or not), the **Boss** one your bosses only, or says you have none ("No cards of week 3 yet: they come in the Trading Post's packs.");
-  - a filled slot offers the cards to swap it for, of its theme or one not taken yet, and **Remove**;
+  - a filled slot offers the cards to swap it for, of its theme or one not taken yet, and **Remove**; with no slot left but the missing wanted cards', the cards that aren't bosses are greyed out for the army's only boss ("It's the army's only boss, so only another boss can take its place.");
   - a wanted slot offers the trade for its card if you miss it (see below);
 - a star bar filling up to the target ("34 / 40 ★");
 - every rule, each ticked once the army meets it: the cards of the hero's week, one per theme, the stars, the boss, the wanted cards, and each order with what it asks for ("Kin: another portrait of Sam");

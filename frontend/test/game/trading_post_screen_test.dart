@@ -1214,6 +1214,97 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets("a full army's only boss makes way for another boss only", (tester) async {
+    tester.view.physicalSize = const Size(500, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = _OwnCards();
+    await launchedGame(create: () => game, day: 22);
+    TradingCard card(String id, CardRole role, DailyTheme theme) => TradingCard(
+      id: 'card-$id',
+      card: CharacterCard(
+        id: id,
+        subject: 'Sam',
+        title: id,
+        rarity: Rarity.basic,
+        prompt: '',
+        artist: 'Kim',
+        sketch: doodle,
+      ),
+      week: 7,
+      day: 22,
+      role: role,
+      stars: 5,
+      rarity: CardRarity.values.byName(role.name),
+      theme: theme,
+      season: 1,
+      number: 1,
+    );
+    final [first, second, third, ...] = DailyTheme.values;
+    final cards = [
+      card('Boss A', CardRole.boss, first),
+      card('Boss B', CardRole.boss, first),
+      card('Enemy A', CardRole.enemy, first),
+      card('Enemy B', CardRole.enemy, second),
+    ];
+    game.own = cards;
+    final call = CallToArms(
+      id: 'call',
+      hero: game.collection.first.card,
+      heroStars: 2,
+      week: 7,
+      size: 3,
+      target: 10,
+      // One you miss: its slot can't take another boss.
+      wanted: [
+        WantedCard(
+          card: card('Missing', CardRole.dud, third).card,
+          role: CardRole.dud,
+          stars: 5,
+          rarity: CardRarity.dud,
+          theme: third,
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CallToArmsScreen(controller: game, call: call, cards: cards),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Finder tile(String id) => find.byKey(ValueKey('army-card-$id'));
+    Future<void> tap(Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    // The boss's empty slot offers bosses only.
+    await tap(find.text('Boss'));
+    expect(tile('Enemy A'), findsNothing);
+    await tap(tile('Boss A'));
+
+    // With a slot free, it can make way: the boss's slot is empty again.
+    await tap(find.text('Boss A'));
+    expect(find.textContaining("the army's only boss"), findsNothing);
+    await tap(tile('Enemy A'));
+    expect(find.text('A boss leads it'), findsOneWidget);
+    await tap(find.text('Enemy A'));
+    await tap(tile('Boss A'));
+
+    await tap(find.text('Any card'));
+    await tap(tile('Enemy B'));
+    await tap(find.text('Boss A'));
+    expect(find.textContaining("the army's only boss"), findsOneWidget);
+    expect(tester.widget<InkWell>(tile('Enemy A')).onTap, isNull, reason: 'greyed out');
+    await tap(tile('Boss B'));
+    expect(find.text('Boss B'), findsOneWidget);
+    expect(find.text('Boss A'), findsNothing);
+    // The other cards swap freely.
+    await tap(find.text('Enemy B'));
+    expect(find.textContaining("the army's only boss"), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets("a hero you have calls you greyed out, with its rules but no army", (tester) async {
     tester.view.physicalSize = const Size(500, 1600);
     tester.view.devicePixelRatio = 1;
@@ -1257,4 +1348,14 @@ class _NoAdmin extends MockGameSession {
 
   @override
   bool get canManageServers => false;
+}
+
+/// A game whose cards are [own], none up for trade.
+class _OwnCards extends MockGameSession {
+  _OwnCards() : super(seed: 1, launchDate: firstMonday);
+
+  List<TradingCard> own = const [];
+
+  @override
+  Future<TradeBoard> trades() async => TradeBoard(tradesLeft: 3, trades: const [], cards: own);
 }

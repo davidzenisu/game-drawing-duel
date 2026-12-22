@@ -149,6 +149,7 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
     required String text,
     List<TradingCard> cards = const [],
     TradingCard? swaps,
+    bool bossOnly = false,
     List<Widget> Function(BuildContext context)? actions,
   }) async {
     final picked = await showModalBottomSheet<VoidCallback>(
@@ -163,6 +164,7 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
         copiesOf: (card) => _cards.where((c) => c.card.id == card.card.id).length,
         weekOf: widget.controller.weekOf,
         isUp: (card) => _upForTrade.contains(card.id),
+        canPick: (card) => !bossOnly || card.role == CardRole.boss,
         onPick: (card) => Navigator.pop(
           context,
           () => setState(() {
@@ -212,13 +214,23 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
 
   void _openFilled(TradingCard card) {
     final cards = _fitting(swaps: card);
+    // With no slot free but the missing wanted cards', the only boss's place
+    // is kept for a boss: with another card there, the army couldn't be sent.
+    final wanted = {for (final w in _call.wanted) w.card.id};
+    final others = _army.values.where((c) => !wanted.contains(c.card.id)).length;
+    final bossOnly =
+        others == _call.size - wanted.length &&
+        card.role == CardRole.boss &&
+        _army.values.where((c) => c.role == CardRole.boss).length == 1;
     _openSlot(
       title: "${card.card.subject}'s ${card.card.title}",
       text: cards.isEmpty
           ? 'You have no other card for this slot.'
-          : 'Swap it for a card of its theme (${card.theme.label}), or of one not taken yet.',
+          : 'Swap it for a card of its theme (${card.theme.label}), or of one not taken yet.'
+                "${bossOnly ? " It's the army's only boss, so only another boss can take its place." : ''}",
       cards: cards,
       swaps: card,
+      bossOnly: bossOnly,
       actions: (context) => [
         OutlinedButton.icon(
           onPressed: () => Navigator.pop(context, () => setState(() => _army.remove(card.theme))),
@@ -708,6 +720,7 @@ class _SlotSheet extends StatelessWidget {
     required this.copiesOf,
     required this.weekOf,
     required this.isUp,
+    required this.canPick,
     required this.onPick,
     required this.actions,
   });
@@ -720,6 +733,9 @@ class _SlotSheet extends StatelessWidget {
 
   /// Whether the copy it would send is up in one of your trades.
   final bool Function(TradingCard card) isUp;
+
+  /// Whether it can be picked, else it's greyed out.
+  final bool Function(TradingCard card) canPick;
   final void Function(TradingCard card) onPick;
   final List<Widget> actions;
 
@@ -749,24 +765,27 @@ class _SlotSheet extends StatelessWidget {
                     for (final card in cards)
                       SizedBox(
                         width: 140,
-                        child: InkWell(
-                          key: ValueKey('army-card-${card.card.id}'),
-                          onTap: () => onPick(card),
-                          borderRadius: BorderRadius.circular(14),
-                          child: Column(
-                            children: [
-                              TradingCardTile(
-                                card: card,
-                                week: weekOf(card.week),
-                                copies: copiesOf(card),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                [card.theme.label, if (isUp(card)) 'Up for trade'].join(' · '),
-                                style: styles.labelSmall,
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
+                        child: Opacity(
+                          opacity: canPick(card) ? 1 : 0.4,
+                          child: InkWell(
+                            key: ValueKey('army-card-${card.card.id}'),
+                            onTap: canPick(card) ? () => onPick(card) : null,
+                            borderRadius: BorderRadius.circular(14),
+                            child: Column(
+                              children: [
+                                TradingCardTile(
+                                  card: card,
+                                  week: weekOf(card.week),
+                                  copies: copiesOf(card),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  [card.theme.label, if (isUp(card)) 'Up for trade'].join(' · '),
+                                  style: styles.labelSmall,
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),

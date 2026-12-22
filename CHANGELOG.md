@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.100.1] - 2026-12-22
+
+### Fixed
+- **No more full armies without a boss**: in a call to arms, the only boss
+  of a full army can now be swapped only for another boss. The other cards
+  are greyed out, as an army without a boss can't be sent.
+
 ## [0.100.0] - 2026-12-22
 
 ### Added

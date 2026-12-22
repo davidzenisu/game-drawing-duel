@@ -5158,7 +5158,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.100.0"
+    "version": "0.100.1"
   },
   "openapi": "3.1.0",
   "paths": {
