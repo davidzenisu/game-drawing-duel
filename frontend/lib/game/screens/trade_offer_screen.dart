@@ -15,11 +15,16 @@ class TradeOfferScreen extends StatefulWidget {
     required this.controller,
     required this.board,
     required this.wanted,
+    this.calledFor = const {},
   });
 
   final GameSession controller;
   final TradeBoard board;
   final AlbumEntry wanted;
+
+  /// The challengers a call to arms wants, when it's opened from one: yours
+  /// are tagged, so you don't give them away by mistake.
+  final Set<String> calledFor;
 
   /// The widest one of your cards gets in the grid.
   static const maxTileWidth = 170.0;
@@ -48,18 +53,31 @@ class _TradeOfferScreenState extends State<TradeOfferScreen> {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final up = board.upForTrade;
-    // By album number, so copies sit together; not the card you want.
-    final cards = [
-      for (final card in board.cards)
-        if (card.card.id != wanted.id) card,
-    ]..sort((a, b) => a.season != b.season ? a.season - b.season : a.number - b.number);
+    // Each challenger once with its copies, by album number; not the card
+    // you want.
+    final byId = <String, List<TradingCard>>{};
+    for (final card in board.cards) {
+      if (card.card.id != wanted.id) byId.putIfAbsent(card.card.id, () => []).add(card);
+    }
+    final cards = byId.values.toList()
+      ..sort(
+        (a, b) => a.first.season != b.first.season
+            ? a.first.season - b.first.season
+            : a.first.number - b.first.number,
+      );
     final given = _given;
     return Scaffold(
       appBar: AppBar(title: const Text('Give a card for it')),
       body: LayoutBuilder(
         builder: (context, constraints) {
           final wide = constraints.maxWidth >= 720;
-          final summary = _Summary(wanted: wanted, given: given, weekOf: c.weekOf, vertical: wide);
+          final summary = _Summary(
+            wanted: wanted,
+            given: given,
+            copies: given == null ? null : board.copiesOf(given.card.id),
+            weekOf: c.weekOf,
+            vertical: wide,
+          );
           final grid = CustomScrollView(
             slivers: [
               SliverPadding(
@@ -84,11 +102,21 @@ class _TradeOfferScreenState extends State<TradeOfferScreen> {
                   ),
                   itemCount: cards.length,
                   itemBuilder: (context, i) {
-                    final card = cards[i];
-                    final isUp = up.contains(card.id);
+                    final copies = cards[i];
+                    final upCount = copies.where((c) => up.contains(c.id)).length;
+                    // Give a copy that isn't up in another trade.
+                    final isUp = upCount == copies.length;
+                    final card = copies.firstWhere(
+                      (c) => !up.contains(c.id),
+                      orElse: () => copies.first,
+                    );
+                    final tag = [
+                      if (widget.calledFor.contains(card.card.id)) 'Wanted',
+                      if (isUp) 'Up for trade' else if (upCount > 0) '$upCount up for trade',
+                    ].join(' · ');
                     final picked = given?.id == card.id;
                     return Opacity(
-                      key: ValueKey('yours-${card.id}'),
+                      key: ValueKey('yours-${card.card.id}'),
                       opacity: isUp ? 0.4 : 1,
                       child: InkWell(
                         onTap: isUp ? null : () => setState(() => _given = picked ? null : card),
@@ -105,11 +133,15 @@ class _TradeOfferScreenState extends State<TradeOfferScreen> {
                           child: Stack(
                             children: [
                               Center(
-                                child: TradingCardTile(card: card, week: c.weekOf(card.week)),
+                                child: TradingCardTile(
+                                  card: card,
+                                  week: c.weekOf(card.week),
+                                  copies: copies.length,
+                                ),
                               ),
                               if (picked)
                                 Positioned(
-                                  right: -2,
+                                  left: -2,
                                   top: -2,
                                   child: Icon(
                                     Icons.check_circle_rounded,
@@ -117,11 +149,12 @@ class _TradeOfferScreenState extends State<TradeOfferScreen> {
                                     semanticLabel: 'Picked',
                                   ),
                                 ),
-                              if (isUp)
+                              if (tag.isNotEmpty)
                                 Positioned(
                                   left: 0,
                                   right: 0,
-                                  bottom: 8,
+                                  // Over the drawing, clear of the number and stars.
+                                  bottom: 48,
                                   child: Center(
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(
@@ -133,7 +166,7 @@ class _TradeOfferScreenState extends State<TradeOfferScreen> {
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Text(
-                                        'Up for trade',
+                                        tag,
                                         style: Theme.of(context).textTheme.labelSmall,
                                       ),
                                     ),
@@ -198,12 +231,16 @@ class _Summary extends StatelessWidget {
   const _Summary({
     required this.wanted,
     required this.given,
+    required this.copies,
     required this.weekOf,
     required this.vertical,
   });
 
   final AlbumEntry wanted;
   final TradingCard? given;
+
+  /// How many of [given] you have.
+  final int? copies;
   final int Function(int day) weekOf;
 
   /// Stacked, in a side panel, rather than side by side.
@@ -224,7 +261,7 @@ class _Summary extends StatelessWidget {
     final children = [
       side('You give', switch (given) {
         final card? => Center(
-          child: TradingCardTile(card: card, week: weekOf(card.week)),
+          child: TradingCardTile(card: card, week: weekOf(card.week), copies: copies),
         ),
         null => DecoratedBox(
           decoration: BoxDecoration(

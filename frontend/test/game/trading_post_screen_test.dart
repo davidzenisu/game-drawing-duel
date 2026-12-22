@@ -1090,21 +1090,25 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Calls to arms'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'\d orders?')), findsNothing);
     await tester.tap(find.text(title));
     await tester.pumpAndSettle();
     expect(find.byType(CallToArmsScreen), findsOneWidget);
     expect(find.text("${call.size} cards of the hero's week, one per theme"), findsOneWidget);
-    expect(find.text('Your cards of week ${game.weekOf(call.week)}'), findsOneWidget);
+    // The wanted cards you have are in it from the start.
+    final wanted = {for (final w in call.wanted) w.card.id};
     final cards = (await game.tradingPostCards()).cards;
-    for (final card in cards) {
-      expect(
-        find.byKey(ValueKey('army-card-${card.card.id}'), skipOffstage: false),
-        card.week == call.week ? findsOneWidget : findsNothing,
-        reason: "only the hero's week's cards join its army",
-      );
-    }
-    expect(find.text('0 / ${call.target} ★'), findsOneWidget);
-    expect(find.text('Wanted'), findsNWidgets(call.wanted.length), reason: 'named silhouettes');
+    final start = army.where((c) => wanted.contains(c.id)).fold(0, (sum, c) => sum + c.stars);
+    expect(find.text('$start / ${call.target} ★'), findsOneWidget);
+    expect(find.text("You don't have this card"), findsNothing);
+    expect(find.textContaining('Wanted · '), findsNWidgets(call.wanted.length));
+    // They can't be taken out.
+    await tester.tap(find.textContaining('Wanted · ').first);
+    await tester.pumpAndSettle();
+    expect(find.text("It's in your army: the call can't be answered without it."), findsOneWidget);
+    expect(find.text('Remove'), findsNothing);
+    Navigator.of(tester.element(find.textContaining("It's in your army"))).pop();
+    await tester.pumpAndSettle();
     for (final order in call.orders) {
       expect(find.text(order.kind.label), findsOneWidget);
     }
@@ -1112,13 +1116,46 @@ void main() {
         tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Send the army'));
     expect(send().onPressed, isNull, reason: 'not before every rule is met');
 
-    for (final card in army) {
-      final tile = find.byKey(ValueKey('army-card-${card.id}'));
+    // The boss slot offers the bosses only, the others every card of a theme
+    // not taken, with its count.
+    final themes = {for (final w in call.wanted) w.theme.name};
+    Finder tileOf(String id) => find.byKey(ValueKey('army-card-$id'), skipOffstage: false);
+    final others = [
+      for (final card in army)
+        if (!wanted.contains(card.id)) card,
+    ]..sort((a, b) => (b.role == CardRole.boss ? 1 : 0) - (a.role == CardRole.boss ? 1 : 0));
+    for (final (i, card) in others.indexed) {
+      await tester.tap(find.text(i == 0 ? 'Boss' : 'Any card').first);
+      await tester.pumpAndSettle();
+      for (final c in cards) {
+        final fits =
+            c.week == call.week &&
+            !themes.contains(c.theme.name) &&
+            (i > 0 || c.role == CardRole.boss);
+        expect(tileOf(c.card.id), fits ? findsOneWidget : findsNothing, reason: c.card.title);
+      }
+      final copies = cards.where((c) => c.card.id == card.id).length;
+      final tile = tileOf(card.id);
+      expect(find.descendant(of: tile, matching: find.text('×$copies')), findsOneWidget);
       await tester.ensureVisible(tile);
       await tester.pumpAndSettle();
       await tester.tap(tile);
-      await tester.pump();
+      await tester.pumpAndSettle();
+      themes.add(card.theme);
     }
+    // Tapping a filled slot can take its card out; its slot takes it again.
+    final last = cards.firstWhere((c) => c.card.id == others.last.id).card;
+    await tester.tap(find.text(last.title).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(send().onPressed, isNull);
+    await tester.tap(find.text(others.length == 1 ? 'Boss' : 'Any card').first);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(tileOf(last.id));
+    await tester.pumpAndSettle();
+    await tester.tap(tileOf(last.id));
+    await tester.pumpAndSettle();
     final stars = army.fold(0, (sum, c) => sum + c.stars);
     expect(find.text('$stars / ${call.target} ★'), findsOneWidget);
     expect(send().onPressed, isNotNull);

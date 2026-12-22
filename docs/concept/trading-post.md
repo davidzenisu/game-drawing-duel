@@ -44,7 +44,7 @@ A card looks like a **collectible card** (a mockup on [issue #544](https://githu
 - its **stars**, colored as in its campaign fights (the ones every challenger is drawn with, its boost stars, its Arena stars; a hero's or setup drawing's are its rarity's, plain), with their total in a stat box: a card's is its star marker, in its band's colour;
 - along the bottom, its album **number** (`#1-12`), its artist by a brush icon and its week (season 0's "Season 0").
 
-In grids (today's pack, the album, trades, raising an army) a card shows **reduced**: its frame, name, drawing, its artist by a brush icon, number and total stars in its star marker, with how many of it you have ("×2").
+In grids (today's pack, the album, trades, raising an army) a card shows **reduced**: its frame, name, drawing, its artist by a brush icon, number and total stars in its star marker, with how many of it you have ("×1", "×2"; none on cards that aren't yours, nor on the ones a pack just gave).
 
 ## Getting cards
 
@@ -72,7 +72,7 @@ Under **Heroes**, **Cards** (for the same accounts, greyed out until the Trading
 
 The album shows them by day, the newest first, with a button to show the oldest first; each day's header says its season, week, day and theme ("Season 1 · Week 1 · Day 9 · Hot Sandy Beaches"), season 0's "Season 0 · Setup drawings", with how many of its cards you have ("3/12"). At the top, how many you collected of all and per season ("Collected 14 of 52 · Season 0: 8 of 20 · Season 1: 6 of 32"). Every entry shows its number, printed on the card:
 
-- a card you have shows as a reduced card, with how many of it you have ("×2");
+- a card you have shows as a reduced card, with how many of it you have ("×1", "×2");
 - a crowned hero or setup drawing you own a copy of shows as one too, in its rarity's frame: it's in the album, but not a card, so it doesn't trade or go in an army;
 - the others are **blanks**: only their number and name (title and who it portrays), who drew it ("by Kim"), no drawing, and a card's stars ("★ 6"), to know what it's worth, in a trade too.
 
@@ -114,16 +114,18 @@ The other cards can be any of that week's you own. The wanted cards bring few st
 
 **Every call can be answered.** Before a call is frozen, the server looks through the hero's week's cards for an army that meets it. If none does, it draws the wanted cards and orders again, then tries fewer orders, then fewer wanted cards, and if not even the strongest army reaches the target (a small week of evenly boosted challengers), the target becomes the most stars one can reach. Whether you own those cards is up to your packs. (The calls drawn before armies took only the hero's week's cards, when any week's would do, were drawn again then, unless someone had answered them.)
 
-At the Trading Post, below your cards, **Calls to arms** lists the calls you can answer, the newest week's first, below when the next week's calls start ("The calls to arms for week 3 start on day 29.", always shown): the hero's drawing, who it portrays and its title, its stars and week, and what it asks for ("6 cards, 40 ★, 2 orders"). A call you answered is gone. Then come, greyed out, the calls of heroes you have another way (pulled in a summons, say), "You have this hero" in place of what they ask: they open to the hero and the rules, with "You have this hero already: its call to arms is for players who don't." in place of your army. A hero you get while working on its call just turns greyed out: no card is used before the army is sent. With none, "No calls to answer". Tapping one opens it, after the **Calls to arms** intro the first time (see [Intros](#intros)):
+At the Trading Post, below your cards, **Calls to arms** lists the calls you can answer, the newest week's first, below when the next week's calls start ("The calls to arms for week 3 start on day 29.", always shown): the hero's drawing, who it portrays and its title, its stars and week, and what it asks for ("6 cards, 40 ★"). A call you answered is gone. Then come, greyed out, the calls of heroes you have another way (pulled in a summons, say), "You have this hero" in place of what they ask: they open to the hero and the rules, with "You have this hero already: its call to arms is for players who don't." in place of your army. A hero you get while working on its call just turns greyed out: no card is used before the army is sent. With none, "No calls to answer". Tapping one opens it, after the **Calls to arms** intro the first time (see [Intros](#intros)):
 
 - the hero's card, with its stars, the week that crowned it, and how many cards its army takes;
-- **Your army**: a slot for each card it asks for, the wanted ones first, shown as silhouettes with their names and themes until you add them, then the others, the first empty one marked with a crown ("Boss") while no boss leads the army; tapping a filled slot takes its card out;
+- **Your army**: a slot for each card it asks for, the wanted ones first, then the others, the first empty one marked with a crown ("Boss") while no boss leads the army. The wanted cards you have are in it from the start and stay in; one you miss shows as a silhouette with its name and theme, outlined in red ("You don't have this card"). **Tapping a slot** opens a sheet with your cards of the hero's week that fit it, each character once with its copies and its theme, the strongest first, and tapping one puts it in the army:
+  - an empty slot offers your cards of the themes not taken yet (the wanted cards take theirs, missing or not), the **Boss** one your bosses only, or says you have none ("No cards of week 3 yet: they come in the Trading Post's packs.");
+  - a filled slot offers the cards to swap it for, of its theme or one not taken yet, and **Remove**;
+  - a wanted slot offers the trade for its card if you miss it (see below);
 - a star bar filling up to the target ("34 / 40 ★");
 - every rule, each ticked once the army meets it: the cards of the hero's week, one per theme, the stars, the boss, the wanted cards, and each order with what it asks for ("Kin: another portrait of Sam");
-- **Send the army**, only once every rule is met;
-- **Your cards of week 3**, the hero's week, by theme ("No cards of week 3 yet: they come in the Trading Post's packs." when you have none), each character once with its copies, the strongest first: tapping one puts it in the army, in place of the one of its theme.
+- **Send the army**, only once every rule is met. A copy that isn't up in one of your trades goes first; when a card's only copy is, a note above it says so ("Pirate Toad is up for trade: sending the army cancels that trade.").
 
-For each wanted card you don't have, **Missing Pirate Toad? Put up a trade for it** below the rules opens a new trade for that card (see below); your cards load again when you come back.
+For each wanted card you don't have, **Missing Pirate Toad? Put up a trade for it** below the rules opens a new trade for that card (see below), where your cards the call wants are tagged "Wanted"; your cards load again when you come back.
 
 **Send the army** asks first ("Send the army?", its cards are used up and the hero joins you, once per call), then the army fights the hero, and the call leaves the list:
 
@@ -138,14 +140,14 @@ Players trade cards with each other, for the cards they miss in a call to arms, 
 
 Each player takes part in up to **3 trades a day**, so packs keep their pull: a trade counts the day it's put up, for its sender (accepted or not, withdrawn too), and the day it's accepted, for the player accepting it. A traded card keeps its pack: it counts as opened for whoever opened it, never for whoever got it.
 
-In the app, the Trading Post has **Trades** below your cards, with a badge and "2 trades you can accept" while open trades want a card you have; the notification board shows them too ("A trade you can accept", leading to them) and counts them in its badge. **Trades** shows how many trades are left today ("2 of 3 trades left today") and "One card for one. A trade stays open 24 hours.", then the trades as tiles in a grid that fills the screen's width, each with its player, when it expires ("Expires in 23 h"), the card it **Gives** and the one it **Wants** side by side (a blank with its stars when you don't have it, so you can offer one of about the same):
+In the app, the Trading Post has **Trades** below your cards, with a badge and "2 trades you can accept" while open trades want a card you have; the notification board shows them too ("A trade you can accept", leading to them) and counts them in its badge. **Trades** shows how many trades are left today ("2 of 3 trades left today") and "One card for one. A trade stays open 24 hours.", then the trades as tiles in a grid that fills the screen's width, each with its player, when it expires ("Expires in 23 h"), the card it **Gives** and the one it **Wants** side by side (a blank with its stars when you don't have it, so you can offer one of about the same), with how many you have of the wanted card, and of the one you give in your own open trades:
 
 - **You can accept**: other players' trades wanting a card you have, with **Accept**;
 - **Your trades**: your open ones, with **Withdraw**;
 - **Open trades**: other players' trades wanting a card you don't have ("You don't have this card");
 - **Lately**: the trades you took part in over the last 3 days, with how they ended (accepted, withdrawn, expired, or "Cancelled: its card went into an army").
 
-**New trade** (greyed out with no trades left today) opens the album, titled **Pick the card you want**, where only cards can be tapped; tapping one opens **Give a card for it**: **You give** and **You want** side by side (beside your cards on wide screens), your cards below in a grid (those up in another trade of yours greyed out, "Up for trade"), tapped to pick, and **Put up trade**. It then shows your trades again.
+**New trade** (greyed out with no trades left today) opens the album, titled **Pick the card you want**, where only cards can be tapped; tapping one opens **Give a card for it**: **You give** and **You want** side by side (beside your cards on wide screens), your cards below in a grid, each character once with how many of it you have, so you know whether you give your only one (greyed out when every copy is up in another trade of yours, "Up for trade", else "1 up for trade"), tapped to pick, and **Put up trade**. It then shows your trades again.
 
 Opening **Trades** the first time, from the Trading Post or the notification board, shows the **Trading cards** intro first (see [Intros](#intros)). In the mockup, your friends open their packs every day like you and two of them put up a trade a day, often for a card you have; they accept your open trades once you look at your trades again, when one of them has the card you want, and a day stands for the 24 hours, so open trades of an earlier day expire.
 
@@ -155,7 +157,7 @@ Three intros explain the Trading Post, each shown once, the first time it's need
 
 - **The Trading Post**, the first time it's opened: *Every challenger a card*, *A pack a day* (with its rate up), *Duds, enemies and bosses* (the frames by type and the star marker's colours), and *Raise an army, trade cards*, pointing to the other two.
 - **Trading cards**, the first time **Trades** is opened: *One card for one* (picking the card wanted, from **New trade** or a call's wanted card, and one of yours for it), *Accept a trade* (everyone sees the open trades, the bell tells you when one wants a card you have) and *Open for 24 hours* (expiring, withdrawing, 3 trades a day, a card going into an army cancelling its trade).
-- **Calls to arms**, the first time a call is opened: *Heroes raising an army* (whose calls they are, and that they're for players without the hero), *The army* (its size, the hero's week, one card per theme, the target, a boss), *Wanted cards and orders* (trading for a missing wanted card, the orders, the rules ticking) and *Send the army* (the cards used up, the fight, the hero joining you once, with no deadline).
+- **Calls to arms**, the first time a call is opened: *Heroes raising an army* (whose calls they are, and that they're for players without the hero), *The army* (its size, the hero's week, one card per theme, the target, a boss, tapping a slot to fill it), *Wanted cards and orders* (the ones you have being in from the start, trading for a missing wanted card, the orders, the rules ticking) and *Send the army* (the cards used up, the fight, the hero joining you once, with no deadline).
 
 Players who saw the Trading Post's intro before the other two came still get them, the first time they open Trades or a call.
 

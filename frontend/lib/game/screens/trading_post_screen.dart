@@ -373,9 +373,7 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                           ? '${'★' * call.heroStars} · Week ${c.weekOf(call.week)} · '
                                                 '${TradingPostScreen.ownedText}'
                                           : '${'★' * call.heroStars} · Week ${c.weekOf(call.week)} · '
-                                                '${call.size} cards, ${call.target} ★'
-                                                '${call.orders.isEmpty ? '' : ', ${call.orders.length} '
-                                                          '${call.orders.length == 1 ? 'order' : 'orders'}'}',
+                                                '${call.size} cards, ${call.target} ★',
                                     ),
                                     trailing: Icon(
                                       call.owned

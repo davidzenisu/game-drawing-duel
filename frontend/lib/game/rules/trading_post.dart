@@ -388,6 +388,9 @@ class TradeBoard {
 
   /// Your cards up in your open trades, by id: they can't go in another.
   Set<String> get upForTrade => {for (final t in yours) t.offered.id};
+
+  /// How many cards of the challenger [id] you have, those up for trade too.
+  int copiesOf(String id) => cards.where((c) => c.card.id == id).length;
 }
 
 /// Your cards, the pack you just opened, and the calls to arms.
