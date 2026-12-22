@@ -125,11 +125,15 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
 
   /// Your cards of the hero's week that fit a slot, a copy of each, the
   /// strongest first: of the themes not taken yet (the wanted cards take
-  /// theirs, missing or not), or of the theme of the card it [swaps].
+  /// theirs, missing or not), or of the theme of the card it [swaps]. The
+  /// boss's slot ([bossOnly]) takes a boss of any theme but the wanted
+  /// cards': it takes the place of the card of its theme, else that card
+  /// could leave no boss to pick.
   List<TradingCard> _fitting({bool bossOnly = false, TradingCard? swaps}) {
     final taken = {
-      for (final theme in _army.keys)
-        if (theme != swaps?.theme) theme,
+      if (!bossOnly)
+        for (final theme in _army.keys)
+          if (theme != swaps?.theme) theme,
       for (final wanted in _call.wanted) wanted.theme,
     };
     final ids = {
@@ -164,6 +168,7 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
         copiesOf: (card) => _cards.where((c) => c.card.id == card.card.id).length,
         weekOf: widget.controller.weekOf,
         isUp: (card) => _upForTrade.contains(card.id),
+        replaces: (card) => swaps == null ? _army[card.theme]?.card.title : null,
         canPick: (card) => !bossOnly || card.role == CardRole.boss,
         onPick: (card) => Navigator.pop(
           context,
@@ -204,10 +209,14 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
     _openSlot(
       title: boss ? 'Pick a boss' : 'Pick a card',
       text: cards.isNotEmpty
-          ? 'Your ${boss ? 'bosses' : 'cards'} of week $week, of the themes not taken yet.'
+          ? boss
+                ? 'Your bosses of week $week. One of a theme already taken replaces its card.'
+                : 'Your cards of week $week, of the themes not taken yet.'
           : !_cards.any((c) => c.week == _call.week)
           ? "No cards of week $week yet: they come in the Trading Post's packs."
-          : 'You have no ${boss ? 'boss' : 'card'} of week $week of a theme not taken yet.',
+          : boss
+          ? "You have no boss of week $week that can join: the wanted cards' themes are taken."
+          : 'You have no card of week $week of a theme not taken yet.',
       cards: cards,
     );
   }
@@ -720,6 +729,7 @@ class _SlotSheet extends StatelessWidget {
     required this.copiesOf,
     required this.weekOf,
     required this.isUp,
+    required this.replaces,
     required this.canPick,
     required this.onPick,
     required this.actions,
@@ -733,6 +743,9 @@ class _SlotSheet extends StatelessWidget {
 
   /// Whether the copy it would send is up in one of your trades.
   final bool Function(TradingCard card) isUp;
+
+  /// The title of the card it takes the place of, if any.
+  final String? Function(TradingCard card) replaces;
 
   /// Whether it can be picked, else it's greyed out.
   final bool Function(TradingCard card) canPick;
@@ -780,7 +793,11 @@ class _SlotSheet extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  [card.theme.label, if (isUp(card)) 'Up for trade'].join(' · '),
+                                  [
+                                    card.theme.label,
+                                    if (isUp(card)) 'Up for trade',
+                                    if (replaces(card) case final title?) 'Replaces $title',
+                                  ].join(' · '),
                                   style: styles.labelSmall,
                                   textAlign: TextAlign.center,
                                 ),

@@ -1283,6 +1283,28 @@ void main() {
     expect(tile('Enemy A'), findsNothing);
     await tap(tile('Boss A'));
 
+    // Another card can take the bosses' theme: a boss then takes its place.
+    await tap(find.text('Boss A'));
+    await tap(find.text('Remove'));
+    await tap(find.text('Any card'));
+    await tap(tile('Enemy A'));
+    await tap(find.text('Boss'));
+    expect(find.textContaining('Replaces Enemy A'), findsNWidgets(2));
+    await tap(tile('Boss A'));
+    expect(find.text('Enemy A'), findsNothing);
+    expect(find.text('Any card'), findsOneWidget, reason: 'its slot is free again');
+
+    // Not when their theme is free.
+    await tap(find.text('Boss A'));
+    await tap(find.text('Remove'));
+    await tap(find.text('Any card'));
+    await tap(tile('Enemy B'));
+    await tap(find.text('Boss'));
+    expect(find.textContaining('Replaces'), findsNothing);
+    await tap(tile('Boss A'));
+    await tap(find.text('Enemy B'));
+    await tap(find.text('Remove'));
+
     // With a slot free, it can make way: the boss's slot is empty again.
     await tap(find.text('Boss A'));
     expect(find.textContaining("the army's only boss"), findsNothing);

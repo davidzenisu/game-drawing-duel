@@ -15,6 +15,9 @@ the game is in early development (0.x), versions stay below 1.0.
 - **No more full armies without a boss**: in a call to arms, the only boss
   of a full army can now be swapped only for another boss. The other cards
   are greyed out, as an army without a boss can't be sent.
+- **Always a way back to your boss**: when another card already took your
+  boss's theme, the boss's slot now still offers that boss, which takes the
+  card's place.
 
 ## [0.100.0] - 2026-12-22
 
