@@ -15,11 +15,12 @@ its rewards are held until they stop, and a loss loses the chain's wins.
 
 import random
 import uuid
+from collections import defaultdict
 from dataclasses import dataclass
 
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, load_only, selectinload
 from sqlalchemy.orm.attributes import set_committed_value
 
 from app import boost_balance, days, pulls, rules, speed, stars, upgrades, win_rates
@@ -835,7 +836,10 @@ def encountered_challengers(
 ) -> list[ChallengerRecord]:
     """The challengers `seat` drew, newest first, with their record in
     decided fights. (Only their own for now: not the ones they fought
-    against or boosted.)"""
+    against or boosted.)
+
+    One query for all of their fights, however many challengers (#611), with
+    only what the record needs of them: no fighters."""
     challengers = session.scalars(
         select(Character)
         .where(
@@ -848,17 +852,38 @@ def encountered_challengers(
     ).all()
     # Like the results, a challenger's fights count once their day is over.
     today = days.current_day(server)
+    fought: defaultdict[uuid.UUID, list[Fight]] = defaultdict(list)
+    for fight in session.scalars(
+        select(Fight)
+        .where(Fight.challenger_id.in_([c.id for c in challengers]), Fight.day < today)
+        .order_by(Fight.day, Fight.id)
+        .options(
+            load_only(
+                Fight.challenger_id,
+                Fight.fighters_win,
+                Fight.challenger_stars,
+                Fight.victory_stars,
+            )
+        )
+    ):
+        fought[fight.challenger_id].append(fight)
     records = []
     for challenger in challengers:
-        decided = session.scalars(
-            select(Fight)
-            .where(Fight.challenger_id == challenger.id, Fight.day < today)
-            .options(selectinload(Fight.fighters), selectinload(Fight.challenger))
-        ).all()
+        decided = fought[challenger.id]
         won = tuple(
-            (f, result.victory_stars)
+            (f, stars_won)
             for f in decided
-            if not (result := outcome(session, f)).fighters_win
+            if (stars_won := _stars_against_fighters(session, f)) is not None
         )
         records.append(ChallengerRecord(challenger, len(decided), len(won), won))
     return records
+
+
+def _stars_against_fighters(session: Session, fight: Fight) -> int | None:
+    """The stars `fight` pays its challenger's artist, None if the fighters
+    won. As `outcome`, which loads the fighters: only needed for fights
+    picked before results were stored (`decide_fights`)."""
+    if fight.fighters_win is None:
+        result = outcome(session, fight)
+        return None if result.fighters_win else result.victory_stars
+    return None if fight.fighters_win else victory_stars(fight)
