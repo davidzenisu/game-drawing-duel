@@ -455,7 +455,7 @@ class MockGameSession extends GameSession {
     _campaignWorlds.clear();
     _campaignProgress.clear();
     _tradingCards.clear();
-    _sleevedWeeks.clear();
+    _sleevedDays.clear();
     _openedPacks.clear();
     _openedMedalPacks.clear();
     _worldRanks.clear();
@@ -2086,8 +2086,8 @@ class MockGameSession extends GameSession {
   /// Your cards, the latest pack's first.
   final List<TradingCard> _tradingCards = [];
 
-  /// The weeks you sleeved ([sleeveWeek]).
-  final Set<int> _sleevedWeeks = {};
+  /// The album days you sleeved ([sleeveDay]).
+  final Set<int> _sleevedDays = {};
 
   /// The days whose packs you opened, used up in an army or not.
   final Set<int> _openedPacks = {};
@@ -2587,17 +2587,31 @@ class MockGameSession extends GameSession {
     return handed;
   }
 
+  /// Album [day]'s cards and crowned heroes, as the album shows them.
+  Future<List<AlbumEntry>> _albumDay(int day) async => [
+    for (final e in await cardAlbum())
+      if (e.season > 0 && e.day == day) e,
+  ];
+
   @override
-  Future<void> mockupCompleteWeek(int week) async {
-    final world = _campaignWorlds[week];
-    if (world == null || !_hasCards(week)) throw StateError('No such week at the Trading Post.');
-    final held = {for (final c in _tradingCards) c.card.id};
-    final handed = [
-      for (final (i, c) in _worldCards(world).indexed)
-        if (!held.contains(c.card.id))
-          c.copy(id: 'card-week-$week-$_day-${_tradingCards.length}-$i', day: _day),
-    ];
-    _tradingCards.insertAll(0, handed);
+  Future<void> mockupCompleteDay(int day) async {
+    final entries = await _albumDay(day);
+    if (!entries.any((e) => e.kind == AlbumKind.card)) {
+      throw StateError('No such day at the Trading Post.');
+    }
+    for (final e in entries) {
+      if (e.owned) continue;
+      if (e.kind == AlbumKind.card) {
+        final world = _campaignWorlds[e.week]!;
+        final card = _worldCards(world).firstWhere((c) => c.card.id == e.id);
+        _tradingCards.insert(
+          0,
+          card.copy(id: 'card-day-$day-$_day-${_tradingCards.length}', day: _day),
+        );
+      } else if (_pool.where((c) => c.id == e.id).firstOrNull case final hero?) {
+        _owned[hero.id] = OwnedCard(hero);
+      }
+    }
     notifyListeners();
   }
 
@@ -2875,13 +2889,17 @@ class MockGameSession extends GameSession {
 
   /// Like online, see `backend/app/sleeves.py`.
   @override
-  Future<SleevedWeek> sleeveWeek(int week) async {
+  Future<SleevedDay> sleeveDay(int day) async {
     if (tradingPost == null) throw StateError('No Trading Post here.');
     _tradeOffers;
-    if (_sleevedWeeks.contains(week)) throw StateError('You already sleeved that week.');
-    final world = _campaignWorlds[week];
-    if (world == null || !_hasCards(week)) throw StateError('No such week at the Trading Post.');
-    final wanted = {for (final c in _worldCards(world)) c.card.id};
+    if (_sleevedDays.contains(day)) throw StateError('You already sleeved that day.');
+    final entries = await _albumDay(day);
+    final wanted = {
+      for (final e in entries)
+        if (e.kind == AlbumKind.card) e.id,
+    };
+    if (wanted.isEmpty) throw StateError('No such day at the Trading Post.');
+    final heroes = entries.where((e) => e.kind == AlbumKind.hero).toList();
     final up = _upForTrade(null);
     // The oldest copy of each, one not up in a trade if there's one.
     final chosen = <String, TradingCard>{};
@@ -2892,7 +2910,11 @@ class MockGameSession extends GameSession {
     }
     final missing = wanted.length - chosen.length;
     if (missing > 0) {
-      throw StateError("You're missing $missing of the week's ${wanted.length} cards.");
+      throw StateError("You're missing $missing of the day's ${wanted.length} cards.");
+    }
+    final missingHeroes = heroes.where((h) => !h.owned).length;
+    if (missingHeroes > 0) {
+      throw StateError("You're missing $missingHeroes of the day's ${heroes.length} heroes.");
     }
     final ids = {for (final c in chosen.values) c.id};
     var withdrawn = 0;
@@ -2905,11 +2927,11 @@ class MockGameSession extends GameSession {
     for (final (i, c) in _tradingCards.indexed) {
       if (ids.contains(c.id)) _tradingCards[i] = c.copy(sleeved: true);
     }
-    _sleevedWeeks.add(week);
+    _sleevedDays.add(day);
     _stars += TradingPost.sleeveStars;
     notifyListeners();
-    return SleevedWeek(
-      week: week,
+    return SleevedDay(
+      day: day,
       stars: TradingPost.sleeveStars,
       withdrawn: withdrawn,
       album: await cardAlbum(),

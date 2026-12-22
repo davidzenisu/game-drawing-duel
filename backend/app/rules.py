@@ -72,8 +72,8 @@ CARD_PACKS_KEPT = 5
 # A pack holds only the newest world's cards that reached the Trading Post
 # by its day, each drawn with a weight of 1 / its stars, so a card with
 # twice the stars comes half as often (`app.trading_post.draw_pack`).
-# The stars for sleeving a week's cards, once a player has every one of
-# them (`app.sleeves`), once a week.
+# The stars for sleeving an album day's cards, once a player has every one
+# of them and the day's crowned heroes (`app.sleeves`), once a day.
 SLEEVE_STARS = 3
 # Trades between players (`app.trades`): each player takes part in up to
 # this many a day (a trade counts the day it's put up, for the player who

@@ -75,21 +75,23 @@ class Card(Base):
 
 
 class Sleeve(Base):
-    """A week a seat sleeved (`app.sleeves`): once it had every card of the
-    week, a copy of each went into its sleeve (`Card.sleeve_id`) for good,
-    for `rules.SLEEVE_STARS` stars, on `day`. Each seat sleeves a week
-    once."""
+    """An album day a seat sleeved (`app.sleeves`): once it had every card
+    of the day and its crowned heroes, a copy of each card went into its
+    sleeve (`Card.sleeve_id`) for good, for `rules.SLEEVE_STARS` stars, on
+    `sleeved_on`. Each seat sleeves a day once."""
 
     __tablename__ = "sleeve"
-    __table_args__ = (UniqueConstraint("seat_id", "week"),)
+    __table_args__ = (UniqueConstraint("seat_id", "day"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
     seat_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
     )
-    # The last day of the week, its world's week, like `Card.week`.
-    week: Mapped[int] = mapped_column(Integer, nullable=False)
+    # The album day sleeved: the day its cards were fought, like the
+    # album's entries.
     day: Mapped[int] = mapped_column(Integer, nullable=False)
+    # The day it was sleeved.
+    sleeved_on: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

@@ -1,8 +1,9 @@
 """sleeves
 
-Sleeving a week's cards (#594): a seat that has every card of a week
-sleeves it once (`sleeve`), and a copy of each of its cards goes into the
-sleeve (`card.sleeve_id`): it no longer trades or goes in an army.
+Sleeving a day's cards (#594): a seat that has every card of an album day
+and its crowned heroes sleeves it once (`sleeve`), and a copy of each of
+its cards goes into the sleeve (`card.sleeve_id`): it no longer trades or
+goes in an army.
 
 Revision ID: db24a46828d0
 Revises: 59654b2e727f
@@ -29,8 +30,8 @@ def upgrade() -> None:
         "sleeve",
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("seat_id", sa.Uuid(), nullable=False),
-        sa.Column("week", sa.Integer(), nullable=False),
         sa.Column("day", sa.Integer(), nullable=False),
+        sa.Column("sleeved_on", sa.Integer(), nullable=False),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
@@ -41,7 +42,7 @@ def upgrade() -> None:
             ["seat_id"], ["game.server_seat.id"], ondelete="CASCADE"
         ),
         sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint("seat_id", "week"),
+        sa.UniqueConstraint("seat_id", "day"),
         schema="game",
     )
     op.add_column(

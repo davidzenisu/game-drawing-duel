@@ -14,8 +14,8 @@ import 'album_detail_screen.dart';
 /// drawings, each with its number (`#season-number`), by day, the newest
 /// first or the oldest. The ones you have show with their drawing, the
 /// others as blanks with their number and name. With [onPick], it picks
-/// the card a trade wants: any card, had or not. A week whose every card
-/// you have can be sleeved from its first day's header (`sleeveWeek`).
+/// the card a trade wants: any card, had or not. A day whose every card and
+/// crowned hero you have can be sleeved from its header (`sleeveDay`).
 class CardsScreen extends StatefulWidget {
   const CardsScreen({super.key, required this.controller, this.onPick});
 
@@ -66,22 +66,25 @@ class _CardsScreenState extends State<CardsScreen> {
     super.dispose();
   }
 
-  /// Sleeves [week] once you confirm: says which of your trades it
+  /// Sleeves [day] once you confirm: says which of your trades it
   /// withdraws (those whose card is your last copy of one of its cards).
-  Future<void> _sleeve(AlbumWeek week) async {
+  Future<void> _sleeve(AlbumDay day) async {
     final c = widget.controller;
-    final number = c.weekOf(week.week);
     final board = await runGameQuery(context, c.trades);
     if (!mounted || board == null) return;
-    final withdrawn = week.tradesWithdrawn(board);
+    final withdrawn = day.tradesWithdrawn(board);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Sleeve week $number?'),
+        title: Text('Sleeve day ${day.day}?'),
         content: Text(
           [
-            'You have all ${week.cards.length} of its cards. Sleeving keeps a copy of each '
-                'yours for good, for ${TradingPost.sleeveStars} stars.',
+            [
+              'You have all ${day.cards.length} of its cards',
+              if (day.heroes.isNotEmpty) ' and its crowned heroes',
+              '. Sleeving keeps a copy of each card yours for good, '
+                  'for ${TradingPost.sleeveStars} stars.',
+            ].join(),
             'Sleeved cards no longer trade or go in an army: only their duplicates do. '
                 "You can't take them out of their sleeve.",
             if (withdrawn == 1)
@@ -104,7 +107,7 @@ class _CardsScreenState extends State<CardsScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    final sleeved = await runGameQuery(context, () => c.sleeveWeek(week.week), sends: true);
+    final sleeved = await runGameQuery(context, () => c.sleeveDay(day.day), sends: true);
     if (sleeved == null || !mounted) return;
     setState(() => _album = sleeved.album);
     ScaffoldMessenger.of(context)
@@ -113,7 +116,7 @@ class _CardsScreenState extends State<CardsScreen> {
         SnackBar(
           content: Text(
             [
-              'Week $number sleeved: +${sleeved.stars} ★.',
+              'Day ${day.day} sleeved: +${sleeved.stars} ★.',
               if (sleeved.withdrawn > 0)
                 sleeved.withdrawn == 1
                     ? 'A trade was withdrawn.'
@@ -124,17 +127,17 @@ class _CardsScreenState extends State<CardsScreen> {
       );
   }
 
-  /// The end of a week's first header in the album's order: its button to
-  /// sleeve it once complete, or its seal once sleeved.
-  Widget? _weekBadge(AlbumWeek? week) {
-    if (week == null || widget.onPick != null) return null;
-    if (week.sleeved) {
+  /// The end of a day's header: its button to sleeve it once complete, or
+  /// its seal once sleeved.
+  Widget? _dayBadge(AlbumDay day) {
+    if (day.season == 0 || widget.onPick != null) return null;
+    if (day.sleeved) {
       return Padding(
         padding: const EdgeInsets.only(right: 8),
         child: Chip(
-          key: ValueKey('week-sleeved-${week.week}'),
+          key: ValueKey('day-sleeved-${day.day}'),
           avatar: const Icon(Icons.verified_rounded, size: 16, color: CardSleeve.shine),
-          label: const Text('Complete · sleeved'),
+          label: const Text('Sleeved'),
           labelStyle: const TextStyle(color: CardSleeve.shine, fontSize: 12),
           backgroundColor: CardSleeve.seal,
           side: BorderSide.none,
@@ -144,13 +147,13 @@ class _CardsScreenState extends State<CardsScreen> {
         ),
       );
     }
-    if (!week.complete && widget.controller.isMockup) {
+    if (!day.complete && widget.controller.isMockup) {
       return Padding(
         padding: const EdgeInsets.only(right: 8),
         child: OutlinedButton(
-          key: ValueKey('mockup-complete-${week.week}'),
+          key: ValueKey('mockup-complete-${day.day}'),
           onPressed: () async {
-            await runGameAction(context, () => widget.controller.mockupCompleteWeek(week.week));
+            await runGameAction(context, () => widget.controller.mockupCompleteDay(day.day));
             await _load();
           },
           style: OutlinedButton.styleFrom(
@@ -163,12 +166,12 @@ class _CardsScreenState extends State<CardsScreen> {
         ),
       );
     }
-    if (!week.sleevable) return null;
+    if (!day.sleevable) return null;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: FilledButton.tonalIcon(
-        key: ValueKey('sleeve-week-${week.week}'),
-        onPressed: () => _sleeve(week),
+        key: ValueKey('sleeve-day-${day.day}'),
+        onPressed: () => _sleeve(day),
         icon: const Icon(Icons.verified_outlined, size: 16),
         label: Text('Sleeve +${TradingPost.sleeveStars} ★'),
         style: FilledButton.styleFrom(
@@ -285,12 +288,6 @@ class _CardsScreenState extends State<CardsScreen> {
     final days = album == null
         ? const <AlbumDay>[]
         : AlbumDay.group(album, newestFirst: _newestFirst);
-    final weeks = album == null ? const <int, AlbumWeek>{} : AlbumWeek.of(album);
-    // Each week's first day in the album's order, which shows its badge.
-    final firstDays = <int, AlbumDay>{};
-    for (final day in days) {
-      if (day.season != 0) firstDays.putIfAbsent(day.week, () => day);
-    }
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.onPick == null ? 'Cards' : CardsScreen.pickTitle),
@@ -365,8 +362,7 @@ class _CardsScreenState extends State<CardsScreen> {
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
-                                      if (identical(firstDays[day.week], day))
-                                        ?_weekBadge(weeks[day.week]),
+                                      ?_dayBadge(day),
                                       Text(
                                         '${day.entries.where((e) => e.owned).length}/${day.entries.length}',
                                         style: text.labelLarge,

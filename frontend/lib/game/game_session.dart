@@ -785,12 +785,11 @@ abstract class GameSession extends ChangeNotifier {
   /// numbered by season, in its order (season 0 first, then oldest first).
   Future<List<AlbumEntry>> cardAlbum() => Future.error(UnsupportedError(_noTradingPost));
 
-  /// Sleeves [week] (the last day of the week, like [AlbumEntry.week]),
-  /// whose every card you have: a copy of each stays yours for good and no
-  /// longer trades or goes in an army, for [TradingPost.sleeveStars] stars.
-  /// A trade holding your last copy of one is withdrawn. Completes with the
-  /// album.
-  Future<SleevedWeek> sleeveWeek(int week) => Future.error(UnsupportedError(_noTradingPost));
+  /// Sleeves album [day] ([AlbumDay.day]), whose every card and crowned
+  /// hero you have: a copy of each card stays yours for good and no longer
+  /// trades or goes in an army, for [TradingPost.sleeveStars] stars. A trade
+  /// holding your last copy of one is withdrawn. Completes with the album.
+  Future<SleevedDay> sleeveDay(int day) => Future.error(UnsupportedError(_noTradingPost));
 
   /// Loads the trades of your server, and your cards.
   Future<TradeBoard> trades() => Future.error(UnsupportedError(_noTradingPost));
@@ -965,11 +964,11 @@ abstract class GameSession extends ChangeNotifier {
   Future<List<TradingCard>> mockupArmy(CallToArms call) =>
       throw UnsupportedError('Only the mockup hands out armies.');
 
-  /// Mockup only, see [isMockup]: hands you a card of each of [week]'s
-  /// cards you don't have yet, to try sleeving it ([sleeveWeek]) without
-  /// collecting it first.
-  Future<void> mockupCompleteWeek(int week) =>
-      throw UnsupportedError('Only the mockup hands out weeks.');
+  /// Mockup only, see [isMockup]: hands you a card of each of album
+  /// [day]'s cards and a copy of each of its crowned heroes you don't have
+  /// yet, to try sleeving it ([sleeveDay]) without collecting it first.
+  Future<void> mockupCompleteDay(int day) =>
+      throw UnsupportedError('Only the mockup hands out days.');
 
   /// Creates a server with a prepopulated roster; the creator is the admin,
   /// named [yourName] there (by default [accountName]). A [speed] server is

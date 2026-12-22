@@ -441,12 +441,12 @@
             "title": "Entries",
             "type": "array"
           },
-          "sleeved_weeks": {
+          "sleeved_days": {
             "default": [],
             "items": {
               "type": "integer"
             },
-            "title": "Sleeved Weeks",
+            "title": "Sleeved Days",
             "type": "array"
           }
         },
@@ -4069,17 +4069,17 @@
         "type": "object"
       },
       "SleeveResponse": {
-        "description": "A week you just sleeved (`app.sleeves`): the stars it brought, the\ntrades it withdrew (their card was your last copy), and the album.",
+        "description": "An album day you just sleeved (`app.sleeves`): the stars it brought,\nthe trades it withdrew (their card was your last copy), and the album.",
         "properties": {
           "album": {
             "$ref": "#/components/schemas/AlbumResponse"
           },
-          "stars": {
-            "title": "Stars",
+          "day": {
+            "title": "Day",
             "type": "integer"
           },
-          "week": {
-            "title": "Week",
+          "stars": {
+            "title": "Stars",
             "type": "integer"
           },
           "withdrawn": {
@@ -4088,7 +4088,7 @@
           }
         },
         "required": [
-          "week",
+          "day",
           "stars",
           "withdrawn",
           "album"
@@ -10015,10 +10015,10 @@
         ]
       }
     },
-    "/servers/{code}/trading-post/sleeves/{week}": {
+    "/servers/{code}/trading-post/sleeves/{day}": {
       "post": {
-        "description": "Sleeves a week whose every card you have, once, for a few stars: a\ncopy of each stays yours for good, and no longer trades or goes in an\narmy. A trade holding your last copy of one is withdrawn.",
-        "operationId": "sleeve_week_servers__code__trading_post_sleeves__week__post",
+        "description": "Sleeves an album day whose every card and crowned hero you have,\nonce, for a few stars: a copy of each card stays yours for good, and no\nlonger trades or goes in an army. A trade holding your last copy of one\nis withdrawn.",
+        "operationId": "sleeve_day_servers__code__trading_post_sleeves__day__post",
         "parameters": [
           {
             "in": "path",
@@ -10032,10 +10032,10 @@
           },
           {
             "in": "path",
-            "name": "week",
+            "name": "day",
             "required": true,
             "schema": {
-              "title": "Week",
+              "title": "Day",
               "type": "integer"
             }
           }
@@ -10067,7 +10067,7 @@
             "HTTPBearer": []
           }
         ],
-        "summary": "Sleeve Week",
+        "summary": "Sleeve Day",
         "tags": [
           "trading-post"
         ]

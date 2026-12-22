@@ -10,23 +10,23 @@ part of '../api.dart';
 class SleeveResponse {
   SleeveResponse({
     required this.album,
+    required this.day,
     required this.stars,
-    required this.week,
     required this.withdrawn,
   });
 
   AlbumResponse album;
 
-  int stars;
+  int day;
 
-  int week;
+  int stars;
 
   int withdrawn;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     r'album': album,
+    r'day': day,
     r'stars': stars,
-    r'week': week,
     r'withdrawn': withdrawn,
   };
 
@@ -40,8 +40,8 @@ class SleeveResponse {
     final json = value.cast<String, dynamic>();
     return SleeveResponse(
       album: AlbumResponse.fromJson(json[r'album'])!,
+      day: mapValueOfType<int>(json, r'day')!,
       stars: mapValueOfType<int>(json, r'stars')!,
-      week: mapValueOfType<int>(json, r'week')!,
       withdrawn: mapValueOfType<int>(json, r'withdrawn')!,
     );
   }
@@ -53,5 +53,5 @@ class SleeveResponse {
       ].toList(growable: growable);
 
   /// The keys a JSON object must have.
-  static const requiredKeys = <String>{'album', 'stars', 'week', 'withdrawn'};
+  static const requiredKeys = <String>{'album', 'day', 'stars', 'withdrawn'};
 }

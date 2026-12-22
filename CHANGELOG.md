@@ -12,14 +12,14 @@ the game is in early development (0.x), versions stay below 1.0.
 ## [0.100.0] - 2026-12-22
 
 ### Added
-- **Sleeving a week**: once you have every card of a week, duds included,
-  you can sleeve it from its header in the album for 3 stars, once a week.
-  A copy of each of its cards goes in a sleeve for good: it stays in your
-  album but no longer trades or goes in an army, only its duplicates do.
-  If your only copy of one is up in a trade, that trade is withdrawn, and
-  the confirmation says so first. Sleeved cards show a silver sleeve with a
-  seal, and the week's header shows "Complete · sleeved". Older complete
-  weeks can be sleeved too.
+- **Sleeving a day**: once you have every card of a day in the album,
+  duds included, and own every hero crowned from that day, you can sleeve
+  the day from its header for 3 stars, once per day. A copy of each of its
+  cards goes in a sleeve for good: it stays in your album but no longer
+  trades or goes in an army, only its duplicates do. If your only copy of
+  one is up in a trade, that trade is withdrawn, and the confirmation says
+  so first. Sleeved cards show a silver sleeve with a seal, and the day's
+  header shows "Sleeved". Older complete days can be sleeved too.
 
 ## [0.99.0] - 2026-12-21
 

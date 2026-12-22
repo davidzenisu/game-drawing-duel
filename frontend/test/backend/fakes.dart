@@ -926,12 +926,12 @@ class FakeBackend {
         if (request.method == 'POST' && path.last == 'army') {
           return _json(200, tradingPostArmies[code]!);
         }
-        // Sleeving a week: its stars, no trade withdrawn, and the album.
+        // Sleeving a day: its stars, no trade withdrawn, and the album.
         if (request.method == 'POST' && path.length == 5 && path[3] == 'sleeves') {
           return _json(
             200,
             api.SleeveResponse(
-              week: int.parse(path[4]),
+              day: int.parse(path[4]),
               stars: 3,
               withdrawn: 0,
               album: albums[code]!,

@@ -1,4 +1,5 @@
 import uuid
+from unittest import mock
 
 from sqlalchemy import select
 
@@ -13,7 +14,7 @@ player = tt.player
 
 
 class SleeveApiTests(ArenaTestCase):
-    """Sleeving a week's cards, see `app/sleeves.py`."""
+    """Sleeving an album day's cards, see `app/sleeves.py`."""
 
     # The Trading Post's and the trades' helpers, without their tests.
     to_the_first_world = tt.TradeApiTests.to_the_first_world
@@ -31,19 +32,27 @@ class SleeveApiTests(ArenaTestCase):
         super().setUp()
         self.to_the_first_world()
         self.go_to_day(22)
-        with self.session_factory() as session:
-            # The first week's cards, the one that reached the Trading Post.
-            self.week = [
-                c.id
-                for c in trading_post_cards(session, self.server(session))
-                if c.week == 7
-            ]
+        # The album's days: their cards and crowned heroes.
+        self.cards: dict[int, list[str]] = {}
+        self.heroes: dict[int, list[str]] = {}
+        for e in self.album()["entries"]:
+            if e["season"] == 0:
+                continue
+            into = self.cards if e["kind"] == "card" else self.heroes
+            into.setdefault(e["day"], []).append(e["id"])
+        # A day, and another with crowned heroes.
+        self.crowned = next(d for d in self.cards if d in self.heroes)
+        self.plain = next(d for d in self.cards if d != self.crowned)
+        self.day = self.cards[self.plain]
 
-    def sleeve(self, week: int = 7, subject: str = ADMIN):
-        return self.client.post(
-            f"/servers/{self.code}/trading-post/sleeves/{week}",
-            headers=player(subject),
-        )
+    def sleeve(self, day: int | None = None, subject: str = ADMIN, heroes: bool = True):
+        """Sleeves `day`; with `heroes`, owning every crowned hero."""
+        owned = {uuid.UUID(id): 1 for hs in self.heroes.values() for id in hs if heroes}
+        with mock.patch("app.sleeves.pulls.copies", return_value=owned):
+            return self.client.post(
+                f"/servers/{self.code}/trading-post/sleeves/{day or self.plain}",
+                headers=player(subject),
+            )
 
     def album(self, subject: str = ADMIN) -> dict:
         response = self.client.get(
@@ -60,56 +69,69 @@ class SleeveApiTests(ArenaTestCase):
         with self.session_factory() as session:
             return session.get(Card, uuid.UUID(card_id)).sleeve_id is not None
 
-    def test_every_card_of_the_week_first(self) -> None:
-        self.give(ADMIN, self.week[1:])
+    def test_every_card_of_the_day_first(self) -> None:
+        self.give(ADMIN, self.day[1:])
         response = self.sleeve()
         self.assertEqual(response.status_code, 409)
-        self.assertIn(f"missing 1 of the week's {len(self.week)}", response.text)
-        self.assertEqual(self.sleeve(week=8).status_code, 409, "no such week")
-        self.assertEqual(self.album()["sleeved_weeks"], [])
+        self.assertIn(f"missing 1 of the day's {len(self.day)} cards", response.text)
+        self.assertEqual(self.sleeve(day=99).status_code, 409, "no such day")
+        self.assertEqual(self.album()["sleeved_days"], [])
+
+    def test_and_every_crowned_hero_of_the_day(self) -> None:
+        heroes = self.heroes[self.crowned]
+        self.give(ADMIN, self.cards[self.crowned])
+        response = self.sleeve(self.crowned, heroes=False)
+        self.assertEqual(response.status_code, 409)
+        self.assertIn(f"missing {len(heroes)} of the day's", response.text)
+        response = self.sleeve(self.crowned)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["album"]["sleeved_days"], [self.crowned])
 
     def test_a_copy_of_each_for_good_and_three_stars(self) -> None:
         before = self.balance()
-        firsts = self.give(ADMIN, self.week)
-        dupe = self.give(ADMIN, self.week[:1])[0]
+        firsts = self.give(ADMIN, self.day)
+        dupe = self.give(ADMIN, self.day[:1])[0]
         response = self.sleeve()
         self.assertEqual(response.status_code, 200, response.text)
         body = response.json()
-        self.assertEqual((body["week"], body["stars"], body["withdrawn"]), (7, 3, 0))
-        self.assertEqual(self.balance(), before + rules.SLEEVE_STARS)
-        self.assertEqual(body["album"]["sleeved_weeks"], [7])
-        entries = [e for e in body["album"]["entries"] if e["kind"] == "card"]
-        self.assertTrue(all(e["sleeved"] for e in entries if e["week"] == 7))
-        self.assertFalse(any(e["sleeved"] for e in entries if e["week"] != 7))
-        self.assertTrue(
-            all(e["copies"] for e in entries if e["week"] == 7), "still yours"
+        self.assertEqual(
+            (body["day"], body["stars"], body["withdrawn"]), (self.plain, 3, 0)
         )
+        self.assertEqual(self.balance(), before + rules.SLEEVE_STARS)
+        self.assertEqual(body["album"]["sleeved_days"], [self.plain])
+        entries = [e for e in body["album"]["entries"] if e["kind"] == "card"]
+        self.assertTrue(all(e["sleeved"] for e in entries if e["day"] == self.plain))
+        self.assertFalse(any(e["sleeved"] for e in entries if e["day"] != self.plain))
         # The oldest copy of each, the duplicate left to trade.
         self.assertTrue(all(self.sleeved(id) for id in firsts))
         self.assertFalse(self.sleeved(dupe))
         cards = self.trading_post()["cards"]
-        self.assertEqual(sum(c["sleeved"] for c in cards), len(self.week))
-        # Once a week.
+        self.assertEqual(sum(c["sleeved"] for c in cards), len(self.day))
+        # Once a day.
         response = self.sleeve()
         self.assertEqual(response.status_code, 409)
         self.assertIn("already sleeved", response.text)
         self.assertEqual(self.balance(), before + rules.SLEEVE_STARS)
-        self.assertEqual(self.album(ROBIN)["sleeved_weeks"], [], "yours alone")
+        self.assertEqual(self.album(ROBIN)["sleeved_days"], [], "yours alone")
+        # Another day brings its own stars.
+        self.give(ADMIN, self.cards[self.crowned])
+        self.assertEqual(self.sleeve(self.crowned).status_code, 200)
+        self.assertEqual(self.balance(), before + 2 * rules.SLEEVE_STARS)
 
     def test_only_duplicates_trade(self) -> None:
-        firsts = self.give(ADMIN, self.week)
+        firsts = self.give(ADMIN, self.day)
         self.assertEqual(self.sleeve().status_code, 200)
-        wanted = self.week[1]
-        response = self.put_up(firsts[0], wanted)
+        other = self.cards[self.crowned][0]
+        response = self.put_up(firsts[0], other)
         self.assertEqual(response.status_code, 409)
         self.assertIn("sleeved", response.text)
         # Robin wants your sleeved card: you have no copy to give.
-        robins = self.give(ROBIN, self.week[1:2])
-        trade = self.trade(robins[0], self.week[0], subject=ROBIN)
+        robins = self.give(ROBIN, [other])
+        trade = self.trade(robins[0], self.day[0], subject=ROBIN)
         self.assertFalse(self.trades()["trades"][0]["can_accept"])
         self.assertEqual(self.answer(trade["id"], subject=ADMIN).status_code, 409)
         # A duplicate trades.
-        dupe = self.give(ADMIN, self.week[:1])[0]
+        dupe = self.give(ADMIN, self.day[:1])[0]
         self.assertTrue(self.trades()["trades"][0]["can_accept"])
         response = self.answer(trade["id"], subject=ADMIN)
         self.assertEqual(response.status_code, 200, response.text)
@@ -117,11 +139,11 @@ class SleeveApiTests(ArenaTestCase):
         self.assertTrue(self.sleeved(firsts[0]), "the sleeved copy stays")
 
     def test_a_trade_holding_your_last_copy_is_withdrawn(self) -> None:
-        firsts = self.give(ADMIN, self.week)
-        other = self.week[1]
+        firsts = self.give(ADMIN, self.day)
+        other = self.cards[self.crowned][0]
         last = self.trade(firsts[0], other)
-        self.give(ADMIN, self.week[2:3])
-        spare = self.trade(self.give(ADMIN, self.week[2:3])[0], other)
+        self.give(ADMIN, self.day[1:2])
+        spare = self.trade(self.give(ADMIN, self.day[1:2])[0], other)
         response = self.sleeve()
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json()["withdrawn"], 1)
@@ -138,8 +160,10 @@ class SleeveApiTests(ArenaTestCase):
             row = session.get(CallToArms, uuid.UUID(call["id"]))
             pool = trading_post_cards(session, self.server(session))
             army = armies.solve(armies.call_of(row), pool)
-        self.give(ADMIN, self.week)
-        self.assertEqual(self.sleeve().status_code, 200)
+        # Every card of the army sleeved, day by day.
+        for day, cards in self.cards.items():
+            self.give(ADMIN, cards)
+            self.assertEqual(self.sleeve(day).status_code, 200)
         cards = {c["character"]["id"]: c["id"] for c in self.trading_post()["cards"]}
         response = self.send(call["id"], [cards[c.id] for c in army])
         self.assertEqual(response.status_code, 409)

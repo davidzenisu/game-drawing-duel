@@ -61,7 +61,7 @@ class TradingCardResponse(BaseModel):
     # the card colours its stars by them.
     boost_stars: int
     arena_stars: int
-    # Sleeved with its week's other cards (`app.sleeves`): yours for good,
+    # Sleeved with its day's other cards (`app.sleeves`): yours for good,
     # it doesn't trade or go in an army.
     sleeved: bool = False
 
@@ -194,16 +194,15 @@ class AlbumResponse(BaseModel):
     first)."""
 
     entries: list[AlbumEntryResponse]
-    # The weeks you sleeved (`app.sleeves`), by their last day, like an
-    # entry's `week`.
-    sleeved_weeks: list[int] = []
+    # The album days you sleeved (`app.sleeves`), like an entry's `day`.
+    sleeved_days: list[int] = []
 
 
 class SleeveResponse(BaseModel):
-    """A week you just sleeved (`app.sleeves`): the stars it brought, the
-    trades it withdrew (their card was your last copy), and the album."""
+    """An album day you just sleeved (`app.sleeves`): the stars it brought,
+    the trades it withdrew (their card was your last copy), and the album."""
 
-    week: int
+    day: int
     stars: int
     withdrawn: int
     album: AlbumResponse

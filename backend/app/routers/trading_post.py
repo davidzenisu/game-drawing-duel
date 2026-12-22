@@ -519,21 +519,22 @@ def _album(session: Session, server: Server, seat: ServerSeat) -> AlbumResponse:
     builder.authors(entries)
     return AlbumResponse(
         entries=[builder.response(e) for e in entries],
-        sleeved_weeks=sorted(sleeves.weeks(session, seat)),
+        sleeved_days=sorted(sleeves.days(session, seat)),
     )
 
 
-@router.post("/{code}/trading-post/sleeves/{week}", response_model=SleeveResponse)
-def sleeve_week(
-    code: Code, week: int, player: CurrentPlayer, session: DbSession
+@router.post("/{code}/trading-post/sleeves/{day}", response_model=SleeveResponse)
+def sleeve_day(
+    code: Code, day: int, player: CurrentPlayer, session: DbSession
 ) -> SleeveResponse:
-    """Sleeves a week whose every card you have, once, for a few stars: a
-    copy of each stays yours for good, and no longer trades or goes in an
-    army. A trade holding your last copy of one is withdrawn."""
+    """Sleeves an album day whose every card and crowned hero you have,
+    once, for a few stars: a copy of each card stays yours for good, and no
+    longer trades or goes in an army. A trade holding your last copy of one
+    is withdrawn."""
     server, seat = _trade_game(session, code, player.id)
     try:
         sleeved = sleeves.sleeve(
-            session, server, seat, week, days.current_day(server), utc_now()
+            session, server, seat, day, days.current_day(server), utc_now()
         )
         session.commit()
     except (sleeves.SleeveError, trades.TradeError) as error:
@@ -542,10 +543,10 @@ def sleeve_week(
     except IntegrityError:
         session.rollback()
         raise HTTPException(
-            status.HTTP_409_CONFLICT, detail="You already sleeved that week"
+            status.HTTP_409_CONFLICT, detail="You already sleeved that day"
         ) from None
     return SleeveResponse(
-        week=week,
+        day=day,
         stars=rules.SLEEVE_STARS,
         withdrawn=sleeved.withdrawn,
         album=_album(session, server, seat),

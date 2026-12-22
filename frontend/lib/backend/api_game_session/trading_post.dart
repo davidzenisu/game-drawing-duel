@@ -85,19 +85,19 @@ mixin _TradingPost on _ApiSessionBase {
   }
 
   @override
-  Future<SleevedWeek> sleeveWeek(int week) async {
+  Future<SleevedDay> sleeveDay(int day) async {
     final server = this.server;
     final sleeved = _read(
-      'sleeved week',
-      await _post('/servers/${server.code}/trading-post/sleeves/$week'),
+      'sleeved day',
+      await _post('/servers/${server.code}/trading-post/sleeves/$day'),
       api.SleeveResponse.fromJson,
       api.SleeveResponse.requiredKeys,
     );
     // The stars it brought.
     _stars += sleeved.stars;
     notifyListeners();
-    return SleevedWeek(
-      week: sleeved.week,
+    return SleevedDay(
+      day: sleeved.day,
       stars: sleeved.stars,
       withdrawn: sleeved.withdrawn,
       album: [for (final entry in sleeved.album.entries) await _albumEntry(server, entry)],
