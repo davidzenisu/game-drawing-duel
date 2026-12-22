@@ -150,9 +150,14 @@ void main() {
     FilledButton put() => tester.widget<FilledButton>(find.byType(FilledButton).last);
     expect(put().onPressed, isNull, reason: 'nothing picked yet');
     final given = board.cards.first;
-    await tester.tap(find.byKey(ValueKey('yours-${given.id}')));
+    await tester.tap(find.byKey(ValueKey('yours-${given.card.id}')));
     await tester.pump();
     expect(find.text('Pick a card below'), findsNothing);
+    expect(
+      find.text('×${board.copiesOf(given.card.id)}'),
+      findsAtLeastNWidgets(2),
+      reason: 'in the grid and under You give',
+    );
     expect(
       find.descendant(of: find.byType(CollectibleCardTile), matching: find.text(given.card.artist)),
       findsWidgets,
@@ -277,12 +282,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final trade = find.text('Missing ${missing.card.title}? Put up a trade for it');
-    await tester.ensureVisible(trade);
-    await tester.tap(trade);
+    expect(find.text('Missing ${missing.card.title}? Put up a trade for it'), findsOneWidget);
+    // Its slot says so, and leads to the trade too.
+    await tester.tap(find.text("You don't have this card").first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Put up a trade for it'));
     await tester.pumpAndSettle();
     expect(find.byType(TradeOfferScreen), findsOneWidget);
-    await tester.tap(find.byKey(ValueKey('yours-${post.cards.first.id}')));
+    await tester.tap(find.byKey(ValueKey('yours-${post.cards.first.card.id}')));
     await tester.pump();
     await tester.tap(find.text('Put up trade'));
     await tester.pumpAndSettle();
@@ -296,6 +303,112 @@ void main() {
       [missing.card.id],
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('duplicates show once with their count, and a copy up for trade is kept apart', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await _tradingGame();
+    final loaded = await game.trades();
+    final card = loaded.cards.first;
+    TradingCard copy(String id) => TradingCard(
+      id: id,
+      card: card.card,
+      role: card.role,
+      stars: card.stars,
+      rarity: card.rarity,
+      theme: card.theme,
+      week: card.week,
+      day: card.day,
+      season: card.season,
+      number: card.number,
+    );
+    final wanted = (await game.cardAlbum()).firstWhere(
+      (e) => e.kind == AlbumKind.card && !e.owned && e.id != card.card.id,
+    );
+    Trade up(String id) => Trade(
+      id: 'trade-$id',
+      owner: game.you,
+      mine: true,
+      offered: copy(id),
+      wanted: wanted,
+      status: TradeStatus.open,
+      expiresAt: DateTime.now().add(const Duration(hours: 5)),
+      canAccept: false,
+    );
+    Future<void> show(List<Trade> trades) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: TradeOfferScreen(
+            key: UniqueKey(),
+            controller: game,
+            board: TradeBoard(tradesLeft: 1, trades: trades, cards: [copy('a'), copy('b')]),
+            wanted: wanted,
+            calledFor: {card.card.id},
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    final tile = find.byKey(ValueKey('yours-${card.card.id}'));
+    await show([up('a')]);
+    expect(tile, findsOneWidget);
+    expect(find.text('×2'), findsOneWidget);
+    expect(find.text('Wanted · 1 up for trade'), findsOneWidget);
+    await tester.tap(tile);
+    await tester.pump();
+    expect(find.text('Pick a card below'), findsNothing, reason: 'the other copy');
+
+    await show([up('a'), up('b')]);
+    expect(find.text('Wanted · Up for trade'), findsOneWidget);
+    await tester.tap(tile);
+    await tester.pump();
+    expect(find.text('Pick a card below'), findsOneWidget, reason: 'none left to give');
+  });
+
+  testWidgets("a wanted card up for trade is in the army, saying its trade is cancelled", (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(500, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await _tradingGame(drawing: true);
+    final call = (await game.tradingPostCards()).calls.firstWhere((c) => !c.owned);
+    // One copy of each wanted card at least.
+    await game.mockupArmy(call);
+    final id = call.wanted.first.card.id;
+    final album = await game.cardAlbum();
+    for (final card in (await game.trades()).cards.where((c) => c.card.id == id).toList()) {
+      final board = await game.offerTrade(
+        card,
+        // Nobody has it, so it stays open.
+        album.lastWhere((e) => e.kind == AlbumKind.card && e.id != id && !e.owned),
+      );
+      expect(board.upForTrade, contains(card.id));
+    }
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CallToArmsScreen(
+          controller: game,
+          call: call,
+          cards: (await game.tradingPostCards()).cards,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final still = (await game.trades()).upForTrade;
+    expect(still, isNotEmpty, reason: 'no friend took it');
+    expect(find.textContaining('Wanted · '), findsNWidgets(call.wanted.length));
+    expect(
+      find.text(
+        '${call.wanted.first.card.title} is up for trade: sending the army cancels that trade.',
+      ),
+      findsOneWidget,
+    );
   });
 }
 

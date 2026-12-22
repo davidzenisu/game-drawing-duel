@@ -518,12 +518,13 @@ class CollectibleCardBack extends StatelessWidget {
 const _backGold = Color(0xFFD9B45A);
 
 /// A collectible card in a grid: its frame, name, drawing, artist, number
-/// and total stars, with how many of it you have ([copies], from 2 on).
+/// and total stars, with how many of it you have ([copies], "×1" too; null
+/// for a card that isn't yours, or where the count says nothing).
 class CollectibleCardTile extends StatelessWidget {
-  const CollectibleCardTile({super.key, required this.face, this.copies = 1});
+  const CollectibleCardTile({super.key, required this.face, this.copies});
 
   final CardFace face;
-  final int copies;
+  final int? copies;
 
   @override
   Widget build(BuildContext context) {
@@ -532,7 +533,7 @@ class CollectibleCardTile extends StatelessWidget {
     return Semantics(
       label:
           '${face.number} · ${card.subject} · drawn by ${card.artist} · '
-          '${face.type} · ${face.stars} stars',
+          '${face.type} · ${face.stars} stars${copies == null ? '' : ' · you have $copies'}',
       child: ExcludeSemantics(
         child: Stack(
           clipBehavior: Clip.none,
@@ -683,7 +684,7 @@ class CollectibleCardTile extends StatelessWidget {
                 },
               ),
             ),
-            if (copies > 1)
+            if (copies != null)
               Positioned(
                 right: -4,
                 top: -8,

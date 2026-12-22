@@ -9,6 +9,27 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.100.0] - 2026-12-22
+
+### Added
+- **Tap a slot to fill it**: in a call to arms, tapping a slot of your army
+  now shows your cards that fit it, instead of a long list to scroll down
+  to. Tap a filled slot to swap its card or take it out.
+- **Your army cancels a trade? It says so**: when a card in it is up for
+  trade, a note tells you before you send it.
+
+### Changed
+- **Wanted cards join by themselves**: the wanted cards you have are in your
+  army from the start, and the ones you miss say so and lead to a trade.
+- **Always see how many you have**: cards now show "×1" too, not only
+  duplicates, in the album, calls to arms and trades. Picking a card to give
+  shows each card once with its count, so you know whether it's your only
+  one, and tags the ones your call to arms wants.
+
+### Removed
+- The number of orders in the list of calls to arms, which only confused.
+  The orders are still explained in each call.
+
 ## [0.99.0] - 2026-12-21
 
 ### Changed

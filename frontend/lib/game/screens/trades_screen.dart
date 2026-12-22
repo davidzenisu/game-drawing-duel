@@ -127,6 +127,9 @@ class _TradesScreenState extends State<TradesScreen> {
                   trade: trade,
                   now: now,
                   weekOf: c.weekOf,
+                  offeredCopies: trade.mine && trade.isOpen
+                      ? board!.copiesOf(trade.offered.card.id)
+                      : null,
                   action: switch (trade) {
                     Trade(isOpen: false) => null,
                     Trade(mine: true) => BusyButton.text(
@@ -241,12 +244,16 @@ class TradeTile extends StatelessWidget {
     required this.trade,
     required this.now,
     required this.weekOf,
+    this.offeredCopies,
     this.action,
   });
 
   final Trade trade;
   final DateTime now;
   final int Function(int day) weekOf;
+
+  /// How many of the offered card you have, while it's yours; else null.
+  final int? offeredCopies;
   final Widget? action;
 
   /// Its height in the grid.
@@ -294,7 +301,11 @@ class TradeTile extends StatelessWidget {
                   Expanded(
                     child: _Side(
                       label: trade.mine ? 'You give' : 'Gives',
-                      child: TradingCardTile(card: trade.offered, week: weekOf(trade.offered.week)),
+                      child: TradingCardTile(
+                        card: trade.offered,
+                        week: weekOf(trade.offered.week),
+                        copies: offeredCopies,
+                      ),
                     ),
                   ),
                   Padding(

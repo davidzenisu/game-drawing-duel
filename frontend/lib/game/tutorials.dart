@@ -408,14 +408,14 @@ enum Tutorial {
         text:
             '${Army.sizes[2]} to ${Army.sizes[4]} cards, the rarer the hero the more, all of the '
             "hero's own week and each of a different theme. Their stars add up to at least the "
-            "call's target, and at least one boss leads them.",
+            "call's target, and at least one boss leads them. Tap a slot to pick one of your cards for it.",
       ),
       const TutorialPage(
         icon: Icons.person_search_rounded,
         title: 'Wanted cards and orders',
         text:
-            "Two wanted cards, the hero's comrades from its week, must join the army: missing one? Put up a "
-            'trade for it. The orders ask for more, like cards portraying many different players or '
+            "Two wanted cards, the hero's comrades from its week, must join the army. The ones you have "
+            'are in it from the start; missing one? Put up a trade for it. The orders ask for more, like cards portraying many different players or '
             'drawn by the hero\'s artist. Each rule ticks once your army meets it.',
       ),
       const TutorialPage(

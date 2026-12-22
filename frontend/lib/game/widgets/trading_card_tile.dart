@@ -12,16 +12,16 @@ Color cardRarityColor(CardRarity rarity) => switch (rarity) {
 };
 
 /// A Trading Post card as a reduced collectible card
-/// ([CollectibleCardTile]), with how many of it you have ([copies], shown
-/// from 2 on).
+/// ([CollectibleCardTile]), with how many of it you have ([copies]; null
+/// shows no count).
 class TradingCardTile extends StatelessWidget {
-  const TradingCardTile({super.key, required this.card, required this.week, this.copies = 1});
+  const TradingCardTile({super.key, required this.card, required this.week, this.copies});
 
   final TradingCard card;
 
   /// Its challenger's week number.
   final int week;
-  final int copies;
+  final int? copies;
 
   /// E.g. "Gold · Boss · 11 ★".
   static String label(TradingCard card) =>
