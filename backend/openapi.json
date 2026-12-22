@@ -5169,7 +5169,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.102.0"
+    "version": "0.102.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -9926,6 +9926,65 @@
           }
         ],
         "summary": "Send Army",
+        "tags": [
+          "trading-post"
+        ]
+      }
+    },
+    "/servers/{code}/trading-post/calls/{call_id}/missing": {
+      "get": {
+        "description": "The cards an army for a call to arms could take that you don't have:\nthose of the hero's week, as the album shows them, with how many other\nplayers could trade each. Unlike the album, cheap enough to load with\nevery call you open: no other week's cards, nor any details.",
+        "operationId": "get_missing_cards_servers__code__trading_post_calls__call_id__missing_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "call_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Call Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlbumResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Missing Cards",
         "tags": [
           "trading-post"
         ]

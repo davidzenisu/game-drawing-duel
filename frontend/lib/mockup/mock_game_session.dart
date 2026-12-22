@@ -2305,6 +2305,12 @@ class MockGameSession extends GameSession {
     return _album().$1;
   }
 
+  @override
+  Future<List<AlbumEntry>> missingCards(CallToArms call) async => [
+    for (final e in await cardAlbum())
+      if (e.kind == AlbumKind.card && e.week == call.week && !e.owned) e,
+  ];
+
   /// The album, and its cards' numbers (season and number) by challenger.
   (List<AlbumEntry>, Map<String, (int, int)>) _album() {
     final cardNumbers = <String, (int, int)>{};

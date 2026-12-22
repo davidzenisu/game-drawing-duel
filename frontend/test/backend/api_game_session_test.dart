@@ -2059,6 +2059,12 @@ void main() {
           ('#1-1', AlbumKind.card, null, false, CardRole.boss, CardRarity.boss, DailyTheme.beach),
         );
         expect((blank.holders, owned.holders), (2, null));
+        final [missing] = await admin.missingCards(called);
+        expect(
+          backend.requests.last.url.path,
+          '/servers/123456/trading-post/calls/${called.id}/missing',
+        );
+        expect((missing.id, missing.holders), (blank.id, 2));
         expect(blank.subject, admin.server.players[a.subjectPosition].name);
         expect(blank.artist, admin.server.players[a.artistPosition].name, reason: 'even a blank');
         expect(starter.own, isTrue);

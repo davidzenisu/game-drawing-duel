@@ -785,6 +785,11 @@ abstract class GameSession extends ChangeNotifier {
   /// numbered by season, in its order (season 0 first, then oldest first).
   Future<List<AlbumEntry>> cardAlbum() => Future.error(UnsupportedError(_noTradingPost));
 
+  /// Loads the cards an army for [call] could take that you don't have, as
+  /// [cardAlbum] shows them.
+  Future<List<AlbumEntry>> missingCards(CallToArms call) =>
+      Future.error(UnsupportedError(_noTradingPost));
+
   /// Loads the trades of your server, and your cards.
   Future<TradeBoard> trades() => Future.error(UnsupportedError(_noTradingPost));
 

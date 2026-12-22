@@ -920,6 +920,18 @@ class FakeBackend {
         }
         if (request.method == 'GET' && path.length == 3) return _json(200, tradingPost[code]!);
         if (request.method == 'GET' && path.last == 'album') return _json(200, albums[code]!);
+        // The cards you miss for a call: the album's without a copy.
+        if (request.method == 'GET' && path.last == 'missing') {
+          return _json(
+            200,
+            api.AlbumResponse(
+              entries: [
+                for (final e in albums[code]!.entries)
+                  if (e.copies == 0) e,
+              ],
+            ),
+          );
+        }
         if (request.method == 'POST' && path.last == 'pack') {
           return _json(200, tradingPostPacks[code]!);
         }

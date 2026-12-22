@@ -49,22 +49,65 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
   /// Your cards up in your open trades, by id: sending one cancels its trade.
   Set<String> _upForTrade = const {};
 
+  /// The trades, null until they're loaded.
+  TradeBoard? _board;
+
+  /// The cards an army could take that you don't have, to trade for, loaded
+  /// ahead with the screen and kept for every order; null until then.
+  /// [_failed] when the last load didn't work.
+  final ValueNotifier<List<AlbumEntry>?> _missing = ValueNotifier(null);
+  final ValueNotifier<bool> _failed = ValueNotifier(false);
+  Future<void>? _loading;
+  DateTime? _loadedAt;
+
+  /// How long they're kept before looking for cards loads them again.
+  static const _tradesKept = Duration(minutes: 1);
+
   @override
   void initState() {
     super.initState();
     _fixArmy();
     if (!_call.owned) {
       // After the first frame, so errors can show in the scaffold.
-      WidgetsBinding.instance.addPostFrameCallback((_) => _loadTrades());
+      WidgetsBinding.instance.addPostFrameCallback((_) => runGameQuery(context, _loadTrades));
     }
   }
 
-  Future<void> _loadTrades() async {
-    final board = await runGameQuery(context, widget.controller.trades);
-    if (mounted && board != null) setState(() => _useBoard(board));
+  @override
+  void dispose() {
+    _missing.dispose();
+    _failed.dispose();
+    super.dispose();
   }
 
+  /// Loads the trades with your cards, and the cards you could trade for, at
+  /// the same time; once, however many wait for them.
+  Future<void> _loadTrades() => _loading ??= _fetchTrades().whenComplete(() => _loading = null);
+
+  Future<void> _fetchTrades() async {
+    final c = widget.controller;
+    _failed.value = false;
+    try {
+      // Its error counts once it's waited for.
+      final missing = c.missingCards(_call)..ignore();
+      final board = await c.trades();
+      if (!mounted) return;
+      setState(() => _useBoard(board));
+      final cards = await missing;
+      if (!mounted) return;
+      _loadedAt = DateTime.now();
+      _missing.value = cards;
+    } catch (_) {
+      if (mounted) _failed.value = true;
+      rethrow;
+    }
+  }
+
+  /// Loads them again quietly: what's shown stays until then.
+  void _refreshTrades() => _loadTrades().ignore();
+
   void _useBoard(TradeBoard board) {
+    _board = board;
     _cards = board.cards;
     _upForTrade = board.upForTrade;
     _fixArmy();
@@ -92,21 +135,19 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
   /// Puts up a trade for [wanted], a wanted card you're missing; your
   /// cards load again after.
   Future<void> _trade(WantedCard wanted) async {
-    final loaded = await _loadAlbum();
-    if (!mounted || loaded == null) return;
-    final (album, board) = loaded;
-    final entry = album.where((e) => e.id == wanted.card.id).firstOrNull;
-    if (entry != null) await _offer(entry, board);
-  }
-
-  Future<(List<AlbumEntry>, TradeBoard)?> _loadAlbum() {
-    final c = widget.controller;
-    return runGameQuery(context, () async => (await c.cardAlbum(), await c.trades()));
+    if (_missing.value == null) {
+      await runGameQuery(context, _loadTrades);
+      if (!mounted) return;
+    }
+    final entry = _missing.value?.where((e) => e.id == wanted.card.id).firstOrNull;
+    if (entry != null) await _offer(entry);
   }
 
   /// Picks the card you give for [entry].
-  Future<void> _offer(AlbumEntry entry, TradeBoard board) async {
+  Future<void> _offer(AlbumEntry entry) async {
     final c = widget.controller;
+    final board = _board;
+    if (board == null) return;
     final sent = await Navigator.of(context).push(
       MaterialPageRoute<TradeBoard>(
         builder: (_) => TradeOfferScreen(
@@ -150,60 +191,92 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
   }
 
   /// Opens the cards that help meet [order]: yours to put in the army, the
-  /// others to trade for.
+  /// others to trade for, once they're loaded.
   Future<void> _find(ArmyOrder order) async {
-    final loaded = await _loadAlbum();
-    if (!mounted || loaded == null) return;
-    final (album, board) = loaded;
-    setState(() => _useBoard(board));
-    final army = [for (final c in _army.values) ArmyCard.of(c)];
-    final wantedThemes = {for (final w in _call.wanted) w.theme};
-    final wantedIds = {for (final w in _call.wanted) w.card.id};
-    final found =
-        [
-          for (final e in album)
-            if (e.kind == AlbumKind.card &&
-                e.week == _call.week &&
-                // A wanted card takes its theme, so of those only itself, missing.
-                (!wantedThemes.contains(e.theme) || wantedIds.contains(e.id)) &&
-                !army.any((c) => c.id == e.id) &&
-                order.helpedBy(
-                  ArmyCard.ofEntry(e),
-                  others: [for (final c in _staying(e.theme!)) ArmyCard.of(c)],
-                  army: army,
-                ))
-              e,
-        ]..sort((a, b) {
-          final (takenA, takenB) = (_army.containsKey(a.theme), _army.containsKey(b.theme));
-          if (takenA != takenB) return takenA ? 1 : -1;
-          return b.stars!.compareTo(a.stars!);
-        });
+    final loadedAt = _loadedAt;
+    if (loadedAt == null || DateTime.now().difference(loadedAt) > _tradesKept) _refreshTrades();
     final week = widget.controller.weekOf(_call.week);
     final picked = await showModalBottomSheet<VoidCallback>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       useSafeArea: true,
-      builder: (context) => FindArmyCardsSheet(
-        title: order.kind.label,
-        text: order.description(heroPlayer: _call.hero.subject, week: week),
-        week: week,
-        yours: [for (final e in found) ?_copyOf(e.id)],
-        missing: [
-          for (final e in found)
-            if (_copyOf(e.id) == null) e,
-        ],
-        wanted: wantedIds,
-        board: board,
-        replaces: (theme) => _army[theme]?.card.title,
-        blocked: _blocked,
-        onPick: (card) => Navigator.pop(context, () => setState(() => _army[card.theme] = card)),
-        onOffer: (entry) => Navigator.pop(context, () => _offer(entry, board)),
-        onTrades: () => Navigator.pop(context, _openTrades),
+      builder: (context) => ListenableBuilder(
+        listenable: Listenable.merge([_missing, _failed]),
+        builder: (context, _) => FindArmyCardsSheet(
+          title: order.kind.label,
+          text: order.description(heroPlayer: _call.hero.subject, week: week),
+          week: week,
+          yours: _helping(
+            order,
+            // Each of yours once, the copy it would send.
+            [
+              for (final id in {for (final c in _cards) c.card.id}) _copyOf(id)!,
+            ],
+            ArmyCard.of,
+            (c) => c.theme,
+          ),
+          missing: switch (_missing.value) {
+            final cards? => _helping(
+              order,
+              [
+                for (final e in cards)
+                  if (_copyOf(e.id) == null) e,
+              ],
+              ArmyCard.ofEntry,
+              (e) => e.theme!,
+            ),
+            null => null,
+          },
+          failed: _failed.value,
+          wanted: {for (final w in _call.wanted) w.card.id},
+          board: _board,
+          copiesOf: _copiesOf,
+          isUp: (card) => _upForTrade.contains(card.id),
+          replaces: (theme) => _army[theme]?.card.title,
+          blocked: _blocked,
+          onPick: (card) => Navigator.pop(context, () => setState(() => _army[card.theme] = card)),
+          onOffer: (entry) => Navigator.pop(context, () => _offer(entry)),
+          onTrades: () => Navigator.pop(context, _openTrades),
+          onRetry: _refreshTrades,
+        ),
       ),
     );
     if (mounted) picked?.call();
   }
+
+  /// The ones of [cards] that could join the army and help meet [order],
+  /// those of a free theme first, then the most stars.
+  List<T> _helping<T>(
+    ArmyOrder order,
+    List<T> cards,
+    ArmyCard Function(T card) asArmy,
+    DailyTheme Function(T card) themeOf,
+  ) {
+    final army = [for (final c in _army.values) ArmyCard.of(c)];
+    final wanted = {for (final w in _call.wanted) w.card.id};
+    final wantedThemes = {for (final w in _call.wanted) w.theme};
+    bool helps(T card) {
+      final c = asArmy(card);
+      return c.week == _call.week &&
+          // A wanted card takes its theme, so of those only itself, missing.
+          (!wantedThemes.contains(themeOf(card)) || wanted.contains(c.id)) &&
+          !army.any((a) => a.id == c.id) &&
+          order.helpedBy(
+            c,
+            others: [for (final other in _staying(themeOf(card))) ArmyCard.of(other)],
+            army: army,
+          );
+    }
+
+    return cards.where(helps).toList()..sort((a, b) {
+      final (takenA, takenB) = (_army.containsKey(themeOf(a)), _army.containsKey(themeOf(b)));
+      if (takenA != takenB) return takenA ? 1 : -1;
+      return asArmy(b).stars.compareTo(asArmy(a).stars);
+    });
+  }
+
+  int _copiesOf(TradingCard card) => _cards.where((c) => c.card.id == card.card.id).length;
 
   /// The open trades, one of which gives a card found; your cards load
   /// again after.
@@ -211,7 +284,7 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
     await Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => TradesScreen(controller: widget.controller)));
-    if (mounted) await _loadTrades();
+    if (mounted) await runGameQuery(context, _loadTrades);
   }
 
   /// Mockup only: hands you an army that answers the call and picks it.
@@ -270,7 +343,7 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
         title: title,
         text: text,
         cards: cards,
-        copiesOf: (card) => _cards.where((c) => c.card.id == card.card.id).length,
+        copiesOf: _copiesOf,
         weekOf: widget.controller.weekOf,
         isUp: (card) => _upForTrade.contains(card.id),
         replaces: (card) => swaps == null ? _army[card.theme]?.card.title : null,
