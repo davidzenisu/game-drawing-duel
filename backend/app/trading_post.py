@@ -60,6 +60,14 @@ def first_day(server: Server) -> int:
     return opens_on(finale.finale_day(server, 1))
 
 
+def open_weeks(session: Session, server: Server, day: int) -> set[int]:
+    """The weeks of `open_worlds`, without loading the worlds."""
+    weeks = session.scalars(
+        select(CampaignWorld.week).where(CampaignWorld.server_id == server.id)
+    )
+    return {w for w in weeks if opens_on(w) <= day}
+
+
 def open_worlds(session: Session, server: Server, day: int) -> list[CampaignWorld]:
     """The worlds whose challengers reached the Trading Post by `day`,
     newest first."""

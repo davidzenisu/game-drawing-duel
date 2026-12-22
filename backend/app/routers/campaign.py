@@ -254,11 +254,7 @@ def _world_response(
 
 
 def _world(session: Session, server: Server, week: int) -> CampaignWorld:
-    world = session.scalar(
-        select(CampaignWorld).where(
-            CampaignWorld.server_id == server.id, CampaignWorld.week == week
-        )
-    )
+    world = campaign_worlds.world_of(session, server, week)
     if world is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="No such world")
     return world

@@ -1,4 +1,6 @@
 import json
+import unittest
+import uuid
 from datetime import timedelta
 from itertools import permutations
 from pathlib import Path
@@ -551,6 +553,16 @@ class CampaignRuleTests(SeededTestCase):
     def test_a_world_is_the_same_every_time(self) -> None:
         self.assertEqual(self.generate(), self.generate())
         self.assertEqual(campaign.generate([], [], seed="empty").stages, [])
+
+
+class DataCacheTests(unittest.TestCase):
+    def test_keeps_the_worlds_used_last(self) -> None:
+        a, b, c = (uuid.UUID(int=n) for n in range(3))
+        kept = campaign_worlds._DataCache(2)
+        kept.add({a: {"n": 1}, b: {"n": 2}})
+        self.assertEqual(kept.get([a, c]), {a: {"n": 1}})
+        kept.add({c: {"n": 3}})
+        self.assertEqual(kept.get([a, b, c]), {a: {"n": 1}, c: {"n": 3}})
 
 
 class CampaignWorldTests(ArenaTestCase):

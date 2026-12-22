@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.101.2] - 2026-12-22
+
+### Fixed
+- **Lighter Trading Post and campaign**: the game no longer reads every
+  week's campaign world again each time you open the game, the Trading Post
+  or the campaign, so they stay quick however many weeks you've played.
+
 ## [0.101.1] - 2026-12-22
 
 ### Fixed

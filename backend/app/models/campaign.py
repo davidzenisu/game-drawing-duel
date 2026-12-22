@@ -23,7 +23,9 @@ class CampaignWorld(Base):
     its challengers is decided and frozen with everything it needs in
     `data`: its stages (`app.campaign.stage_data`), its challengers' stars,
     themes, players and Arena ratings at the time (`foes`, by character id),
-    and the win rates that Arena gave (`win_rates`, by seat id)."""
+    and the win rates that Arena gave (`win_rates`, by seat id). `data` never
+    changes once saved: read it through `app.campaign_worlds.worlds`, which
+    keeps it in memory."""
 
     __tablename__ = "campaign_world"
     __table_args__ = (UniqueConstraint("server_id", "week"),)

@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 
 from app import (
     album,
@@ -151,6 +151,47 @@ class TradingPostApiTests(ArenaTestCase):
         response = self.open_pack()
         self.assertEqual(response.status_code, 409)
         self.assertIn("isn't open yet", response.json()["detail"])
+
+    def test_each_world_is_read_once_per_process(self) -> None:
+        # Every Trading Post request, the status with every app start
+        # included, used to read every world's data, some of them five
+        # times (#610).
+        paths = [
+            "trading-post/status",
+            "trading-post",
+            "trading-post/album",
+            "trading-post/trades",
+            "campaign",
+        ]
+        reads: list[str] = []
+
+        def count(conn, cursor, statement, *args) -> None:
+            if "campaign_world.data" in statement:
+                reads.append(statement)
+
+        def answers() -> list:
+            responses = [self.get(f"/servers/{self.code}/{path}") for path in paths]
+            self.assertEqual([r.status_code for r in responses], [200] * len(paths))
+            return [r.json() for r in responses]
+
+        self.to_the_first_world()
+        self.go_to_day(22)
+        answers()  # Settles what there is to.
+        event.listen(self.engine, "before_cursor_execute", count)
+        try:
+            campaign_worlds._kept.clear()
+            first = answers()
+            self.assertEqual(len(reads), 1, "a new process reads them, once")
+            self.assertEqual(answers(), first, "the same from memory")
+            self.assertEqual(len(reads), 1)
+            before = len(first[-1]["worlds"])
+            # A new week's world: only that one is read.
+            self.go_to_day(29)
+            reads.clear()
+            self.assertEqual(len(answers()[-1]["worlds"]), before + 1)
+            self.assertLessEqual(len(reads), 1)
+        finally:
+            event.remove(self.engine, "before_cursor_execute", count)
 
     def test_a_pack_of_the_week_s_challengers_a_day(self) -> None:
         self.to_the_first_world()
