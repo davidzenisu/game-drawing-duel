@@ -177,6 +177,67 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets("the album's blanks show their type, and a card's opens a trade for it", (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await _tradingGame(unseen: {Tutorial.trading});
+    final album = await game.cardAlbum();
+    await tester.pumpWidget(MaterialApp(home: CardsScreen(controller: game)));
+    await tester.pumpAndSettle();
+    Future<Finder> show(AlbumEntry entry) async {
+      final tile = find.byKey(ValueKey('album-${entry.id}'));
+      await tester.scrollUntilVisible(tile, 200, scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
+      return tile;
+    }
+
+    String typeOn(Finder tile) => tester
+        .widget<Text>(
+          find.descendant(
+            of: find.descendant(of: tile, matching: find.byKey(const ValueKey('blank-type'))),
+            matching: find.byType(Text),
+          ),
+        )
+        .data!;
+
+    final wanted = album.lastWhere((e) => e.kind == AlbumKind.card && !e.owned);
+    final tile = await show(wanted);
+    expect(typeOn(tile), wanted.role!.label);
+    await tester.tap(tile);
+    await tester.pumpAndSettle();
+    expect(find.text(Tutorial.trading.pages.first.title), findsOneWidget, reason: 'first time');
+    Navigator.of(tester.element(find.byType(TutorialDialog))).pop();
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TradeOfferScreen>(find.byType(TradeOfferScreen)).wanted.id,
+      wanted.id,
+      reason: 'the card you want',
+    );
+    final given = (await game.trades()).cards.firstWhere((c) => c.card.id != wanted.id);
+    await tester.tap(find.byKey(ValueKey('yours-${given.card.id}')));
+    await tester.pump();
+    await tester.tap(find.text('Put up trade'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CardsScreen), findsOneWidget, reason: 'back in the album');
+    expect(find.text('Your trade for ${wanted.title} is up.'), findsOneWidget);
+    await tester.tap(find.text('See trades'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TradesScreen), findsOneWidget);
+    Navigator.of(tester.element(find.byType(TradesScreen))).pop();
+    await tester.pumpAndSettle();
+
+    // Heroes and setup drawings show their rarity, but don't trade.
+    final other = album.lastWhere((e) => e.kind != AlbumKind.card && !e.owned);
+    final blank = await show(other);
+    expect(typeOn(blank), other.rarity!.label);
+    expect(tester.widget<AlbumTile>(blank).onTap, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('accepting a trade you have the card for', (tester) async {
     tester.view.physicalSize = const Size(900, 1400);
     tester.view.devicePixelRatio = 1;
