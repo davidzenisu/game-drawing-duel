@@ -27,7 +27,7 @@ class ArenaVote(Base):
     __tablename__ = "arena_vote"
     __table_args__ = (
         UniqueConstraint("voter_seat_id", "first_id", "second_id"),
-        # An Arena's votes (`arena._votes`).
+        # An Arena's votes (`arena.votes_of`, `arena.tally`).
         Index("ix_arena_vote_server_id_week", "server_id", "week"),
     )
 

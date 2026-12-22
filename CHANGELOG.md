@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.101.1] - 2026-12-22
+
+### Fixed
+- **Lighter Arena votes**: the game no longer goes through everyone's votes
+  of the week each time you vote or open the game, so both stay quick
+  however many votes the Arena has. Matchups are picked as before.
+
 ## [0.101.0] - 2026-12-22
 
 ### Added

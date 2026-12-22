@@ -27,11 +27,12 @@ import itertools
 import random
 import uuid
 from collections import Counter
-from dataclasses import dataclass
+from collections.abc import Collection
+from dataclasses import dataclass, replace
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select, union_all
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, aliased, selectinload
 
 from app import days, finale, rules, speed, stars
 from app.models import ArenaHero, ArenaVote, Character, Server, ServerSeat, WeeklyHero
@@ -86,7 +87,9 @@ def challengers(
 
 
 def votes_of(session: Session, server: Server, week: int) -> list[ArenaVote]:
-    """Every vote of the Arena of `week`."""
+    """Every vote of the Arena of `week`, for its ranking. There can be
+    thousands: what runs on every vote or `/today` counts them in SQL
+    instead (`tally`, `_votes_by_day`)."""
     return list(
         session.scalars(
             select(ArenaVote).where(
@@ -210,6 +213,108 @@ def _mine(votes: list[ArenaVote], seat: ServerSeat) -> list[ArenaVote]:
     return [v for v in votes if v.voter_seat_id == seat.id]
 
 
+def _subjects(a: uuid.UUID, b: uuid.UUID) -> tuple[str, str]:
+    """A pair of portrayed players, in a fixed order."""
+    return tuple(sorted((str(a), str(b))))
+
+
+@dataclass(frozen=True)
+class Tally:
+    """An Arena's votes so far, everyone's, as far as picking matchups
+    (`_matchups`) needs them."""
+
+    # Per challenger: the votes on it, and its score in them (a draw counts
+    # a half).
+    counts: Counter[uuid.UUID]
+    scores: Counter[uuid.UUID]
+    # The votes between each two portrayed players (`_subjects`).
+    met: Counter[tuple[str, str]]
+
+    @property
+    def votes(self) -> int:
+        """How many votes there are, each on two challengers."""
+        return self.counts.total() // 2
+
+    @classmethod
+    def of(cls, entries: list[Character], votes: list[ArenaVote]) -> Tally:
+        """Of `votes` already loaded, on the challengers `entries`."""
+        subjects = {c.id: c.subject_seat_id for c in entries}
+        result = cls(Counter(), Counter(), Counter())
+        for v in votes:
+            for side in (v.first_id, v.second_id):
+                result.counts[side] += 1
+                result.scores[side] += (
+                    0.5 if v.winner_id is None else float(v.winner_id == side)
+                )
+            result.met[_subjects(subjects[v.first_id], subjects[v.second_id])] += 1
+        return result
+
+
+def tally(session: Session, server: Server, week: int) -> Tally:
+    """The `Tally` of the Arena of `week`, counted by the database: a row per
+    challenger and per pair of portrayed players, however many votes."""
+    in_week = (ArenaVote.server_id == server.id, ArenaVote.week == week)
+    sides = union_all(
+        *(
+            select(
+                side.label("challenger_id"),
+                # In half points, so the sum stays a whole number.
+                case(
+                    (ArenaVote.winner_id.is_(None), 1),
+                    (ArenaVote.winner_id == side, 2),
+                    else_=0,
+                ).label("halves"),
+            ).where(*in_week)
+            for side in (ArenaVote.first_id, ArenaVote.second_id)
+        )
+    ).subquery()
+    result = Tally(Counter(), Counter(), Counter())
+    for challenger_id, count, halves in session.execute(
+        select(sides.c.challenger_id, func.count(), func.sum(sides.c.halves)).group_by(
+            sides.c.challenger_id
+        )
+    ):
+        result.counts[challenger_id] = count
+        result.scores[challenger_id] = halves / 2
+    first, second = aliased(Character), aliased(Character)
+    for a, b, count in session.execute(
+        select(first.subject_seat_id, second.subject_seat_id, func.count())
+        .select_from(ArenaVote)
+        .join(first, first.id == ArenaVote.first_id)
+        .join(second, second.id == ArenaVote.second_id)
+        .where(*in_week)
+        .group_by(first.subject_seat_id, second.subject_seat_id)
+    ):
+        # Either player may come first.
+        result.met[_subjects(a, b)] += count
+    return result
+
+
+def _votes_by_day(session: Session, seat: ServerSeat, week: int) -> Counter[int]:
+    """How many votes `seat` cast on each day of the Arena of `week`."""
+    rows = session.execute(
+        select(ArenaVote.day, func.count())
+        .where(ArenaVote.voter_seat_id == seat.id, ArenaVote.week == week)
+        .group_by(ArenaVote.day)
+    )
+    return Counter({day: count for day, count in rows})
+
+
+def _voted_pairs(
+    session: Session, seat: ServerSeat, week: int
+) -> dict[tuple[uuid.UUID, uuid.UUID], int]:
+    """The pairs `seat` voted on in the Arena of `week`, in their fixed
+    order (`_pair`), with the day of each vote."""
+    return {
+        (first, second): day
+        for first, second, day in session.execute(
+            select(ArenaVote.first_id, ArenaVote.second_id, ArenaVote.day).where(
+                ArenaVote.voter_seat_id == seat.id, ArenaVote.week == week
+            )
+        )
+    }
+
+
 def _pairs(
     entries: list[Character], seat: ServerSeat
 ) -> list[tuple[Character, Character]]:
@@ -224,43 +329,32 @@ def _matchups(
     seat: ServerSeat,
     day: int,
     entries: list[Character],
-    votes: list[ArenaVote],
+    voted: Collection[tuple[uuid.UUID, uuid.UUID]],
+    cast: Tally,
     count: int,
 ) -> list[tuple[Character, Character]]:
-    """The next `count` pairs for `seat` to vote on, the first one first:
+    """The next `count` pairs for `seat` to vote on, the first one first,
+    from the pairs they `voted` on (`_pair`) and everyone's votes (`cast`):
     the fewest votes between both first, then the pair of portrayed players
     that met the least, then the closest win shares (their score per
     matchup, with a draw to start from: as quick as it gets, unlike the
     ratings, which only the ranking needs); random among the rest, the same
     until something changes. The ones after the first are picked as if the
     ones before were voted on. Each is shown in random order."""
-    voted = {(v.first_id, v.second_id) for v in _mine(votes, seat)}
     left = [p for p in _pairs(entries, seat) if _pair(p[0].id, p[1].id) not in voted]
     if not left:
         return []
-    counts: Counter[uuid.UUID] = Counter()
-    scores: Counter[uuid.UUID] = Counter()
-    for v in votes:
-        counts[v.first_id] += 1
-        counts[v.second_id] += 1
-        for side in (v.first_id, v.second_id):
-            scores[side] += 0.5 if v.winner_id is None else float(v.winner_id == side)
-    subjects = {c.id: c.subject_seat_id for c in entries}
-    met: Counter[tuple[str, str]] = Counter()
-    for v in votes:
-        if v.first_id in subjects and v.second_id in subjects:
-            met[
-                tuple(sorted(map(str, (subjects[v.first_id], subjects[v.second_id]))))
-            ] += 1
-    shares = {c.id: (scores[c.id] + 0.5) / (counts[c.id] + 1) for c in entries}
-    rng = random.Random(f"{server.id}:{seat.id}:{day}:{len(voted)}:{len(votes)}")
+    counts = cast.counts.copy()
+    met = cast.met.copy()
+    shares = {c.id: (cast.scores[c.id] + 0.5) / (counts[c.id] + 1) for c in entries}
+    rng = random.Random(f"{server.id}:{seat.id}:{day}:{len(voted)}:{cast.votes}")
     rng.shuffle(left)
 
     def key(pair: tuple[Character, Character]) -> tuple:
         a, b = pair
         return (
             counts[a.id] + counts[b.id],
-            met[tuple(sorted((str(a.subject_seat_id), str(b.subject_seat_id))))],
+            met[_subjects(a.subject_seat_id, b.subject_seat_id)],
             abs(shares[a.id] - shares[b.id]),
         )
 
@@ -272,7 +366,7 @@ def _matchups(
         # As if it were voted on.
         counts[a.id] += 1
         counts[b.id] += 1
-        met[tuple(sorted((str(a.subject_seat_id), str(b.subject_seat_id))))] += 1
+        met[_subjects(a.subject_seat_id, b.subject_seat_id)] += 1
     return picked
 
 
@@ -289,15 +383,46 @@ def state(
     with_matchup: bool = True,
 ) -> ArenaState:
     """`seat`'s Arena on `day`, with its next matchup unless not
-    `with_matchup`. The finales must be decided (`finale.settle`). Two
+    `with_matchup`. The finales must be decided (`finale.settle`). A few
     queries for the Arena, whatever its size: its challengers (not ranked:
-    matchups don't need their week's ranking) and its votes."""
+    matchups don't need their week's ranking), your votes (only counted
+    without the matchup) and everyone's, counted (`tally`)."""
     week = open_week(server, day)
     if week is None:
         return ArenaState()
     entries = challengers(session, server, week, ranked=False)
-    votes = votes_of(session, server, week)
-    return _state(session, server, seat, day, week, entries, votes, with_matchup)
+    if with_matchup:
+        voted = _voted_pairs(session, seat, week)
+        return _state(session, server, seat, day, week, entries, voted)
+    by_day = _votes_by_day(session, seat, week)
+    return _counted(session, server, seat, day, week, entries, by_day)
+
+
+def _counted(
+    session: Session,
+    server: Server,
+    seat: ServerSeat,
+    day: int,
+    week: int,
+    entries: list[Character],
+    by_day: Counter[int],
+    rewarded: bool | None = None,
+) -> ArenaState:
+    """`seat`'s Arena of `week` on `day`, without its matchups, from its
+    challengers and how many votes `seat` cast on each day; whether today's
+    pack earned its stars is looked up unless `rewarded`."""
+    theirs = sum(c.artist_seat_id != seat.id for c in entries)
+    pairs = theirs * (theirs - 1) // 2  # As many as `_pairs` gives.
+    before = sum(n for d, n in by_day.items() if d < day)
+    return ArenaState(
+        week=week,
+        challengers=len(entries),
+        votes_today=by_day[day],
+        cap=rules.arena_daily_cap(pairs - before, ends_on(week) - day + 1),
+        rewarded=bool(stars.granted(session, seat.id, [_pack_reason(day)]))
+        if rewarded is None
+        else rewarded,
+    )
 
 
 def _state(
@@ -307,32 +432,21 @@ def _state(
     day: int,
     week: int,
     entries: list[Character],
-    votes: list[ArenaVote],
-    with_matchup: bool,
+    voted: dict[tuple[uuid.UUID, uuid.UUID], int],
     rewarded: bool | None = None,
 ) -> ArenaState:
-    """`seat`'s Arena of `week` on `day`, from its challengers and votes;
-    whether today's pack earned its stars is looked up unless `rewarded`."""
-    mine = _mine(votes, seat)
-    theirs = sum(c.artist_seat_id != seat.id for c in entries)
-    pairs = theirs * (theirs - 1) // 2  # As many as `_pairs` gives.
-    cap = rules.arena_daily_cap(
-        pairs - sum(v.day < day for v in mine), ends_on(week) - day + 1
+    """`_counted` with the next matchups, from the pairs `seat` voted on
+    (`_voted_pairs`)."""
+    state = _counted(
+        session, server, seat, day, week, entries, Counter(voted.values()), rewarded
     )
-    today = sum(v.day == day for v in mine)
-    upcoming = (
-        _matchups(server, seat, day, entries, votes, min(2, cap - today))
-        if with_matchup and today < cap
-        else []
-    )
-    return ArenaState(
-        week=week,
-        challengers=len(entries),
-        votes_today=today,
-        cap=cap,
-        rewarded=bool(stars.granted(session, seat.id, [_pack_reason(day)]))
-        if rewarded is None
-        else rewarded,
+    left = state.cap - state.votes_today
+    if left <= 0:
+        return state
+    cast = tally(session, server, week)
+    upcoming = _matchups(server, seat, day, entries, voted, cast, min(2, left))
+    return replace(
+        state,
         matchup=upcoming[0] if upcoming else None,
         next_matchup=upcoming[1] if len(upcoming) > 1 else None,
     )
@@ -352,8 +466,8 @@ def vote(
 ) -> ArenaState:
     """Votes for `winner`, one of `pair`, or a draw without one; earns the
     day's pack stars with its last vote. Commits. Raises `VoteRejected`.
-    Answers with the Arena after the vote, its next matchups picked from the
-    challengers and votes loaded for it, so it's loaded once."""
+    Answers with the Arena after the vote: its challengers and the pairs you
+    voted on are loaded once, everyone's votes only counted (`tally`)."""
     week = open_week(server, day)
     if week is None:
         raise VoteRejected("The Arena isn't open")
@@ -363,9 +477,9 @@ def vote(
     if winner is not None and winner not in pair:
         raise VoteRejected("The winner must be one of the matchup")
     in_arena = challengers(session, server, week, ranked=False)
-    votes = votes_of(session, server, week)
-    current = _state(
-        session, server, seat, day, week, in_arena, votes, with_matchup=False
+    voted = _voted_pairs(session, seat, week)
+    current = _counted(
+        session, server, seat, day, week, in_arena, Counter(voted.values())
     )
     if current.votes_today >= current.cap:
         raise VoteRejected("That's all for today")
@@ -375,7 +489,7 @@ def vote(
     if seat.id in (entries[a].artist_seat_id, entries[b].artist_seat_id):
         raise VoteRejected("You can't vote on your own drawings")
     first, second = _pair(a, b)
-    if (first, second) in {(v.first_id, v.second_id) for v in _mine(votes, seat)}:
+    if (first, second) in voted:
         raise VoteRejected("You voted on this matchup already")
     cast = ArenaVote(
         server_id=server.id,
@@ -396,17 +510,9 @@ def vote(
         # Cast at the same time elsewhere.
         session.rollback()
         raise VoteRejected("You voted on this matchup already") from error
-    return _state(
-        session,
-        server,
-        seat,
-        day,
-        week,
-        in_arena,
-        [*votes, cast],
-        with_matchup=True,
-        rewarded=current.rewarded or earned,
-    )
+    voted[first, second] = day
+    rewarded = current.rewarded or earned
+    return _state(session, server, seat, day, week, in_arena, voted, rewarded)
 
 
 def _decide(session: Session, server: Server, week: int) -> list[ArenaHero]:

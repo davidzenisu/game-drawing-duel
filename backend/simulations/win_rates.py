@@ -147,7 +147,11 @@ def simulate_week(players: int, rng: random.Random, grinder: bool = False) -> We
             grinds = grinder and v == 0
             count = cap if grinds else min(cap, rng.choice(DAILY_VOTES))
             self_bias = GRINDER_SELF if grinds else SELF
-            for a, b in arena._matchups(server, seat, day, entries, votes, count):
+            voted = {(m.first_id, m.second_id) for m in arena._mine(votes, seat)}
+            tally = arena.Tally.of(entries, votes)
+            for a, b in arena._matchups(
+                server, seat, day, entries, voted, tally, count
+            ):
                 diff = seen(v, a) - seen(v, b)
                 diff += self_bias * ((subject_of[a.id] == v) - (subject_of[b.id] == v))
                 first, second = arena._pair(a.id, b.id)

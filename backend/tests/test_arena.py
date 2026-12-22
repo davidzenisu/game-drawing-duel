@@ -521,8 +521,69 @@ class ArenaTests(ArenaTestCase):
                 "the challengers, their fights and fighters, and their boosts",
             )
 
+    def test_votes_and_today_never_load_everyones_votes(self) -> None:
+        # Each vote used to load every vote of the week, and so did every
+        # `/today`: most of the database's egress (#609).
+        self.go_to_day(8)
+        loaded: list[ArenaVote] = []
+
+        def count(vote, _context) -> None:
+            loaded.append(vote)
+
+        rows: list[int] = []
+
+        def rows_of(call) -> int:
+            """How many rows of votes `call` reads, counted or not."""
+            rows.clear()
+            call()
+            return sum(rows)
+
+        def executed(conn, cursor, statement, *args) -> None:
+            if "arena_vote" in statement and statement.startswith("SELECT"):
+                # SQLite doesn't say how many rows there are: ask again.
+                again = conn.connection.cursor()
+                again.execute(statement, args[0])
+                rows.append(len(again.fetchall()))
+
+        event.listen(ArenaVote, "load", count)
+        event.listen(self.engine, "after_cursor_execute", executed)
+        try:
+            before = rows_of(self.today)
+            for subject in (SAM, ROBIN):
+                while matchup := self.arena(subject)["matchup"]:
+                    self.assertEqual(self.vote(matchup, 0, subject).status_code, 200)
+            self.assertEqual(rows_of(self.today), before, "others' votes: no rows")
+            matchup = self.arena()["matchup"]
+            self.assertEqual(self.vote(matchup).status_code, 200)
+            self.assertEqual(rows_of(self.today), before + 1, "a count per day")
+        finally:
+            event.remove(ArenaVote, "load", count)
+            event.remove(self.engine, "after_cursor_execute", executed)
+        self.assertEqual(loaded, [])
+
 
 class ArenaUnitTests(ArenaTestCase):
+    def test_the_database_tallies_votes_like_counting_them(self) -> None:
+        self.go_to_day(8)
+        for subject in PLAYERS:
+            for winner in (0, 1, None, 0, 1, None):
+                matchup = self.arena(subject)["matchup"]
+                self.assertEqual(self.vote(matchup, winner, subject).status_code, 200)
+        with self.session_factory() as session:
+            server = session.scalar(select(Server).where(Server.code == self.code))
+            votes = arena.votes_of(session, server, 7)
+            counted = arena.Tally.of(arena.challengers(session, server, 7), votes)
+            tally = arena.tally(session, server, 7)
+            self.assertEqual(tally, counted)
+            self.assertEqual(tally.votes, 6 * len(PLAYERS))
+            seat = next(s for s in server.seats if s.position == self.position(SAM))
+            self.assertEqual(
+                arena._voted_pairs(session, seat, 7),
+                {(v.first_id, v.second_id): 8 for v in arena._mine(votes, seat)},
+            )
+            self.assertEqual(arena._votes_by_day(session, seat, 7), {8: 6})
+            self.assertEqual(arena.tally(session, server, 14).votes, 0, "its week's")
+
     def test_the_pack_reward_is_granted_once(self) -> None:
         self.go_to_day(8)
         for _ in range(10):
