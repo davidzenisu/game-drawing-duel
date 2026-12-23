@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/game/rules/content.dart';
 import 'package:frontend/game/rules/content_csv.dart';
 import 'package:frontend/game/rules/setup_plan.dart';
 import 'package:frontend/game/rules/themes.dart';
@@ -14,19 +15,38 @@ void main() {
         'castle,"a challenger who says ""because I said so""",Decree-Maker of the Household\n',
       );
       expect(read.problems, isEmpty);
-      expect(read.drafts.map((d) => (d.theme, d.text, d.premadeTitle)), [
-        (DailyTheme.volcano, 'a challenger who burns dinner every night', 'Smoke Alarm Summoner'),
+      expect(read.drafts.map((d) => (d.pool, d.text, d.premadeTitle)), [
+        (HintPool.volcano, 'a challenger who burns dinner every night', 'Smoke Alarm Summoner'),
         (
-          DailyTheme.snow,
+          HintPool.snow,
           'a challenger staring into the freezer, unable to decide',
           'The One Who Holds the Freezer Door Open',
         ),
         (
-          DailyTheme.castle,
+          HintPool.castle,
           'a challenger who says "because I said so"',
           'Decree-Maker of the Household',
         ),
       ]);
+    });
+
+    test('takes Christmas hints too', () {
+      final read = ContentCsv.hints(
+        'theme,description,premade_title\nchristmas,a tree thief,Spruce Goose',
+      );
+      expect(read.problems, isEmpty);
+      expect(read.drafts.single.pool, HintPool.christmas);
+    });
+
+    test('there is a pool per theme, named like it, and the Christmas one', () {
+      expect(HintPool.values.map((p) => p.name), [
+        for (final theme in DailyTheme.values) theme.name,
+        'christmas',
+      ]);
+      expect(
+        DailyTheme.values.map((t) => HintPool.of(t).name),
+        DailyTheme.values.map((t) => t.name),
+      );
     });
 
     test('the header is checked, ignoring case', () {
@@ -51,7 +71,7 @@ void main() {
       );
       expect(read.drafts, isEmpty);
       expect(read.problems, [
-        'Line 3: unknown theme "moon", use one of forest, beach, volcano, snow, jungle, space, castle.',
+        'Line 3: unknown theme "moon", use one of forest, beach, volcano, snow, jungle, space, castle, christmas.',
         'Line 4: the description is empty.',
         'Line 5: the premade title is empty.',
         'Line 6: the premade title is longer than 60 characters.',

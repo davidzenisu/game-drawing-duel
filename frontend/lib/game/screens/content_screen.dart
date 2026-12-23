@@ -6,13 +6,13 @@ import '../rules/content.dart';
 import '../rules/content_csv.dart';
 import '../rules/models.dart';
 import '../rules/setup_plan.dart';
-import '../rules/themes.dart';
 import '../widgets/game_action.dart';
 
-/// For content editors: the prompt hints per theme, each a description
-/// players choose a person and write a title for, and the premade title that
-/// stands in if the player who got it writes none. New ones are used from
-/// tomorrow on, retired ones until the end of today.
+/// For content editors: the prompt hints per theme, and the ones of the
+/// Christmas days ([HintPool]), each a description players choose a person
+/// and write a title for, and the premade title that stands in if the player
+/// who got it writes none. New ones are used from tomorrow on, retired ones
+/// until the end of today.
 ///
 /// And the starter prompts of the setup drawings per prompt type, given out
 /// from the next setup on.
@@ -37,7 +37,7 @@ enum _Kind { daily, setup }
 
 class _ContentScreenState extends State<ContentScreen> {
   _Kind _kind = _Kind.daily;
-  DailyTheme _theme = DailyTheme.forest;
+  HintPool _pool = HintPool.forest;
   List<ContentEntry>? _entries;
   final _description = TextEditingController();
   final _title = TextEditingController();
@@ -144,7 +144,7 @@ class _ContentScreenState extends State<ContentScreen> {
     if (result == null) return;
     _say(
       _uploaded(
-        [for (final e in result.added) e.theme],
+        [for (final e in result.added) e.pool],
         (t) => t.label,
         result.skipped.length,
         'Used from tomorrow on.',
@@ -221,9 +221,9 @@ class _ContentScreenState extends State<ContentScreen> {
 
   Future<void> _load() async {
     setState(() => _entries = null);
-    final theme = _theme;
-    final entries = await runGameQuery(context, () => widget.controller.contentEntries(theme));
-    if (!mounted || theme != _theme) return;
+    final pool = _pool;
+    final entries = await runGameQuery(context, () => widget.controller.contentEntries(pool));
+    if (!mounted || pool != _pool) return;
     setState(() => _entries = entries ?? const []);
   }
 
@@ -232,14 +232,14 @@ class _ContentScreenState extends State<ContentScreen> {
     setState(() => _busy = true);
     final result = await runGameQuery(
       context,
-      () => widget.controller.addContent(_theme, [draft]),
+      () => widget.controller.addContent(_pool, [draft]),
       sends: true,
     );
     if (!mounted) return;
     setState(() => _busy = false);
     if (result == null) return;
     final message = result.added.isEmpty
-        ? '${_theme.label} has this description already.'
+        ? '${_pool.label} has this description already.'
         : 'Added. It is used from tomorrow on.';
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -364,20 +364,27 @@ class _ContentScreenState extends State<ContentScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    for (final theme in DailyTheme.values)
+                    for (final pool in HintPool.values)
                       ChoiceChip(
-                        label: Text(theme.label),
-                        selected: theme == _theme,
+                        label: Text(pool.label),
+                        selected: pool == _pool,
                         onSelected: (_) {
-                          if (theme == _theme) return;
-                          setState(() => _theme = theme);
+                          if (pool == _pool) return;
+                          setState(() => _pool = pool);
                           _load();
                         },
                       ),
                   ],
                 ),
                 const SizedBox(height: 16),
-                Text('New prompt for ${_theme.label}', style: textTheme.titleMedium),
+                if (_pool == HintPool.christmas) ...[
+                  const Text(
+                    'Handed out from December 24 to 27 (UTC), before the usual prompts. A server gets each '
+                    'one only once, so add new ones for the next Christmas.',
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                Text('New prompt for ${_pool.label}', style: textTheme.titleMedium),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _description,
@@ -412,7 +419,7 @@ class _ContentScreenState extends State<ContentScreen> {
                 if (_pickCsv != null) ...[
                   const SizedBox(height: 8),
                   _upload(context, ContentCsv.hintsHeader, [
-                    for (final t in DailyTheme.values) t.name,
+                    for (final p in HintPool.values) p.name,
                   ], _uploadHints),
                 ],
                 const SizedBox(height: 16),
@@ -423,7 +430,7 @@ class _ContentScreenState extends State<ContentScreen> {
                 else if (entries.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(24),
-                    child: Text('No prompts for ${_theme.label} yet.', textAlign: TextAlign.center),
+                    child: Text('No prompts for ${_pool.label} yet.', textAlign: TextAlign.center),
                   )
                 else ...[
                   Text('${entries.length} in use', style: textTheme.titleSmall),

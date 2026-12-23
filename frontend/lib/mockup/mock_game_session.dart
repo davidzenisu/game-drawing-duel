@@ -1111,7 +1111,9 @@ class MockGameSession extends GameSession {
   final List<_MockContent> _content = [
     for (final MapEntry(:key, :value) in _hints.entries)
       for (final (text, premadeTitle) in value)
-        _MockContent(theme: key, text: text, premadeTitle: premadeTitle, addedOn: 0),
+        _MockContent(pool: HintPool.of(key), text: text, premadeTitle: premadeTitle, addedOn: 0),
+    for (final (text, premadeTitle) in _christmasHints)
+      _MockContent(pool: HintPool.christmas, text: text, premadeTitle: premadeTitle, addedOn: 0),
   ];
   int _nextContent = 1;
 
@@ -1128,28 +1130,29 @@ class MockGameSession extends GameSession {
         ),
   ];
 
-  /// The hints of [theme] used on [day].
-  List<_MockContent> _hintsOn(DailyTheme theme, int day) => [
-    if (isChristmas(day))
-      for (final (text, premadeTitle) in _christmasHints)
-        _MockContent(theme: theme, text: text, premadeTitle: premadeTitle, addedOn: 0)
-    else
+  /// The hints used on [day] for challengers of [theme]: on a Christmas day
+  /// the Christmas ones, if there are any.
+  List<_MockContent> _hintsOn(DailyTheme theme, int day) {
+    List<_MockContent> usedOf(HintPool pool) => [
       for (final c in _content)
-        if (c.theme == theme && c.addedOn < day && (c.retiredOn == null || c.retiredOn! >= day)) c,
-  ];
+        if (c.pool == pool && c.addedOn < day && (c.retiredOn == null || c.retiredOn! >= day)) c,
+    ];
+    final christmas = isChristmas(day) ? usedOf(HintPool.christmas) : const <_MockContent>[];
+    return christmas.isNotEmpty ? christmas : usedOf(HintPool.of(theme));
+  }
 
   /// The mockup has no accounts, so you can try the content screen.
   @override
   bool get canEditContent => true;
 
   @override
-  Future<List<ContentEntry>> contentEntries(DailyTheme theme) async => [
+  Future<List<ContentEntry>> contentEntries(HintPool pool) async => [
     for (final c in _content)
-      if (c.theme == theme && c.retiredOn == null) c.entry,
+      if (c.pool == pool && c.retiredOn == null) c.entry,
   ];
 
   @override
-  Future<ContentAddResult> addContent(DailyTheme theme, List<HintDraft> hints) async {
+  Future<ContentAddResult> addContent(HintPool pool, List<HintDraft> hints) async {
     final drafts = [for (final h in hints) (h.text.trim(), h.premadeTitle.trim())];
     if (drafts.any((d) => d.$1.isEmpty || d.$2.isEmpty)) {
       throw ArgumentError("A description and its premade title can't be empty.");
@@ -1161,7 +1164,7 @@ class MockGameSession extends GameSession {
     }
     final known = {
       for (final c in _content)
-        if (c.theme == theme && c.retiredOn == null) c.text.toLowerCase(),
+        if (c.pool == pool && c.retiredOn == null) c.text.toLowerCase(),
     };
     final added = <ContentEntry>[];
     final skipped = <String>[];
@@ -1171,7 +1174,7 @@ class MockGameSession extends GameSession {
         continue;
       }
       final content = _MockContent(
-        theme: theme,
+        pool: pool,
         text: text,
         premadeTitle: premadeTitle,
         addedOn: _day,
@@ -1187,7 +1190,7 @@ class MockGameSession extends GameSession {
   /// at all.
   @override
   Future<ContentAddResult> addContentBatch(List<ThemedHintDraft> hints) async {
-    final drafts = [for (final h in hints) (h.theme, h.text.trim(), h.premadeTitle.trim())];
+    final drafts = [for (final h in hints) (h.pool, h.text.trim(), h.premadeTitle.trim())];
     if (drafts.isEmpty || drafts.length > ContentCsv.maxRows) {
       throw ArgumentError('A batch has 1 to ${ContentCsv.maxRows} hints.');
     }
@@ -1204,8 +1207,8 @@ class MockGameSession extends GameSession {
     }
     final added = <ContentEntry>[];
     final skipped = <String>[];
-    for (final (theme, text, premadeTitle) in drafts) {
-      final result = await addContent(theme, [HintDraft(text: text, premadeTitle: premadeTitle)]);
+    for (final (pool, text, premadeTitle) in drafts) {
+      final result = await addContent(pool, [HintDraft(text: text, premadeTitle: premadeTitle)]);
       added.addAll(result.added);
       skipped.addAll(result.skipped);
     }
@@ -3842,14 +3845,14 @@ class MockGameSession extends GameSession {
 /// A prompt hint of the mockup, see [MockGameSession.canEditContent].
 class _MockContent {
   _MockContent({
-    required DailyTheme theme,
+    required HintPool pool,
     required String text,
     required String premadeTitle,
     required this.addedOn,
     String? id,
   }) : entry = ContentEntry(
-         id: id ?? 'content-${theme.name}-$text',
-         theme: theme,
+         id: id ?? 'content-${pool.name}-$text',
+         pool: pool,
          text: text,
          premadeTitle: premadeTitle,
          createdAt: DateTime.now(),
@@ -3863,7 +3866,7 @@ class _MockContent {
   /// The day it was retired on; used until the end of it.
   int? retiredOn;
 
-  DailyTheme get theme => entry.theme;
+  HintPool get pool => entry.pool;
 
   String get text => entry.text;
 

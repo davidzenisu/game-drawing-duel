@@ -23,7 +23,7 @@ from app.auth import require_content_editor
 from app.database import utc_now
 from app.deps import DbSession
 from app.models import SetupHint, ThemeHint
-from app.rules import SetupPrompt, Theme
+from app.rules import HintPool, SetupPrompt
 from app.schemas import (
     ContentAdd,
     ContentAdded,
@@ -45,25 +45,22 @@ router = APIRouter(
 def _item(hint: ThemeHint) -> ContentItem:
     return ContentItem(
         id=hint.id,
-        theme=Theme(hint.theme),
+        theme=HintPool(hint.theme),
         text=hint.text,
         premade_title=hint.premade_title,
         created_at=hint.created_at,
     )
 
 
-def _in_use(session: Session, theme: Theme | None) -> list[ThemeHint]:
-    # The Christmas hints aren't a theme's: the Game content screen has none.
-    query = select(ThemeHint).where(
-        ThemeHint.retired_at.is_(None), ThemeHint.theme.in_(list(Theme))
-    )
+def _in_use(session: Session, theme: HintPool | None) -> list[ThemeHint]:
+    query = select(ThemeHint).where(ThemeHint.retired_at.is_(None))
     if theme is not None:
         query = query.where(ThemeHint.theme == theme.value)
     return list(session.scalars(query.order_by(ThemeHint.theme, ThemeHint.created_at)))
 
 
 @router.get("/hints", response_model=list[ContentItem])
-def list_hints(session: DbSession, theme: Theme | None = None) -> list[ContentItem]:
+def list_hints(session: DbSession, theme: HintPool | None = None) -> list[ContentItem]:
     """The prompt hints in use, optionally of one theme."""
     return [_item(hint) for hint in _in_use(session, theme)]
 

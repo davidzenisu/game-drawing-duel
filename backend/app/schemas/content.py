@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from app.rules import MAX_TITLE_LENGTH, SetupPrompt, Theme
+from app.rules import MAX_TITLE_LENGTH, HintPool, SetupPrompt
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Title = Annotated[
@@ -18,7 +18,7 @@ class ContentItem(BaseModel):
     in if the player who got it writes none."""
 
     id: uuid.UUID
-    theme: Theme
+    theme: HintPool
     text: str
     premade_title: str
     # It's used from the day after.
@@ -31,9 +31,9 @@ class HintDraft(BaseModel):
 
 
 class ContentAdd(BaseModel):
-    """Hints to add to a theme."""
+    """Hints to add to a theme, or to the Christmas days."""
 
-    theme: Theme
+    theme: HintPool
     hints: list[HintDraft] = Field(min_length=1, max_length=200)
 
 
@@ -44,7 +44,7 @@ MAX_UPLOAD_ROWS = 1000
 class ThemedHintDraft(HintDraft):
     """A hint with the theme it's added to."""
 
-    theme: Theme
+    theme: HintPool
 
 
 class ContentBatchAdd(BaseModel):

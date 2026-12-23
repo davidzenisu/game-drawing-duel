@@ -8,7 +8,7 @@ category: concept
 ---
 Every day has a fantasy theme, set by the real weekday in UTC. The game only shows the fantasy name and its background. A challenger keeps the theme of the day it was drawn as its scenery: it's boosted and fought in front of that background. The everyday side comes through the **prompts**: a description shown while writing a challenger title, each with a **premade title** used when the player writes none.
 
-Hints don't stick to one real-life setting. Anything that fits the fantasy theme works: Volcano Lair covers saunas, burnt dinners, hot coffee and short tempers alike. They live in the database, so new ones can be added at any time on the Game content screen, one by one or many at once from a CSV file (a row per prompt: its theme, description and premade title).
+Hints don't stick to one real-life setting. Anything that fits the fantasy theme works: Volcano Lair covers saunas, burnt dinners, hot coffee and short tempers alike. They live in the database, so new ones can be added at any time on the Game content screen, one by one or many at once from a CSV file (a row per prompt: its theme, or `christmas` for the [Christmas](#christmas) ones, its description and premade title).
 
 | Weekday   | Theme             | Everyday ideas                                                                           |
 | --------- | ----------------- | ---------------------------------------------------------------------------------------- |
@@ -25,7 +25,7 @@ Hints don't stick to one real-life setting. Anything that fits the fantasy theme
 From December 24 to 27 (UTC), every year, the game is decorated for Christmas. The days keep the theme of their weekday, for the challengers, the album, armies and the campaign alike; only two things change:
 
 - **Background**: snow, fairy lights and a Christmas tree are painted over the scenery, but only in two places. On those days, the **daily hub** is decorated, and its header says "Merry Christmas!" below the theme. And the scenery follows the challengers whose prompts were written on those days through **their steps**: writing the prompt, drawing it the day after, boosting it, and fighting it. A prompt of December 24 is drawn on the 25th, boosted on the 26th and fought on the 27th, all decorated; the last ones, of the 27th, are fought on the 30th. A step is plain for any other challenger, e.g. drawing on December 24. So are the title screen, summoning, the Arena, the campaign and later replays of the fights.
-- **Prompts**: the descriptions handed out on those days come from a list of their own ([below](#christmas-december-24-to-27)). Their challengers are drawn the day after and fought three days later, with the theme of that day as always. Once a server used up the Christmas prompts, the usual ones of the challenger's theme follow. They aren't on the Game content screen.
+- **Prompts**: the descriptions handed out on those days come from a list of their own ([below](#christmas-december-24-to-27)). Their challengers are drawn the day after and fought three days later, with the theme of that day as always. Once a server used up the Christmas prompts, the usual ones of the challenger's theme follow. Content editors manage them under **Christmas** on the Game content screen, all year: a server gets each one only once, so new ones can be prepared for the next Christmas.
 
 ## Prompts
 

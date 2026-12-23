@@ -1744,7 +1744,7 @@
         "type": "object"
       },
       "ContentAdd": {
-        "description": "Hints to add to a theme.",
+        "description": "Hints to add to a theme, or to the Christmas days.",
         "properties": {
           "hints": {
             "items": {
@@ -1756,7 +1756,7 @@
             "type": "array"
           },
           "theme": {
-            "$ref": "#/components/schemas/Theme"
+            "$ref": "#/components/schemas/HintPool"
           }
         },
         "required": [
@@ -1831,7 +1831,7 @@
             "type": "string"
           },
           "theme": {
-            "$ref": "#/components/schemas/Theme"
+            "$ref": "#/components/schemas/HintPool"
           }
         },
         "required": [
@@ -2882,6 +2882,21 @@
         ],
         "title": "HintDraft",
         "type": "object"
+      },
+      "HintPool": {
+        "description": "The pools of prompt hints (`ThemeHint.theme`): one per `Theme`, and\none for the Christmas days, which isn't a theme: those days keep the one\nof their weekday.",
+        "enum": [
+          "forest",
+          "beach",
+          "volcano",
+          "snow",
+          "jungle",
+          "space",
+          "castle",
+          "christmas"
+        ],
+        "title": "HintPool",
+        "type": "string"
       },
       "HurrySubmit": {
         "properties": {
@@ -4370,20 +4385,6 @@
         "title": "SuggestionSubmit",
         "type": "object"
       },
-      "Theme": {
-        "description": "The daily prompt themes, one per weekday from Monday to Sunday.",
-        "enum": [
-          "forest",
-          "beach",
-          "volcano",
-          "snow",
-          "jungle",
-          "space",
-          "castle"
-        ],
-        "title": "Theme",
-        "type": "string"
-      },
       "ThemedHintDraft": {
         "description": "A hint with the theme it's added to.",
         "properties": {
@@ -4399,7 +4400,7 @@
             "type": "string"
           },
           "theme": {
-            "$ref": "#/components/schemas/Theme"
+            "$ref": "#/components/schemas/HintPool"
           }
         },
         "required": [
@@ -5215,7 +5216,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.104.0"
+    "version": "0.105.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -5319,7 +5320,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/Theme"
+                  "$ref": "#/components/schemas/HintPool"
                 },
                 {
                   "type": "null"

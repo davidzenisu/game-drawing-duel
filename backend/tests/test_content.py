@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 
 from app import days
 from app.models import Server, SetupAssignment, ThemeHint
-from app.rules import Theme
+from app.rules import HintPool, Theme
 from app.setup import give_hints
 from tests.helpers import ApiTestCase, bearer, make_token
 
@@ -53,6 +53,9 @@ class ContentPermissionTests(ContentTestCase):
 
 
 class ContentTests(ContentTestCase):
+    def test_there_is_a_hint_pool_per_theme_and_the_christmas_one(self) -> None:
+        self.assertEqual(list(HintPool), [*Theme, "christmas"])
+
     def test_hints_come_with_a_premade_title_once_per_theme(self) -> None:
         response = self.add(
             "volcano",
@@ -97,6 +100,35 @@ class ContentTests(ContentTestCase):
         self.assertEqual(self.add("volcano", [("x" * 61, "ok")]).status_code, 201)
         self.assertEqual(self.request("GET", "hints?theme=moon").status_code, 422)
         self.assertEqual(self.request("GET", "premade-titles").status_code, 404)
+
+    def test_the_christmas_hints_are_a_pool_of_their_own(self) -> None:
+        self.add("snow", [("a carol singer", "Frozen Caroller")])
+        response = self.add("christmas", [("a carol singer", "Caroller")])
+        self.assertEqual(response.status_code, 201, response.text)
+        [hint] = response.json()["added"]
+        self.assertEqual(hint["theme"], "christmas")
+        self.assertEqual(
+            [h["id"] for h in self.request("GET", "hints?theme=christmas").json()],
+            [hint["id"]],
+        )
+        self.assertEqual(len(self.request("GET", "hints").json()), 2)
+        batch = self.request(
+            "POST",
+            "hints/batch",
+            json={
+                "hints": [
+                    {"theme": "christmas", "text": text, "premade_title": "Title"}
+                    for text in ("a carol singer", "a tree thief")
+                ]
+            },
+        )
+        self.assertEqual([h["text"] for h in batch.json()["added"]], ["a tree thief"])
+        self.assertEqual(batch.json()["skipped"], ["a carol singer"])
+        self.assertEqual(self.request("DELETE", f"hints/{hint['id']}").status_code, 204)
+        self.assertEqual(
+            [h["text"] for h in self.request("GET", "hints?theme=christmas").json()],
+            ["a tree thief"],
+        )
 
     def test_retired_hints_are_not_listed_and_can_be_added_again(self) -> None:
         [hint] = self.add("castle", [("a couch king", "The Couch King")]).json()[

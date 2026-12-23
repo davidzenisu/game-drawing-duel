@@ -5,7 +5,7 @@ part of '../api_game_session.dart';
 mixin _Editing on _ApiSessionBase {
   ContentEntry _contentEntry(api.ContentItem entry) => ContentEntry(
     id: entry.id,
-    theme: _theme(entry.theme.toJson()),
+    pool: HintPool.values.byName(entry.theme.toJson()),
     text: entry.text,
     premadeTitle: entry.premadeTitle,
     createdAt: entry.createdAt,
@@ -25,10 +25,10 @@ mixin _Editing on _ApiSessionBase {
   }
 
   @override
-  Future<List<ContentEntry>> contentEntries(DailyTheme theme) async => [
+  Future<List<ContentEntry>> contentEntries(HintPool pool) async => [
     for (final entry in _readList(
       'content entry',
-      await _get('/content/hints?theme=${theme.name}'),
+      await _get('/content/hints?theme=${pool.name}'),
       api.ContentItem.fromJson,
       api.ContentItem.requiredKeys,
     ))
@@ -36,9 +36,9 @@ mixin _Editing on _ApiSessionBase {
   ];
 
   @override
-  Future<ContentAddResult> addContent(DailyTheme theme, List<HintDraft> hints) async {
+  Future<ContentAddResult> addContent(HintPool pool, List<HintDraft> hints) async {
     final json = await _post('/content/hints', {
-      'theme': theme.name,
+      'theme': pool.name,
       'hints': [
         for (final hint in hints) {'text': hint.text, 'premade_title': hint.premadeTitle},
       ],
@@ -51,7 +51,7 @@ mixin _Editing on _ApiSessionBase {
     final json = await _post('/content/hints/batch', {
       'hints': [
         for (final hint in hints)
-          {'theme': hint.theme.name, 'text': hint.text, 'premade_title': hint.premadeTitle},
+          {'theme': hint.pool.name, 'text': hint.text, 'premade_title': hint.premadeTitle},
       ],
     });
     return _contentAdded(json);

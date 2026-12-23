@@ -24,7 +24,7 @@ class ContentItem {
 
   String text;
 
-  Theme theme;
+  HintPool theme;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     r'created_at': createdAt.toUtc().toIso8601String(),
@@ -47,7 +47,7 @@ class ContentItem {
       id: mapValueOfType<String>(json, r'id')!,
       premadeTitle: mapValueOfType<String>(json, r'premade_title')!,
       text: mapValueOfType<String>(json, r'text')!,
-      theme: Theme.fromJson(json[r'theme'])!,
+      theme: HintPool.fromJson(json[r'theme'])!,
     );
   }
 

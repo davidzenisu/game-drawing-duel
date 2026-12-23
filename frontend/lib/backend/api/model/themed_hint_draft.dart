@@ -14,7 +14,7 @@ class ThemedHintDraft {
 
   String text;
 
-  Theme theme;
+  HintPool theme;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     r'premade_title': premadeTitle,
@@ -33,7 +33,7 @@ class ThemedHintDraft {
     return ThemedHintDraft(
       premadeTitle: mapValueOfType<String>(json, r'premade_title')!,
       text: mapValueOfType<String>(json, r'text')!,
-      theme: Theme.fromJson(json[r'theme'])!,
+      theme: HintPool.fromJson(json[r'theme'])!,
     );
   }
 

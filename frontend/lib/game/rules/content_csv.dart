@@ -1,7 +1,6 @@
 import 'content.dart';
 import 'models.dart';
 import 'setup_plan.dart';
-import 'themes.dart';
 
 /// Reads the CSV files content editors upload on the Game content screen to
 /// add many prompts at once: a header row, then one prompt per row.
@@ -15,7 +14,7 @@ abstract final class ContentCsv {
   static const maxRows = 1000;
 
   /// The header of a file of daily prompt hints, themes as their keys
-  /// (`forest`, `beach`…).
+  /// (`forest`, `beach`…), or `christmas`.
   static const hintsHeader = ['theme', 'description', 'premade_title'];
 
   /// The header of a file of starter prompts, setup prompt types as their
@@ -24,19 +23,19 @@ abstract final class ContentCsv {
 
   /// The daily prompt hints of [csv], or the problems that reject it.
   static CsvResult<ThemedHintDraft> hints(String csv) {
-    final themes = DailyTheme.values.asNameMap();
+    final pools = HintPool.values.asNameMap();
     return _read(csv, hintsHeader, (fields, problem) {
       final [theme, text, premadeTitle] = fields;
-      final daily = themes[theme];
-      if (daily == null) problem('unknown theme "$theme", use one of ${themes.keys.join(', ')}');
+      final pool = pools[theme];
+      if (pool == null) problem('unknown theme "$theme", use one of ${pools.keys.join(', ')}');
       if (text.isEmpty) problem('the description is empty');
       if (premadeTitle.isEmpty) problem('the premade title is empty');
       if (premadeTitle.length > CharacterCard.maxTitleLength) {
         problem('the premade title is longer than ${CharacterCard.maxTitleLength} characters');
       }
-      if (daily == null || text.isEmpty) return null;
+      if (pool == null || text.isEmpty) return null;
       return (
-        ThemedHintDraft(theme: daily, text: text, premadeTitle: premadeTitle),
+        ThemedHintDraft(pool: pool, text: text, premadeTitle: premadeTitle),
         '$theme ${text.toLowerCase()}',
       );
     });

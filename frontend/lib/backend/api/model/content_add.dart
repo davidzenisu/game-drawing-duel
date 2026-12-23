@@ -12,7 +12,7 @@ class ContentAdd {
 
   List<HintDraft> hints;
 
-  Theme theme;
+  HintPool theme;
 
   Map<String, dynamic> toJson() => <String, dynamic>{r'hints': hints, r'theme': theme};
 
@@ -26,7 +26,7 @@ class ContentAdd {
     final json = value.cast<String, dynamic>();
     return ContentAdd(
       hints: HintDraft.listFromJson(json[r'hints']),
-      theme: Theme.fromJson(json[r'theme'])!,
+      theme: HintPool.fromJson(json[r'theme'])!,
     );
   }
 

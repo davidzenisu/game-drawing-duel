@@ -1190,12 +1190,12 @@ abstract class GameSession extends ChangeNotifier {
   /// already used.
   Future<bool> sendHurry(Player target, {String? message});
 
-  /// The hints of [theme] in use, see [canEditContent].
-  Future<List<ContentEntry>> contentEntries(DailyTheme theme) =>
+  /// The hints of [pool] in use, see [canEditContent].
+  Future<List<ContentEntry>> contentEntries(HintPool pool) =>
       Future.error(UnsupportedError('Only content editors can manage the content.'));
 
-  /// Adds hints to [theme], used from tomorrow on.
-  Future<ContentAddResult> addContent(DailyTheme theme, List<HintDraft> hints) =>
+  /// Adds hints to [pool], used from tomorrow on.
+  Future<ContentAddResult> addContent(HintPool pool, List<HintDraft> hints) =>
       Future.error(UnsupportedError('Only content editors can manage the content.'));
 
   /// Adds hints to several themes at once, e.g. from a CSV file, used from

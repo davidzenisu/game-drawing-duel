@@ -7,18 +7,19 @@
 
 part of '../api.dart';
 
-/// The daily prompt themes, one per weekday from Monday to Sunday.
-enum Theme {
+/// The pools of prompt hints (`ThemeHint.theme`): one per `Theme`, and one for the Christmas days, which isn't a theme: those days keep the one of their weekday.
+enum HintPool {
   forest._(r'forest'),
   beach._(r'beach'),
   volcano._(r'volcano'),
   snow._(r'snow'),
   jungle._(r'jungle'),
   space._(r'space'),
-  castle._(r'castle');
+  castle._(r'castle'),
+  christmas._(r'christmas');
 
   /// Instantiate a new enum with the provided value.
-  const Theme._(this._value);
+  const HintPool._(this._value);
 
   /// The underlying value of this enum member.
   final String _value;
@@ -29,17 +30,17 @@ enum Theme {
   /// Encodes this enum as a value suitable for JSON.
   String toJson() => _value;
 
-  /// Returns the instance of [Theme] that was successfully decoded
+  /// Returns the instance of [HintPool] that was successfully decoded
   /// from the passed [value] on success, null otherwise.
-  static Theme? fromJson(dynamic value) => ThemeTypeTransformer().decode(value);
+  static HintPool? fromJson(dynamic value) => HintPoolTypeTransformer().decode(value);
 
-  /// Returns a [List] containing instances of [Theme]
+  /// Returns a [List] containing instances of [HintPool]
   /// that were successfully decoded from the passed [JSON][json].
-  static List<Theme> listFromJson(dynamic json, {bool growable = false}) {
-    final result = <Theme>[];
+  static List<HintPool> listFromJson(dynamic json, {bool growable = false}) {
+    final result = <HintPool>[];
     if (json is List && json.isNotEmpty) {
       for (final row in json) {
-        final value = Theme.fromJson(row);
+        final value = HintPool.fromJson(row);
         if (value != null) {
           result.add(value);
         }
@@ -49,17 +50,17 @@ enum Theme {
   }
 }
 
-/// Transformation class that can [encode] an instance of [Theme] to String,
-/// and [decode] dynamic data back to [Theme].
-class ThemeTypeTransformer {
-  factory ThemeTypeTransformer() => _instance ??= const ThemeTypeTransformer._();
+/// Transformation class that can [encode] an instance of [HintPool] to String,
+/// and [decode] dynamic data back to [HintPool].
+class HintPoolTypeTransformer {
+  factory HintPoolTypeTransformer() => _instance ??= const HintPoolTypeTransformer._();
 
-  const ThemeTypeTransformer._();
+  const HintPoolTypeTransformer._();
 
   /// Encodes this enum as a value suitable for JSON.
-  String encode(Theme data) => data._value;
+  String encode(HintPool data) => data._value;
 
-  /// Returns the instance of [Theme] that was successfully decoded
+  /// Returns the instance of [HintPool] that was successfully decoded
   /// from the passed [data] value on success, null otherwise.
   ///
   /// If [allowNull] is true and the [dynamic value][data] cannot be decoded successfully,
@@ -68,26 +69,28 @@ class ThemeTypeTransformer {
   ///
   /// The [allowNull] is very handy when an API changes and a new enum value is added or removed,
   /// and users are still using an old app with the old code.
-  Theme? decode(dynamic data, {bool allowNull = true}) {
-    if (data is Theme) {
+  HintPool? decode(dynamic data, {bool allowNull = true}) {
+    if (data is HintPool) {
       return data;
     }
     if (data != null) {
       switch (data) {
         case r'forest':
-          return Theme.forest;
+          return HintPool.forest;
         case r'beach':
-          return Theme.beach;
+          return HintPool.beach;
         case r'volcano':
-          return Theme.volcano;
+          return HintPool.volcano;
         case r'snow':
-          return Theme.snow;
+          return HintPool.snow;
         case r'jungle':
-          return Theme.jungle;
+          return HintPool.jungle;
         case r'space':
-          return Theme.space;
+          return HintPool.space;
         case r'castle':
-          return Theme.castle;
+          return HintPool.castle;
+        case r'christmas':
+          return HintPool.christmas;
         default:
           if (!allowNull) {
             throw ArgumentError('Unknown enum value to decode: $data');
@@ -98,5 +101,5 @@ class ThemeTypeTransformer {
   }
 
   /// The singleton instance of this transformer.
-  static ThemeTypeTransformer? _instance;
+  static HintPoolTypeTransformer? _instance;
 }
