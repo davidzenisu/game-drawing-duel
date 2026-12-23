@@ -816,6 +816,60 @@ void main() {
     },
   );
 
+  testWidgets('a complete day sleeves from the album, once you confirm, for 3 stars', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(500, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    await game.openCardPack();
+    // The newest day, at the top of the album.
+    final day = AlbumDay.group(await game.cardAlbum()).first.day;
+    await tester.pumpWidget(MaterialApp(home: CardsScreen(controller: game)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(ValueKey('sleeve-day-$day')), findsNothing, reason: 'not complete');
+
+    // The mockup completes it.
+    await tester.tap(find.byKey(ValueKey('mockup-complete-$day')));
+    await tester.pumpAndSettle();
+    expect(AlbumDay.group(await game.cardAlbum()).first.sleevable, isTrue);
+    final stars = game.stars;
+
+    await tester.tap(find.byKey(ValueKey('sleeve-day-$day')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sleeve day $day?'), findsOneWidget);
+    expect(find.textContaining('no longer trade or go in an army'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(game.stars, stars, reason: 'nothing without confirming');
+
+    await tester.tap(find.byKey(ValueKey('sleeve-day-$day')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('sleeve-confirm')));
+    await tester.pumpAndSettle();
+    expect(game.stars, stars + TradingPost.sleeveStars);
+    expect(find.textContaining('Day $day sleeved: +3 ★.'), findsOneWidget);
+    expect(find.byKey(ValueKey('day-sleeved-$day')), findsOneWidget);
+    expect(find.byKey(ValueKey('sleeve-day-$day')), findsNothing, reason: 'once');
+    expect(
+      find.byKey(const ValueKey('card-sleeve')),
+      findsNWidgets(AlbumDay.group(await game.cardAlbum()).first.entries.length),
+      reason: 'its cards and crowned heroes in their sleeve',
+    );
+    expect(tester.takeException(), isNull);
+
+    final album = await game.cardAlbum();
+    final sleeved = (await game.trades()).cards.where((c) => c.sleeved).toList();
+    expect(sleeved, hasLength(album.where((e) => e.day == day && e.kind == AlbumKind.card).length));
+    final wanted = album.firstWhere(
+      (e) => e.kind == AlbumKind.card && e.id != sleeved.first.card.id,
+    );
+    await expectLater(game.offerTrade(sleeved.first, wanted), throwsStateError);
+    await expectLater(game.sleeveDay(day), throwsStateError, reason: 'once');
+  });
+
   test('in the mockup, a day takes its crowned heroes too', () async {
     final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
     final before = AlbumDay.group(

@@ -9,6 +9,19 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.103.0] - 2026-12-23
+
+### Added
+- **Sleeving a day**: once you have every card of a day in the album,
+  duds included, and own every hero crowned from that day, you can sleeve
+  the day from below its header for 3 stars, once per day. A copy of each
+  of its cards goes in a sleeve for good: it stays in your album but no
+  longer trades or goes in an army, only its duplicates do. If your only
+  copy of one is up in a trade, that trade is withdrawn, and the
+  confirmation says so first. Sleeved cards and the day's crowned heroes
+  show a silver sleeve with a seal, and the day shows "Sleeved". Older
+  complete days can be sleeved too.
+
 ## [0.102.1] - 2026-12-22
 
 ### Fixed
