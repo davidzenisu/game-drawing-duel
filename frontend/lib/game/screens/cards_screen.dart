@@ -20,7 +20,8 @@ import 'trades_screen.dart';
 /// first or the oldest. The ones you have show with their drawing, the
 /// others as blanks with their number, name and type; tapping a blank card
 /// opens a trade for it (`TradeOfferScreen`). With [onPick], it picks
-/// the card a trade wants: any card, had or not.
+/// the card a trade wants: any card, had or not. A day whose every card and
+/// crowned hero you have can be sleeved from below its header (`sleeveDay`).
 class CardsScreen extends StatefulWidget {
   const CardsScreen({super.key, required this.controller, this.onPick});
 
@@ -50,6 +51,10 @@ class _CardsScreenState extends State<CardsScreen> {
   // without building it: the summary line, each day's header, the grid.
   static const _summaryHeight = 16.0 + 24;
   static const _headerHeight = 16.0 + 32 + 8;
+
+  /// The row below a day's header with its sleeve button or seal
+  /// ([_dayBadge]), when it has one.
+  static const _badgeHeight = 36.0;
   static const _tileExtent = 240.0;
   static const _maxTileWidth = 170.0;
   static const _spacing = 12.0;
@@ -69,6 +74,115 @@ class _CardsScreenState extends State<CardsScreen> {
   void dispose() {
     _scroll.dispose();
     super.dispose();
+  }
+
+  /// Sleeves [day] once you confirm: says which of your trades it
+  /// withdraws (those whose card is your last copy of one of its cards).
+  Future<void> _sleeve(AlbumDay day) async {
+    final c = widget.controller;
+    final board = await runGameQuery(context, c.trades);
+    if (!mounted || board == null) return;
+    final withdrawn = day.tradesWithdrawn(board);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Sleeve day ${day.day}?'),
+        content: Text(
+          [
+            [
+              'You have all ${day.cards.length} of its cards',
+              if (day.heroes.isNotEmpty) ' and its crowned heroes',
+              '. Sleeving keeps a copy of each card yours for good, '
+                  'for ${TradingPost.sleeveStars} stars.',
+            ].join(),
+            'Sleeved cards no longer trade or go in an army: only their duplicates do. '
+                "You can't take them out of their sleeve.",
+            if (withdrawn == 1)
+              'Your only copy of one of them is up in a trade: that trade is withdrawn.'
+            else if (withdrawn > 1)
+              'Your only copies of $withdrawn of them are up in trades: those trades are withdrawn.',
+          ].join('\n\n'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('sleeve-confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text('Sleeve for ${TradingPost.sleeveStars} ★'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final sleeved = await runGameQuery(context, () => c.sleeveDay(day.day), sends: true);
+    if (sleeved == null || !mounted) return;
+    setState(() => _album = sleeved.album);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            [
+              'Day ${day.day} sleeved: +${sleeved.stars} ★.',
+              if (sleeved.withdrawn > 0)
+                sleeved.withdrawn == 1
+                    ? 'A trade was withdrawn.'
+                    : '${sleeved.withdrawn} trades were withdrawn.',
+            ].join(' '),
+          ),
+        ),
+      );
+  }
+
+  /// The row below a day's header: its button to sleeve it once complete,
+  /// or its seal once sleeved; null for none.
+  Widget? _dayBadge(AlbumDay day) {
+    if (day.season == 0 || widget.onPick != null) return null;
+    if (day.sleeved) {
+      return Chip(
+        key: ValueKey('day-sleeved-${day.day}'),
+        avatar: const Icon(Icons.verified_rounded, size: 16, color: CardSleeve.shine),
+        label: const Text('Sleeved'),
+        labelStyle: const TextStyle(color: CardSleeve.shine, fontSize: 12),
+        backgroundColor: CardSleeve.seal,
+        side: BorderSide.none,
+        visualDensity: VisualDensity.compact,
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: EdgeInsets.zero,
+      );
+    }
+    if (!day.complete && widget.controller.isMockup) {
+      return OutlinedButton(
+        key: ValueKey('mockup-complete-${day.day}'),
+        onPressed: () async {
+          await runGameAction(context, () => widget.controller.mockupCompleteDay(day.day));
+          await _load();
+        },
+        style: OutlinedButton.styleFrom(
+          visualDensity: VisualDensity.compact,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          minimumSize: const Size(0, 30),
+        ),
+        child: const Text('Mockup: complete'),
+      );
+    }
+    if (!day.sleevable) return null;
+    return FilledButton.tonalIcon(
+      key: ValueKey('sleeve-day-${day.day}'),
+      onPressed: () => _sleeve(day),
+      icon: const Icon(Icons.verified_outlined, size: 16),
+      label: Text('Sleeve +${TradingPost.sleeveStars} ★'),
+      style: FilledButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        minimumSize: const Size(0, 30),
+      ),
+    );
   }
 
   /// Whether a tapped blank's trade is opening, so a double tap opens one.
@@ -135,7 +249,12 @@ class _CardsScreenState extends State<CardsScreen> {
 
   /// Where each of [days] starts in a list [width] wide, as the grid lays
   /// it out (`SliverGridDelegateWithMaxCrossAxisExtent`).
-  static List<(AlbumDay, double)> offsetsOf(List<AlbumDay> days, double width) {
+  /// [badged] says which days have a row below their header ([_dayBadge]).
+  static List<(AlbumDay, double)> offsetsOf(
+    List<AlbumDay> days,
+    double width, {
+    bool Function(AlbumDay day)? badged,
+  }) {
     final columns = max(
       1,
       ((width - _padding - _rightPadding) / (_maxTileWidth + _spacing)).ceil(),
@@ -145,7 +264,11 @@ class _CardsScreenState extends State<CardsScreen> {
     for (final day in days) {
       offsets.add((day, offset));
       final rows = (day.entries.length / columns).ceil();
-      offset += _headerHeight + rows * _tileExtent + max(0, rows - 1) * _spacing;
+      offset +=
+          _headerHeight +
+          (badged?.call(day) ?? false ? _badgeHeight : 0) +
+          rows * _tileExtent +
+          max(0, rows - 1) * _spacing;
     }
     return offsets;
   }
@@ -249,7 +372,11 @@ class _CardsScreenState extends State<CardsScreen> {
             )
           : LayoutBuilder(
               builder: (context, constraints) {
-                _offsets = offsetsOf(days, constraints.maxWidth);
+                _offsets = offsetsOf(
+                  days,
+                  constraints.maxWidth,
+                  badged: (day) => _dayBadge(day) != null,
+                );
                 return Stack(
                   children: [
                     ScrollConfiguration(
@@ -301,6 +428,17 @@ class _CardsScreenState extends State<CardsScreen> {
                                 ),
                               ),
                             ),
+                            // Below the header, so it stays readable.
+                            if (_dayBadge(day) case final badge?)
+                              SliverPadding(
+                                padding: const EdgeInsets.fromLTRB(_padding, 0, _rightPadding, 0),
+                                sliver: SliverToBoxAdapter(
+                                  child: SizedBox(
+                                    height: _badgeHeight,
+                                    child: Align(alignment: Alignment.topLeft, child: badge),
+                                  ),
+                                ),
+                              ),
                             SliverPadding(
                               padding: const EdgeInsets.fromLTRB(_padding, 0, _rightPadding, 0),
                               sliver: SliverGrid.builder(
