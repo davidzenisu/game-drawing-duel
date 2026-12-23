@@ -10,6 +10,7 @@ import 'package:frontend/game/screens/prompt_screen.dart';
 import 'package:frontend/game/tutorials.dart';
 import 'package:frontend/game/widgets/christmas_scenery.dart';
 import 'package:frontend/game/widgets/themed_background.dart';
+import 'package:frontend/mockup/mock_game_session.dart';
 
 import '../helpers.dart';
 
@@ -131,5 +132,18 @@ void main() {
     expect(hints, isNot(contains(usualHint)));
     expect(game.isChristmas(game.day), isFalse, reason: 'over after four days');
     expect(game.canStartChristmas, isTrue);
+  });
+
+  test('the mockup button starts four days, even right before the real ones', () async {
+    // Day 8 is Monday, December 21: the real Christmas days are 11 to 14.
+    final game = MockGameSession(seed: 1, launchDate: DateTime.utc(2026, 12, 23, 12));
+    await game.startOnDayEight('Pat');
+    List<int> festive() => [
+      for (var day = 1; day <= 20; day++)
+        if (game.isChristmas(day)) day,
+    ];
+    expect(festive(), [11, 12, 13, 14]);
+    await game.startChristmas();
+    expect(festive(), [9, 10, 11, 12]);
   });
 }

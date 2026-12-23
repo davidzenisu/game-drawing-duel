@@ -3491,12 +3491,13 @@ class MockGameSession extends GameSession {
   @override
   bool get canAdvanceDay => !sessionOver;
 
-  /// The days you started, or the ones on the demo days' dates.
+  /// The days you started, else the ones on the demo days' dates: never
+  /// both, or they'd add up to more days than online.
   @override
   bool isChristmas(int day) {
     final from = _christmasFrom;
-    return (from != null && day >= from && day < from + Christmas.days) ||
-        Christmas.isOn(_days.dateOf(server.isSpeed ? 1 : day));
+    if (from != null) return day >= from && day < from + Christmas.days;
+    return Christmas.isOn(_days.dateOf(server.isSpeed ? 1 : day));
   }
 
   @override
