@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../game/game_session.dart';
 import '../game/rules/achievements.dart';
 import '../game/rules/campaign.dart';
+import '../game/rules/christmas.dart';
 import '../game/rules/content.dart';
 import '../game/rules/content_csv.dart';
 import '../game/rules/daily_loop.dart';
@@ -39,6 +40,19 @@ class MockGameSession extends GameSession {
   /// The Monday a week ago when starting on day 8, two weeks ago on day 15,
   /// see [startOnDayEight] and [startOnDayFifteen].
   DateTime? _jumpLaunch;
+
+  /// The first of the Christmas days you started, see [startChristmas].
+  int? _christmasFrom;
+
+  /// A few of the Christmas hints the API keeps in its database.
+  static const _christmasHints = [
+    ("a challenger who still hasn't bought a single present", 'Last-Minute Gift Hunter'),
+    ('a challenger untangling the fairy lights', 'Untangler of the Fairy Lights'),
+    ('a challenger who ate every cookie meant for Santa', 'The Cookie Plate Bandit'),
+    ('a challenger wearing the ugliest Christmas sweater', 'Baron of the Itchy Sweater'),
+    ('a challenger who wraps presents terribly', 'Sticky Tape Sorcerer'),
+    ("a challenger hauling a tree that won't fit through the door", 'Bearer of the Oversized Tree'),
+  ];
 
   /// A few of the prompt hints the API keeps in its database, per theme:
   /// each a description and the premade title that comes with it.
@@ -427,6 +441,8 @@ class MockGameSession extends GameSession {
     _server = null;
     _demo = null;
     _jumpLaunch = null;
+    _christmasFrom = null;
+    Christmas.demo = false;
     _assignments = const [];
     _setupDrawings.clear();
     _pool.clear();
@@ -919,7 +935,8 @@ class MockGameSession extends GameSession {
   @override
   DailyTheme get promptTheme => _days.themeOf(_day + 3);
 
-  /// The description of today's prompt: one of the theme's hints in use.
+  /// The description of today's prompt: one of the theme's hints in use, or
+  /// of the Christmas ones on the days you started.
   @override
   String? get promptHint {
     final hints = _hintsOn(promptTheme, _day);
@@ -1114,8 +1131,12 @@ class MockGameSession extends GameSession {
 
   /// The hints of [theme] used on [day].
   List<_MockContent> _hintsOn(DailyTheme theme, int day) => [
-    for (final c in _content)
-      if (c.theme == theme && c.addedOn < day && (c.retiredOn == null || c.retiredOn! >= day)) c,
+    if (_christmasOn(day))
+      for (final (text, premadeTitle) in _christmasHints)
+        _MockContent(theme: theme, text: text, premadeTitle: premadeTitle, addedOn: 0)
+    else
+      for (final c in _content)
+        if (c.theme == theme && c.addedOn < day && (c.retiredOn == null || c.retiredOn! >= day)) c,
   ];
 
   /// The mockup has no accounts, so you can try the content screen.
@@ -3166,6 +3187,7 @@ class MockGameSession extends GameSession {
 
   void _startDay() {
     _day++;
+    Christmas.demo = _christmasOn(_day);
     _theme = _days.themeOf(_day);
     _hurrySentTo = null;
     _hurryMessage = null;
@@ -3470,6 +3492,27 @@ class MockGameSession extends GameSession {
 
   @override
   bool get canAdvanceDay => !sessionOver;
+
+  bool _christmasOn(int day) {
+    final from = _christmasFrom;
+    return from != null && day >= from && day < from + Christmas.days;
+  }
+
+  @override
+  bool get canStartChristmas => canAdvanceDay && !_christmasOn(_day);
+
+  @override
+  Future<void> startChristmas() {
+    _christmasFrom = _day + 1;
+    return advanceDay();
+  }
+
+  @override
+  void dispose() {
+    // The real app goes on behind the mockup (`MockupShell`).
+    Christmas.demo = false;
+    super.dispose();
+  }
 
   @override
   bool get promptsToday => _promptsOn(_day);

@@ -183,7 +183,8 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
     );
   }
 
-  Future<void> _nextDay() async {
+  /// Starts the next day, with [advance] if it's a special one.
+  Future<void> _nextDay([Future<void> Function()? advance]) async {
     if (_controller.hasOpenSteps) {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -204,7 +205,7 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
       );
       if (confirmed != true || !mounted) return;
     }
-    await runGameAction(context, _controller.advanceDay);
+    await runGameAction(context, advance ?? _controller.advanceDay);
     if (_controller.sessionOver && mounted) _openFinale();
   }
 
@@ -385,10 +386,24 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
                   ),
                 )
               : _controller.canAdvanceDay
-              ? FloatingActionButton.extended(
-                  onPressed: _nextDay,
-                  icon: const Icon(Icons.bedtime_rounded),
-                  label: const Text('Next day'),
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    if (_controller.canStartChristmas)
+                      FloatingActionButton.extended(
+                        heroTag: 'christmas',
+                        onPressed: () => _nextDay(_controller.startChristmas),
+                        tooltip: 'Start the next day as the first of the Christmas days',
+                        icon: const Icon(Icons.park_rounded),
+                        label: const Text('Christmas'),
+                      ),
+                    FloatingActionButton.extended(
+                      onPressed: _nextDay,
+                      icon: const Icon(Icons.bedtime_rounded),
+                      label: const Text('Next day'),
+                    ),
+                  ],
                 )
               : null,
           body: ThemedBackground(

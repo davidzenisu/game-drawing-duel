@@ -1229,6 +1229,14 @@ abstract class GameSession extends ChangeNotifier {
   /// Starts the next day for everyone, see [canAdvanceDay].
   Future<void> advanceDay();
 
+  /// Whether you can start the Christmas days early, to try them: only in
+  /// the mockup, unless they're on already.
+  bool get canStartChristmas => false;
+
+  /// Starts the next day, the first of the Christmas days, see
+  /// [canStartChristmas].
+  Future<void> startChristmas() => throw UnsupportedError('Only in the mockup.');
+
   /// Whether you end your day yourself: in test sessions the next day starts
   /// once everyone ended theirs.
   bool get canEndDay;

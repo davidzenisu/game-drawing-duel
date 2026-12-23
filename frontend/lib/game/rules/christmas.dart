@@ -6,7 +6,13 @@ import 'package:clock/clock.dart';
 abstract final class Christmas {
   static const greeting = 'Merry Christmas!';
 
-  static bool get isToday => isOn(clock.now());
+  /// How many days it lasts.
+  static const days = 4;
+
+  /// Whether the mockup plays the Christmas days, whatever today's date.
+  static bool demo = false;
+
+  static bool get isToday => demo || isOn(clock.now());
 
   static bool isOn(DateTime time) {
     final utc = time.toUtc();
