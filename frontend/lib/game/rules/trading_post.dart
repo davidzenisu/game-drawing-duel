@@ -127,6 +127,7 @@ class TradingCard {
     required this.number,
     this.boostStars = 0,
     this.arenaStars = 0,
+    this.sleeved = false,
   });
 
   final String id;
@@ -152,6 +153,10 @@ class TradingCard {
   final int boostStars;
   final int arenaStars;
 
+  /// Sleeved with its day's other cards ([GameSession.sleeveDay]): yours
+  /// for good, it doesn't trade or go in an army.
+  final bool sleeved;
+
   /// Its number in the album, like `#1-12`.
   String get label => '#$season-$number';
 
@@ -159,7 +164,7 @@ class TradingCard {
   TradingCard numbered(int season, int number) => copy(season: season, number: number);
 
   /// This card, with what's given changed.
-  TradingCard copy({String? id, int? day, int? season, int? number}) => TradingCard(
+  TradingCard copy({String? id, int? day, int? season, int? number, bool? sleeved}) => TradingCard(
     id: id ?? this.id,
     card: card,
     week: week,
@@ -172,6 +177,7 @@ class TradingCard {
     number: number ?? this.number,
     boostStars: boostStars,
     arenaStars: arenaStars,
+    sleeved: sleeved ?? this.sleeved,
   );
 
   /// Its [stars] by where they come from, as its fights showed them.
@@ -784,6 +790,7 @@ class AlbumEntry {
     this.arenaTotal,
     this.arenaMineTotal,
     this.own = false,
+    this.sleeved = false,
   });
 
   final int season;
@@ -853,6 +860,10 @@ class AlbumEntry {
   /// Whether you drew it.
   final bool own;
 
+  /// A card you sleeved a copy of, or a hero crowned from a day you
+  /// sleeved ([GameSession.sleeveDay]).
+  final bool sleeved;
+
   bool get owned => copies > 0;
 
   /// Whether its details can be opened: only once you have it.
@@ -900,6 +911,7 @@ class AlbumEntry {
     arenaTotal: arenaTotal,
     arenaMineTotal: arenaMineTotal,
     own: own,
+    sleeved: sleeved,
   );
 }
 

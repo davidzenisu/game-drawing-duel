@@ -2084,6 +2084,7 @@ void main() {
           const ChallengerStars(boost: 6, arena: 2),
           reason: '3 drawn, 6 boost, 2 Arena',
         );
+        expect(owned.sleeved, isFalse);
       },
     );
 

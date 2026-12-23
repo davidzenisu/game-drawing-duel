@@ -141,6 +141,7 @@ mixin _TradingPost on _ApiSessionBase {
         arenaTotal: entry.arenaTotal,
         arenaMineTotal: entry.arenaMineTotal,
         own: entry.own,
+        sleeved: entry.sleeved,
       );
 
   @override
@@ -262,6 +263,7 @@ mixin _TradingPost on _ApiSessionBase {
         number: card.number,
         boostStars: card.boostStars,
         arenaStars: card.arenaStars,
+        sleeved: card.sleeved,
       );
 }
 
