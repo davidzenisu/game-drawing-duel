@@ -76,6 +76,21 @@ HINTS = (
         "a challenger buried under an avalanche of presents",
         "Survivor of the Gift Avalanche",
     ),
+    ("a challenger fighting the angel for the top of the tree", "Usurper of the Star"),
+    ("a challenger who turns into a tree at full moon", "The Were-Fir"),
+    ("a challenger jousting with giant candy canes", "Peppermint Jouster"),
+    ("a challenger leading the elves on strike", "Union Boss of the Elves"),
+    ("a challenger with a candy cane for a pirate hook", "Captain Peppermint Hook"),
+    (
+        "a challenger living in a treehouse in a Christmas tree",
+        "Squatter of the Spruce",
+    ),
+    ("a challenger jumping out of a giant present", "The Surprise Inside"),
+    ("a challenger whose present is ticking", "Defuser of the Ticking Gift"),
+    (
+        "a challenger who has waited under the mistletoe since last year",
+        "Cobwebbed Romantic",
+    ),
 )
 
 theme_hint = sa.table(
