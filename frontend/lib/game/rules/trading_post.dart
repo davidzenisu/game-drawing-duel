@@ -62,6 +62,10 @@ abstract final class TradingPost {
   /// the server's (`app.rules.TRADES_PER_DAY`, `TRADE_HOURS`).
   static const tradesPerDay = 3;
   static const tradeHours = 24;
+
+  /// The stars for sleeving an album day's cards, once a day. Like the server's
+  /// (`app.rules.SLEEVE_STARS`).
+  static const sleeveStars = 3;
 }
 
 /// A card's rarity: its type, what its challenger was in its campaign
@@ -915,6 +919,22 @@ class AlbumEntry {
   );
 }
 
+/// An album day you just sleeved ([GameSession.sleeveDay]): its stars,
+/// the trades it withdrew (their card was your last copy), and the album.
+class SleevedDay {
+  const SleevedDay({
+    required this.day,
+    required this.stars,
+    required this.withdrawn,
+    required this.album,
+  });
+
+  final int day;
+  final int stars;
+  final int withdrawn;
+  final List<AlbumEntry> album;
+}
+
 /// A day of the album: season 0's setup drawings are one, day 0.
 class AlbumDay {
   const AlbumDay({
@@ -951,5 +971,36 @@ class AlbumDay {
         ),
     ]..sort((a, b) => a.season != b.season ? a.season.compareTo(b.season) : a.day.compareTo(b.day));
     return newestFirst ? result.reversed.toList() : result;
+  }
+
+  // Sleeving it ([GameSession.sleeveDay]): once you have every one of its
+  // cards and own every hero crowned from it, you can sleeve it, once, for
+  // [TradingPost.sleeveStars] stars.
+
+  /// Its cards, whether you have them or not, and its crowned heroes.
+  Iterable<AlbumEntry> get cards => entries.where((e) => e.kind == AlbumKind.card);
+  Iterable<AlbumEntry> get heroes => entries.where((e) => e.kind == AlbumKind.hero);
+
+  /// You have every one of its cards and crowned heroes.
+  bool get complete => cards.isNotEmpty && entries.every((e) => e.owned);
+
+  /// You sleeved it.
+  bool get sleeved => cards.any((c) => c.sleeved);
+
+  /// You can sleeve it now.
+  bool get sleevable => complete && !sleeved;
+
+  /// How many of your trades on [board] sleeving it withdraws: one for each
+  /// of its cards whose every copy you have is up in a trade.
+  int tradesWithdrawn(TradeBoard board) {
+    final ids = {for (final e in cards) e.id};
+    final up = board.upForTrade;
+    final copies = <String, List<TradingCard>>{};
+    for (final card in board.cards) {
+      if (ids.contains(card.card.id) && !card.sleeved) {
+        copies.putIfAbsent(card.card.id, () => []).add(card);
+      }
+    }
+    return copies.values.where((cs) => cs.every((c) => up.contains(c.id))).length;
   }
 }

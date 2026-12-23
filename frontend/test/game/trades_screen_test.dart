@@ -375,8 +375,9 @@ void main() {
     final game = await _tradingGame();
     final loaded = await game.trades();
     final card = loaded.cards.first;
-    TradingCard copy(String id) => TradingCard(
+    TradingCard copy(String id, {bool sleeved = false}) => TradingCard(
       id: id,
+      sleeved: sleeved,
       card: card.card,
       role: card.role,
       stars: card.stars,
@@ -400,13 +401,17 @@ void main() {
       expiresAt: DateTime.now().add(const Duration(hours: 5)),
       canAccept: false,
     );
-    Future<void> show(List<Trade> trades) async {
+    Future<void> show(List<Trade> trades, {List<TradingCard>? cards}) async {
       await tester.pumpWidget(
         MaterialApp(
           home: TradeOfferScreen(
             key: UniqueKey(),
             controller: game,
-            board: TradeBoard(tradesLeft: 1, trades: trades, cards: [copy('a'), copy('b')]),
+            board: TradeBoard(
+              tradesLeft: 1,
+              trades: trades,
+              cards: cards ?? [copy('a'), copy('b')],
+            ),
             wanted: wanted,
             calledFor: {card.card.id},
           ),
@@ -429,6 +434,63 @@ void main() {
     await tester.tap(tile);
     await tester.pump();
     expect(find.text('Pick a card below'), findsOneWidget, reason: 'none left to give');
+
+    // A sleeved copy stays yours: only its duplicate trades.
+    final sleeved = copy('a', sleeved: true);
+    await show([], cards: [sleeved]);
+    expect(find.text('Wanted · Sleeved'), findsOneWidget);
+    await tester.tap(tile);
+    await tester.pump();
+    expect(find.text('Pick a card below'), findsOneWidget, reason: 'only a sleeved one');
+
+    await show([], cards: [sleeved, copy('b')]);
+    expect(find.text('Wanted'), findsOneWidget);
+    await tester.tap(tile);
+    await tester.pump();
+    expect(find.text('Pick a card below'), findsNothing, reason: 'its duplicate');
+
+    await show([up('b')], cards: [sleeved, copy('b')]);
+    expect(find.text('Wanted · Up for trade'), findsOneWidget);
+  });
+
+  testWidgets('a wanted card you only have sleeved is missing from the army', (tester) async {
+    tester.view.physicalSize = const Size(500, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await _tradingGame(drawing: true);
+    final call = (await game.tradingPostCards()).calls.firstWhere((c) => !c.owned);
+    final wanted = call.wanted.first.card;
+    final day = (await game.cardAlbum()).firstWhere((e) => e.id == wanted.id).day;
+    await game.mockupCompleteDay(day);
+    await game.sleeveDay(day);
+    Future<void> show() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CallToArmsScreen(
+            key: UniqueKey(),
+            controller: game,
+            call: call,
+            cards: (await game.tradingPostCards()).cards,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    // A duplicate goes, so without one.
+    final free = (await game.trades()).cards.where((c) => c.card.id == wanted.id && !c.sleeved);
+    expect(free, isEmpty);
+    await show();
+    expect(find.text('Missing ${wanted.title}? Put up a trade for it'), findsOneWidget);
+    await tester.tap(find.text('Missing ${wanted.title}? Put up a trade for it'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TradeOfferScreen), findsOneWidget, reason: 'for a duplicate');
+
+    // The mockup's army brings one.
+    await game.mockupArmy(call);
+    await show();
+    expect(find.text('Missing ${wanted.title}? Put up a trade for it'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets("a wanted card up for trade is in the army, saying its trade is cancelled", (

@@ -816,6 +816,58 @@ void main() {
     },
   );
 
+  test('in the mockup, a day takes its crowned heroes too', () async {
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    final before = AlbumDay.group(
+      await game.cardAlbum(),
+    ).firstWhere((d) => d.season > 0 && d.heroes.any((h) => !h.owned));
+    final unowned = before.heroes.where((h) => !h.owned).toList();
+    await expectLater(game.sleeveDay(before.day), throwsStateError, reason: 'not complete');
+    await game.mockupCompleteDay(before.day);
+    final after = AlbumDay.group(
+      await game.cardAlbum(),
+    ).firstWhere((d) => d.season > 0 && d.day == before.day);
+    expect(after.complete, isTrue);
+    final cards = after.cards.toList();
+    AlbumDay with_(List<AlbumEntry> entries) =>
+        AlbumDay(season: 1, day: after.day, week: after.week, theme: null, entries: entries);
+    expect(with_(cards).complete, isTrue, reason: 'every card');
+    expect(with_([...cards, ...unowned]).complete, isFalse, reason: 'a crowned hero missing');
+    final sleeved = await game.sleeveDay(before.day);
+    expect(sleeved.stars, TradingPost.sleeveStars);
+    expect(
+      sleeved.album.where((e) => e.day == before.day && e.kind == AlbumKind.hero),
+      everyElement(predicate<AlbumEntry>((e) => e.sleeved)),
+      reason: 'its heroes in their sleeve too',
+    );
+  });
+
+  test('in the mockup, sleeving withdraws the trade of your only copy', () async {
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    final album = await game.cardAlbum();
+    final day = AlbumDay.group(album).firstWhere((d) => d.season > 0).day;
+    await expectLater(game.sleeveDay(day), throwsStateError, reason: 'not complete');
+    await game.mockupCompleteDay(day);
+    final ids = {
+      for (final e in album)
+        if (e.day == day && e.kind == AlbumKind.card) e.id,
+    };
+    final yours = (await game.trades()).cards;
+    final mine = yours.firstWhere(
+      (c) => ids.contains(c.card.id) && yours.where((o) => o.card.id == c.card.id).length == 1,
+    );
+    final wanted = album.firstWhere((e) => e.kind == AlbumKind.card && e.id != mine.card.id);
+    final offered = await game.offerTrade(mine, wanted);
+    final dayOf = AlbumDay.group(await game.cardAlbum()).firstWhere((d) => d.day == day);
+    expect(dayOf.tradesWithdrawn(offered), 1, reason: 'your only copy is up');
+    final sleeved = await game.sleeveDay(day);
+    expect(sleeved.withdrawn, 1);
+    expect(
+      sleeved.album.where((e) => e.day == day && e.kind == AlbumKind.card && !e.sleeved),
+      isEmpty,
+    );
+  });
+
   test('a setup drawing shows only who drew it and its rarity', () async {
     final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
     final starter = (await game.cardAlbum()).firstWhere(
