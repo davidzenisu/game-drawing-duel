@@ -119,40 +119,25 @@ Every prompt is a description, shown as "Who is …?" while choosing a person an
 | a challenger wearing the ugliest Christmas sweater | Baron of the Itchy Sweater |
 | a challenger who wraps presents terribly | Sticky Tape Sorcerer |
 | a challenger hauling a tree that won't fit through the door | Bearer of the Oversized Tree |
-| a challenger who burnt the Christmas roast | Roaster of the Charred Goose |
 | a challenger singing carols off-key | Caroller of the Wrong Note |
-| a challenger shaking the presents to guess what's inside | Shaker of the Sealed Box |
 | a challenger stuck in the chimney | The One Stuck in the Chimney |
-| a challenger who opened the whole advent calendar at once | Advent Calendar Raider |
 | a challenger waiting under the mistletoe | Mistletoe Ambusher |
-| a challenger surviving the family dinner | Survivor of the Second Helping |
 | a challenger who drank too much eggnog | Admiral of the Eggnog Sea |
-| a challenger building a crooked gingerbread house | Gingerbread Architect |
-| a challenger who got socks again | Heir to the Eternal Socks |
 | a challenger whose snowman looks better than they do | Rival of the Snowman |
-| a challenger driving home for Christmas in a traffic jam | Sleigh Driver of Lane Three |
-| a challenger who has watched the same Christmas movie ten times | Keeper of the Holiday Rerun |
-| a challenger guarding the last mince pie | Guardian of the Last Mince Pie |
-| a challenger defending the tree from the cat | Bauble Bodyguard |
-| a challenger dressed up as Santa for the kids | Santa of the Slipping Beard |
 | a challenger who is definitely on the naughty list | Top of the Naughty List |
-| a challenger re-gifting last year's present | Regifter of the Scented Candle |
 | a challenger fighting the crowd at the Christmas market | Mulled Wine Marauder |
-| a challenger pretending to love their gift | Actor of the Grateful Smile |
-| a challenger whose house lights can be seen from space | Lord of the Blinking Roof |
-| a challenger napping after Christmas lunch | The Turkey Coma King |
-| a challenger cheating at the family board game night | Cheat of the Holiday Game Night |
-| a challenger finding pine needles everywhere | Sweeper of the Pine Needles |
-| a challenger assembling a toy without the manual | Elf of the Missing Screw |
-| a challenger who asks Santa for far too much | Author of the Endless Wish List |
 | a challenger leading the reindeer the wrong way | Navigator of the Lost Reindeer |
-| a challenger who sneaks a peek at midnight | Midnight Present Peeker |
-| a challenger queuing to return their gifts | Knight of the Gift Receipt |
-| a challenger eating leftovers for the third day in a row | Lord of the Leftovers |
-| a challenger hiding from the visiting relatives | Hermit of the Guest Bathroom |
-| a challenger who takes Secret Santa far too seriously | Secret Santa Spymaster |
-| a challenger catching snowflakes with their tongue | Snowflake Sommelier |
-| a challenger decorating everything that stands still | Tinsel Tyrant |
+| a challenger who hates Christmas | Grump of the Silent Night |
+| a challenger who starts playing Christmas songs in October | Herald of the Early Jingle |
+| a challenger who baked four hundred cookies | Warlord of the Cookie Tins |
+| a challenger working overtime in Santa's workshop | Elf on Unpaid Overtime |
+| a challenger wearing reindeer antlers at the office party | Antlered Legend of Accounting |
+| a challenger visited by three ghosts in one night | Host of the Three Ghosts |
+| a challenger too tall to be an elf | The Two-Metre Elf |
+| a challenger trapped in a snow globe | Captive of the Snow Globe |
+| a challenger riding a reindeer into battle | Cavalry of the Red Nose |
+| a challenger pulling a candy cane from a stone | Heir of the Candy Cane in the Stone |
+| a challenger buried under an avalanche of presents | Survivor of the Gift Avalanche |
 
 ## Unused titles
 
