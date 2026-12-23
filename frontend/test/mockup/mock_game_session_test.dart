@@ -252,34 +252,53 @@ void main() {
     );
   });
 
+  test('changed Christmas hints are handed out on the Christmas days', () async {
+    // Day 1 is December 23.
+    final game = await launchedGame(launchDate: DateTime.utc(2026, 12, 23, 12));
+    for (final entry in await game.contentEntries(HintPool.christmas)) {
+      await game.retireContent(entry);
+    }
+    await game.addContent(HintPool.christmas, const [
+      HintDraft(text: 'a carol singer', premadeTitle: 'Caroller'),
+    ]);
+    expect(game.promptHint, isNot('a carol singer'));
+    await game.advanceDay();
+    expect(game.promptHint, 'a carol singer');
+    // Without any left, the theme's follow.
+    await game.retireContent((await game.contentEntries(HintPool.christmas)).single);
+    await game.advanceDay();
+    final usual = await game.contentEntries(HintPool.of(game.promptTheme));
+    expect(usual.map((e) => e.text), contains(game.promptHint));
+  });
+
   test('the mockup adds content in batches, whole or not at all', () async {
     final game = MockGameSession(seed: 1);
     await game.signUp('Pat');
-    final before = (await game.contentEntries(DailyTheme.snow)).length;
+    final before = (await game.contentEntries(HintPool.snow)).length;
     final added = await game.addContentBatch(const [
-      ThemedHintDraft(theme: DailyTheme.snow, text: ' a skier ', premadeTitle: 'Slope Lord'),
-      ThemedHintDraft(theme: DailyTheme.volcano, text: 'a skier', premadeTitle: 'Lava Skier'),
+      ThemedHintDraft(pool: HintPool.snow, text: ' a skier ', premadeTitle: 'Slope Lord'),
+      ThemedHintDraft(pool: HintPool.volcano, text: 'a skier', premadeTitle: 'Lava Skier'),
     ]);
-    expect(added.added.map((e) => (e.theme, e.text)), [
-      (DailyTheme.snow, 'a skier'),
-      (DailyTheme.volcano, 'a skier'),
+    expect(added.added.map((e) => (e.pool, e.text)), [
+      (HintPool.snow, 'a skier'),
+      (HintPool.volcano, 'a skier'),
     ]);
-    expect(await game.contentEntries(DailyTheme.snow), hasLength(before + 1));
+    expect(await game.contentEntries(HintPool.snow), hasLength(before + 1));
     await expectLater(
       game.addContentBatch([
-        const ThemedHintDraft(theme: DailyTheme.snow, text: 'a skater', premadeTitle: 'Ice Lord'),
-        ThemedHintDraft(theme: DailyTheme.snow, text: 'a long one', premadeTitle: 'x' * 61),
+        const ThemedHintDraft(pool: HintPool.snow, text: 'a skater', premadeTitle: 'Ice Lord'),
+        ThemedHintDraft(pool: HintPool.snow, text: 'a long one', premadeTitle: 'x' * 61),
       ]),
       throwsArgumentError,
     );
     await expectLater(
       game.addContentBatch(const [
-        ThemedHintDraft(theme: DailyTheme.snow, text: 'a skater', premadeTitle: 'A'),
-        ThemedHintDraft(theme: DailyTheme.snow, text: 'A Skater', premadeTitle: 'B'),
+        ThemedHintDraft(pool: HintPool.snow, text: 'a skater', premadeTitle: 'A'),
+        ThemedHintDraft(pool: HintPool.snow, text: 'A Skater', premadeTitle: 'B'),
       ]),
       throwsArgumentError,
     );
-    expect(await game.contentEntries(DailyTheme.snow), hasLength(before + 1));
+    expect(await game.contentEntries(HintPool.snow), hasLength(before + 1));
 
     final starters = await game.addSetupHintsBatch(const [
       SetupHintDraft(prompt: SetupPrompt.mage, text: 'their sidekick'),
@@ -733,7 +752,7 @@ void main() {
     // A Monday: prompts are written for Thursday's snow on day 1.
     final game = await launchedGame(launchDate: firstMonday);
     expect(game.promptTheme, DailyTheme.snow);
-    final snow = [for (final e in await game.contentEntries(DailyTheme.snow)) e.text];
+    final snow = [for (final e in await game.contentEntries(HintPool.snow)) e.text];
     expect(snow, contains(game.promptHint));
   });
 
@@ -743,10 +762,10 @@ void main() {
     expect(game.canEditContent, isTrue);
     expect(game.promptTheme, DailyTheme.snow);
     final hint = game.promptHint;
-    for (final entry in await game.contentEntries(DailyTheme.snow)) {
+    for (final entry in await game.contentEntries(HintPool.snow)) {
       await game.retireContent(entry);
     }
-    final hints = await game.addContent(DailyTheme.snow, const [
+    final hints = await game.addContent(HintPool.snow, const [
       HintDraft(text: ' a chili lover ', premadeTitle: ' The Chili King '),
       HintDraft(text: 'A Chili Lover', premadeTitle: 'Another'),
     ]);
@@ -756,10 +775,10 @@ void main() {
     );
     expect(hints.skipped, ['A Chili Lover']);
     await expectLater(
-      game.addContent(DailyTheme.snow, [HintDraft(text: 'long', premadeTitle: 'x' * 61)]),
+      game.addContent(HintPool.snow, [HintDraft(text: 'long', premadeTitle: 'x' * 61)]),
       throwsArgumentError,
     );
-    expect((await game.contentEntries(DailyTheme.snow)).map((e) => e.text), ['a chili lover']);
+    expect((await game.contentEntries(HintPool.snow)).map((e) => e.text), ['a chili lover']);
     expect(game.promptHint, hint, reason: "today's picks stay");
 
     for (var day = 2; day <= 9; day++) {

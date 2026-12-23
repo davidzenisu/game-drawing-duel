@@ -82,6 +82,19 @@ void main() {
     await tester.tap(find.text('Retire'));
     await settle();
     expect(find.text('No prompts for Volcano Lair yet.'), findsOneWidget);
+
+    // The Christmas prompts too, whatever the date.
+    expect(find.textContaining('from December 24 to 27'), findsNothing);
+    await tester.tap(find.text('Christmas'));
+    await settle();
+    expect(find.textContaining('from December 24 to 27'), findsOneWidget);
+    await tester.enterText(field('Description'), 'a tree thief');
+    await tester.enterText(field('Premade title'), 'Spruce Goose');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+    await settle();
+    expect(backend.hints.last, containsPair('theme', 'christmas'));
+    expect(find.text('Spruce Goose'), findsOneWidget);
   });
 
   testWidgets('content editors add and retire starter prompts per type', (tester) async {

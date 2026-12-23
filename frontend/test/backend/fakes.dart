@@ -1418,7 +1418,7 @@ class FakeBackend {
 
   static api.ContentItem _contentItem(Map<String, Object?> entry) => api.ContentItem(
     id: entry['id'] as String,
-    theme: api.Theme.fromJson(entry['theme'])!,
+    theme: api.HintPool.fromJson(entry['theme'])!,
     text: entry['text'] as String,
     premadeTitle: entry['premade_title'] as String,
     createdAt: DateTime.parse(entry['created_at'] as String),

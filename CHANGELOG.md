@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.105.0] - 2026-12-23
+
+### Added
+- **Christmas prompts on the Game content screen**: content editors can see,
+  add and retire the prompts of the Christmas days under **Christmas**, all
+  year. A CSV file can add them too, with `christmas` as the theme.
+
 ## [0.104.0] - 2026-12-23
 
 ### Added

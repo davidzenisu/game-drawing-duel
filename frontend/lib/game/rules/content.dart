@@ -1,20 +1,42 @@
 import 'setup_plan.dart';
 import 'themes.dart';
 
+/// Where a prompt hint belongs: to one of the themes, or to the Christmas
+/// days, which hand out hints of their own (see `Christmas`).
+enum HintPool {
+  forest(DailyTheme.forest),
+  beach(DailyTheme.beach),
+  volcano(DailyTheme.volcano),
+  snow(DailyTheme.snow),
+  jungle(DailyTheme.jungle),
+  space(DailyTheme.space),
+  castle(DailyTheme.castle),
+  christmas(null);
+
+  const HintPool(this.theme);
+
+  factory HintPool.of(DailyTheme theme) => values.firstWhere((pool) => pool.theme == theme);
+
+  /// Null for [christmas].
+  final DailyTheme? theme;
+
+  String get label => theme?.label ?? 'Christmas';
+}
+
 /// A prompt hint in use: the description players choose a person and write
 /// a title for, and the premade title that stands in if the player who got
 /// it writes none. It's used from the day after it was added on.
 class ContentEntry {
   const ContentEntry({
     required this.id,
-    required this.theme,
+    required this.pool,
     required this.text,
     required this.premadeTitle,
     required this.createdAt,
   });
 
   final String id;
-  final DailyTheme theme;
+  final HintPool pool;
   final String text;
   final String premadeTitle;
   final DateTime createdAt;
@@ -28,12 +50,12 @@ class HintDraft {
   final String premadeTitle;
 }
 
-/// A description and its premade title to add to [theme], e.g. a row of a
+/// A description and its premade title to add to [pool], e.g. a row of a
 /// CSV file.
 class ThemedHintDraft {
-  const ThemedHintDraft({required this.theme, required this.text, required this.premadeTitle});
+  const ThemedHintDraft({required this.pool, required this.text, required this.premadeTitle});
 
-  final DailyTheme theme;
+  final HintPool pool;
   final String text;
   final String premadeTitle;
 }

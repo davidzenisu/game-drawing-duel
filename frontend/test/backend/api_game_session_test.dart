@@ -3074,7 +3074,7 @@ void main() {
         },
       ];
       await expectLater(
-        editor.contentEntries(DailyTheme.volcano),
+        editor.contentEntries(HintPool.volcano),
         throwsA(
           isA<FormatException>().having(
             (e) => e.message,
@@ -3092,7 +3092,7 @@ void main() {
       backend.contentEditors.add('kim');
       final editor = await signedUp('kim', 'Kim');
       expect(editor.canEditContent, isTrue);
-      final added = await editor.addContent(DailyTheme.volcano, const [
+      final added = await editor.addContent(HintPool.volcano, const [
         HintDraft(text: 'a sauna regular', premadeTitle: 'Lord of the Top Bench'),
         HintDraft(text: 'a toast burner', premadeTitle: 'The Toast Incinerator'),
       ]);
@@ -3109,25 +3109,25 @@ void main() {
         ('a sauna regular', 'Lord of the Top Bench'),
         ('a toast burner', 'The Toast Incinerator'),
       ]);
-      expect(added.added.first.theme, DailyTheme.volcano);
-      final again = await editor.addContent(DailyTheme.volcano, const [
+      expect(added.added.first.pool, HintPool.volcano);
+      final again = await editor.addContent(HintPool.volcano, const [
         HintDraft(text: 'a toast burner', premadeTitle: 'Another'),
       ]);
       expect(again.added, isEmpty);
       expect(again.skipped, ['a toast burner']);
 
-      final listed = await editor.contentEntries(DailyTheme.volcano);
+      final listed = await editor.contentEntries(HintPool.volcano);
       expect(
         backend.requests.last.url.toString(),
         'https://api.example/content/hints?theme=volcano',
       );
       expect(listed, hasLength(2));
-      expect(await editor.contentEntries(DailyTheme.snow), isEmpty);
+      expect(await editor.contentEntries(HintPool.snow), isEmpty);
 
       await editor.retireContent(listed.first);
       final delete = backend.requests.last;
       expect((delete.method, delete.url.path), ('DELETE', '/content/hints/${listed.first.id}'));
-      expect((await editor.contentEntries(DailyTheme.volcano)).map((e) => e.text), [
+      expect((await editor.contentEntries(HintPool.volcano)).map((e) => e.text), [
         'a toast burner',
       ]);
     });
@@ -3135,21 +3135,17 @@ void main() {
     test('content editors add hints of several themes at once', () async {
       backend.contentEditors.add('kim');
       final editor = await signedUp('kim', 'Kim');
-      await editor.addContent(DailyTheme.volcano, const [
+      await editor.addContent(HintPool.volcano, const [
         HintDraft(text: 'a sauna regular', premadeTitle: 'Lord of the Top Bench'),
       ]);
       final added = await editor.addContentBatch(const [
         ThemedHintDraft(
-          theme: DailyTheme.volcano,
+          pool: HintPool.volcano,
           text: 'a toast burner',
           premadeTitle: 'The Toast Incinerator',
         ),
-        ThemedHintDraft(theme: DailyTheme.snow, text: 'a skier', premadeTitle: 'Slope Lord'),
-        ThemedHintDraft(
-          theme: DailyTheme.volcano,
-          text: 'a sauna regular',
-          premadeTitle: 'Another',
-        ),
+        ThemedHintDraft(pool: HintPool.snow, text: 'a skier', premadeTitle: 'Slope Lord'),
+        ThemedHintDraft(pool: HintPool.volcano, text: 'a sauna regular', premadeTitle: 'Another'),
       ]);
       final post = backend.requests.last;
       expect((post.method, post.url.path), ('POST', '/content/hints/batch'));
@@ -3160,23 +3156,23 @@ void main() {
           {'theme': 'volcano', 'text': 'a sauna regular', 'premade_title': 'Another'},
         ],
       });
-      expect(added.added.map((e) => (e.theme, e.text)), [
-        (DailyTheme.volcano, 'a toast burner'),
-        (DailyTheme.snow, 'a skier'),
+      expect(added.added.map((e) => (e.pool, e.text)), [
+        (HintPool.volcano, 'a toast burner'),
+        (HintPool.snow, 'a skier'),
       ]);
       expect(added.skipped, ['a sauna regular']);
 
       // A rejected batch shows the API's problems.
       await expectLater(
         editor.addContentBatch(const [
-          ThemedHintDraft(theme: DailyTheme.snow, text: 'a skater', premadeTitle: 'A'),
-          ThemedHintDraft(theme: DailyTheme.snow, text: 'A Skater', premadeTitle: 'B'),
+          ThemedHintDraft(pool: HintPool.snow, text: 'a skater', premadeTitle: 'A'),
+          ThemedHintDraft(pool: HintPool.snow, text: 'A Skater', premadeTitle: 'B'),
         ]),
         throwsA(
           isA<ApiException>().having((e) => e.message, 'message', 'A row repeats another one'),
         ),
       );
-      expect(await editor.contentEntries(DailyTheme.snow), hasLength(1));
+      expect(await editor.contentEntries(HintPool.snow), hasLength(1));
     });
 
     test('content editors add starter prompts of several types at once', () async {

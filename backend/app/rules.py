@@ -348,9 +348,19 @@ def theme_of_date(day: date) -> Theme:
     return list(Theme)[day.weekday()]
 
 
-# The pool (`ThemeHint.theme`) of the Christmas days' prompt hints. Not a
-# `Theme`: those days keep the theme of their weekday.
-CHRISTMAS_HINTS = "christmas"
+class HintPool(StrEnum):
+    """The pools of prompt hints (`ThemeHint.theme`): one per `Theme`, and
+    one for the Christmas days, which isn't a theme: those days keep the one
+    of their weekday."""
+
+    FOREST = "forest"
+    BEACH = "beach"
+    VOLCANO = "volcano"
+    SNOW = "snow"
+    JUNGLE = "jungle"
+    SPACE = "space"
+    CASTLE = "castle"
+    CHRISTMAS = "christmas"
 
 
 def is_christmas(day: date) -> bool:

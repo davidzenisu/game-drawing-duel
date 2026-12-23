@@ -27,7 +27,7 @@ class ThemeHint(Base):
         default=new_id,
         server_default=func.gen_random_uuid(),
     )
-    # An `app.rules.Theme`, or `app.rules.CHRISTMAS_HINTS`.
+    # An `app.rules.HintPool`: a theme, or the Christmas days.
     theme: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     text: Mapped[str] = mapped_column(Text, nullable=False)
     # Stands in as the challenger title if the player who got the hint writes

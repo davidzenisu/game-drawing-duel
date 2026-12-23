@@ -29,8 +29,8 @@ from app.models import (
 )
 from app.request_cache import cached
 from app.rules import (
-    CHRISTMAS_HINTS,
     SPEED_LAST_PROMPT_DAY,
+    HintPool,
     Theme,
     is_christmas,
     least_picked,
@@ -122,8 +122,7 @@ def _in_use(server: Server, day: int, theme: str, model) -> tuple:
 
 
 def hints_on(session: Session, server: Server, day: int, theme: str) -> list[ThemeHint]:
-    """The hints in use on `day` of `theme`: an `app.rules.Theme`, or
-    `CHRISTMAS_HINTS`."""
+    """The hints in use on `day` of `theme`, an `app.rules.HintPool`."""
     return list(
         session.scalars(
             select(ThemeHint)
@@ -399,7 +398,7 @@ def _assign_hints(session: Session, server: Server, day: int) -> None:
     )
     pools = [challenger_theme(server, day).value]
     if is_christmas(calendar_date(server, day)):
-        pools.insert(0, CHRISTMAS_HINTS)
+        pools.insert(0, HintPool.CHRISTMAS.value)
     unused = [
         hint
         for pool in pools
