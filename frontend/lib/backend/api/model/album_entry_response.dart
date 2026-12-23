@@ -31,6 +31,7 @@ class AlbumEntryResponse {
     required this.rarity,
     this.role,
     required this.season,
+    this.sleeved = false,
     this.stars,
     required this.subjectPosition,
     this.theme,
@@ -82,6 +83,8 @@ class AlbumEntryResponse {
 
   int season;
 
+  bool sleeved;
+
   int? stars;
 
   int subjectPosition;
@@ -115,6 +118,7 @@ class AlbumEntryResponse {
     r'rarity': rarity,
     r'role': role,
     r'season': season,
+    r'sleeved': sleeved,
     r'stars': stars,
     r'subject_position': subjectPosition,
     r'theme': theme,
@@ -153,6 +157,7 @@ class AlbumEntryResponse {
       rarity: mapValueOfType<String>(json, r'rarity')!,
       role: mapValueOfType<String>(json, r'role'),
       season: mapValueOfType<int>(json, r'season')!,
+      sleeved: mapValueOfType<bool>(json, r'sleeved') ?? false,
       stars: mapValueOfType<int>(json, r'stars'),
       subjectPosition: mapValueOfType<int>(json, r'subject_position')!,
       theme: mapValueOfType<String>(json, r'theme'),

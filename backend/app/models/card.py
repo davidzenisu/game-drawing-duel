@@ -26,7 +26,9 @@ class Card(Base):
     has it now: the one that opened it, until it's traded (`app.trades`).
     `week` is the week of the challenger's campaign world, whose frozen
     stars give the card its rarity. Once sent in an army (`recruit_id`),
-    it's used up but stays, so its pack stays opened."""
+    it's used up but stays, so its pack stays opened. Once sleeved with its
+    day's other cards (`sleeve_id`, `app.sleeves`), it stays yours for
+    good: it doesn't trade or go in an army any more."""
 
     __tablename__ = "card"
     __table_args__ = (UniqueConstraint("seat_id", "pack", "day", "slot"),)
@@ -60,6 +62,36 @@ class Card(Base):
     recruit_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("recruit.id", ondelete="CASCADE"), nullable=True, index=True
     )
+    # The sleeve that holds it (`app.sleeves`); none while it trades.
+    sleeve_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("sleeve.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+        server_default=func.now(),
+    )
+
+
+class Sleeve(Base):
+    """An album day a seat sleeved (`app.sleeves`): once it had every card
+    of the day and its crowned heroes, a copy of each card went into its
+    sleeve (`Card.sleeve_id`) for good, for `rules.SLEEVE_STARS` stars, on
+    `sleeved_on`. Each seat sleeves a day once."""
+
+    __tablename__ = "sleeve"
+    __table_args__ = (UniqueConstraint("seat_id", "day"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    seat_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False
+    )
+    # The album day sleeved: the day its cards were fought, like the
+    # album's entries.
+    day: Mapped[int] = mapped_column(Integer, nullable=False)
+    # The day it was sleeved.
+    sleeved_on: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
