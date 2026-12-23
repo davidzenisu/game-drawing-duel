@@ -18,6 +18,7 @@ class TradingCardResponse {
     required this.rarity,
     required this.role,
     required this.season,
+    this.sleeved = false,
     required this.stars,
     required this.theme,
     required this.week,
@@ -41,6 +42,8 @@ class TradingCardResponse {
 
   int season;
 
+  bool sleeved;
+
   int stars;
 
   String theme;
@@ -57,6 +60,7 @@ class TradingCardResponse {
     r'rarity': rarity,
     r'role': role,
     r'season': season,
+    r'sleeved': sleeved,
     r'stars': stars,
     r'theme': theme,
     r'week': week,
@@ -80,6 +84,7 @@ class TradingCardResponse {
       rarity: mapValueOfType<String>(json, r'rarity')!,
       role: mapValueOfType<String>(json, r'role')!,
       season: mapValueOfType<int>(json, r'season')!,
+      sleeved: mapValueOfType<bool>(json, r'sleeved') ?? false,
       stars: mapValueOfType<int>(json, r'stars')!,
       theme: mapValueOfType<String>(json, r'theme')!,
       week: mapValueOfType<int>(json, r'week')!,

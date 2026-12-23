@@ -386,6 +386,11 @@
             "title": "Season",
             "type": "integer"
           },
+          "sleeved": {
+            "default": false,
+            "title": "Sleeved",
+            "type": "boolean"
+          },
           "stars": {
             "anyOf": [
               {
@@ -445,6 +450,14 @@
               "$ref": "#/components/schemas/AlbumEntryResponse"
             },
             "title": "Entries",
+            "type": "array"
+          },
+          "sleeved_days": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Sleeved Days",
             "type": "array"
           }
         },
@@ -4066,6 +4079,34 @@
         "title": "SketchesRequest",
         "type": "object"
       },
+      "SleeveResponse": {
+        "description": "An album day you just sleeved (`app.sleeves`): the stars it brought,\nthe trades it withdrew (their card was your last copy), and the album.",
+        "properties": {
+          "album": {
+            "$ref": "#/components/schemas/AlbumResponse"
+          },
+          "day": {
+            "title": "Day",
+            "type": "integer"
+          },
+          "stars": {
+            "title": "Stars",
+            "type": "integer"
+          },
+          "withdrawn": {
+            "title": "Withdrawn",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "stars",
+          "withdrawn",
+          "album"
+        ],
+        "title": "SleeveResponse",
+        "type": "object"
+      },
       "StandardRateUpRequest": {
         "properties": {
           "character_id": {
@@ -4712,6 +4753,11 @@
           "season": {
             "title": "Season",
             "type": "integer"
+          },
+          "sleeved": {
+            "default": false,
+            "title": "Sleeved",
+            "type": "boolean"
           },
           "stars": {
             "title": "Stars",
@@ -9933,7 +9979,7 @@
     },
     "/servers/{code}/trading-post/calls/{call_id}/missing": {
       "get": {
-        "description": "The cards an army for a call to arms could take that you don't have:\nthose of the hero's week, as the album shows them, with how many other\nplayers could trade each. Unlike the album, cheap enough to load with\nevery call you open: no other week's cards, nor any details.",
+        "description": "The cards an army for a call to arms could take that you don't have,\nor only in a sleeve, which can't go:\nthose of the hero's week, as the album shows them, with how many other\nplayers could trade each. Unlike the album, cheap enough to load with\nevery call you open: no other week's cards, nor any details.",
         "operationId": "get_missing_cards_servers__code__trading_post_calls__call_id__missing_get",
         "parameters": [
           {
@@ -10034,6 +10080,64 @@
           }
         ],
         "summary": "Open Pack",
+        "tags": [
+          "trading-post"
+        ]
+      }
+    },
+    "/servers/{code}/trading-post/sleeves/{day}": {
+      "post": {
+        "description": "Sleeves an album day whose every card and crowned hero you have,\nonce, for a few stars: a copy of each card stays yours for good, and no\nlonger trades or goes in an army. A trade holding your last copy of one\nis withdrawn.",
+        "operationId": "sleeve_day_servers__code__trading_post_sleeves__day__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "title": "Day",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SleeveResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Sleeve Day",
         "tags": [
           "trading-post"
         ]

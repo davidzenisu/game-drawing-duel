@@ -20,6 +20,7 @@ from app import (
     finale,
     pulls,
     rules,
+    sleeves,
     speed,
     trades,
     trading_post,
@@ -37,6 +38,7 @@ from app.schemas import (
     ArmyRequest,
     CallToArmsResponse,
     CharacterResponse,
+    SleeveResponse,
     TradeRequest,
     TradeResponse,
     TradesResponse,
@@ -124,6 +126,7 @@ def _cards(
             number=entries[info.character.id].number,
             boost_stars=entries[info.character.id].boost_stars or 0,
             arena_stars=entries[info.character.id].arena_stars or 0,
+            sleeved=info.card.sleeve_id is not None,
         )
         for info in trading_post.describe(session, server, cards)
     ]
@@ -302,7 +305,7 @@ def _trades(session: Session, server: Server, seat: ServerSeat) -> TradesRespons
     wanted = _AlbumEntries(session, server, seat)
     held = trades.in_open_trades(session, seat)
     giving = {
-        c.character_id for c in yours if c.id not in held
+        c.character_id for c in yours if c.id not in held and c.sleeve_id is None
     }  # Copies you could give.
 
     def response(row) -> TradeResponse:
@@ -418,6 +421,8 @@ class _AlbumEntries:
         self.server = server
         self.seat = seat
         self.cards, self.copies = album.owned(session, seat)
+        self.sleeved = album.sleeved(session, seat)
+        self.sleeved_days = sleeves.days(session, seat)
         # How many others could trade each card, once looked up (the album).
         self.holders: Counter[uuid.UUID] | None = None
         self._authors: dict | None = None
@@ -452,6 +457,11 @@ class _AlbumEntries:
                 for ranked in (everyone, mine)
             )
         return self._arenas[week]
+
+    def free(self, character_id: uuid.UUID) -> bool:
+        """Whether you have a card of the challenger that isn't sleeved: a
+        sleeve holds one copy of each."""
+        return self.cards[character_id] > (character_id in self.sleeved)
 
     def response(self, entry: album.Entry) -> AlbumEntryResponse:
         c = entry.character
@@ -492,7 +502,9 @@ class _AlbumEntries:
             character=character_response(c) if n else None,
             holders=(
                 self.holders[c.id]
-                if self.holders is not None and entry.kind == album.Kind.CARD and not n
+                if self.holders is not None
+                and entry.kind == album.Kind.CARD
+                and not self.free(c.id)
                 else None
             ),
             role=entry.role.value if entry.role else None,
@@ -502,6 +514,10 @@ class _AlbumEntries:
                 if entry.role is not None
                 else rules.card_rarity(c.rarity)
             ),
+            # A card you sleeved a copy of, or a hero of a day you sleeved.
+            sleeved=c.id in self.sleeved
+            if entry.kind == album.Kind.CARD
+            else entry.kind == album.Kind.HERO and entry.day in self.sleeved_days,
             **details,
         )
 
@@ -513,11 +529,48 @@ def get_album(code: Code, player: CurrentPlayer, session: DbSession) -> AlbumRes
     (its prompt's author, its stars, its crown, its Arena standing), the
     others only by name, with how many other players could trade a card."""
     server, seat = _game(session, code, player.id)
+    return _album(session, server, seat)
+
+
+def _album(session: Session, server: Server, seat: ServerSeat) -> AlbumResponse:
     entries = album.entries(session, server, days.current_day(server))
     builder = _AlbumEntries(session, server, seat)
     builder.authors(entries)
     builder.holders = trades.holders(session, server, seat, utc_now())
-    return AlbumResponse(entries=[builder.response(e) for e in entries])
+    return AlbumResponse(
+        entries=[builder.response(e) for e in entries],
+        sleeved_days=sorted(sleeves.days(session, seat)),
+    )
+
+
+@router.post("/{code}/trading-post/sleeves/{day}", response_model=SleeveResponse)
+def sleeve_day(
+    code: Code, day: int, player: CurrentPlayer, session: DbSession
+) -> SleeveResponse:
+    """Sleeves an album day whose every card and crowned hero you have,
+    once, for a few stars: a copy of each card stays yours for good, and no
+    longer trades or goes in an army. A trade holding your last copy of one
+    is withdrawn."""
+    server, seat = _trade_game(session, code, player.id)
+    try:
+        sleeved = sleeves.sleeve(
+            session, server, seat, day, days.current_day(server), utc_now()
+        )
+        session.commit()
+    except (sleeves.SleeveError, trades.TradeError) as error:
+        session.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(error)) from error
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, detail="You already sleeved that day"
+        ) from None
+    return SleeveResponse(
+        day=day,
+        stars=rules.SLEEVE_STARS,
+        withdrawn=sleeved.withdrawn,
+        album=_album(session, server, seat),
+    )
 
 
 @router.get(
@@ -526,7 +579,8 @@ def get_album(code: Code, player: CurrentPlayer, session: DbSession) -> AlbumRes
 def get_missing_cards(
     code: Code, call_id: uuid.UUID, player: CurrentPlayer, session: DbSession
 ) -> AlbumResponse:
-    """The cards an army for a call to arms could take that you don't have:
+    """The cards an army for a call to arms could take that you don't have,
+    or only in a sleeve, which can't go:
     those of the hero's week, as the album shows them, with how many other
     players could trade each. Unlike the album, cheap enough to load with
     every call you open: no other week's cards, nor any details."""
@@ -543,7 +597,7 @@ def get_missing_cards(
             for e in album.entries_of(
                 session, server, days.current_day(server), call.week
             )
-            if e.kind == album.Kind.CARD and e.character.id not in builder.cards
+            if e.kind == album.Kind.CARD and not builder.free(e.character.id)
         ]
     )
 
