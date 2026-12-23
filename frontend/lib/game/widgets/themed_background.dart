@@ -2,9 +2,12 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../rules/christmas.dart';
 import '../rules/themes.dart';
+import 'christmas_scenery.dart';
 
-/// Painted scenery for a [DailyTheme] that cross-fades when the theme changes.
+/// Painted scenery for a [DailyTheme] that cross-fades when the theme changes,
+/// decorated on the [Christmas] days.
 class ThemedBackground extends StatelessWidget {
   const ThemedBackground({super.key, required this.theme, required this.child});
 
@@ -27,6 +30,10 @@ class ThemedBackground extends StatelessWidget {
             ),
           ),
         ),
+        if (Christmas.isToday)
+          const RepaintBoundary(
+            child: CustomPaint(painter: ChristmasPainter(), size: Size.infinite),
+          ),
         child,
       ],
     );

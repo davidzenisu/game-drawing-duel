@@ -1,10 +1,11 @@
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import select
 
 from app import days
 from app.models import Character, Server, ThemeHint
+from app.rules import is_christmas
 from tests.helpers import bearer, make_token
 from tests.test_drawing_uploads import SKETCH
 from tests.test_launch import LaunchTestCase
@@ -430,6 +431,44 @@ class ThemeTests(TodayTestCase):
                     for s in days.active_seats(server)
                 },
             )
+
+    def test_christmas_hints_come_first_on_the_christmas_days(self) -> None:
+        with self.session_factory() as session:
+            server = session.scalar(select(Server).where(Server.code == self.code))
+            # Day 1 is December 23, written for Saturday the 26th.
+            server.launched_at = datetime(2026, 12, 23, 9, tzinfo=UTC)
+            session.add_all(
+                ThemeHint(
+                    theme=theme, text=text, premade_title="Title", created_at=SEEDED
+                )
+                for theme, text in [
+                    ("space", "a stargazer"),
+                    ("space", "a gamer"),
+                    ("christmas", "a carol singer"),
+                    ("castle", "a couch ruler"),
+                    ("castle", "a brunch host"),
+                ]
+            )
+            session.commit()
+
+        def hints() -> list[str | None]:
+            return [self.today(s)["prompt"]["hint"] for s in (ADMIN, SAM)]
+
+        self.assertCountEqual(hints(), ["a stargazer", "a gamer"], "not yet")
+        self.post("days/next")
+        christmas_eve = hints()
+        self.assertIn("a carol singer", christmas_eve)
+        # The one Christmas hint is used up: the challenger's theme follows.
+        (other,) = set(christmas_eve) - {"a carol singer"}
+        self.assertIn(other, ["a couch ruler", "a brunch host"])
+        # The day keeps its weekday's theme.
+        self.assertEqual(self.today()["theme"], "snow")
+        self.assertEqual(self.today()["prompt"]["theme"], "castle")
+
+    def test_christmas_is_december_24_to_27(self) -> None:
+        festive = [d for d in range(1, 32) if is_christmas(date(2026, 12, d))]
+        self.assertEqual(festive, [24, 25, 26, 27])
+        self.assertFalse(is_christmas(date(2026, 11, 24)))
 
     def test_the_theme_follows_the_weekday(self) -> None:
         sunday = Server(launched_at=datetime(2026, 10, 11, 23, 59, tzinfo=UTC))

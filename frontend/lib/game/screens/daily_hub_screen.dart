@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/palette.dart';
 import '../game_session.dart';
+import '../rules/christmas.dart';
 import '../rules/daily_loop.dart';
 import '../rules/models.dart';
 import '../rules/themes.dart';
@@ -541,6 +542,15 @@ class _DayHeader extends StatelessWidget {
             (final season, final week) => 'Season $season · Week $week · ${theme.label}',
             null => theme.label,
           }, style: textTheme.titleMedium?.copyWith(color: color, shadows: shadow)),
+          if (Christmas.isToday)
+            Text(
+              Christmas.greeting,
+              style: textTheme.titleMedium?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w900,
+                shadows: shadow,
+              ),
+            ),
         ],
       ),
     );
