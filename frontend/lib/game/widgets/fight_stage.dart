@@ -20,6 +20,7 @@ class FightStage extends StatelessWidget {
   const FightStage({
     super.key,
     required this.theme,
+    this.christmas = false,
     required this.challenger,
     required this.fighters,
     this.showEmptySlots = false,
@@ -33,6 +34,9 @@ class FightStage extends StatelessWidget {
   });
 
   final DailyTheme theme;
+
+  /// Decorates the [theme]'s scenery, see [ThemedBackground].
+  final bool christmas;
   final CharacterCard challenger;
   final List<FighterEntry> fighters;
 
@@ -67,6 +71,7 @@ class FightStage extends StatelessWidget {
   Widget build(BuildContext context) {
     return ThemedBackground(
       theme: theme,
+      christmas: christmas,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;

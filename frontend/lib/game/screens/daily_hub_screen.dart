@@ -145,6 +145,7 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
     await showTutorialOnce(context, _controller, Tutorial.draw);
     if (!mounted) return;
     final prompt = _controller.promptToDraw!;
+    final christmas = _controller.isChristmas(prompt.day);
     // The drawing is uploaded before anything else shows, then its recap
     // takes its place; the pull it earns is celebrated once you're back.
     await Navigator.of(context).push<DrawingResult>(
@@ -164,6 +165,7 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
           initialTitle: prompt.title,
           titleLocked: true,
           theme: prompt.theme,
+          christmas: christmas,
           timeLimit: challengerDrawTime,
           hurries: _controller.incomingHurries,
           noBackingOut: true,
@@ -176,8 +178,12 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
             starsOwned: () => _controller.stars,
             pay: () => runGameAction(context, _controller.retryChallenger),
           ),
-          then: (result) =>
-              DrawingRecapScreen(subject: prompt.subject.name, result: result, theme: prompt.theme),
+          then: (result) => DrawingRecapScreen(
+            subject: prompt.subject.name,
+            result: result,
+            theme: prompt.theme,
+            christmas: christmas,
+          ),
         ),
       ),
     );
@@ -408,6 +414,7 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
               : null,
           body: ThemedBackground(
             theme: theme,
+            christmas: _controller.isChristmas(_controller.day),
             child: SafeArea(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
@@ -426,6 +433,7 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
                                 child: _DayHeader(
                                   day: _controller.day,
                                   theme: theme,
+                                  christmas: _controller.isChristmas(_controller.day),
                                   color: onScenery,
                                   // Speed mode has no weeks, so no seasons.
                                   season: _controller.server.isSpeed
@@ -524,10 +532,19 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
 
 /// Today's day number and theme, big over the scenery.
 class _DayHeader extends StatelessWidget {
-  const _DayHeader({required this.day, required this.theme, required this.color, this.season});
+  const _DayHeader({
+    required this.day,
+    required this.theme,
+    required this.christmas,
+    required this.color,
+    this.season,
+  });
 
   final int day;
   final DailyTheme theme;
+
+  /// Whether it's a Christmas day, which the header greets.
+  final bool christmas;
   final Color color;
 
   /// The day's season and week; none in speed mode.
@@ -557,7 +574,7 @@ class _DayHeader extends StatelessWidget {
             (final season, final week) => 'Season $season · Week $week · ${theme.label}',
             null => theme.label,
           }, style: textTheme.titleMedium?.copyWith(color: color, shadows: shadow)),
-          if (Christmas.isToday)
+          if (christmas)
             Text(
               Christmas.greeting,
               style: textTheme.titleMedium?.copyWith(

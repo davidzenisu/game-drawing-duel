@@ -33,6 +33,7 @@ class AnimatedFight extends StatefulWidget {
   const AnimatedFight({
     super.key,
     required FightSetup this.fight,
+    this.christmas = false,
     required this.beats,
     this.beatDuration = const Duration(milliseconds: 560),
     this.entrance = true,
@@ -54,9 +55,13 @@ class AnimatedFight extends StatefulWidget {
     this.skip = false,
     this.onFinished,
   }) : fight = null,
+       christmas = false,
        loop = false;
 
   final FightSetup? fight;
+
+  /// Decorates the scenery, see [FightStage.christmas].
+  final bool christmas;
   final Widget Function(BuildContext context, FightWrappers wrap)? stage;
   final int fighterCount;
   final List<FightBeat> beats;
@@ -253,6 +258,7 @@ class _AnimatedFightState extends State<AnimatedFight> with TickerProviderStateM
           ? widget.stage!(context, wrap)
           : FightStage(
               theme: fight.challenger.scenery,
+              christmas: widget.christmas,
               challenger: fight.challenger,
               fighters: fight.fighters,
               companions: fight.companions,

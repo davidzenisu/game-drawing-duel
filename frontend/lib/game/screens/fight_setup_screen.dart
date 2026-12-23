@@ -40,6 +40,7 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
   /// bring against the challenger's player.
   WeekWinRates? _rates;
 
+  late final bool _christmas = widget.controller.isChristmasChallenger(_challenger);
   late final CharacterCard _challenger = widget.oneMore
       ? widget.controller.oneMoreChallenger!
       : widget.controller.fightChallenger!;
@@ -363,7 +364,11 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
     if (!done || fight == null || !mounted) return;
     await Navigator.of(context).pushReplacement(
       MaterialPageRoute<bool>(
-        builder: (_) => FightReplayScreen(fight: fight, rewardPulls: controller.pullsForWin(fight)),
+        builder: (_) => FightReplayScreen(
+          fight: fight,
+          christmas: _christmas,
+          rewardPulls: controller.pullsForWin(fight),
+        ),
       ),
     );
   }
@@ -400,6 +405,7 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                 still: _rosterOpen,
                 child: FightStage(
                   theme: challenger.scenery,
+                  christmas: _christmas,
                   challenger: challenger,
                   fighters: fighters,
                   showEmptySlots: locked == null,
@@ -438,7 +444,8 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                           FilledButton.icon(
                             onPressed: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
-                                builder: (_) => FightReplayScreen(fight: locked),
+                                builder: (_) =>
+                                    FightReplayScreen(fight: locked, christmas: _christmas),
                               ),
                             ),
                             icon: const Icon(Icons.play_circle_fill_rounded),
@@ -503,6 +510,7 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                                             MaterialPageRoute<bool>(
                                               builder: (_) => FightReplayScreen(
                                                 fight: fight,
+                                                christmas: _christmas,
                                                 rewardPulls: controller.pullsForWin(fight),
                                                 controller: controller,
                                               ),

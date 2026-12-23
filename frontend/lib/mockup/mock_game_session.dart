@@ -442,7 +442,6 @@ class MockGameSession extends GameSession {
     _demo = null;
     _jumpLaunch = null;
     _christmasFrom = null;
-    Christmas.demo = false;
     _assignments = const [];
     _setupDrawings.clear();
     _pool.clear();
@@ -1131,7 +1130,7 @@ class MockGameSession extends GameSession {
 
   /// The hints of [theme] used on [day].
   List<_MockContent> _hintsOn(DailyTheme theme, int day) => [
-    if (_christmasOn(day))
+    if (isChristmas(day))
       for (final (text, premadeTitle) in _christmasHints)
         _MockContent(theme: theme, text: text, premadeTitle: premadeTitle, addedOn: 0)
     else
@@ -3187,7 +3186,6 @@ class MockGameSession extends GameSession {
 
   void _startDay() {
     _day++;
-    Christmas.demo = _christmasOn(_day);
     _theme = _days.themeOf(_day);
     _hurrySentTo = null;
     _hurryMessage = null;
@@ -3493,25 +3491,21 @@ class MockGameSession extends GameSession {
   @override
   bool get canAdvanceDay => !sessionOver;
 
-  bool _christmasOn(int day) {
+  /// The days you started, or the ones on the demo days' dates.
+  @override
+  bool isChristmas(int day) {
     final from = _christmasFrom;
-    return from != null && day >= from && day < from + Christmas.days;
+    return (from != null && day >= from && day < from + Christmas.days) ||
+        Christmas.isOn(_days.dateOf(server.isSpeed ? 1 : day));
   }
 
   @override
-  bool get canStartChristmas => canAdvanceDay && !_christmasOn(_day);
+  bool get canStartChristmas => canAdvanceDay && !isChristmas(_day);
 
   @override
   Future<void> startChristmas() {
     _christmasFrom = _day + 1;
     return advanceDay();
-  }
-
-  @override
-  void dispose() {
-    // The real app goes on behind the mockup (`MockupShell`).
-    Christmas.demo = false;
-    super.dispose();
   }
 
   @override

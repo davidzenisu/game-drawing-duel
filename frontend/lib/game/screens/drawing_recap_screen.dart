@@ -18,12 +18,16 @@ class DrawingRecapScreen extends StatelessWidget {
     required this.subject,
     required this.result,
     this.theme,
+    this.christmas = false,
     this.rarity = Rarity.hero,
   });
 
   final String subject;
   final DrawingResult result;
   final DailyTheme? theme;
+
+  /// Decorates the [theme]'s scenery, see [ThemedBackground].
+  final bool christmas;
   final Rarity rarity;
 
   @override
@@ -71,7 +75,9 @@ class DrawingRecapScreen extends StatelessWidget {
       ),
     );
     return Scaffold(
-      body: theme == null ? body : ThemedBackground(theme: theme!, child: body),
+      body: theme == null
+          ? body
+          : ThemedBackground(theme: theme!, christmas: christmas, child: body),
     );
   }
 }
