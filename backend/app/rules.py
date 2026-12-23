@@ -348,6 +348,18 @@ def theme_of_date(day: date) -> Theme:
     return list(Theme)[day.weekday()]
 
 
+# The pool (`ThemeHint.theme`) of the Christmas days' prompt hints. Not a
+# `Theme`: those days keep the theme of their weekday.
+CHRISTMAS_HINTS = "christmas"
+
+
+def is_christmas(day: date) -> bool:
+    """Whether a calendar day (UTC) is a Christmas day, December 24 to 27:
+    its prompt hints are festive, and the app decorates its scenery
+    (`Christmas` in the frontend)."""
+    return day.month == 12 and 24 <= day.day <= 27
+
+
 # Up to this many fighters face a challenger.
 MAX_FIGHTERS = 4
 

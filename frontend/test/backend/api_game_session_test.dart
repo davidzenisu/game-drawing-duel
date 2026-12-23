@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/backend/api/api.dart' as api;
 import 'package:frontend/backend/api_client.dart';
@@ -584,6 +585,33 @@ void main() {
       for (final assignment in player.assignments) {
         await player.submitSetupDrawing(assignment, doodle, assignment.prompt.label);
       }
+    }
+
+    for (final speed in [false, true]) {
+      test(
+        'the Christmas days, ${speed ? 'all on one date in speed mode' : 'counted from today'}',
+        () async {
+          final alex = await signedUp('alex', 'Alex');
+          await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: !speed, speed: speed);
+          if (!speed) {
+            await alex.startSetup();
+            await drawAll(alex);
+
+            await alex.launch();
+            expect(alex.day, 1);
+          }
+          List<bool> daysAround(int date) => withClock(
+            Clock.fixed(DateTime.utc(2026, 12, date, 12)),
+            () => [for (var d = -3; d <= 2; d++) alex.isChristmas(alex.day + d)],
+          );
+          expect(
+            daysAround(26),
+            speed ? everyElement(isTrue) : [false, true, true, true, true, false],
+            reason: 'December 23 to 28',
+          );
+          expect(daysAround(10), everyElement(isFalse));
+        },
+      );
     }
 
     test('cancelling the setup sends everyone back to the server screen', () async {

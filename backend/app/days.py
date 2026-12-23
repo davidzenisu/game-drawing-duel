@@ -28,7 +28,14 @@ from app.models import (
     ThemeHint,
 )
 from app.request_cache import cached
-from app.rules import SPEED_LAST_PROMPT_DAY, Theme, least_picked, theme_of_date
+from app.rules import (
+    CHRISTMAS_HINTS,
+    SPEED_LAST_PROMPT_DAY,
+    Theme,
+    is_christmas,
+    least_picked,
+    theme_of_date,
+)
 
 # Stands in if the author of a missing prompt got no hint ("NO PROMPT").
 FALLBACK_TITLE = "The Mystery Challenger"
@@ -102,22 +109,21 @@ def challenger_theme(server: Server, prompt_day: int) -> Theme:
     return theme_of(server, prompt_day + FIGHT_DAY_OFFSET)
 
 
-def _in_use(server: Server, day: int, theme: Theme, model) -> tuple:
-    """Filters `model`'s rows (hints) to `theme`'s on `day`. Only rows created before the day began count, and retired ones
-    until the end of the day they were retired, so adding or retiring rows
+def _in_use(server: Server, day: int, theme: str, model) -> tuple:
+    """Filters `model`'s rows (hints) to `theme`'s on `day`. Only rows
+    created before the day began count, and retired ones until the end of the day they were retired, so adding or retiring rows
     never changes a day's picks."""
     day_start = datetime.combine(date_of_day(server, day), time(), tzinfo=UTC)
     return (
-        model.theme == theme.value,
+        model.theme == theme,
         model.created_at < day_start,
         or_(model.retired_at.is_(None), model.retired_at >= day_start),
     )
 
 
-def hints_on(
-    session: Session, server: Server, day: int, theme: Theme
-) -> list[ThemeHint]:
-    """`theme`'s hints in use on `day`."""
+def hints_on(session: Session, server: Server, day: int, theme: str) -> list[ThemeHint]:
+    """The hints in use on `day` of `theme`: an `app.rules.Theme`, or
+    `CHRISTMAS_HINTS`."""
     return list(
         session.scalars(
             select(ThemeHint)
@@ -380,7 +386,8 @@ def _hint_assignments(
 def _assign_hints(session: Session, server: Server, day: int) -> None:
     """Gives every seat without one a hint of the challenger's theme for
     `day` that the server never used, in an order of the server's own, and
-    none once they're used up. Commits."""
+    none once they're used up. On the Christmas days, the Christmas hints
+    come first. Commits."""
     assigned = _hint_assignments(session, server, day)
     used = set(
         session.scalars(
@@ -390,11 +397,18 @@ def _assign_hints(session: Session, server: Server, day: int) -> None:
             )
         )
     )
-    theme = challenger_theme(server, day)
-    unused = sorted(
-        (hint for hint in hints_on(session, server, day, theme) if hint.id not in used),
-        key=lambda hint: hashlib.sha256(f"{server.id}:{hint.id}".encode()).digest(),
-    )
+    pools = [challenger_theme(server, day).value]
+    if is_christmas(calendar_date(server, day)):
+        pools.insert(0, CHRISTMAS_HINTS)
+    unused = [
+        hint
+        for pool in pools
+        for hint in sorted(
+            hints_on(session, server, day, pool),
+            key=lambda hint: hashlib.sha256(f"{server.id}:{hint.id}".encode()).digest(),
+        )
+        if hint.id not in used
+    ]
     try:
         with session.begin_nested():
             for seat in active_seats(server):
@@ -417,7 +431,7 @@ def assigned_hint(
     session: Session, server: Server, day: int, author: ServerSeat
 ) -> ThemeHint | None:
     """The hint `author` picks a person and writes a title for on `day`, of
-    the challenger's theme. A server uses every hint once at most; once the
+    the challenger's theme, or a Christmas one on those days. A server uses every hint once at most; once the
     theme's hints are used up, there's none."""
     assigned = _hint_assignments(session, server, day)
     if author.id not in assigned:

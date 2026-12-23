@@ -1,6 +1,8 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 
 import 'rules/campaign.dart';
+import 'rules/christmas.dart';
 import 'rules/content.dart';
 import 'rules/achievements.dart';
 import 'rules/daily_loop.dart';
@@ -841,6 +843,18 @@ abstract class GameSession extends ChangeNotifier {
   DailyTheme themeOfDay(int day) =>
       DailyTheme.values[(theme.index + day - this.day) % DailyTheme.values.length];
 
+  /// Whether [day] is one of the [Christmas] days, which hand out festive
+  /// prompts. A speed session plays all of its days on one date.
+  bool isChristmas(int day) {
+    final today = clock.now().toUtc();
+    final daysOn = server.isSpeed ? 0 : day - this.day;
+    return Christmas.isOn(DateTime.utc(today.year, today.month, today.day + daysOn));
+  }
+
+  /// Whether [challenger]'s prompt was written on a Christmas day: the
+  /// steps it goes through are decorated, up to its fight.
+  bool isChristmasChallenger(CharacterCard challenger) => isChristmas(challenger.day - 1);
+
   /// The week [day] falls in: week 1 is the launch week. Weeks run from
   /// Monday to Sunday, so the first one may be short. Today's theme tells
   /// its weekday ([DailyTheme] runs Monday to Sunday).
@@ -1228,6 +1242,14 @@ abstract class GameSession extends ChangeNotifier {
 
   /// Starts the next day for everyone, see [canAdvanceDay].
   Future<void> advanceDay();
+
+  /// Whether you can start the Christmas days early, to try them: only in
+  /// the mockup, unless they're on already.
+  bool get canStartChristmas => false;
+
+  /// Starts the next day, the first of the Christmas days, see
+  /// [canStartChristmas].
+  Future<void> startChristmas() => throw UnsupportedError('Only in the mockup.');
 
   /// Whether you end your day yourself: in test sessions the next day starts
   /// once everyone ended theirs.

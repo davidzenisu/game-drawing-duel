@@ -55,6 +55,7 @@ class _PromptScreenState extends State<PromptScreen> {
       appBar: AppBar(title: const Text('Choose a challenger')),
       body: ThemedBackground(
         theme: theme,
+        christmas: controller.isChristmas(controller.day),
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),

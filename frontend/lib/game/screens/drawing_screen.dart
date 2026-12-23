@@ -57,6 +57,7 @@ class DrawingScreen extends StatefulWidget {
     this.titleLocked = false,
     this.reference,
     this.theme,
+    this.christmas = false,
     this.timeLimit,
     this.hurries = const [],
     this.noBackingOut = false,
@@ -83,6 +84,9 @@ class DrawingScreen extends StatefulWidget {
   /// A drawing to build on, shown next to the canvas.
   final Sketch? reference;
   final DailyTheme? theme;
+
+  /// Decorates the [theme]'s scenery, see [ThemedBackground].
+  final bool christmas;
 
   /// Overrides the [rarity]'s drawing time, e.g. for challengers.
   final Duration? timeLimit;
@@ -449,7 +453,9 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
         body: Stack(
           fit: StackFit.expand,
           children: [
-            widget.theme == null ? body : ThemedBackground(theme: widget.theme!, child: body),
+            widget.theme == null
+                ? body
+                : ThemedBackground(theme: widget.theme!, christmas: widget.christmas, child: body),
             if (_saving) const _Saving(),
           ],
         ),

@@ -9,6 +9,15 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.104.0] - 2026-12-23
+
+### Added
+- **Christmas**: from December 24 to 27 (UTC), the prompts for writing a
+  challenger title are about Christmas. Snow, fairy lights and a Christmas
+  tree decorate the main screen on those days, and the background while you
+  draw, boost and fight the challengers from these prompts, up to December
+  30. The days keep their usual themes.
+
 ## [0.103.0] - 2026-12-23
 
 ### Added

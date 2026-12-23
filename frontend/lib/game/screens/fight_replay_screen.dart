@@ -25,9 +25,19 @@ void declineOneMoreQuietly(GameSession controller) {
 ///
 /// With [controller], right after a win, it offers One more.
 class FightReplayScreen extends StatefulWidget {
-  const FightReplayScreen({super.key, required this.fight, this.rewardPulls, this.controller});
+  const FightReplayScreen({
+    super.key,
+    required this.fight,
+    this.christmas = false,
+    this.rewardPulls,
+    this.controller,
+  });
 
   final FightSetup fight;
+
+  /// Decorates the scenery on the day of a Christmas challenger's fight;
+  /// later replays are plain.
+  final bool christmas;
 
   /// The pulls a win earned you, shown right after you locked in your
   /// fighters; null for replays.
@@ -113,11 +123,13 @@ class _FightReplayScreenState extends State<FightReplayScreen> {
               child: widget.fight.surrendered
                   ? FightStage(
                       theme: widget.fight.challenger.scenery,
+                      christmas: widget.christmas,
                       challenger: widget.fight.challenger,
                       fighters: const [],
                     )
                   : AnimatedFight(
                       fight: widget.fight,
+                      christmas: widget.christmas,
                       beats: _beats,
                       skip: _skip,
                       onFinished: () => setState(() => _finished = true),

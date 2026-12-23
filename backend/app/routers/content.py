@@ -53,7 +53,10 @@ def _item(hint: ThemeHint) -> ContentItem:
 
 
 def _in_use(session: Session, theme: Theme | None) -> list[ThemeHint]:
-    query = select(ThemeHint).where(ThemeHint.retired_at.is_(None))
+    # The Christmas hints aren't a theme's: the Game content screen has none.
+    query = select(ThemeHint).where(
+        ThemeHint.retired_at.is_(None), ThemeHint.theme.in_(list(Theme))
+    )
     if theme is not None:
         query = query.where(ThemeHint.theme == theme.value)
     return list(session.scalars(query.order_by(ThemeHint.theme, ThemeHint.created_at)))

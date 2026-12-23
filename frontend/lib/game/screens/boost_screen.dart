@@ -165,6 +165,7 @@ class _BoostScreenState extends State<BoostScreen> {
                   Expanded(
                     child: ThemedBackground(
                       theme: current.challenger.scenery,
+                      christmas: widget.controller.isChristmasChallenger(current.challenger),
                       child: PageView.builder(
                         controller: _pages,
                         itemCount: targets.length,
