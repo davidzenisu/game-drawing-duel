@@ -104,22 +104,24 @@ class _TradeOfferScreenState extends State<TradeOfferScreen> {
                   itemBuilder: (context, i) {
                     final copies = cards[i];
                     final upCount = copies.where((c) => up.contains(c.id)).length;
-                    // Give a copy that isn't up in another trade.
-                    final isUp = upCount == copies.length;
-                    final card = copies.firstWhere(
-                      (c) => !up.contains(c.id),
-                      orElse: () => copies.first,
-                    );
+                    // Give a copy that isn't up in another trade, nor sleeved.
+                    final free = copies.where((c) => !up.contains(c.id) && !c.sleeved);
+                    final card = free.firstOrNull ?? copies.first;
                     final tag = [
                       if (widget.calledFor.contains(card.card.id)) 'Wanted',
-                      if (isUp) 'Up for trade' else if (upCount > 0) '$upCount up for trade',
+                      if (free.isNotEmpty && upCount > 0)
+                        '$upCount up for trade'
+                      else if (free.isEmpty)
+                        upCount > 0 ? 'Up for trade' : 'Sleeved',
                     ].join(' · ');
                     final picked = given?.id == card.id;
                     return Opacity(
                       key: ValueKey('yours-${card.card.id}'),
-                      opacity: isUp ? 0.4 : 1,
+                      opacity: free.isEmpty ? 0.4 : 1,
                       child: InkWell(
-                        onTap: isUp ? null : () => setState(() => _given = picked ? null : card),
+                        onTap: free.isEmpty
+                            ? null
+                            : () => setState(() => _given = picked ? null : card),
                         borderRadius: BorderRadius.circular(16),
                         child: Container(
                           decoration: BoxDecoration(

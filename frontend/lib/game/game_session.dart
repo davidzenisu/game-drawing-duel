@@ -785,6 +785,12 @@ abstract class GameSession extends ChangeNotifier {
   /// numbered by season, in its order (season 0 first, then oldest first).
   Future<List<AlbumEntry>> cardAlbum() => Future.error(UnsupportedError(_noTradingPost));
 
+  /// Sleeves album [day] ([AlbumDay.day]), whose every card and crowned
+  /// hero you have: a copy of each card stays yours for good and no longer
+  /// trades or goes in an army, for [TradingPost.sleeveStars] stars. A trade
+  /// holding your last copy of one is withdrawn. Completes with the album.
+  Future<SleevedDay> sleeveDay(int day) => Future.error(UnsupportedError(_noTradingPost));
+
   /// Loads the cards an army for [call] could take that you don't have, as
   /// [cardAlbum] shows them.
   Future<List<AlbumEntry>> missingCards(CallToArms call) =>
@@ -962,6 +968,12 @@ abstract class GameSession extends ChangeNotifier {
   /// an army without collecting it first.
   Future<List<TradingCard>> mockupArmy(CallToArms call) =>
       throw UnsupportedError('Only the mockup hands out armies.');
+
+  /// Mockup only, see [isMockup]: hands you a card of each of album
+  /// [day]'s cards and a copy of each of its crowned heroes you don't have
+  /// yet, to try sleeving it ([sleeveDay]) without collecting it first.
+  Future<void> mockupCompleteDay(int day) =>
+      throw UnsupportedError('Only the mockup hands out days.');
 
   /// Creates a server with a prepopulated roster; the creator is the admin,
   /// named [yourName] there (by default [accountName]). A [speed] server is

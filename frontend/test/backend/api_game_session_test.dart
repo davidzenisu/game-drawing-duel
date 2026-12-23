@@ -2085,6 +2085,29 @@ void main() {
           reason: '3 drawn, 6 boost, 2 Arena',
         );
         expect(owned.sleeved, isFalse);
+
+        final albumOf = backend.albums['123456']!;
+        backend.albums['123456'] = api.AlbumResponse(
+          entries: [
+            for (final e in albumOf.entries)
+              e.kind == 'card' ? (api.AlbumEntryResponse.fromJson(e.toJson())!..sleeved = true) : e,
+          ],
+          sleevedDays: [9],
+        );
+        final stars = admin.stars;
+        final sleeved = await admin.sleeveDay(9);
+        final sleeve = backend.requests.last;
+        expect(
+          (sleeve.method, sleeve.url.path),
+          ('POST', '/servers/123456/trading-post/sleeves/9'),
+        );
+        expect((sleeved.day, sleeved.stars, sleeved.withdrawn), (9, 3, 0));
+        expect(admin.stars, stars + 3, reason: 'the stars it brought');
+        expect(
+          [for (final e in sleeved.album) e.sleeved],
+          [false, false, true, true],
+          reason: 'its cards, not the starter or the hero',
+        );
       },
     );
 

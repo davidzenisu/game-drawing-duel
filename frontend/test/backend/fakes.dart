@@ -938,6 +938,18 @@ class FakeBackend {
         if (request.method == 'POST' && path.last == 'army') {
           return _json(200, tradingPostArmies[code]!);
         }
+        // Sleeving a day: its stars, no trade withdrawn, and the album.
+        if (request.method == 'POST' && path.length == 5 && path[3] == 'sleeves') {
+          return _json(
+            200,
+            api.SleeveResponse(
+              day: int.parse(path[4]),
+              stars: 3,
+              withdrawn: 0,
+              album: albums[code]!,
+            ),
+          );
+        }
       }
       if (request.method == 'GET' && path.length == 3 && path[2] == 'win-rates') {
         if (speedServers.contains(code)) {

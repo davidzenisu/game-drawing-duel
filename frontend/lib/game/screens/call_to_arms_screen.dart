@@ -43,8 +43,14 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
 
   CallToArms get _call => widget.call;
 
-  /// Your cards: [CallToArmsScreen.cards], then as trades left them.
-  late List<TradingCard> _cards = widget.cards;
+  /// Your cards an army can take: [CallToArmsScreen.cards], then as trades
+  /// left them, without the sleeved ones, which stay in their sleeve.
+  late List<TradingCard> _cards = _unsleeved(widget.cards);
+
+  static List<TradingCard> _unsleeved(List<TradingCard> cards) => [
+    for (final c in cards)
+      if (!c.sleeved) c,
+  ];
 
   /// Your cards up in your open trades, by id: sending one cancels its trade.
   Set<String> _upForTrade = const {};
@@ -52,7 +58,7 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
   /// The trades, null until they're loaded.
   TradeBoard? _board;
 
-  /// The cards an army could take that you don't have, to trade for, loaded
+  /// The cards an army could take that you don't have (or only sleeved), to trade for, loaded
   /// ahead with the screen and kept for every order; null until then.
   /// [_failed] when the last load didn't work.
   final ValueNotifier<List<AlbumEntry>?> _missing = ValueNotifier(null);
@@ -108,7 +114,7 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
 
   void _useBoard(TradeBoard board) {
     _board = board;
-    _cards = board.cards;
+    _cards = _unsleeved(board.cards);
     _upForTrade = board.upForTrade;
     _fixArmy();
   }
@@ -362,13 +368,18 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
     if (mounted) picked?.call();
   }
 
+  /// Whether a copy of the challenger [id] is in a sleeve of yours.
+  bool _sleeved(String id) =>
+      (_board?.cards ?? widget.cards).any((c) => c.sleeved && c.card.id == id);
+
   void _openWanted(WantedCard wanted) {
     final card = _copyOf(wanted.card.id);
     final name = "${wanted.card.subject}'s ${wanted.card.title}";
     _openSlot(
       title: 'Wanted: $name',
       text: card == null
-          ? "You don't have this card (${wanted.theme.label}), and the army can't be sent without it."
+          ? '${_sleeved(wanted.card.id) ? 'Your only copy of this card is sleeved' : "You don't have this card"} '
+                "(${wanted.theme.label}), and the army can't be sent without it."
           : "It's in your army: the call can't be answered without it.",
       actions: card != null
           ? null
@@ -540,7 +551,7 @@ class _CallToArmsScreenState extends State<CallToArmsScreen> {
                       onFind: _find,
                     ),
                     for (final wanted in _call.wanted)
-                      if (!_cards.any((c) => c.card.id == wanted.card.id)) ...[
+                      if (!_cards.any((c) => c.card.id == wanted.card.id && !c.sleeved)) ...[
                         const SizedBox(height: 8),
                         OutlinedButton.icon(
                           onPressed: () => _trade(wanted),

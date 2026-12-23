@@ -455,6 +455,7 @@ class MockGameSession extends GameSession {
     _campaignWorlds.clear();
     _campaignProgress.clear();
     _tradingCards.clear();
+    _sleevedDays.clear();
     _openedPacks.clear();
     _openedMedalPacks.clear();
     _worldRanks.clear();
@@ -2085,6 +2086,9 @@ class MockGameSession extends GameSession {
   /// Your cards, the latest pack's first.
   final List<TradingCard> _tradingCards = [];
 
+  /// The album days you sleeved ([sleeveDay]).
+  final Set<int> _sleevedDays = {};
+
   /// The days whose packs you opened, used up in an army or not.
   final Set<int> _openedPacks = {};
 
@@ -2308,8 +2312,11 @@ class MockGameSession extends GameSession {
   @override
   Future<List<AlbumEntry>> missingCards(CallToArms call) async => [
     for (final e in await cardAlbum())
-      if (e.kind == AlbumKind.card && e.week == call.week && !e.owned) e,
+      if (e.kind == AlbumKind.card && e.week == call.week && !_free(e.id)) e,
   ];
+
+  /// Whether you have a card of the challenger [id] that isn't sleeved.
+  bool _free(String id) => _tradingCards.any((c) => c.card.id == id && !c.sleeved);
 
   /// The album, and its cards' numbers (season and number) by challenger.
   (List<AlbumEntry>, Map<String, (int, int)>) _album() {
@@ -2376,7 +2383,7 @@ class MockGameSession extends GameSession {
             artist: card.card.artist,
             theme: card.theme,
             copies: held,
-            holders: held > 0
+            holders: _free(card.card.id)
                 ? null
                 : _friends.where((f) => _copyToGive(f, card.card.id) != null).length,
             card: held > 0 ? card.card : null,
@@ -2392,6 +2399,7 @@ class MockGameSession extends GameSession {
             arenaTotal: held > 0 && arena.containsKey(card.card.id) ? arena.length : null,
             arenaMineTotal: held > 0 && mine.containsKey(card.card.id) ? mine.length : null,
             own: held > 0 && card.card.artist == you.name,
+            sleeved: _tradingCards.any((c) => c.card.id == card.card.id && c.sleeved),
           ),
           card.card.id,
         ));
@@ -2427,6 +2435,7 @@ class MockGameSession extends GameSession {
             arenaTotal: copies(id) > 0 && arena.containsKey(id) ? arena.length : null,
             arenaMineTotal: copies(id) > 0 && mine.containsKey(id) ? mine.length : null,
             own: copies(id) > 0 && hero.artist == you.name,
+            sleeved: _sleevedDays.contains(day),
           ),
           null,
         ));
@@ -2594,6 +2603,34 @@ class MockGameSession extends GameSession {
     return handed;
   }
 
+  /// Album [day]'s cards and crowned heroes, as the album shows them.
+  Future<List<AlbumEntry>> _albumDay(int day) async => [
+    for (final e in await cardAlbum())
+      if (e.season > 0 && e.day == day) e,
+  ];
+
+  @override
+  Future<void> mockupCompleteDay(int day) async {
+    final entries = await _albumDay(day);
+    if (!entries.any((e) => e.kind == AlbumKind.card)) {
+      throw StateError('No such day at the Trading Post.');
+    }
+    for (final e in entries) {
+      if (e.owned) continue;
+      if (e.kind == AlbumKind.card) {
+        final world = _campaignWorlds[e.week]!;
+        final card = _worldCards(world).firstWhere((c) => c.card.id == e.id);
+        _tradingCards.insert(
+          0,
+          card.copy(id: 'card-day-$day-$_day-${_tradingCards.length}', day: _day),
+        );
+      } else if (_pool.where((c) => c.id == e.id).firstOrNull case final hero?) {
+        _owned[hero.id] = OwnedCard(hero);
+      }
+    }
+    notifyListeners();
+  }
+
   @override
   Future<TradingPostCards> sendArmy(CallToArms call, List<TradingCard> army) async {
     if (tradingPost == null) throw StateError('No Trading Post here.');
@@ -2603,6 +2640,9 @@ class MockGameSession extends GameSession {
     final ids = {for (final c in army) c.id};
     if (!ids.every((id) => _tradingCards.any((c) => c.id == id))) {
       throw StateError("Those aren't all your cards.");
+    }
+    if (_tradingCards.any((c) => ids.contains(c.id) && c.sleeved)) {
+      throw StateError('Sleeved cards stay in their sleeve: send a duplicate.');
     }
     final unmet = call.problems([for (final c in army) ArmyCard.of(c)]);
     if (unmet.isNotEmpty) throw StateError("The army doesn't meet the call: ${unmet.join(', ')}");
@@ -2718,7 +2758,9 @@ class MockGameSession extends GameSession {
   TradingCard? _copyToGive(Player? owner, String wantedId) {
     final up = _upForTrade(owner);
     final cards = owner == null ? _tradingCards : _friendCards[owner.id] ?? const [];
-    return cards.where((c) => c.card.id == wantedId && !up.contains(c.id)).firstOrNull;
+    return cards
+        .where((c) => c.card.id == wantedId && !up.contains(c.id) && !c.sleeved)
+        .firstOrNull;
   }
 
   /// A day in the mockup stands for the trades' 24 hours: the open trades
@@ -2821,7 +2863,6 @@ class MockGameSession extends GameSession {
       (final season, final number) => c.numbered(season, number),
       null => c,
     };
-    final up = _upForTrade(null);
     return TradeBoard(
       tradesLeft: _tradesLeft,
       trades: [
@@ -2836,10 +2877,7 @@ class MockGameSession extends GameSession {
               wanted: entries[t.wantedId]!,
               status: t.status,
               expiresAt: t.expiresAt,
-              canAccept:
-                  t.isOpen &&
-                  t.owner.id != you.id &&
-                  _tradingCards.any((c) => c.card.id == t.wantedId && !up.contains(c.id)),
+              canAccept: t.isOpen && t.owner.id != you.id && _copyToGive(null, t.wantedId) != null,
               receiver: t.receiver,
               received: switch (t.received) {
                 final card? => numbered(card),
@@ -2861,11 +2899,65 @@ class MockGameSession extends GameSession {
     return _tradeBoard();
   }
 
+  /// Like online, see `backend/app/sleeves.py`.
+  @override
+  Future<SleevedDay> sleeveDay(int day) async {
+    if (tradingPost == null) throw StateError('No Trading Post here.');
+    _tradeOffers;
+    if (_sleevedDays.contains(day)) throw StateError('You already sleeved that day.');
+    final entries = await _albumDay(day);
+    final wanted = {
+      for (final e in entries)
+        if (e.kind == AlbumKind.card) e.id,
+    };
+    if (wanted.isEmpty) throw StateError('No such day at the Trading Post.');
+    final heroes = entries.where((e) => e.kind == AlbumKind.hero).toList();
+    final up = _upForTrade(null);
+    // The oldest copy of each, one not up in a trade if there's one.
+    final chosen = <String, TradingCard>{};
+    for (final c in [..._tradingCards]..sort((a, b) => a.day.compareTo(b.day))) {
+      if (c.sleeved || !wanted.contains(c.card.id)) continue;
+      final best = chosen[c.card.id];
+      if (best == null || (up.contains(best.id) && !up.contains(c.id))) chosen[c.card.id] = c;
+    }
+    final missing = wanted.length - chosen.length;
+    if (missing > 0) {
+      throw StateError("You're missing $missing of the day's ${wanted.length} cards.");
+    }
+    final missingHeroes = heroes.where((h) => !h.owned).length;
+    if (missingHeroes > 0) {
+      throw StateError("You're missing $missingHeroes of the day's ${heroes.length} heroes.");
+    }
+    final ids = {for (final c in chosen.values) c.id};
+    var withdrawn = 0;
+    for (final t in _trades) {
+      if (t.isOpen && t.owner.id == you.id && ids.contains(t.offered.id)) {
+        t.close(TradeStatus.withdrawn, _day);
+        withdrawn++;
+      }
+    }
+    for (final (i, c) in _tradingCards.indexed) {
+      if (ids.contains(c.id)) _tradingCards[i] = c.copy(sleeved: true);
+    }
+    _sleevedDays.add(day);
+    _stars += TradingPost.sleeveStars;
+    notifyListeners();
+    return SleevedDay(
+      day: day,
+      stars: TradingPost.sleeveStars,
+      withdrawn: withdrawn,
+      album: await cardAlbum(),
+    );
+  }
+
   @override
   Future<TradeBoard> offerTrade(TradingCard offered, AlbumEntry wanted) async {
     _tradeOffers;
     if (!_tradingCards.any((c) => c.id == offered.id)) {
       throw StateError("That isn't your card any more.");
+    }
+    if (_tradingCards.any((c) => c.id == offered.id && c.sleeved)) {
+      throw StateError('That card is sleeved: only its duplicates trade.');
     }
     if (_upForTrade(null).contains(offered.id)) {
       throw StateError('That card is up in another trade of yours.');
