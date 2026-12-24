@@ -87,6 +87,7 @@ A tap on the pulls chip opens a small menu under it with your **stars** ⭐, the
 - winning a fight you picked the fighters for (step 4): its **victory stars**, besides the pull: the difference between both sides' stars as they decided the fight, win rate extra stars included, at most **5** (beating a 6 ★ challenger with 7 ★ earns 1 ★, with 10 ★ 4 ★, with 13 ★ 5 ★); outside speed mode, paid once the player stops (or no challenger is left for **One more**), and never if a One more is lost.
 - giving up a fight (step 4) earns no stars, even against an unwinnable challenger, where it still earns the pull.
 - drawing a challenger that wins a fight: that fight's victory stars, the difference between both sides' stars the same way, at most **5**; a tie earns none. Whoever picked the fighters, even chance, and also when the player gave up: with no fighters, that's the challenger's stars (its own and its boost stars), at most 5. A win lost on a later One more pays its victory stars to the challenger's artist instead. Its artist collects them in the **Challengers** menu, on the challenger's card, from the day after the fight: the 5th day of the rotation. The Challengers button, and the Heroes button on the hub, show a badge counting the challengers with stars to collect.
+- accepting another player's trade at the [Trading Post](./trading-post.md#trading-cards): 1 star.
 
 Stars also pay for **drawing today's challenger again** once its time is up or Done is pressed, before sending it (step 2): 1, 2 and then 3 stars, up to three retries a day.
 

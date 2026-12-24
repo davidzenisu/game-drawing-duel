@@ -3058,6 +3058,7 @@ class MockGameSession extends GameSession {
             _copyToGive(null, t.wantedId) ??
             (throw StateError("You don't have that card to give."));
         _swap(t, accepter: you, given: given);
+        _stars += TradingPost.tradeAcceptStars;
       case TradeAnswer.withdraw:
         if (t.owner.id != you.id) throw StateError("That trade isn't yours.");
         t.close(TradeStatus.withdrawn, _day);

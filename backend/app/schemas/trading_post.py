@@ -265,6 +265,8 @@ class TradesResponse(BaseModel):
     cards: list[TradingCardResponse]
     # As in the status (`TradingPostStatus.accepted_trades`), as of now.
     accepted: list[AcceptedTradeResponse] = []
+    # The stars you just earned by accepting a trade; 0 for anything else.
+    stars: int = 0
 
 
 class TradeRequest(BaseModel):

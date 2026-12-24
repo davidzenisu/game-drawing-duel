@@ -65,6 +65,10 @@ abstract final class TradingPost {
   static const tradesPerDay = 3;
   static const tradeHours = 24;
 
+  /// The stars for accepting another player's trade, for the one who accepts
+  /// it. Like the server's (`app.rules.TRADE_ACCEPT_STARS`).
+  static const tradeAcceptStars = 1;
+
   /// The stars for sleeving an album day's cards, once a day. Like the server's
   /// (`app.rules.SLEEVE_STARS`).
   static const sleeveStars = 3;

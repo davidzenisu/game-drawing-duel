@@ -4752,6 +4752,11 @@
             "title": "Cards",
             "type": "array"
           },
+          "stars": {
+            "default": 0,
+            "title": "Stars",
+            "type": "integer"
+          },
           "trades": {
             "items": {
               "$ref": "#/components/schemas/TradeResponse"
@@ -5280,7 +5285,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.109.0"
+    "version": "0.110.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -10424,7 +10429,7 @@
     },
     "/servers/{code}/trading-post/trades/{trade_id}/accept": {
       "post": {
-        "description": "Accepts another player's trade: you give a copy of the card they\nwant and get theirs, at once. Counts as one of your trades of the\nday.",
+        "description": "Accepts another player's trade: you give a copy of the card they\nwant and get theirs, at once, and earn a star. Counts as one of your\ntrades of the day.",
         "operationId": "accept_trade_servers__code__trading_post_trades__trade_id__accept_post",
         "parameters": [
           {

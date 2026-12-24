@@ -1,7 +1,8 @@
 """Trades between players (`docs/concept/trading-post.md`): a player puts up
 one of their cards for a copy of a challenger they want, picked in the
 album, and anyone else on the server who has one can accept: the two cards
-change hands at once, one for one. A trade stays open
+change hands at once, one for one, and accepting earns
+`rules.TRADE_ACCEPT_STARS` stars (`reason`). A trade stays open
 `rules.TRADE_HOURS` hours, and the player who put it up can withdraw it
 until it's accepted, or renew it (`renew`), also shortly after it expired,
 for another of their trades of the day. Each player takes part in `rules.TRADES_PER_DAY`
@@ -20,7 +21,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session, aliased
 
-from app import pulls, rules, trading_post
+from app import pulls, rules, stars, trading_post
 from app.models import Card, Character, Server, ServerSeat, Trade, TradeStatus
 
 # How many days a closed trade stays listed for its players (`of`), and an
@@ -41,6 +42,11 @@ class Accepted:
     receiver_id: uuid.UUID
     gave: str
     got: str
+
+
+def reason(trade_id: uuid.UUID) -> str:
+    """The reason of the stars for accepting a trade (`StarGrant`)."""
+    return f"trade-accepted:{trade_id}"
 
 
 def expire(session: Session, server: Server, day: int, now: datetime) -> None:
@@ -230,9 +236,9 @@ def accept(
     now: datetime,
 ) -> Trade:
     """Accepts another player's trade: `seat` gives a copy of the wanted
-    challenger (`copy_to_give`) and gets the card put up. Doesn't commit;
-    both seats are locked, so their cards can't go elsewhere at the same
-    time."""
+    challenger (`copy_to_give`) and gets the card put up, and
+    `rules.TRADE_ACCEPT_STARS` stars. Doesn't commit; both seats are
+    locked, so their cards can't go elsewhere at the same time."""
     trade = _trade(session, server, trade_id)
     if trade.sender_id == seat.id:
         raise TradeError("That's your own trade")
@@ -256,6 +262,7 @@ def accept(
     trade.received_card_id = given.id
     card.owner_id = seat.id
     given.owner_id = trade.sender_id
+    session.add(stars.grant(seat.id, reason(trade.id), rules.TRADE_ACCEPT_STARS))
     session.flush()
     return trade
 

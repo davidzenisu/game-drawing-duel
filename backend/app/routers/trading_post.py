@@ -435,9 +435,11 @@ def accept_trade(
     code: Code, trade_id: uuid.UUID, player: CurrentPlayer, session: DbSession
 ) -> TradesResponse:
     """Accepts another player's trade: you give a copy of the card they
-    want and get theirs, at once. Counts as one of your trades of the
-    day."""
-    return _answer(code, trade_id, player.id, session, trades.accept)
+    want and get theirs, at once, and earn a star. Counts as one of your
+    trades of the day."""
+    response = _answer(code, trade_id, player.id, session, trades.accept)
+    response.stars = rules.TRADE_ACCEPT_STARS
+    return response
 
 
 @router.post(
