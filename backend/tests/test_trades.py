@@ -92,6 +92,66 @@ class TradeApiTests(ArenaTestCase):
         self.assertEqual(response.json()["trade_offers"], 1, "one Robin can accept")
         self.assertEqual(len(self.trades(ROBIN)["trades"]), 1)
 
+    def see(self, *trade_ids: str, subject: str = ADMIN) -> dict:
+        response = self.client.post(
+            f"/servers/{self.code}/trading-post/trades/seen",
+            headers=player(subject),
+            json={"trade_ids": trade_ids},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()
+
+    def test_your_accepted_trades_until_you_saw_them(self) -> None:
+        a, b, c = self.pool[:3]
+        mine = self.give(ADMIN, [a, b])
+        self.give(ROBIN, [c, c])
+        first = self.trade(mine[0], c)
+        self.assertEqual(self.status()["accepted_trades"], [], "still open")
+        self.see(first["id"])
+        self.assertEqual(self.answer(first["id"]).status_code, 200)
+        told = self.status()["accepted_trades"]
+        self.assertEqual([t["id"] for t in told], [first["id"]], "seen too early")
+        self.assertEqual(told[0]["receiver_position"], self.position(ROBIN))
+        self.assertEqual(
+            (told[0]["gave"], told[0]["got"]),
+            (first["offered"]["character"]["title"], first["wanted"]["title"]),
+        )
+        self.assertEqual(self.status(ROBIN)["accepted_trades"], [], "not theirs")
+
+        second = self.trade(mine[1], c)
+        self.assertEqual(self.answer(second["id"]).status_code, 200)
+        # Loading the trades tells of them, but only `seen` marks them.
+        self.assertEqual(
+            {t["id"] for t in self.trades()["accepted"]}, {first["id"], second["id"]}
+        )
+        self.see(first["id"], second["id"], subject=ROBIN)
+        self.assertEqual(len(self.status()["accepted_trades"]), 2, "only by you")
+        left = self.see(first["id"])["accepted_trades"]
+        self.assertEqual([t["id"] for t in left], [second["id"]])
+
+        # It stays until it's seen, also once the trade isn't listed.
+        self.go_to_day(22 + trades.LATELY_DAYS)
+        self.assertEqual(self.trades()["trades"], [])
+        self.assertEqual(len(self.status()["accepted_trades"]), 1)
+        self.assertEqual(self.see(second["id"])["accepted_trades"], [])
+        self.assertEqual(self.trades()["accepted"], [])
+
+    def test_only_accepted_trades_are_told(self) -> None:
+        a, b, c = self.pool[:3]
+        withdrawn, expired = self.give(ADMIN, [a, b])
+        self.answer(self.trade(withdrawn, c)["id"], "withdraw", ADMIN)
+        self.trade(expired, c)
+        with self.session_factory() as session:
+            for trade in session.scalars(select(Trade)):
+                trade.expires_at = utc_now() - timedelta(minutes=1)
+            session.commit()
+        shown = self.trades()
+        self.assertEqual(
+            {t["status"] for t in shown["trades"]}, {"withdrawn", "expired"}
+        )
+        self.assertEqual(shown["accepted"], [])
+        self.assertEqual(self.status()["accepted_trades"], [])
+
     def test_a_card_for_a_copy_of_the_one_you_want(self) -> None:
         self.assertEqual(self.open_pack().status_code, 200)
         cards = self.trading_post()["cards"]

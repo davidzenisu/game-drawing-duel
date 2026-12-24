@@ -7,6 +7,18 @@ from app.schemas.arena import ArenaStanding
 from app.schemas.character import CharacterResponse
 
 
+class AcceptedTradeResponse(BaseModel):
+    """A trade of yours someone accepted, which you haven't seen yet
+    (`app.trades.unseen`)."""
+
+    id: uuid.UUID
+    # Who accepted it, by roster position.
+    receiver_position: int
+    # The titles of the card you gave and the one you got for it.
+    gave: str
+    got: str
+
+
 class TradingPostStatus(BaseModel):
     """The Trading Post (`app.trading_post`) today."""
 
@@ -35,6 +47,8 @@ class TradingPostStatus(BaseModel):
     # The open trades of other players you could accept: you have the card
     # they want (`app.trades`).
     trade_offers: int = 0
+    # Your trades that were accepted, until you've seen it, the latest first.
+    accepted_trades: list[AcceptedTradeResponse] = []
 
 
 class TradingCardResponse(BaseModel):
@@ -249,6 +263,8 @@ class TradesResponse(BaseModel):
     trades: list[TradeResponse]
     # Your cards, to put one up.
     cards: list[TradingCardResponse]
+    # As in the status (`TradingPostStatus.accepted_trades`), as of now.
+    accepted: list[AcceptedTradeResponse] = []
 
 
 class TradeRequest(BaseModel):
@@ -257,3 +273,9 @@ class TradeRequest(BaseModel):
 
     card_id: uuid.UUID
     wanted_id: uuid.UUID
+
+
+class SeenTradesRequest(BaseModel):
+    """The trades of yours you saw were accepted, by id."""
+
+    trade_ids: list[uuid.UUID]

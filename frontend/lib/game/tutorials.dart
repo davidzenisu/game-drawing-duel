@@ -381,7 +381,8 @@ enum Tutorial {
         title: 'Accept a trade',
         text:
             "Every player sees the open trades. Anyone who has the card wanted can accept: the two cards "
-            'change hands at once. The bell at the top tells you when someone wants a card you have.',
+            'change hands at once. The bell at the top tells you when someone wants a card you have, '
+            'and when your trade was accepted.',
       ),
       TutorialPage(
         icon: Icons.timer_outlined,

@@ -8,7 +8,14 @@
 part of '../api.dart';
 
 class TradesResponse {
-  TradesResponse({this.cards = const [], this.trades = const [], required this.tradesLeft});
+  TradesResponse({
+    this.accepted = const [],
+    this.cards = const [],
+    this.trades = const [],
+    required this.tradesLeft,
+  });
+
+  List<AcceptedTradeResponse> accepted;
 
   List<TradingCardResponse> cards;
 
@@ -17,6 +24,7 @@ class TradesResponse {
   int tradesLeft;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
+    r'accepted': accepted,
     r'cards': cards,
     r'trades': trades,
     r'trades_left': tradesLeft,
@@ -31,6 +39,7 @@ class TradesResponse {
     }
     final json = value.cast<String, dynamic>();
     return TradesResponse(
+      accepted: AcceptedTradeResponse.listFromJson(json[r'accepted']),
       cards: TradingCardResponse.listFromJson(json[r'cards']),
       trades: TradeResponse.listFromJson(json[r'trades']),
       tradesLeft: mapValueOfType<int>(json, r'trades_left')!,

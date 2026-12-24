@@ -37,7 +37,8 @@ class Trade(Base):
     cards (`card_id`) for a copy of the challenger they want
     (`wanted_id`), for anyone to accept who has one. Put up on `day`, open
     until `expires_at`; once accepted, `receiver_id` is who accepted it,
-    with the card they gave (`received_card_id`), on `answered_day`."""
+    with the card they gave (`received_card_id`), on `answered_day`, and
+    `seen_at` when its sender saw that it was."""
 
     __tablename__ = "trade"
 
@@ -68,6 +69,9 @@ class Trade(Base):
     expires_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False
     )
+    # When its sender saw it was accepted (`app.trades.see`): until then the
+    # notification board tells them. Null for any other trade.
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

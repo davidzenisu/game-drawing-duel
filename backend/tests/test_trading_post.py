@@ -145,6 +145,7 @@ class TradingPostApiTests(ArenaTestCase):
                 "next_calls_week": 7,
                 "next_calls_on": 22,
                 "trade_offers": 0,
+                "accepted_trades": [],
             },
         )
         self.assertEqual(self.trading_post()["cards"], [])
@@ -209,6 +210,7 @@ class TradingPostApiTests(ArenaTestCase):
                 "next_calls_week": 14,
                 "next_calls_on": 29,
                 "trade_offers": 0,
+                "accepted_trades": [],
             },
         )
 

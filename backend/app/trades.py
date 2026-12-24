@@ -7,18 +7,21 @@ until it's accepted, or renew it (`renew`), also shortly after it expired,
 for another of their trades of the day. Each player takes part in `rules.TRADES_PER_DAY`
 trades a day at most (`trades_left`). Any card you have and haven't used up
 in an army or sleeved trades, but a card is up in one trade at a time; one
-sent in an army cancels its trade (`cancel_holding`)."""
+sent in an army cancels its trade (`cancel_holding`). The player who put a
+trade up is told once it's accepted (`unseen`), until they've seen it
+(`see`)."""
 
 import uuid
 from collections import Counter
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from sqlalchemy import and_, func, or_, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app import pulls, rules, trading_post
-from app.models import Card, Server, ServerSeat, Trade, TradeStatus
+from app.models import Card, Character, Server, ServerSeat, Trade, TradeStatus
 
 # How many days a closed trade stays listed for its players (`of`), and an
 # expired one can be renewed (`renew`).
@@ -27,6 +30,17 @@ LATELY_DAYS = 3
 
 class TradeError(Exception):
     pass
+
+
+@dataclass(frozen=True)
+class Accepted:
+    """A trade of yours someone accepted: who, and the titles of the card
+    you gave and the one you got."""
+
+    id: uuid.UUID
+    receiver_id: uuid.UUID
+    gave: str
+    got: str
 
 
 def expire(session: Session, server: Server, day: int, now: datetime) -> None:
@@ -353,3 +367,41 @@ def acceptable(
         if card.id not in held:
             copies[card.character_id] = copies.get(card.character_id, 0) + 1
     return sum(1 for wanted in open_trades if copies.get(wanted))
+
+
+def unseen(session: Session, seat: ServerSeat) -> list[Accepted]:
+    """The trades `seat` put up that were accepted, which they haven't seen
+    yet (`see`), however long ago; the latest first. Cheap enough for the
+    status."""
+    gave, got = aliased(Character), aliased(Character)
+    rows = session.execute(
+        select(Trade.id, Trade.receiver_id, gave.title, got.title)
+        .join(Card, Card.id == Trade.card_id)
+        .join(gave, gave.id == Card.character_id)
+        .join(got, got.id == Trade.wanted_id)
+        .where(
+            Trade.sender_id == seat.id,
+            Trade.status == TradeStatus.ACCEPTED.value,
+            Trade.seen_at.is_(None),
+        )
+        .order_by(Trade.answered_day.desc(), Trade.created_at.desc(), Trade.id)
+    )
+    return [Accepted(*row) for row in rows]
+
+
+def see(
+    session: Session, seat: ServerSeat, trade_ids: Iterable[uuid.UUID], now: datetime
+) -> None:
+    """Marks those of `trade_ids` that `seat` put up and were accepted as
+    seen; the others are left alone. Doesn't commit."""
+    session.execute(
+        update(Trade)
+        .where(
+            Trade.id.in_(list(trade_ids)),
+            Trade.sender_id == seat.id,
+            Trade.status == TradeStatus.ACCEPTED.value,
+            Trade.seen_at.is_(None),
+        )
+        .values(seen_at=now)
+        .execution_options(synchronize_session=False)
+    )

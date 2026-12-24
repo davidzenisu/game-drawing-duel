@@ -10,6 +10,7 @@
 library;
 
 part 'api_helper.dart';
+part 'model/accepted_trade_response.dart';
 part 'model/achievement_response.dart';
 part 'model/achievements_collected.dart';
 part 'model/admin_drawing.dart';
@@ -107,6 +108,7 @@ part 'model/rarity_progress_response.dart';
 part 'model/recalculate_response.dart';
 part 'model/received_hurry.dart';
 part 'model/seat_response.dart';
+part 'model/seen_trades_request.dart';
 part 'model/server_create.dart';
 part 'model/server_response.dart';
 part 'model/setup_hint_add.dart';

@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show listEquals;
+
 import 'campaign.dart';
 import 'daily_loop.dart';
 import 'models.dart';
@@ -208,6 +210,7 @@ class TradingPostStatus {
     this.nextCallsWeek,
     this.nextCallsOn,
     this.tradeOffers = 0,
+    this.acceptedTrades = const [],
   });
 
   /// The day it opens (or opened): when the first week's cards come.
@@ -250,18 +253,24 @@ class TradingPostStatus {
   /// want ([Trade]).
   final int tradeOffers;
 
-  /// This, with [tradeOffers] offers waiting.
-  TradingPostStatus withTradeOffers(int tradeOffers) => TradingPostStatus(
-    opensOn: opensOn,
-    open: open,
-    packs: packs,
-    packWeek: packWeek,
-    packWeeks: packWeeks,
-    medalPacks: medalPacks,
-    nextCallsWeek: nextCallsWeek,
-    nextCallsOn: nextCallsOn,
-    tradeOffers: tradeOffers,
-  );
+  /// Your trades that were accepted, until you've seen it
+  /// ([GameSession.seeTrades]), the latest first.
+  final List<AcceptedTrade> acceptedTrades;
+
+  /// This, with [tradeOffers] offers waiting and [acceptedTrades] to see.
+  TradingPostStatus withTrades(int tradeOffers, List<AcceptedTrade> acceptedTrades) =>
+      TradingPostStatus(
+        opensOn: opensOn,
+        open: open,
+        packs: packs,
+        packWeek: packWeek,
+        packWeeks: packWeeks,
+        medalPacks: medalPacks,
+        nextCallsWeek: nextCallsWeek,
+        nextCallsOn: nextCallsOn,
+        tradeOffers: tradeOffers,
+        acceptedTrades: acceptedTrades,
+      );
 
   @override
   bool operator ==(Object other) =>
@@ -274,6 +283,7 @@ class TradingPostStatus {
       other.nextCallsWeek == nextCallsWeek &&
       other.nextCallsOn == nextCallsOn &&
       other.tradeOffers == tradeOffers &&
+      listEquals(other.acceptedTrades, acceptedTrades) &&
       other.packWeeks.length == packWeeks.length &&
       [for (final (i, week) in packWeeks.indexed) other.packWeeks[i] == week].every((same) => same);
 
@@ -287,6 +297,7 @@ class TradingPostStatus {
     nextCallsWeek,
     nextCallsOn,
     tradeOffers,
+    Object.hashAll(acceptedTrades),
     Object.hashAll(packWeeks),
   );
 }
@@ -358,6 +369,33 @@ class Trade {
 
   /// "Kim gives it for Pirate Toad", of the card put up.
   String get givesText => '${owner.name} gives it for ${canAccept ? 'your ' : ''}${wanted.title}';
+}
+
+/// A trade of yours someone accepted, which you haven't seen yet
+/// ([TradingPostStatus.acceptedTrades]).
+class AcceptedTrade {
+  const AcceptedTrade({
+    required this.id,
+    required this.receiver,
+    required this.gave,
+    required this.got,
+  });
+
+  /// The trade's ([Trade.id]).
+  final String id;
+
+  /// Who accepted it.
+  final Player receiver;
+
+  /// The titles of the card you gave and the one you got for it.
+  final String gave;
+  final String got;
+
+  @override
+  bool operator ==(Object other) => other is AcceptedTrade && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
 }
 
 /// The trades of your server ([GameSession.trades]).

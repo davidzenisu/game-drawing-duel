@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.109.0] - 2026-12-24
+
+### Added
+- **A notification when your trade is accepted**: the bell shows who
+  accepted it, the card you gave and the one you got, until you press **OK**
+  or open **Trades**.
+
 ## [0.108.0] - 2026-12-24
 
 ### Added

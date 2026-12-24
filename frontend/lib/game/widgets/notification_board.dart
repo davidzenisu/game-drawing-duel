@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/palette.dart';
 import '../game_session.dart';
+import '../rules/trading_post.dart';
 import '../screens/trades_screen.dart';
 import '../tutorials.dart';
 import 'game_action.dart';
@@ -9,7 +10,8 @@ import 'tutorial_dialog.dart';
 import 'ticket_chip.dart';
 
 /// App bar button opening the notification board; its badge counts the
-/// gifts waiting to be accepted and the trades you can accept.
+/// gifts waiting to be accepted, the trades you can accept and yours that
+/// were accepted.
 class NotificationBoardButton extends StatelessWidget {
   const NotificationBoardButton({super.key, required this.session});
 
@@ -17,7 +19,7 @@ class NotificationBoardButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final waiting = session.gifts.length + _tradeOffers(session);
+    final waiting = session.gifts.length + _tradeOffers(session) + _acceptedTrades(session).length;
     return IconButton(
       onPressed: () => showModalBottomSheet<void>(
         context: context,
@@ -40,8 +42,19 @@ class NotificationBoardButton extends StatelessWidget {
 /// The other players' trades you can accept.
 int _tradeOffers(GameSession session) => session.tradingPost?.tradeOffers ?? 0;
 
+/// Your trades that were accepted, until you've seen it.
+List<AcceptedTrade> _acceptedTrades(GameSession session) =>
+    session.tradingPost?.acceptedTrades ?? const [];
+
+/// Closes the board and opens the trades, after their intro the first time.
+Future<void> _openTrades(BuildContext context, GameSession session) async {
+  final navigator = Navigator.of(context)..pop();
+  await showTutorialOnce(navigator.context, session, Tutorial.trading);
+  navigator.push(MaterialPageRoute<void>(builder: (_) => TradesScreen(controller: session)));
+}
+
 /// What's new for you: the other players' trades you can accept (the way
-/// to them), and the gifts waiting to be accepted, each with its message,
+/// to them), your trades that were accepted, and the gifts waiting to be accepted, each with its message,
 /// pulls and stars (or just a message, to mark as read). Their pulls and
 /// stars count once accepted.
 class NotificationBoard extends StatelessWidget {
@@ -63,6 +76,7 @@ class NotificationBoard extends StatelessWidget {
       builder: (context, _) {
         final gifts = session.gifts;
         final offers = _tradeOffers(session);
+        final accepted = _acceptedTrades(session);
         return SafeArea(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.75),
@@ -84,35 +98,7 @@ class NotificationBoard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (offers > 0)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: Card(
-                      margin: EdgeInsets.zero,
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: Theme.of(context).colorScheme.tertiary,
-                          foregroundColor: Theme.of(context).colorScheme.onTertiary,
-                          child: const Icon(Icons.swap_horiz_rounded),
-                        ),
-                        title: Text(
-                          offers == 1 ? 'A trade you can accept' : '$offers trades you can accept',
-                        ),
-                        subtitle: const Text('Someone wants a card you have.'),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () async {
-                          final navigator = Navigator.of(context)..pop();
-                          await showTutorialOnce(navigator.context, session, Tutorial.trading);
-                          navigator.push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => TradesScreen(controller: session),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                if (gifts.isEmpty && offers == 0)
+                if (gifts.isEmpty && offers == 0 && accepted.isEmpty)
                   const Padding(
                     padding: EdgeInsets.fromLTRB(20, 8, 20, 32),
                     child: Text(
@@ -122,12 +108,22 @@ class NotificationBoard extends StatelessWidget {
                   )
                 else
                   Flexible(
-                    child: ListView.separated(
+                    child: ListView(
                       shrinkWrap: true,
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      itemCount: gifts.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (context, i) => _GiftCard(session: session, gift: gifts[i]),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      children: [
+                        for (final item in [
+                          if (offers > 0) _OffersCard(session: session, offers: offers),
+                          for (final trade in accepted)
+                            _AcceptedCard(
+                              key: ValueKey('accepted-${trade.id}'),
+                              session: session,
+                              trade: trade,
+                            ),
+                          for (final gift in gifts) _GiftCard(session: session, gift: gift),
+                        ])
+                          Padding(padding: const EdgeInsets.only(bottom: 8), child: item),
+                      ],
                     ),
                   ),
               ],
@@ -135,6 +131,64 @@ class NotificationBoard extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// The other players' trades you can accept: the way to them.
+class _OffersCard extends StatelessWidget {
+  const _OffersCard({required this.session, required this.offers});
+
+  final GameSession session;
+  final int offers;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: scheme.tertiary,
+          foregroundColor: scheme.onTertiary,
+          child: const Icon(Icons.swap_horiz_rounded),
+        ),
+        title: Text(offers == 1 ? 'A trade you can accept' : '$offers trades you can accept'),
+        subtitle: const Text('Someone wants a card you have.'),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () => _openTrades(context, session),
+      ),
+    );
+  }
+}
+
+/// A trade of yours that was accepted: who accepted it and the cards that
+/// changed hands. A tap opens the trades, which marks it as seen, like OK.
+class _AcceptedCard extends StatelessWidget {
+  const _AcceptedCard({super.key, required this.session, required this.trade});
+
+  final GameSession session;
+  final AcceptedTrade trade;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: scheme.primary,
+          foregroundColor: scheme.onPrimary,
+          child: const Icon(Icons.handshake_rounded),
+        ),
+        title: Text('${trade.receiver.name} accepted your trade'),
+        subtitle: Text('You gave ${trade.gave} and got ${trade.got}.'),
+        trailing: BusyButton(
+          onPressed: () => runGameAction(context, () => session.seeTrades([trade])),
+          child: const Text('OK'),
+        ),
+        onTap: () => _openTrades(context, session),
+      ),
     );
   }
 }

@@ -9,6 +9,7 @@ part of '../api.dart';
 
 class TradingPostStatus {
   TradingPostStatus({
+    this.acceptedTrades = const [],
     this.medalPacks = 0,
     this.nextCallsOn,
     this.nextCallsWeek,
@@ -20,6 +21,8 @@ class TradingPostStatus {
     this.packs = 0,
     this.tradeOffers = 0,
   });
+
+  List<AcceptedTradeResponse> acceptedTrades;
 
   int medalPacks;
 
@@ -42,6 +45,7 @@ class TradingPostStatus {
   int tradeOffers;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
+    r'accepted_trades': acceptedTrades,
     r'medal_packs': medalPacks,
     r'next_calls_on': nextCallsOn,
     r'next_calls_week': nextCallsWeek,
@@ -63,6 +67,7 @@ class TradingPostStatus {
     }
     final json = value.cast<String, dynamic>();
     return TradingPostStatus(
+      acceptedTrades: AcceptedTradeResponse.listFromJson(json[r'accepted_trades']),
       medalPacks: mapValueOfType<int>(json, r'medal_packs') ?? 0,
       nextCallsOn: mapValueOfType<int>(json, r'next_calls_on'),
       nextCallsWeek: mapValueOfType<int>(json, r'next_calls_week'),
