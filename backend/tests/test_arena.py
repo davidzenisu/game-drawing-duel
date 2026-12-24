@@ -517,8 +517,8 @@ class ArenaTests(ArenaTestCase):
             server = session.scalar(select(Server).where(Server.code == self.code))
             self.assertLessEqual(
                 self.count_queries(lambda: finale.ranking(session, server, 7)),
-                7,
-                "the challengers, their fights and fighters, and their boosts",
+                5,
+                "the challengers, their fights and their boosts",
             )
 
     def test_votes_and_today_never_load_everyones_votes(self) -> None:

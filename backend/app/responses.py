@@ -5,7 +5,7 @@ from collections import defaultdict
 from typing import Literal
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from app import boost_balance, days, fights, finale, pulls, rules, speed, stars
 from app.models import (
@@ -123,6 +123,14 @@ def ranked_challengers(
         select(Boost)
         .where(Boost.challenger_id.in_([r.challenger.id for r in ranked]))
         .order_by(Boost.by_chance, Boost.boosted_at)
+        .options(
+            load_only(
+                Boost.challenger_id,
+                Boost.booster_seat_id,
+                Boost.stars,
+                Boost.by_chance,
+            )
+        )
     ):
         boosts[boost.challenger_id].append(boost)
 
