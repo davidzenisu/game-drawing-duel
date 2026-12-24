@@ -4,6 +4,7 @@ import '../game_session.dart';
 import '../rules/trading_post.dart';
 import '../widgets/game_action.dart';
 import '../widgets/session_builder.dart';
+import '../widgets/ticket_chip.dart';
 import '../widgets/trading_card_tile.dart';
 import 'cards_screen.dart';
 import 'trade_offer_screen.dart';
@@ -167,7 +168,7 @@ class _TradesScreenState extends State<TradesScreen> {
                       onPressed: board!.tradesLeft == 0
                           ? null
                           : () => _answer(trade, TradeAnswer.accept),
-                      child: const Text('Accept'),
+                      child: const Text('Accept +${TradingPost.tradeAcceptStars} ★'),
                     ),
                     _ => null,
                   },
@@ -177,7 +178,14 @@ class _TradesScreenState extends State<TradesScreen> {
           ),
         ];
         return Scaffold(
-          appBar: AppBar(title: const Text('Trades')),
+          appBar: AppBar(
+            title: const Text('Trades'),
+            actions: [
+              // Celebrates the star for accepting a trade.
+              TicketChip(tickets: c.tickets, stars: c.stars),
+              const SizedBox(width: 12),
+            ],
+          ),
           floatingActionButton: board == null
               ? null
               : FloatingActionButton.extended(

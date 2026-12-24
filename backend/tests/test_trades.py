@@ -4,7 +4,7 @@ from unittest import mock
 
 from sqlalchemy import event, select
 
-from app import album, armies, campaign_worlds, rules, trades
+from app import album, armies, campaign_worlds, rules, stars, trades
 from app.database import utc_now
 from app.models import CallToArms, CampaignWorld, Card, Recruit, Trade
 from tests import test_trading_post as tp
@@ -81,6 +81,39 @@ class TradeApiTests(ArenaTestCase):
     def seat_id(self, subject: str) -> uuid.UUID:
         with self.session_factory() as session:
             return self.seat_of(session, subject).id
+
+    def balance(self, subject: str) -> int:
+        with self.session_factory() as session:
+            return stars.balance(session, self.seat_of(session, subject).id)
+
+    def test_a_star_for_who_accepts(self) -> None:
+        a, b = self.pool[:2]
+        mine = self.give(ADMIN, [a, a])
+        self.give(ROBIN, [b, b])
+        before = {s: self.balance(s) for s in (ADMIN, ROBIN)}
+
+        def earned() -> tuple[int, int]:
+            return tuple(self.balance(s) - before[s] for s in (ADMIN, ROBIN))
+
+        trade = self.trade(mine[0], b)
+        self.assertEqual(self.trades(ROBIN)["stars"], 0)
+        self.assertEqual(self.answer(trade["id"], subject=ADMIN).status_code, 409)
+        self.assertEqual(earned(), (0, 0), "putting one up earns nothing")
+        response = self.answer(trade["id"])
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["stars"], 1)
+        self.assertEqual(earned(), (0, 1), "only the accepter")
+        self.assertEqual(self.answer(trade["id"]).status_code, 409)
+        self.assertEqual(earned(), (0, 1), "once per trade")
+
+        # Neither renewing nor withdrawing earns any.
+        self.trade(mine[1], b)
+        for verb in ("renew", "withdraw"):
+            open_ = next(t for t in self.trades()["trades"] if t["status"] == "open")
+            response = self.answer(open_["id"], verb, ADMIN)
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()["stars"], 0)
+        self.assertEqual(earned(), (0, 1))
 
     def test_for_every_player(self) -> None:
         self.give(ROBIN, self.pool[1:2])

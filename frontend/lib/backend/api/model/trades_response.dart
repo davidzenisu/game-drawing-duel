@@ -11,6 +11,7 @@ class TradesResponse {
   TradesResponse({
     this.accepted = const [],
     this.cards = const [],
+    this.stars = 0,
     this.trades = const [],
     required this.tradesLeft,
   });
@@ -19,6 +20,8 @@ class TradesResponse {
 
   List<TradingCardResponse> cards;
 
+  int stars;
+
   List<TradeResponse> trades;
 
   int tradesLeft;
@@ -26,6 +29,7 @@ class TradesResponse {
   Map<String, dynamic> toJson() => <String, dynamic>{
     r'accepted': accepted,
     r'cards': cards,
+    r'stars': stars,
     r'trades': trades,
     r'trades_left': tradesLeft,
   };
@@ -41,6 +45,7 @@ class TradesResponse {
     return TradesResponse(
       accepted: AcceptedTradeResponse.listFromJson(json[r'accepted']),
       cards: TradingCardResponse.listFromJson(json[r'cards']),
+      stars: mapValueOfType<int>(json, r'stars') ?? 0,
       trades: TradeResponse.listFromJson(json[r'trades']),
       tradesLeft: mapValueOfType<int>(json, r'trades_left')!,
     );

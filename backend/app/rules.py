@@ -82,6 +82,8 @@ SLEEVE_STARS = 3
 # trade stays open this many hours.
 TRADES_PER_DAY = 3
 TRADE_HOURS = 24
+# The stars for accepting another player's trade, for the one who accepts it.
+TRADE_ACCEPT_STARS = 1
 
 
 # A crowned hero's call to arms (`app.armies`), by the stars it was crowned

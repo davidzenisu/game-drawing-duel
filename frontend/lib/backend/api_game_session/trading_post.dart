@@ -241,6 +241,8 @@ mixin _TradingPost on _ApiSessionBase {
       board.forYou.length,
       _acceptedTrades(server, response.accepted),
     );
+    // The stars accepting a trade brought.
+    _stars += response.stars;
     notifyListeners();
     return board;
   }

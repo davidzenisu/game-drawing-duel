@@ -445,16 +445,21 @@ void main() {
       board = await game.trades();
     }
     final trade = board.forYou.first;
+    final stars = game.stars;
     await tester.pumpWidget(MaterialApp(home: TradesScreen(controller: game)));
     await tester.pumpAndSettle();
     expect(find.text('You can accept (${board.forYou.length})'), findsOneWidget);
     await tester.tap(
       find.descendant(
         of: find.byKey(ValueKey('trade-${trade.id}')),
-        matching: find.widgetWithText(FilledButton, 'Accept'),
+        matching: find.widgetWithText(FilledButton, 'Accept +1 ★'),
       ),
     );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('+1 star'), findsOneWidget, reason: 'celebrated right there');
     await tester.pumpAndSettle();
+    expect(game.stars, stars + 1);
     expect(find.text('You accepted it'), findsOneWidget);
     expect((await game.trades()).cards.map((c) => c.id), contains(trade.offered.id));
     expect(tester.takeException(), isNull);

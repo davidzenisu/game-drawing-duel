@@ -1989,7 +1989,11 @@ void main() {
         final put = backend.requests.last;
         expect((put.method, put.url.path), ('POST', '/servers/123456/trading-post/trades'));
         expect(jsonDecode(put.body), {'card_id': 'c2', 'wanted_id': b.id});
+        final before = admin.stars;
+        backend.trades['123456']!.stars = 1;
         await admin.answerTrade(open, TradeAnswer.accept);
+        expect(admin.stars, before + 1, reason: 'the star for accepting');
+        backend.trades['123456']!.stars = 0;
         final accept = backend.requests.last;
         expect(
           (accept.method, accept.url.path),
