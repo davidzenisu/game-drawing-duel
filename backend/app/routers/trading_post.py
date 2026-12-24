@@ -31,6 +31,7 @@ from app.deps import Code, DbSession, running_game
 from app.models import CallToArms, Card, Character, Server, ServerSeat, TradeStatus
 from app.responses import character_response
 from app.schemas import (
+    AcceptedTradeResponse,
     AlbumEntryResponse,
     AlbumResponse,
     ArenaStanding,
@@ -38,6 +39,7 @@ from app.schemas import (
     ArmyRequest,
     CallToArmsResponse,
     CharacterResponse,
+    SeenTradesRequest,
     SleeveResponse,
     TradeRequest,
     TradeResponse,
@@ -57,7 +59,8 @@ def trading_post_status(
     seat: ServerSeat,
     day: int,
 ) -> TradingPostStatus:
-    """The Trading Post today, with the open trades you can accept."""
+    """The Trading Post today, with the open trades you can accept and
+    yours that were accepted."""
     opens_on = trading_post.first_day(server)
     waiting = trading_post.waiting_packs(session, server, seat, day)
     medals = trading_post.medal_packs(session, server, seat, day)
@@ -80,7 +83,27 @@ def trading_post_status(
         next_calls_week=calls,
         next_calls_on=None if calls is None else trading_post.opens_on(calls),
         trade_offers=trades.acceptable(session, server, seat, utc_now()),
+        accepted_trades=_accepted(session, server, seat),
     )
+
+
+def _accepted(
+    session: Session, server: Server, seat: ServerSeat
+) -> list[AcceptedTradeResponse]:
+    """Your trades that were accepted, those you haven't seen yet."""
+    accepted = trades.unseen(session, seat)
+    if not accepted:
+        return []
+    positions = {s.id: s.position for s in server.seats}
+    return [
+        AcceptedTradeResponse(
+            id=t.id,
+            receiver_position=positions[t.receiver_id],
+            gave=t.gave,
+            got=t.got,
+        )
+        for t in accepted
+    ]
 
 
 def _game(session: Session, code: str, player_id) -> tuple[Server, ServerSeat]:
@@ -328,6 +351,7 @@ def _trades(session: Session, server: Server, seat: ServerSeat) -> TradesRespons
         trades_left=trades.trades_left(session, seat, day),
         trades=[response(row) for row in rows],
         cards=[described[c.id] for c in yours],
+        accepted=_accepted(session, server, seat),
     )
 
 
@@ -380,6 +404,18 @@ def offer_trade(
         ),
     )
     return _trades(session, server, seat)
+
+
+@router.post("/{code}/trading-post/trades/seen", response_model=TradingPostStatus)
+def see_trades(
+    code: Code, body: SeenTradesRequest, player: CurrentPlayer, session: DbSession
+) -> TradingPostStatus:
+    """Marks trades of yours that were accepted as seen: the notification
+    board no longer shows them."""
+    server, seat = _game(session, code, player.id)
+    trades.see(session, seat, body.trade_ids, utc_now())
+    session.commit()
+    return trading_post_status(session, server, seat, days.current_day(server))
 
 
 def _answer(code: str, trade_id: uuid.UUID, player_id, session: Session, answer):

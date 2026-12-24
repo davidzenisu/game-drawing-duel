@@ -2269,6 +2269,7 @@ class MockGameSession extends GameSession {
           },
           // Like online, only for those who may trade.
           tradeOffers: _tradeOffers,
+          acceptedTrades: _acceptedTrades,
         );
 
   TradingPostCards _tradingPostCards([
@@ -2828,10 +2829,12 @@ class MockGameSession extends GameSession {
   }
 
   /// Your friends accept your open trades once you look at the trades
-  /// again, when one of them has a copy of the card you want.
-  void _friendsAccept() {
+  /// again, or the next day (those put up [before] it), when one of them has
+  /// a copy of the card you want.
+  void _friendsAccept({int? before}) {
     for (final t in _trades) {
       if (!t.isOpen || t.owner.id != you.id) continue;
+      if (before != null && t.day >= before) continue;
       for (final friend in _friends) {
         final copy = _copyToGive(friend, t.wantedId);
         if (copy == null) continue;
@@ -2856,10 +2859,33 @@ class MockGameSession extends GameSession {
   /// The other players' open trades you can accept.
   int get _tradeOffers {
     if (server.isSpeed || _day < _tradingPostOpensOn) return 0;
-    _openFriendPacks();
+    // Overnight, before today's packs: the notification board tells.
+    _friendsAccept(before: _day);
     _expireTrades();
+    _openFriendPacks();
     _friendTrades();
     return _tradeBoard().forYou.length;
+  }
+
+  /// Your trades that were accepted, until you've seen it.
+  List<AcceptedTrade> get _acceptedTrades => [
+    for (final t in _trades)
+      if (t.status == TradeStatus.accepted && t.owner.id == you.id && !t.seen)
+        AcceptedTrade(
+          id: t.id,
+          receiver: t.receiver!,
+          gave: t.offered.card.title,
+          got: t.received!.card.title,
+        ),
+  ];
+
+  @override
+  Future<void> seeTrades(List<AcceptedTrade> trades) async {
+    final ids = {for (final t in trades) t.id};
+    for (final t in _trades) {
+      if (ids.contains(t.id)) t.seen = true;
+    }
+    notifyListeners();
   }
 
   /// The trades you may still take part in today: a trade counts the day
@@ -3961,6 +3987,9 @@ class _MockTrade {
   /// Put up again as a new trade: it only counts for its day, and isn't
   /// shown any more.
   bool renewed = false;
+
+  /// You saw it was accepted ([MockGameSession.seeTrades]).
+  bool seen = false;
 
   bool get isOpen => status == TradeStatus.open;
 

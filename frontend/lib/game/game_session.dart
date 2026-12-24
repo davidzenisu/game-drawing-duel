@@ -812,6 +812,11 @@ abstract class GameSession extends ChangeNotifier {
   Future<TradeBoard> answerTrade(Trade trade, TradeAnswer answer) =>
       Future.error(UnsupportedError(_noTradingPost));
 
+  /// Marks [trades] of yours that were accepted as seen: they leave
+  /// [TradingPostStatus.acceptedTrades].
+  Future<void> seeTrades(List<AcceptedTrade> trades) =>
+      Future.error(UnsupportedError(_noTradingPost));
+
   static const _noTradingPost = 'This game has no Trading Post.';
 
   /// Loads how far another [player]'s collection has come, per rarity: only

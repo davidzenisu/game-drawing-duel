@@ -115,11 +115,13 @@ from app.schemas.suggestion import (
     SuggestionSubmit,
 )
 from app.schemas.trading_post import (
+    AcceptedTradeResponse,
     AlbumEntryResponse,
     AlbumResponse,
     ArmyOrderResponse,
     ArmyRequest,
     CallToArmsResponse,
+    SeenTradesRequest,
     SleeveResponse,
     TradeRequest,
     TradeResponse,
@@ -131,6 +133,7 @@ from app.schemas.trading_post import (
 )
 
 __all__ = [
+    "AcceptedTradeResponse",
     "AchievementResponse",
     "AchievementsCollected",
     "AdminDrawing",
@@ -215,6 +218,7 @@ __all__ = [
     "RecalculateResponse",
     "ReceivedHurry",
     "SeatResponse",
+    "SeenTradesRequest",
     "ServerCreate",
     "ServerResponse",
     "SetupHintAdd",

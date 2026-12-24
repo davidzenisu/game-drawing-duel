@@ -11,6 +11,7 @@ mixin _TradingPost on _ApiSessionBase {
   Future<void> _loadTradingPostStatus(ServerSession server) async {
     _tradingPost = !server.isSpeed
         ? _tradingPostStatusOf(
+            server,
             _read(
               'Trading Post status',
               await _get('/servers/${server.code}/trading-post/status'),
@@ -183,8 +184,26 @@ mixin _TradingPost on _ApiSessionBase {
     await _post('/servers/${server.code}/trading-post/trades/${trade.id}/${answer.name}'),
   );
 
-  /// The trades, with those you can accept counted for the notification
-  /// board.
+  @override
+  Future<void> seeTrades(List<AcceptedTrade> trades) async {
+    final server = this.server;
+    _tradingPost = _tradingPostStatusOf(
+      server,
+      _read(
+        'Trading Post status',
+        await _post(
+          '/servers/${server.code}/trading-post/trades/seen',
+          api.SeenTradesRequest(tradeIds: [for (final t in trades) t.id]).toJson(),
+        ),
+        api.TradingPostStatus.fromJson,
+        api.TradingPostStatus.requiredKeys,
+      ),
+    );
+    notifyListeners();
+  }
+
+  /// The trades, with those you can accept and yours that were accepted
+  /// for the notification board.
   Future<TradeBoard> _tradeBoard(ServerSession server, Object? json) async {
     final response = _read(
       'trades',
@@ -218,7 +237,10 @@ mixin _TradingPost on _ApiSessionBase {
       ],
       cards: [for (final card in response.cards) await _tradingCard(server, card)],
     );
-    _tradingPost = _tradingPost?.withTradeOffers(board.forYou.length);
+    _tradingPost = _tradingPost?.withTrades(
+      board.forYou.length,
+      _acceptedTrades(server, response.accepted),
+    );
     notifyListeners();
     return board;
   }
@@ -227,7 +249,7 @@ mixin _TradingPost on _ApiSessionBase {
     ServerSession server,
     api.TradingPostResponse response,
   ) async {
-    _tradingPost = _tradingPostStatusOf(response.status);
+    _tradingPost = _tradingPostStatusOf(server, response.status);
     return TradingPostCards(
       status: _tradingPost!,
       cards: [for (final card in response.cards) await _tradingCard(server, card)],
@@ -294,21 +316,31 @@ api.TradingPostResponse _tradingPostResponse(Object? json) => _read(
   api.TradingPostResponse.requiredKeys,
 );
 
-TradingPostStatus? _tradingPostStatusOf(api.TradingPostStatus? status) => switch (status) {
-  null => null,
-  final status => TradingPostStatus(
-    opensOn: status.opensOn,
-    open: status.open,
-    // Older servers only tell whether one is ready.
-    packs: status.packReady ? (status.packs > 0 ? status.packs : 1) : 0,
-    packWeek: status.packWeek,
-    packWeeks: status.packWeeks,
-    medalPacks: status.medalPacks,
-    nextCallsWeek: status.nextCallsWeek,
-    nextCallsOn: status.nextCallsOn,
-    tradeOffers: status.tradeOffers,
-  ),
-};
+List<AcceptedTrade> _acceptedTrades(
+  ServerSession server,
+  List<api.AcceptedTradeResponse> trades,
+) => [
+  for (final t in trades)
+    AcceptedTrade(id: t.id, receiver: _seat(server, t.receiverPosition), gave: t.gave, got: t.got),
+];
+
+TradingPostStatus? _tradingPostStatusOf(ServerSession server, api.TradingPostStatus? status) =>
+    switch (status) {
+      null => null,
+      final status => TradingPostStatus(
+        opensOn: status.opensOn,
+        open: status.open,
+        // Older servers only tell whether one is ready.
+        packs: status.packReady ? (status.packs > 0 ? status.packs : 1) : 0,
+        packWeek: status.packWeek,
+        packWeeks: status.packWeeks,
+        medalPacks: status.medalPacks,
+        nextCallsWeek: status.nextCallsWeek,
+        nextCallsOn: status.nextCallsOn,
+        tradeOffers: status.tradeOffers,
+        acceptedTrades: _acceptedTrades(server, status.acceptedTrades),
+      ),
+    };
 
 ArenaStanding? _albumStanding(api.ArenaStanding? standing) => switch (standing) {
   null => null,

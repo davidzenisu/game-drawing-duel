@@ -1949,6 +1949,14 @@ void main() {
             ),
           ],
           cards: [opened.last],
+          accepted: [
+            api.AcceptedTradeResponse(
+              id: 'trade-0',
+              receiverPosition: robinPosition,
+              gave: 'Pirate Toad',
+              got: 'Moon Cat',
+            ),
+          ],
         );
         final board = await admin.trades();
         expect(backend.requests.last.url.path, '/servers/123456/trading-post/trades');
@@ -1964,6 +1972,18 @@ void main() {
         expect(board.lately, [accepted]);
         expect(board.cards.single.id, 'c2');
         expect(admin.tradingPost!.tradeOffers, 1, reason: 'for the notification board');
+        final told = admin.tradingPost!.acceptedTrades.single;
+        expect(
+          (told.id, told.receiver.name, told.gave, told.got),
+          ('trade-0', 'Robin', 'Pirate Toad', 'Moon Cat'),
+        );
+        await admin.seeTrades([told]);
+        final seen = backend.requests.last;
+        expect((seen.method, seen.url.path), ('POST', '/servers/123456/trading-post/trades/seen'));
+        expect(jsonDecode(seen.body), {
+          'trade_ids': ['trade-0'],
+        });
+        expect(admin.tradingPost!.acceptedTrades, isEmpty);
 
         await admin.offerTrade(board.cards.single, open.wanted);
         final put = backend.requests.last;

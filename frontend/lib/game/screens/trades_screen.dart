@@ -54,6 +54,17 @@ class _TradesScreenState extends State<TradesScreen> {
       _board = board ?? _board;
       _loading = false;
     });
+    if (board != null) await _see();
+  }
+
+  /// Your trades that were accepted are here to see, so the notification
+  /// board needn't tell any more. If that can't be sent, it still does.
+  Future<void> _see() async {
+    final accepted = widget.controller.tradingPost?.acceptedTrades ?? const [];
+    if (accepted.isEmpty) return;
+    try {
+      await widget.controller.seeTrades(accepted);
+    } catch (_) {}
   }
 
   Future<void> _answer(Trade trade, TradeAnswer answer) async {
@@ -63,6 +74,7 @@ class _TradesScreenState extends State<TradesScreen> {
     });
     if (!mounted || board == null) return;
     setState(() => _board = board);
+    await _see();
   }
 
   /// A new trade: the card you want, picked in the album, then the card
@@ -86,6 +98,7 @@ class _TradesScreenState extends State<TradesScreen> {
     );
     if (!mounted || sent == null) return;
     setState(() => _board = sent);
+    await _see();
   }
 
   @override

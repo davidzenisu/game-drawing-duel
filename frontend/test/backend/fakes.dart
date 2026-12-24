@@ -909,6 +909,13 @@ class FakeBackend {
         }
       }
       if (path.length >= 3 && path[2] == 'trading-post') {
+        // Trades seen: none left, the status answers.
+        if (path.last == 'seen') {
+          return _json(
+            200,
+            api.TradingPostStatus(opensOn: 22, open: true, packReady: false, tradeOffers: 1),
+          );
+        }
         if (path.length >= 4 && path[3] == 'trades') return _json(200, trades[code]!);
         if (request.method == 'GET' && path.last == 'status') {
           // Closed until the first week's cards come, unless a test opens it.

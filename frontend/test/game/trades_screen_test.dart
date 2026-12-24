@@ -488,6 +488,68 @@ void main() {
     expect(find.byType(TradesScreen), findsOneWidget);
   });
 
+  /// A game where a friend accepted your trade overnight.
+  Future<(MockGameSession, AcceptedTrade)> acceptedOvernight() async {
+    final game = await _tradingGame();
+    final board = await game.trades();
+    final given = board.cards.first;
+    for (final wanted in (await game.cardAlbum()).where(
+      (e) => e.kind == AlbumKind.card && e.id != given.card.id,
+    )) {
+      final trade = (await game.offerTrade(given, wanted)).yours.single;
+      expect(game.tradingPost!.acceptedTrades, isEmpty);
+      await game.advanceDay();
+      final accepted = game.tradingPost!.acceptedTrades;
+      if (accepted.isEmpty) continue;
+      expect(accepted.single.id, trade.id);
+      expect((accepted.single.gave, accepted.single.got), (given.card.title, wanted.title));
+      return (game, accepted.single);
+    }
+    fail('No friend accepted.');
+  }
+
+  testWidgets('the notification board tells of your accepted trades until OK', (tester) async {
+    final (game, trade) = await acceptedOvernight();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(actions: [NotificationBoardButton(session: game)]),
+        ),
+      ),
+    );
+    final waiting = game.gifts.length + game.tradingPost!.tradeOffers + 1;
+    expect(find.byTooltip('Notifications ($waiting new)'), findsOneWidget);
+    await tester.tap(find.byType(NotificationBoardButton));
+    await tester.pumpAndSettle();
+    final entry = find.byKey(ValueKey('accepted-${trade.id}'));
+    expect(
+      find.descendant(of: entry, matching: find.text('${trade.receiver.name} accepted your trade')),
+      findsOneWidget,
+    );
+    expect(find.text('You gave ${trade.gave} and got ${trade.got}.'), findsOneWidget);
+    await tester.tap(find.descendant(of: entry, matching: find.text('OK')));
+    await tester.pumpAndSettle();
+    expect(entry, findsNothing);
+    expect(game.tradingPost!.acceptedTrades, isEmpty);
+  });
+
+  testWidgets('opening the trades marks your accepted ones as seen', (tester) async {
+    final (game, trade) = await acceptedOvernight();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(actions: [NotificationBoardButton(session: game)]),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(NotificationBoardButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('${trade.receiver.name} accepted your trade'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TradesScreen), findsOneWidget);
+    expect(game.tradingPost!.acceptedTrades, isEmpty);
+  });
+
   testWidgets('every player trades, after an intro the first time', (tester) async {
     tester.view.physicalSize = const Size(400, 1600);
     tester.view.devicePixelRatio = 1;
