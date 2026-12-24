@@ -27,15 +27,23 @@ import itertools
 import random
 import uuid
 from collections import Counter
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, replace
 
-from sqlalchemy import case, func, select, union_all
+from sqlalchemy import case, func, insert, or_, select, union_all
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased, selectinload
 
 from app import days, finale, rules, speed, stars
-from app.models import ArenaHero, ArenaVote, Character, Server, ServerSeat, WeeklyHero
+from app.models import (
+    ArenaHero,
+    ArenaResult,
+    ArenaVote,
+    Character,
+    Server,
+    ServerSeat,
+    WeeklyHero,
+)
 
 # An Arena is voted on for the 7 days of the week after its challengers'.
 DAYS = 7
@@ -88,8 +96,9 @@ def challengers(
 
 def votes_of(session: Session, server: Server, week: int) -> list[ArenaVote]:
     """Every vote of the Arena of `week`, for its ranking. There can be
-    thousands: what runs on every vote or `/today` counts them in SQL
-    instead (`tally`, `_votes_by_day`)."""
+    thousands: a decided Arena's rankings are stored (`results`), and what
+    runs on every vote or `/today` counts them in SQL instead (`tally`,
+    `_votes_by_day`)."""
     return list(
         session.scalars(
             select(ArenaVote).where(
@@ -631,3 +640,147 @@ def ranking(
             s.challenger.id, len(places) + 1 + standing[s.challenger.id]
         ),
     )
+
+
+@dataclass(frozen=True)
+class Result:
+    """A `Standing` in a decided Arena, as stored (`ArenaResult`): with the
+    challenger's id only."""
+
+    challenger_id: uuid.UUID
+    rating: float
+    score: float
+    matchups: int
+    opponents: float | None
+    min_matchups: int
+
+    @property
+    def qualified(self) -> bool:
+        """As `Standing.qualified`."""
+        return rules.arena_qualified(self.matchups, self.min_matchups)
+
+
+def results(
+    session: Session, server: Server, seat: ServerSeat, weeks: Iterable[int]
+) -> dict[int, tuple[list[Result], list[Result]]]:
+    """Everyone's ranking (`ranking`) and `seat`'s own (`personal_standings`)
+    of the Arenas of `weeks`, best first. A decided Arena's are stored
+    (`ArenaResult`) the first time anyone asks, every player's at once, so
+    its votes are loaded once and not again (#628). They go in with the
+    request's next commit."""
+    weeks = set(weeks)
+    everyones: dict[int, list[Result]] = {week: [] for week in weeks}
+    own: dict[int, list[Result]] = {week: [] for week in weeks}
+    for week, is_everyones, *values in session.execute(
+        select(
+            ArenaResult.week,
+            ArenaResult.seat_id.is_(None),
+            ArenaResult.character_id,
+            ArenaResult.rating,
+            ArenaResult.score,
+            ArenaResult.matchups,
+            ArenaResult.opponents,
+        )
+        .where(
+            ArenaResult.server_id == server.id,
+            ArenaResult.week.in_(weeks),
+            or_(ArenaResult.seat_id.is_(None), ArenaResult.seat_id == seat.id),
+        )
+        .order_by(ArenaResult.place)
+    ):
+        if is_everyones:
+            everyones[week].append(Result(*values, rules.ARENA_MIN_MATCHUPS))
+        else:
+            own[week].append(Result(*values, rules.ARENA_PERSONAL_MIN_MATCHUPS))
+    for week in sorted(weeks):
+        if not everyones[week] or not own[week]:
+            computed = _computed_results(session, server, week)
+            everyones[week], own[week] = computed[None], computed[seat.id]
+    return {week: (everyones[week], own[week]) for week in weeks}
+
+
+def _computed_results(
+    session: Session, server: Server, week: int
+) -> dict[uuid.UUID | None, list[Result]]:
+    """The Arena of `week`'s rankings from its votes, by seat, everyone's
+    under None; stored if it's decided."""
+    entries = challengers(session, server, week)
+    votes = votes_of(session, server, week)
+    ranked = {None: ranking(session, server, week, entries=entries, votes=votes)}
+    for seat in server.seats:
+        ranked[seat.id] = personal_standings(entries, votes, seat)
+    computed = {
+        seat_id: [
+            Result(
+                s.challenger.id,
+                s.rating,
+                s.score,
+                s.matchups,
+                s.opponents,
+                s.min_matchups,
+            )
+            for s in standings_
+        ]
+        for seat_id, standings_ in ranked.items()
+    }
+    decided = select(ArenaHero.id).where(
+        ArenaHero.server_id == server.id, ArenaHero.week == week
+    )
+    if session.scalar(decided.limit(1)) is None:
+        return computed
+    there = set(
+        session.scalars(
+            select(ArenaResult.seat_id)
+            .where(ArenaResult.server_id == server.id, ArenaResult.week == week)
+            .distinct()
+        )
+    )
+    rows = [
+        {
+            "server_id": server.id,
+            "week": week,
+            "seat_id": seat_id,
+            "character_id": r.challenger_id,
+            "place": place,
+            "rating": r.rating,
+            "score": r.score,
+            "matchups": r.matchups,
+            "opponents": r.opponents,
+        }
+        for seat_id, results_ in computed.items()
+        if seat_id not in there
+        for place, r in enumerate(results_, 1)
+    ]
+    if rows:
+        try:
+            with session.begin_nested():
+                session.execute(insert(ArenaResult), rows)
+        except IntegrityError:
+            pass  # Someone else stored them at the same time.
+    return computed
+
+
+def decided_rankings(
+    session: Session, server: Server, seat: ServerSeat, week: int
+) -> tuple[list[Standing], list[Standing]]:
+    """`results` of one decided Arena, with its challengers."""
+    everyone, personal = results(session, server, seat, [week])[week]
+    ids = [r.challenger_id for r in everyone]
+    characters = {
+        c.id: c for c in session.scalars(select(Character).where(Character.id.in_(ids)))
+    }
+
+    def standings_of(ranked: list[Result]) -> list[Standing]:
+        return [
+            Standing(
+                characters[r.challenger_id],
+                r.rating,
+                r.score,
+                r.matchups,
+                r.opponents,
+                r.min_matchups,
+            )
+            for r in ranked
+        ]
+
+    return standings_of(everyone), standings_of(personal)

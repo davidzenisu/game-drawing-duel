@@ -1,10 +1,18 @@
 from types import SimpleNamespace
 
-from sqlalchemy import event, select
+from sqlalchemy import event, func, select
 
 from app import arena, finale, randomness, rules
-from app.models import ArenaVote, Character, Server, ServerSeat, StarGrant
+from app.models import (
+    ArenaResult,
+    ArenaVote,
+    Character,
+    Server,
+    ServerSeat,
+    StarGrant,
+)
 from tests.helpers import SeededTestCase, bearer, make_token
+from tests.test_admin import SERVER_ADMIN
 from tests.test_fights import ADMIN, PLAYERS, ROBIN, SAM
 from tests.test_finale import FinaleTestCase
 
@@ -643,3 +651,104 @@ class StandingsTests(SeededTestCase):
         # Below the cap, every vote weighs one.
         ranked = arena.standings([a, b], votes(grinder, b, 2) + votes(voter, a, 1))
         self.assertEqual(ranked[0].challenger, b)
+
+
+class StoredResultTests(ArenaTestCase):
+    """A decided Arena's rankings are stored (`ArenaResult`)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.go_to_day(8)
+        for subject in PLAYERS:
+            for winner in (0, 1, None, 0):
+                self.vote(self.arena(subject)["matchup"], winner, subject)
+
+    def rankings(self) -> list[dict]:
+        return [
+            self.get(f"/servers/{self.code}/arena/ranking{query}", subject).json()
+            for subject in PLAYERS
+            for query in ("", "?mine=true")
+        ]
+
+    def stored(self) -> int:
+        with self.session_factory() as session:
+            return session.scalar(select(func.count()).select_from(ArenaResult))
+
+    def rankings_stored(self) -> set:
+        """Whose rankings are stored, None for everyone's."""
+        with self.session_factory() as session:
+            return set(session.scalars(select(ArenaResult.seat_id)))
+
+    def votes_loaded(self, call) -> int:
+        loaded: list[ArenaVote] = []
+
+        def count(vote, _context) -> None:
+            loaded.append(vote)
+
+        event.listen(ArenaVote, "load", count)
+        try:
+            call()
+        finally:
+            event.remove(ArenaVote, "load", count)
+        return len(loaded)
+
+    def recalculate(self) -> None:
+        response = self.client.post(
+            f"/manage/servers/{self.code}/recalculate",
+            headers=bearer(make_token(ADMIN, permissions=SERVER_ADMIN)),
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+
+    def test_a_decided_arenas_votes_are_loaded_once(self) -> None:
+        # The album loaded every vote of every decided Arena each time (#628).
+        self.go_to_day(15)
+        self.assertEqual(self.stored(), 0)
+        self.assertEqual(self.votes_loaded(self.arena_ranking), 4 * len(PLAYERS))
+        with self.session_factory() as session:
+            seats = set(session.scalars(select(ServerSeat.id)))
+        self.assertEqual(self.rankings_stored(), {None, *seats})
+        self.assertEqual(self.votes_loaded(self.rankings), 0)
+
+    def test_the_stored_rankings_are_the_computed_ones(self) -> None:
+        self.go_to_day(15)
+        with self.session_factory() as session:
+            server = session.scalar(select(Server).where(Server.code == self.code))
+            entries = arena.challengers(session, server, 7)
+            votes = arena.votes_of(session, server, 7)
+            seat = server.seats[1]
+            computed = (
+                arena.ranking(session, server, 7),
+                arena.personal_standings(entries, votes, seat),
+            )
+            arena.results(session, server, seat, [7])
+            session.commit()
+        with self.session_factory() as session:
+            server = session.scalar(select(Server).where(Server.code == self.code))
+            read = arena.decided_rankings(session, server, server.seats[1], 7)
+        for stored, expected in zip(read, computed, strict=True):
+            self.assertEqual(
+                [(s.challenger.id, s.qualified) for s in stored],
+                [(s.challenger.id, s.qualified) for s in expected],
+            )
+            for a, b in zip(stored, expected, strict=True):
+                self.assertEqual(
+                    (a.rating, a.score, a.matchups, a.opponents),
+                    (b.rating, b.score, b.matchups, b.opponents),
+                )
+
+    def test_the_open_arenas_ranking_is_never_stored(self) -> None:
+        path = f"/servers/{self.code}/arena/ranking?mine=true&this_week=true"
+        self.assertEqual(self.get(path).status_code, 200)
+        with self.session_factory() as session:
+            server = session.scalar(select(Server).where(Server.code == self.code))
+            arena.results(session, server, server.seats[0], [7])
+            session.commit()
+        self.assertEqual(self.stored(), 0)
+
+    def test_the_admin_clears_the_stored_rankings_by_recalculating(self) -> None:
+        self.go_to_day(15)
+        before = self.rankings()
+        self.recalculate()
+        self.assertEqual(self.stored(), 0)
+        self.assertEqual(self.rankings(), before)
+        self.assertGreater(self.stored(), 0)
