@@ -15,6 +15,13 @@ the game is in early development (0.x), versions stay below 1.0.
 - The **campaign** and the **week's ranking** open faster: they no longer load
   every fighter of every fight to know who won.
 
+## [0.105.1] - 2026-12-24
+
+### Fixed
+- The **card album** and the last **Arena's ranking** open faster: the results
+  of an Arena that's over are kept instead of counting its votes again every
+  time.
+
 ## [0.105.0] - 2026-12-23
 
 ### Added

@@ -433,11 +433,12 @@ that only depend on days that are over are stored the same way:
 | `server.settled_through_day` | Every finale and Arena over by that day is decided (`app.finale.settle`), so settling returns at once until the next day | After settling, to yesterday. It only ever moves up | By the recalculate route, or by hand |
 | `busy_streak_day` rows | A player's busy streak (Addict, `app.player_stats`) through a day that's over | For every day that's over, the first time player stats, a week's trophies or the account menu's streak ask for it, worked out forward from the latest stored one | By the recalculate route, or by deleting the server's seats' rows by hand |
 | `boost_balance_week` rows | A week's boost balance (`app.boost_balance`): its stars and the fights they come from | The first time it's asked for once the fights up to the week before's Saturday are all completed (`fights_completed_through`) and decided | By the recalculate route, or by deleting the server's rows by hand |
+| `arena_result` rows | A decided Arena's rankings, a row per challenger: everyone's (`seat_id` null) and each player's own (`app.arena.results`) | For everyone at once, the first time anyone asks for one (the album, the Arena's ranking) once it's decided | By the recalculate route, or by deleting the server's rows by hand |
 
 Completing a day up to its marker returns at once. A null marker (every
 server right after the migration) makes the next request run the full
 passes once, then sets it. A missing week's balance is computed from the
-fights again.
+fights again, and a missing Arena ranking from its votes.
 
 Within a request, values it asks for several times (who draws which
 prompt, a day's prompts and hints, the challengers of a day, the one a seat
@@ -452,13 +453,13 @@ by hand, restart the Function App, or it keeps showing the old one. A
 migration that changes them needs nothing: its deployment restarts the app.
 
 To recalculate, e.g. after a rules fix or a data repair, clear a server's
-markers, stored balances and busy streaks with `POST /manage/servers/{code}/recalculate`
+markers, stored balances, Arena rankings and busy streaks with `POST /manage/servers/{code}/recalculate`
 (the `manage:servers` permission). `?complete=true` also runs the full passes right away, for the
 days up to yesterday, and returns the markers as they're set again. By
 hand, `UPDATE game.server SET boosts_completed_through = NULL,
 fights_completed_through = NULL, settled_through_day = NULL WHERE code =
-'…'`, plus deleting the server's `boost_balance_week` and `busy_streak_day`
-rows, does the same as the route without
+'…'`, plus deleting the server's `boost_balance_week`, `arena_result` and
+`busy_streak_day` rows, does the same as the route without
 `complete`. Either way, only what's missing is added: boosts
 and fights already stored stay as they are. Player routes have no way to
 force the full passes.

@@ -5966,7 +5966,7 @@
     },
     "/manage/servers/{code}/recalculate": {
       "post": {
-        "description": "Clears the server's stored markers (`Server.boosts_completed_through`,\n`Server.fights_completed_through`, `Server.settled_through_day`), stored\nweekly boost balances (`BoostBalanceWeek`) and busy streaks\n(`BusyStreakDay`), so the next request runs the full completion passes\nagain, checks what's left to settle and works the others out afresh,\ne.g. after a rules fix or a data repair. With `complete`, runs them\nright away for the days up to yesterday, like\n`GET /servers/{code}/today` does, and sets the markers again. Either\nway it only adds what's missing: boosts and fights already stored stay\nas they are.",
+        "description": "Clears the server's stored markers (`Server.boosts_completed_through`,\n`Server.fights_completed_through`, `Server.settled_through_day`), stored\nweekly boost balances (`BoostBalanceWeek`), decided Arenas' rankings\n(`ArenaResult`) and busy streaks (`BusyStreakDay`), so the next request\nruns the full completion passes again, checks what's left to settle and\nworks the others out afresh, e.g. after a rules fix or a data repair.\nWith `complete`, runs them right away for the days up to yesterday, like\n`GET /servers/{code}/today` does, and sets the markers again. Either way\nit only adds what's missing: boosts and fights already stored stay as they are.",
         "operationId": "recalculate_manage_servers__code__recalculate_post",
         "parameters": [
           {

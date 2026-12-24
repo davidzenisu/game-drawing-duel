@@ -356,7 +356,10 @@ def get_trades(code: Code, player: CurrentPlayer, session: DbSession) -> TradesR
     """The trades of your server: every open one, and yours closed in the
     last few days; and your cards, to put one up."""
     server, seat = _trade_game(session, code, player.id)
-    return _trades(session, server, seat)
+    shown = _trades(session, server, seat)
+    # Keeps the Arena rankings it worked out (`ArenaResult`).
+    session.commit()
+    return shown
 
 
 @router.post(
@@ -425,38 +428,35 @@ class _AlbumEntries:
         self.sleeved_days = sleeves.days(session, seat)
         # How many others could trade each card, once looked up (the album).
         self.holders: Counter[uuid.UUID] | None = None
-        self._authors: dict | None = None
+        self._authors: dict = {}
         # Each week's decided Arena, everyone's ranking and yours, by
         # challenger.
         self._arenas: dict[int, tuple[dict, dict]] = {}
 
-    def authors(self, entries: list[album.Entry]) -> None:
-        """Looks up the prompt authors of `entries`' you have at once."""
+    def look_up(self, entries: list[album.Entry]) -> None:
+        """Looks up the prompt authors and Arenas of `entries`' you have, at
+        once."""
         held = [
-            e.character
+            e
             for e in entries
             if album.copies_of(e, self.cards, self.copies)
             and e.kind != album.Kind.STARTER
         ]
-        self._authors = days.prompt_authors(self.session, self.server, held)
-
-    def standings(self, week: int) -> tuple[dict, dict]:
-        if week not in self._arenas:
-            session, server = self.session, self.server
-            entries_ = arena.challengers(session, server, week)
-            votes = arena.votes_of(session, server, week)
-            everyone = arena.ranking(
-                session, server, week, entries=entries_, votes=votes
-            )
-            mine = arena.personal_standings(entries_, votes, self.seat)
+        self._authors |= days.prompt_authors(
+            self.session, self.server, [e.character for e in held]
+        )
+        weeks = {e.week for e in held} - self._arenas.keys()
+        if not weeks:
+            return
+        results = arena.results(self.session, self.server, self.seat, weeks)
+        for week, rankings in results.items():
             self._arenas[week] = tuple(
                 {
-                    s.challenger.id: _standing(place, s)
-                    for place, s in enumerate(ranked, 1)
+                    r.challenger_id: _standing(place, r)
+                    for place, r in enumerate(ranked, 1)
                 }
-                for ranked in (everyone, mine)
+                for ranked in rankings
             )
-        return self._arenas[week]
 
     def free(self, character_id: uuid.UUID) -> bool:
         """Whether you have a card of the challenger that isn't sleeved: a
@@ -468,10 +468,10 @@ class _AlbumEntries:
         n = album.copies_of(entry, self.cards, self.copies)
         details: dict = {}
         if n and entry.kind != album.Kind.STARTER:
-            if self._authors is None or c.id not in self._authors:
-                self.authors([entry])
+            if c.id not in self._authors or entry.week not in self._arenas:
+                self.look_up([entry])
             author, premade = self._authors.get(c.id, (None, True))
-            everyone, mine = self.standings(entry.week)
+            everyone, mine = self._arenas[entry.week]
             details = {
                 "prompt_author_position": author,
                 "default_prompt": premade,
@@ -535,7 +535,9 @@ def get_album(code: Code, player: CurrentPlayer, session: DbSession) -> AlbumRes
 def _album(session: Session, server: Server, seat: ServerSeat) -> AlbumResponse:
     entries = album.entries(session, server, days.current_day(server))
     builder = _AlbumEntries(session, server, seat)
-    builder.authors(entries)
+    builder.look_up(entries)
+    # Keeps the Arena rankings it worked out (`ArenaResult`).
+    session.commit()
     builder.holders = trades.holders(session, server, seat, utc_now())
     return AlbumResponse(
         entries=[builder.response(e) for e in entries],
@@ -602,7 +604,7 @@ def get_missing_cards(
     )
 
 
-def _standing(place: int, s: arena.Standing) -> ArenaStanding:
+def _standing(place: int, s: arena.Result) -> ArenaStanding:
     return ArenaStanding(
         place=place,
         rating=s.rating,

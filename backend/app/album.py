@@ -22,7 +22,7 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, defer, selectinload
 
 from app import (
     campaign,
@@ -194,7 +194,14 @@ def _numbered(
         for c in session.scalars(
             select(Character)
             .where(Character.id.in_(ids + crowned))
-            .options(selectinload(Character.artist), selectinload(Character.subject))
+            .options(
+                selectinload(Character.artist),
+                selectinload(Character.subject),
+                # Every drawing of the server, and nothing shows these (#628).
+                defer(Character.server_id),
+                defer(Character.assignment_id),
+                defer(Character.created_at),
+            )
         )
     }
     numbers: Counter[int] = Counter()
