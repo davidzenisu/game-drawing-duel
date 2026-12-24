@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.106.0] - 2026-12-24
+
+### Added
+- **Hotkeys while drawing** on a computer: **1** to **9** pick the colours and
+  **0** the eraser, **Q**, **W** and **E** the brush sizes, **R** the broad
+  brush and **F** the bucket. **Ctrl + Z** undoes, **Ctrl + Y** redoes (**Cmd**
+  on a Mac) and **Delete** clears. Hover over a tool to see its key.
+
 ## [0.105.2] - 2026-12-24
 
 ### Fixed

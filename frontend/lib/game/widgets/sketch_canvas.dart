@@ -374,6 +374,8 @@ class SketchPadController extends ChangeNotifier {
 
   void _begin(Offset point) {
     _end();
+    // Left over if an undo took back the stroke while it was being drawn.
+    _skipped = null;
     if (!enabled) return;
     switch (tool) {
       case SketchTool.brush:

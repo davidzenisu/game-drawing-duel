@@ -11,6 +11,7 @@ import '../rules/models.dart';
 import '../rules/themes.dart';
 import '../sound.dart';
 import '../widgets/card_art.dart';
+import '../widgets/drawing_keys.dart';
 import '../widgets/sketch_canvas.dart';
 import '../widgets/themed_background.dart';
 import '../../platform/leave_guard.dart';
@@ -450,14 +451,21 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
         if (!didPop) _blockedBack();
       },
       child: Scaffold(
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            widget.theme == null
-                ? body
-                : ThemedBackground(theme: widget.theme!, christmas: widget.christmas, child: body),
-            if (_saving) const _Saving(),
-          ],
+        body: DrawingKeys(
+          controller: _pad,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              widget.theme == null
+                  ? body
+                  : ThemedBackground(
+                      theme: widget.theme!,
+                      christmas: widget.christmas,
+                      child: body,
+                    ),
+              if (_saving) const _Saving(),
+            ],
+          ),
         ),
       ),
     );
@@ -831,13 +839,16 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (final brush in [...AppPalette.brushes, AppPalette.eraser])
+                  for (final (color: brush, :name, :key) in drawingColors)
                     InkResponse(
                       onTap: _pad.enabled ? () => _pad.setColor(brush) : null,
                       radius: 18,
                       child: Padding(
                         padding: const EdgeInsets.all(2),
-                        child: _swatch(colors, brush, size: 30, selected: _pad.color == brush),
+                        child: _swatchTip(
+                          withHotkey(name, key),
+                          _swatch(colors, brush, size: 30, selected: _pad.color == brush),
+                        ),
                       ),
                     ),
                 ],
@@ -852,21 +863,22 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        for (final width in brushWidths) _widthButton(context, width),
+                        for (final (i, width) in brushWidths.indexed)
+                          _widthButton(context, width, brushWidthKeys[i]),
                         _fillButton(context),
                         IconButton(
                           onPressed: _pad.enabled && _pad.canUndo ? _pad.undo : null,
-                          tooltip: 'Undo',
+                          tooltip: withCommandKey('Undo', 'Z'),
                           icon: const Icon(Icons.undo_rounded),
                         ),
                         IconButton(
                           onPressed: _pad.enabled && _pad.canRedo ? _pad.redo : null,
-                          tooltip: 'Redo',
+                          tooltip: withCommandKey('Redo', 'Y'),
                           icon: const Icon(Icons.redo_rounded),
                         ),
                         IconButton(
                           onPressed: _pad.enabled && !_pad.isEmpty ? _pad.clear : null,
-                          tooltip: 'Clear',
+                          tooltip: withHotkey('Clear', 'Delete'),
                           icon: const Icon(Icons.delete_outline_rounded),
                         ),
                       ],
@@ -921,6 +933,10 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
     );
   }
 
+  /// Names a colour and its hotkey on a computer; phones have no tooltip.
+  Widget _swatchTip(String message, Widget swatch) =>
+      showsHotkeys ? Tooltip(message: message, child: swatch) : swatch;
+
   Widget _swatch(ColorScheme colors, Color brush, {required double size, required bool selected}) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 150),
@@ -942,13 +958,13 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
 
   /// A brush width: a dot of that size, or a brush for the broad one that
   /// paints behind the lines, ringed when it's the one in use.
-  Widget _widthButton(BuildContext context, double width) {
+  Widget _widthButton(BuildContext context, double width, String key) {
     final colors = Theme.of(context).colorScheme;
     final selected = _pad.tool == SketchTool.brush && _pad.width == width;
     final broad = width >= Stroke.backgroundWidth;
     return _toolButton(
       context,
-      tooltip: broad ? 'Broad brush' : 'Brush size',
+      tooltip: withHotkey(broad ? 'Broad brush' : 'Brush size', key),
       selected: selected,
       onTap: () => _pad.setWidth(width),
       child: Icon(
@@ -965,7 +981,7 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
     final selected = _pad.tool == SketchTool.fill;
     return _toolButton(
       context,
-      tooltip: 'Fill',
+      tooltip: withHotkey('Fill', 'F'),
       selected: selected,
       onTap: () => _pad.setTool(SketchTool.fill),
       child: Icon(
