@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 
-from app.database import engine_options
+from app.database import BinaryCursor, engine_options
 from app.main import configure_error_handling, configure_frontend_cors
 from tests.helpers import SeededTestCase
 
@@ -59,7 +59,7 @@ class EngineOptionTests(SeededTestCase):
         options = engine_options(make_url("postgresql+psycopg://u:p@pooler:6543/db"))
         self.assertEqual(
             options["connect_args"],
-            {"prepare_threshold": None},
+            {"prepare_threshold": None, "cursor_factory": BinaryCursor},
             "no prepared statements",
         )
         self.assertEqual((options["pool_size"], options["max_overflow"]), (10, 20))
