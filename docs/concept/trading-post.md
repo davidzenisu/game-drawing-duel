@@ -78,6 +78,8 @@ The album shows them by day, the newest first, with a button to show the oldest 
 
 **Jump to** (the button beside the sort) opens a sheet to get anywhere quickly: the seasons as a row of buttons, the chosen season's weeks as chips, and the chosen week's days, each with its number and theme ("Day 16 · Misty Jungle"). A day, or **Go to week 3** (the week's first day in the album's order), scrolls the album to it; nothing is filtered out. Season 0 has a single **Setup drawings**. Along the right edge, a thumb drags through the whole album like a photo timeline, with a bubble saying where you are ("Season 1 · Week 3 · Day 16 · Misty Jungle").
 
+**Filter** (the button before **Jump to**) opens a sheet to narrow the album down by player: **Drawing of** (who a card portrays) and **Drawn by** (who drew it), each **Anyone** or one of the server's players; with both set, a card has to match both. The album follows at once, blanks included, and when picking the card you want for a trade too. The filters that are on show as chips above the album ("Drawing of Kim", "Drawn by Sam"), each removed with a tap. Days without a match are left out, from **Jump to** and the timeline too, and the counts at the top and of each day cover the matching cards only. If nothing matches, the album says so, with **Clear filter**. Sleeving still goes by all of a day's cards. The filter starts empty each time the album opens.
+
 **Tapping** one you have opens its **details**: the card in full; tapping it shows it alone, as large as it fits, where it **tilts** as you point at it: hovering it with a mouse or dragging a finger across it turns it a little in 3D, the side you point at giving way, while it catches a light, and a foil sheen sweeps across every card but a dud, strongest on a boss and a legend; it eases back flat when you let go. (It doesn't tilt in the details, where dragging scrolls and swipes.) Below it, its number and what it is ("#1-12 · Boss card", "Arena winner, 1st (Legend)", "Weekly hero (Hero)"), and:
 
 - who drew it, the day it was drawn and fought, its season and week, its theme and who wrote its prompt;
@@ -86,7 +88,7 @@ The album shows them by day, the newest first, with a button to show the oldest 
 - its place in its week's **Arena**, always out of how many ("Place 5 of 14", "Arena winner (Legend) · 1 of 14", "Not ranked · 12 of 14 (3 of 5 matchups)", or "Not in the Arena: a weekly hero"), and its place by **your votes**, out of how many ("4 of 12", "Not voted on", or "Your drawing");
 - how many you have.
 
-A setup drawing shows only who drew it, its Rarity and its Type. The arrows at the top, swiping and the ← → keys step to the one before or after, through the ones you have, in the album's order ("3 / 14").
+A setup drawing shows only who drew it, its Rarity and its Type. The arrows at the top, swiping and the ← → keys step to the one before or after, through the ones you have, in the album's order ("3 / 14"); with a filter on, only through the ones that match it.
 
 ## Sleeving a day
 

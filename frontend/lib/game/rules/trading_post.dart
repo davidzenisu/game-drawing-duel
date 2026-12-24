@@ -1007,6 +1007,25 @@ class SleevedDay {
   final List<AlbumEntry> album;
 }
 
+/// What the album is narrowed down to: the drawings of one player
+/// ([subject]), the ones drawn by one ([artist]), or both at once; null for
+/// anyone.
+class AlbumFilter {
+  const AlbumFilter({this.subject, this.artist});
+
+  /// The players' names, like [AlbumEntry.subject] and [AlbumEntry.artist].
+  final String? subject;
+  final String? artist;
+
+  bool get isEmpty => subject == null && artist == null;
+
+  bool matches(AlbumEntry entry) =>
+      (subject == null || entry.subject == subject) && (artist == null || entry.artist == artist);
+
+  AlbumFilter withSubject(String? subject) => AlbumFilter(subject: subject, artist: artist);
+  AlbumFilter withArtist(String? artist) => AlbumFilter(subject: subject, artist: artist);
+}
+
 /// A day of the album: season 0's setup drawings are one, day 0.
 class AlbumDay {
   const AlbumDay({
@@ -1015,7 +1034,8 @@ class AlbumDay {
     required this.week,
     required this.theme,
     required this.entries,
-  });
+    List<AlbumEntry>? shown,
+  }) : shown = shown ?? entries;
 
   final int season;
   final int day;
@@ -1025,22 +1045,33 @@ class AlbumDay {
   /// In the album's order, lowest-ranked first, the crowned heroes last.
   final List<AlbumEntry> entries;
 
+  /// The [entries] the album's filter leaves; all of them without one.
+  /// Sleeving the day always goes by all its [entries].
+  final List<AlbumEntry> shown;
+
   /// The album's [entries] by day, the newest first, or the oldest first
-  /// if not [newestFirst]; each day's own order stays.
-  static List<AlbumDay> group(List<AlbumEntry> entries, {bool newestFirst = true}) {
+  /// if not [newestFirst]; each day's own order stays. Days without an
+  /// entry that matches [filter] are left out.
+  static List<AlbumDay> group(
+    List<AlbumEntry> entries, {
+    bool newestFirst = true,
+    AlbumFilter filter = const AlbumFilter(),
+  }) {
     final days = <(int, int), List<AlbumEntry>>{};
     for (final entry in entries) {
       days.putIfAbsent((entry.season, entry.day), () => []).add(entry);
     }
     final result = [
       for (final MapEntry(key: (season, day), value: of) in days.entries)
-        AlbumDay(
-          season: season,
-          day: day,
-          week: of.first.week,
-          theme: of.map((e) => e.theme).nonNulls.firstOrNull,
-          entries: List.unmodifiable(of),
-        ),
+        if (of.any(filter.matches))
+          AlbumDay(
+            season: season,
+            day: day,
+            week: of.first.week,
+            theme: of.map((e) => e.theme).nonNulls.firstOrNull,
+            entries: List.unmodifiable(of),
+            shown: List.unmodifiable(of.where(filter.matches)),
+          ),
     ]..sort((a, b) => a.season != b.season ? a.season.compareTo(b.season) : a.day.compareTo(b.day));
     return newestFirst ? result.reversed.toList() : result;
   }

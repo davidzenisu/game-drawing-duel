@@ -23,6 +23,8 @@ import 'trades_screen.dart';
 /// have it. With [onPick], it picks
 /// the card a trade wants: any card, had or not. A day whose every card and
 /// crowned hero you have can be sleeved from below its header (`sleeveDay`).
+/// It filters by who a card portrays and who drew it ([AlbumFilter]); the
+/// details then step through the matching ones only.
 class CardsScreen extends StatefulWidget {
   const CardsScreen({super.key, required this.controller, this.onPick});
 
@@ -43,6 +45,7 @@ class _CardsScreenState extends State<CardsScreen> {
   List<AlbumEntry>? _album;
   bool _loading = true;
   bool _newestFirst = true;
+  AlbumFilter _filter = const AlbumFilter();
   final _scroll = ScrollController();
 
   /// Where each day's header starts in the list, as last laid out.
@@ -264,7 +267,7 @@ class _CardsScreenState extends State<CardsScreen> {
     final offsets = <(AlbumDay, double)>[];
     for (final day in days) {
       offsets.add((day, offset));
-      final rows = (day.entries.length / columns).ceil();
+      final rows = (day.shown.length / columns).ceil();
       offset +=
           _headerHeight +
           (badged?.call(day) ?? false ? _badgeHeight : 0) +
@@ -313,10 +316,66 @@ class _CardsScreenState extends State<CardsScreen> {
     if (day != null) _jumpTo(day);
   }
 
+  /// Filters the album, back at its top.
+  void _setFilter(AlbumFilter filter) {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    setState(() => _filter = filter);
+  }
+
+  Future<void> _showFilter() => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (_) => AlbumFilterSheet(
+      players: widget.controller.server.players,
+      initial: _filter,
+      onChanged: _setFilter,
+    ),
+  );
+
+  /// The filters that are on, each removed with a tap.
+  Widget _filterChips() => Padding(
+    padding: const EdgeInsets.fromLTRB(_padding, 8, _padding, 0),
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        if (_filter.subject case final subject?)
+          InputChip(
+            label: Text('Drawing of $subject'),
+            onPressed: () => _setFilter(_filter.withSubject(null)),
+            onDeleted: () => _setFilter(_filter.withSubject(null)),
+          ),
+        if (_filter.artist case final artist?)
+          InputChip(
+            label: Text('Drawn by $artist'),
+            onPressed: () => _setFilter(_filter.withArtist(null)),
+            onDeleted: () => _setFilter(_filter.withArtist(null)),
+          ),
+      ],
+    ),
+  );
+
+  Widget _noMatch() => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 12,
+      children: [
+        const Text('No cards match this filter.'),
+        FilledButton.tonal(
+          onPressed: () => _setFilter(const AlbumFilter()),
+          child: const Text('Clear filter'),
+        ),
+      ],
+    ),
+  );
+
+  /// Opens [entry]'s details, to step from through the ones of [days] that
+  /// match the filter.
   void _open(List<AlbumDay> days, AlbumEntry entry) {
     final entries = [
       for (final day in days)
-        for (final e in day.entries)
+        for (final e in day.shown)
           if (e.opens) e,
     ];
     Navigator.of(context).push(
@@ -335,17 +394,31 @@ class _CardsScreenState extends State<CardsScreen> {
     final album = _album;
     final text = Theme.of(context).textTheme;
     final seasons = <int, (int, int)>{};
-    for (final entry in album ?? const <AlbumEntry>[]) {
+    final matching = [...?album?.where(_filter.matches)];
+    for (final entry in matching) {
       final (owned, all) = seasons[entry.season] ?? (0, 0);
       seasons[entry.season] = (owned + (entry.owned ? 1 : 0), all + 1);
     }
     final days = album == null
         ? const <AlbumDay>[]
-        : AlbumDay.group(album, newestFirst: _newestFirst);
+        : AlbumDay.group(album, newestFirst: _newestFirst, filter: _filter);
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.onPick == null ? 'Cards' : CardsScreen.pickTitle),
+        // Smaller where the buttons leave too little room.
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(widget.onPick == null ? 'Cards' : CardsScreen.pickTitle),
+        ),
         actions: [
+          if (album != null && album.isNotEmpty)
+            IconButton(
+              icon: Badge(
+                isLabelVisible: !_filter.isEmpty,
+                child: const Icon(Icons.filter_list_rounded),
+              ),
+              tooltip: 'Filter',
+              onPressed: _showFilter,
+            ),
           if (days.isNotEmpty)
             IconButton(
               icon: const Icon(Icons.manage_search_rounded),
@@ -371,134 +444,251 @@ class _CardsScreenState extends State<CardsScreen> {
                 ),
               ),
             )
-          : LayoutBuilder(
-              builder: (context, constraints) {
-                _offsets = offsetsOf(
-                  days,
-                  constraints.maxWidth,
-                  badged: (day) => _dayBadge(day) != null,
-                );
-                return Stack(
-                  children: [
-                    ScrollConfiguration(
-                      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-                      child: CustomScrollView(
-                        controller: _scroll,
-                        slivers: [
-                          SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(_padding, 16, _rightPadding, 0),
-                            sliver: SliverToBoxAdapter(
-                              child: SizedBox(
-                                height: 24,
-                                child: Text(
-                                  [
-                                    'Collected ${album.where((e) => e.owned).length} of ${album.length}',
-                                    for (final MapEntry(key: season, value: (owned, all))
-                                        in seasons.entries)
-                                      'Season $season: $owned of $all',
-                                  ].join(' · '),
-                                  style: text.bodyMedium,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ),
-                          ),
-                          for (final day in days) ...[
-                            SliverPadding(
-                              padding: const EdgeInsets.fromLTRB(_padding, 16, _rightPadding, 8),
-                              sliver: SliverToBoxAdapter(
-                                child: SizedBox(
-                                  height: 32,
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          _header(day),
-                                          style: text.titleMedium,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!_filter.isEmpty) _filterChips(),
+                Expanded(
+                  child: days.isEmpty
+                      ? _noMatch()
+                      : LayoutBuilder(
+                          builder: (context, constraints) {
+                            _offsets = offsetsOf(
+                              days,
+                              constraints.maxWidth,
+                              badged: (day) => _dayBadge(day) != null,
+                            );
+                            return Stack(
+                              children: [
+                                ScrollConfiguration(
+                                  behavior: ScrollConfiguration.of(
+                                    context,
+                                  ).copyWith(scrollbars: false),
+                                  child: CustomScrollView(
+                                    controller: _scroll,
+                                    slivers: [
+                                      SliverPadding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          _padding,
+                                          16,
+                                          _rightPadding,
+                                          0,
+                                        ),
+                                        sliver: SliverToBoxAdapter(
+                                          child: SizedBox(
+                                            height: 24,
+                                            child: Text(
+                                              [
+                                                'Collected ${matching.where((e) => e.owned).length} of ${matching.length}',
+                                                for (final MapEntry(
+                                                      key: season,
+                                                      value: (owned, all),
+                                                    )
+                                                    in seasons.entries)
+                                                  'Season $season: $owned of $all',
+                                              ].join(' · '),
+                                              style: text.bodyMedium,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
                                         ),
                                       ),
-                                      Text(
-                                        '${day.entries.where((e) => e.owned).length}/${day.entries.length}',
-                                        style: text.labelLarge,
-                                      ),
+                                      for (final day in days) ...[
+                                        SliverPadding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            _padding,
+                                            16,
+                                            _rightPadding,
+                                            8,
+                                          ),
+                                          sliver: SliverToBoxAdapter(
+                                            child: SizedBox(
+                                              height: 32,
+                                              child: Row(
+                                                children: [
+                                                  Expanded(
+                                                    child: Text(
+                                                      _header(day),
+                                                      style: text.titleMedium,
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                  Text(
+                                                    '${day.shown.where((e) => e.owned).length}/${day.shown.length}',
+                                                    style: text.labelLarge,
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        // Below the header, so it stays readable.
+                                        if (_dayBadge(day) case final badge?)
+                                          SliverPadding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                              _padding,
+                                              0,
+                                              _rightPadding,
+                                              0,
+                                            ),
+                                            sliver: SliverToBoxAdapter(
+                                              child: SizedBox(
+                                                height: _badgeHeight,
+                                                child: Align(
+                                                  alignment: Alignment.topLeft,
+                                                  child: badge,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        SliverPadding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            _padding,
+                                            0,
+                                            _rightPadding,
+                                            0,
+                                          ),
+                                          sliver: SliverGrid.builder(
+                                            gridDelegate:
+                                                const SliverGridDelegateWithMaxCrossAxisExtent(
+                                                  maxCrossAxisExtent: _maxTileWidth,
+                                                  // Room for a card at its widest.
+                                                  mainAxisExtent: _tileExtent,
+                                                  crossAxisSpacing: _spacing,
+                                                  mainAxisSpacing: _spacing,
+                                                ),
+                                            itemCount: day.shown.length,
+                                            itemBuilder: (context, index) {
+                                              final entry = day.shown[index];
+                                              final tile = AlbumTile(
+                                                key: ValueKey('album-${entry.id}'),
+                                                entry: entry,
+                                                week: widget.controller.weekOf(entry.week),
+                                                forTrade:
+                                                    entry.kind == AlbumKind.card &&
+                                                    (widget.onPick != null || !entry.owned),
+                                                onTap: switch (widget.onPick) {
+                                                  final pick? when entry.kind == AlbumKind.card =>
+                                                    () => pick(context, entry),
+                                                  null when entry.opens => () => _open(days, entry),
+                                                  null
+                                                      when !entry.owned &&
+                                                          entry.kind == AlbumKind.card =>
+                                                    () => _trade(entry),
+                                                  _ => null,
+                                                },
+                                              );
+                                              // Only cards trade.
+                                              return widget.onPick != null &&
+                                                      entry.kind != AlbumKind.card
+                                                  ? Opacity(opacity: 0.35, child: tile)
+                                                  : tile;
+                                            },
+                                          ),
+                                        ),
+                                      ],
+                                      const SliverToBoxAdapter(child: SizedBox(height: 16)),
                                     ],
                                   ),
                                 ),
-                              ),
-                            ),
-                            // Below the header, so it stays readable.
-                            if (_dayBadge(day) case final badge?)
-                              SliverPadding(
-                                padding: const EdgeInsets.fromLTRB(_padding, 0, _rightPadding, 0),
-                                sliver: SliverToBoxAdapter(
-                                  child: SizedBox(
-                                    height: _badgeHeight,
-                                    child: Align(alignment: Alignment.topLeft, child: badge),
+                                Positioned(
+                                  top: 0,
+                                  bottom: 0,
+                                  right: 0,
+                                  child: TimelineScrubber(
+                                    controller: _scroll,
+                                    labelAt: (offset) => switch (_dayAt(offset)) {
+                                      final day? => _header(day),
+                                      null => '',
+                                    },
                                   ),
                                 ),
-                              ),
-                            SliverPadding(
-                              padding: const EdgeInsets.fromLTRB(_padding, 0, _rightPadding, 0),
-                              sliver: SliverGrid.builder(
-                                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                                  maxCrossAxisExtent: _maxTileWidth,
-                                  // Room for a card at its widest.
-                                  mainAxisExtent: _tileExtent,
-                                  crossAxisSpacing: _spacing,
-                                  mainAxisSpacing: _spacing,
-                                ),
-                                itemCount: day.entries.length,
-                                itemBuilder: (context, index) {
-                                  final entry = day.entries[index];
-                                  final tile = AlbumTile(
-                                    key: ValueKey('album-${entry.id}'),
-                                    entry: entry,
-                                    week: widget.controller.weekOf(entry.week),
-                                    forTrade:
-                                        entry.kind == AlbumKind.card &&
-                                        (widget.onPick != null || !entry.owned),
-                                    onTap: switch (widget.onPick) {
-                                      final pick? when entry.kind == AlbumKind.card => () => pick(
-                                        context,
-                                        entry,
-                                      ),
-                                      null when entry.opens => () => _open(days, entry),
-                                      null when !entry.owned && entry.kind == AlbumKind.card =>
-                                        () => _trade(entry),
-                                      _ => null,
-                                    },
-                                  );
-                                  // Only cards trade.
-                                  return widget.onPick != null && entry.kind != AlbumKind.card
-                                      ? Opacity(opacity: 0.35, child: tile)
-                                      : tile;
-                                },
-                              ),
-                            ),
-                          ],
-                          const SliverToBoxAdapter(child: SizedBox(height: 16)),
-                        ],
-                      ),
-                    ),
-                    Positioned(
-                      top: 0,
-                      bottom: 0,
-                      right: 0,
-                      child: TimelineScrubber(
-                        controller: _scroll,
-                        labelAt: (offset) => switch (_dayAt(offset)) {
-                          final day? => _header(day),
-                          null => '',
-                        },
-                      ),
-                    ),
-                  ],
-                );
-              },
+                              ],
+                            );
+                          },
+                        ),
+                ),
+              ],
             ),
+    );
+  }
+}
+
+/// The sheet to filter the album by who a card portrays and who drew it,
+/// each one of the [players] or anyone. The album follows each choice at
+/// once ([onChanged]).
+class AlbumFilterSheet extends StatefulWidget {
+  const AlbumFilterSheet({
+    super.key,
+    required this.players,
+    required this.initial,
+    required this.onChanged,
+  });
+
+  final List<Player> players;
+  final AlbumFilter initial;
+  final ValueChanged<AlbumFilter> onChanged;
+
+  @override
+  State<AlbumFilterSheet> createState() => _AlbumFilterSheetState();
+}
+
+class _AlbumFilterSheetState extends State<AlbumFilterSheet> {
+  late AlbumFilter _filter = widget.initial;
+
+  void _set(AlbumFilter filter) {
+    setState(() => _filter = filter);
+    widget.onChanged(filter);
+  }
+
+  Widget _choices(String name, String? chosen, ValueChanged<String?> onChosen) => Wrap(
+    key: ValueKey('filter-$name'),
+    spacing: 8,
+    runSpacing: 4,
+    children: [
+      ChoiceChip(
+        label: const Text('Anyone'),
+        selected: chosen == null,
+        onSelected: (_) => onChosen(null),
+      ),
+      for (final player in widget.players)
+        ChoiceChip(
+          label: Text(player.isYou ? '${player.name} (you)' : player.name),
+          selected: chosen == player.name,
+          onSelected: (_) => onChosen(player.name),
+        ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Filter', style: text.titleLarge),
+            const SizedBox(height: 12),
+            Text('Drawing of', style: text.labelLarge),
+            const SizedBox(height: 4),
+            _choices('subject', _filter.subject, (name) => _set(_filter.withSubject(name))),
+            const SizedBox(height: 12),
+            Text('Drawn by', style: text.labelLarge),
+            const SizedBox(height: 4),
+            _choices('artist', _filter.artist, (name) => _set(_filter.withArtist(name))),
+            const SizedBox(height: 16),
+            FilledButton.tonal(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

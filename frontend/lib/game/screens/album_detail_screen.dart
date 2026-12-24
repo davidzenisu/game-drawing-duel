@@ -10,7 +10,8 @@ import 'ranking_detail_screen.dart' show DetailLine;
 
 /// The album's entries you have, one at a time, starting at [initial]:
 /// each with all its details ([AlbumDetails]). The arrows, swiping and the
-/// ← → keys step to the one before or after, in the album's order.
+/// ← → keys step to the one before or after, in the album's order; with a
+/// filter on, only through the ones that match it.
 class AlbumDetailScreen extends StatefulWidget {
   const AlbumDetailScreen({
     super.key,
@@ -19,7 +20,8 @@ class AlbumDetailScreen extends StatefulWidget {
     required this.weekOf,
   });
 
-  /// The entries that open ([AlbumEntry.opens]), in the album's order.
+  /// The entries that open ([AlbumEntry.opens]) and match the album's
+  /// filter, in the album's order.
   final List<AlbumEntry> entries;
   final int initial;
 
