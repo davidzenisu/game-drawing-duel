@@ -22,7 +22,7 @@ import uuid
 from collections import Counter
 from dataclasses import dataclass
 
-from sqlalchemy import case, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session, aliased
 
 from app import days, rules, speed
@@ -101,18 +101,30 @@ def arena_week(server: Server, day: int) -> int:
     return days.week_start(server, day) - 8
 
 
-def records(session: Session, server: Server, day: int) -> list[Record]:
-    """Every player's record against every other player in the Arena voted
-    on in the week before `day`'s, both ways, by roster order."""
-    if speed.is_speed(server):
-        return []
-    winner = aliased(Character)
-    loser = aliased(Character)
-    votes = session.execute(
+def _counted_meetings(
+    session: Session, server: Server, week: int
+) -> dict[tuple[uuid.UUID, uuid.UUID], Meetings]:
+    """Every pair of players' meetings in the Arena of `week`, both ways:
+    what `meetings` makes of its votes, counted by the database, a row per
+    pair of players however many votes. Every fight asks for them (#628)."""
+    winner, loser = aliased(Character), aliased(Character)
+    won, lost = winner.subject_seat_id, loser.subject_seat_id
+    # The pair of players in a fixed order, whoever won.
+    first = case((won < lost, won), else_=lost)
+    second = case((won < lost, lost), else_=won)
+    votes = (
         select(
-            ArenaVote.voter_seat_id,
-            winner.subject_seat_id,
-            loser.subject_seat_id,
+            ArenaVote.voter_seat_id.label("voter"),
+            first.label("first"),
+            second.label("second"),
+            case((won < lost, 1), else_=0).label("first_won"),
+            # Which of the voter's votes on the two players it is.
+            func.row_number()
+            .over(
+                partition_by=(ArenaVote.voter_seat_id, first, second),
+                order_by=(ArenaVote.voted_at, ArenaVote.id),
+            )
+            .label("nth"),
         )
         .join(winner, winner.id == ArenaVote.winner_id)
         .join(
@@ -125,11 +137,34 @@ def records(session: Session, server: Server, day: int) -> list[Record]:
         )
         .where(
             ArenaVote.server_id == server.id,
-            ArenaVote.week == arena_week(server, day),
+            ArenaVote.week == week,
+            won != lost,
         )
-        .order_by(ArenaVote.voted_at, ArenaVote.id)
-    ).all()
-    counted = meetings([tuple(v) for v in votes], rules.WIN_RATE_MATCHUPS_PER_VOTER)
+        .subquery()
+    )
+    counted: dict[tuple[uuid.UUID, uuid.UUID], Meetings] = {}
+    for a, b, a_wins, matchups, voters in session.execute(
+        select(
+            votes.c.first,
+            votes.c.second,
+            func.sum(votes.c.first_won),
+            func.count(),
+            func.count(votes.c.voter.distinct()),
+        )
+        .where(votes.c.nth <= rules.WIN_RATE_MATCHUPS_PER_VOTER)
+        .group_by(votes.c.first, votes.c.second)
+    ):
+        counted[a, b] = Meetings(a_wins, matchups, voters)
+        counted[b, a] = Meetings(matchups - a_wins, matchups, voters)
+    return counted
+
+
+def records(session: Session, server: Server, day: int) -> list[Record]:
+    """Every player's record against every other player in the Arena voted
+    on in the week before `day`'s, both ways, by roster order."""
+    if speed.is_speed(server):
+        return []
+    counted = _counted_meetings(session, server, arena_week(server, day))
     order = {s.id: s.position for s in server.seats}
     return [
         Record(player, against, m.matchups, m.wins, m.voters)
