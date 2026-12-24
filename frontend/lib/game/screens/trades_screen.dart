@@ -10,7 +10,7 @@ import 'trade_offer_screen.dart';
 
 /// Trades between players (`docs/concept/trading-post.md`): every open
 /// trade of the server, a card put up for a copy of a card wanted, one for
-/// one. The ones you can accept come first, then yours to withdraw, the
+/// one. The ones you can accept come first, then yours to withdraw or renew, the
 /// others', and yours closed lately. **New trade** picks the card you want
 /// in the album, then the card you give.
 class TradesScreen extends StatefulWidget {
@@ -91,6 +91,10 @@ class _TradesScreenState extends State<TradesScreen> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
+    Widget renew(TradeBoard board, Trade trade) => BusyButton.text(
+      onPressed: board.tradesLeft == 0 ? null : () => _answer(trade, TradeAnswer.renew),
+      child: const Text('Renew'),
+    );
     return SessionBuilder(
       listenable: c,
       builder: (context) {
@@ -131,10 +135,20 @@ class _TradesScreenState extends State<TradesScreen> {
                       ? board!.copiesOf(trade.offered.card.id)
                       : null,
                   action: switch (trade) {
-                    Trade(isOpen: false) => null,
-                    Trade(mine: true) => BusyButton.text(
-                      onPressed: () => _answer(trade, TradeAnswer.withdraw),
-                      child: const Text('Withdraw'),
+                    Trade(isOpen: false) => board!.canRenew(trade) ? renew(board, trade) : null,
+                    // Side by side, also in the narrowest tiles.
+                    Trade(mine: true) => FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          BusyButton.text(
+                            onPressed: () => _answer(trade, TradeAnswer.withdraw),
+                            child: const Text('Withdraw'),
+                          ),
+                          renew(board!, trade),
+                        ],
+                      ),
                     ),
                     Trade(canAccept: true) => BusyButton(
                       onPressed: board!.tradesLeft == 0

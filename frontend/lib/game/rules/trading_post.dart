@@ -399,6 +399,19 @@ class TradeBoard {
   /// Your cards up in your open trades, by id: they can't go in another.
   Set<String> get upForTrade => {for (final t in yours) t.offered.id};
 
+  /// Whether [trade] can be put up again for another
+  /// [TradingPost.tradeHours], with one of today's trades: yours, still
+  /// open, or expired lately with its card still free to trade.
+  bool canRenew(Trade trade) =>
+      trade.mine &&
+      switch (trade.status) {
+        TradeStatus.open => true,
+        TradeStatus.expired =>
+          !upForTrade.contains(trade.offered.id) &&
+              cards.any((c) => c.id == trade.offered.id && !c.sleeved),
+        _ => false,
+      };
+
   /// How many cards of the challenger [id] you have, those up for trade too.
   int copiesOf(String id) => cards.where((c) => c.card.id == id).length;
 }

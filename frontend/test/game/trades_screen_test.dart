@@ -177,6 +177,98 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('renewing your trades, open or expired lately', (tester) async {
+    tester.view.physicalSize = const Size(900, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await _tradingGame();
+    var board = await game.trades();
+    final given = board.cards.first;
+    final wanted = (await game.cardAlbum()).firstWhere((e) => e.kind == AlbumKind.card && !e.owned);
+    await game.offerTrade(given, wanted);
+    board = await game.trades();
+    expect(board.yours, hasLength(1), reason: 'no friend has the card to accept it');
+    final left = board.tradesLeft;
+    final old = board.yours.single;
+
+    await tester.pumpWidget(MaterialApp(home: TradesScreen(controller: game)));
+    await tester.pumpAndSettle();
+    expect(find.text('Withdraw'), findsOneWidget);
+    await tester.tap(find.text('Renew'));
+    await tester.pumpAndSettle();
+    expect(find.text(TradesScreen.tradesLeftText(left - 1)), findsOneWidget);
+    expect(find.text('Your trades (1)'), findsOneWidget);
+    expect(find.textContaining('Lately'), findsNothing, reason: 'not two trades');
+    board = await game.trades();
+    final renewed = board.yours.single;
+    expect(renewed.id, isNot(old.id));
+    expect((renewed.offered.id, renewed.wanted.id), (given.id, wanted.id));
+
+    // With no trades left today, only withdrawing works.
+    while (board.tradesLeft > 0) {
+      board = await game.answerTrade(board.yours.single, TradeAnswer.renew);
+    }
+    await expectLater(game.answerTrade(board.yours.single, TradeAnswer.renew), throwsStateError);
+    expect((await game.trades()).yours, hasLength(1), reason: 'it stays up');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TradesScreen(key: UniqueKey(), controller: game),
+      ),
+    );
+    await tester.pumpAndSettle();
+    TextButton button(String label) =>
+        tester.widget(find.ancestor(of: find.text(label), matching: find.byType(TextButton)));
+    expect(button('Renew').onPressed, isNull);
+    expect(button('Withdraw').onPressed, isNotNull);
+
+    // Once it expired, it can be put up again from Lately.
+    await game.advanceDay();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TradesScreen(key: UniqueKey(), controller: game),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(TradeStatus.expired.label), findsOneWidget);
+    expect(find.text('Withdraw'), findsNothing);
+    await tester.tap(find.text('Renew'));
+    await tester.pumpAndSettle();
+    expect(find.text(TradeStatus.expired.label), findsNothing);
+    expect(find.text('Your trades (1)'), findsOneWidget);
+    expect(find.text(TradesScreen.tradesLeftText(TradingPost.tradesPerDay - 1)), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('which trades can be renewed', () async {
+    final game = await _tradingGame();
+    final loaded = await game.trades();
+    final card = loaded.cards.first;
+    final wanted = (await game.cardAlbum()).firstWhere((e) => e.kind == AlbumKind.card);
+    Trade trade(TradeStatus status, {bool mine = true}) => Trade(
+      id: status.name,
+      owner: game.you,
+      mine: mine,
+      offered: card,
+      wanted: wanted,
+      status: status,
+      expiresAt: DateTime.now(),
+    );
+    bool can(Trade trade, {List<Trade> others = const [], List<TradingCard>? cards}) => TradeBoard(
+      tradesLeft: 1,
+      trades: [trade, ...others],
+      cards: cards ?? [card],
+    ).canRenew(trade);
+    final expired = trade(TradeStatus.expired);
+    expect(can(trade(TradeStatus.open)), isTrue);
+    expect(can(trade(TradeStatus.open, mine: false)), isFalse);
+    expect(can(expired), isTrue);
+    expect(can(expired, cards: []), isFalse, reason: 'its card is gone');
+    expect(can(expired, others: [trade(TradeStatus.open)]), isFalse, reason: 'up again already');
+    for (final status in [TradeStatus.accepted, TradeStatus.withdrawn, TradeStatus.cancelled]) {
+      expect(can(trade(status)), isFalse, reason: status.name);
+    }
+  });
+
   testWidgets("the album's blanks show their type, and a card's opens a trade for it", (
     tester,
   ) async {

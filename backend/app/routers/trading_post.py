@@ -415,6 +415,18 @@ def withdraw_trade(
     return _answer(code, trade_id, player.id, session, trades.withdraw)
 
 
+@router.post(
+    "/{code}/trading-post/trades/{trade_id}/renew",
+    response_model=TradesResponse,
+)
+def renew_trade(
+    code: Code, trade_id: uuid.UUID, player: CurrentPlayer, session: DbSession
+) -> TradesResponse:
+    """Puts up a trade of yours again for a full day, while it's open or
+    shortly after it expired. Counts as one of your trades of the day."""
+    return _answer(code, trade_id, player.id, session, trades.renew)
+
+
 class _AlbumEntries:
     """Album entries as `seat` sees them: those they have with their
     drawing and details, the others only by name."""

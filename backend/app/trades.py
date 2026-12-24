@@ -3,7 +3,8 @@ one of their cards for a copy of a challenger they want, picked in the
 album, and anyone else on the server who has one can accept: the two cards
 change hands at once, one for one. A trade stays open
 `rules.TRADE_HOURS` hours, and the player who put it up can withdraw it
-until it's accepted. Each player takes part in `rules.TRADES_PER_DAY`
+until it's accepted, or renew it (`renew`), also shortly after it expired,
+for another of their trades of the day. Each player takes part in `rules.TRADES_PER_DAY`
 trades a day at most (`trades_left`). Any card you have and haven't used up
 in an army or sleeved trades, but a card is up in one trade at a time; one
 sent in an army cancels its trade (`cancel_holding`)."""
@@ -18,6 +19,10 @@ from sqlalchemy.orm import Session
 
 from app import pulls, rules, trading_post
 from app.models import Card, Server, ServerSeat, Trade, TradeStatus
+
+# How many days a closed trade stays listed for its players (`of`), and an
+# expired one can be renewed (`renew`).
+LATELY_DAYS = 3
 
 
 class TradeError(Exception):
@@ -257,9 +262,48 @@ def withdraw(
     return trade
 
 
+def renew(
+    session: Session,
+    server: Server,
+    seat: ServerSeat,
+    trade_id: uuid.UUID,
+    day: int,
+    now: datetime,
+) -> Trade:
+    """Puts up a trade of `seat` again, for a full `rules.TRADE_HOURS` from
+    now: one that's still open, or that expired in the last few days. The
+    old trade closes and a new one of the same cards takes its place, so
+    both count on the day they were put up (`trades_left`), and what goes
+    for a new trade goes for it (`offer`). Doesn't commit."""
+    trade = _trade(session, server, trade_id)
+    if trade.sender_id != seat.id:
+        raise TradeError("That trade isn't yours")
+    pulls.lock(session, seat.id)
+    closed = session.execute(
+        update(Trade)
+        .where(
+            Trade.id == trade.id,
+            or_(
+                Trade.status == TradeStatus.OPEN.value,
+                and_(
+                    Trade.status == TradeStatus.EXPIRED.value,
+                    Trade.answered_day > day - LATELY_DAYS,
+                ),
+            ),
+        )
+        .values(status=TradeStatus.RENEWED.value, answered_day=day)
+        .execution_options(synchronize_session=False)
+    )
+    if closed.rowcount == 0:
+        raise TradeError("That trade can't be renewed any more")
+    session.refresh(trade)
+    return offer(session, server, seat, trade.card_id, trade.wanted_id, day, now)
+
+
 def of(session: Session, server: Server, seat: ServerSeat, day: int) -> list[Trade]:
     """The trades to show you: every open trade of the server, and yours
-    (put up or accepted) closed in the last few days, the newest first."""
+    (put up or accepted) closed in the last few days, the newest first. Not those renewed: the
+    trade that took their place is there."""
     return list(
         session.scalars(
             select(Trade)
@@ -269,7 +313,8 @@ def of(session: Session, server: Server, seat: ServerSeat, day: int) -> list[Tra
                     Trade.status == TradeStatus.OPEN.value,
                     and_(
                         or_(Trade.sender_id == seat.id, Trade.receiver_id == seat.id),
-                        Trade.answered_day > day - 3,
+                        Trade.answered_day > day - LATELY_DAYS,
+                        Trade.status != TradeStatus.RENEWED.value,
                     ),
                 ),
             )

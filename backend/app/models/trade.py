@@ -27,6 +27,9 @@ class TradeStatus(enum.StrEnum):
     EXPIRED = "expired"
     # Its card went elsewhere: in an army.
     CANCELLED = "cancelled"
+    # Put up again by its player, as a new trade of the same cards. Kept
+    # for the day's count only: nobody is shown it.
+    RENEWED = "renewed"
 
 
 class Trade(Base):

@@ -2891,7 +2891,9 @@ class MockGameSession extends GameSession {
       trades: [
         for (final t in _trades)
           if (t.isOpen ||
-              ((t.owner.id == you.id || t.receiver?.id == you.id) && t.answeredDay! > _day - 3))
+              (!t.renewed &&
+                  (t.owner.id == you.id || t.receiver?.id == you.id) &&
+                  t.answeredDay! > _day - 3))
             Trade(
               id: t.id,
               owner: t.owner,
@@ -2976,17 +2978,27 @@ class MockGameSession extends GameSession {
   @override
   Future<TradeBoard> offerTrade(TradingCard offered, AlbumEntry wanted) async {
     _tradeOffers;
+    if (wanted.kind != AlbumKind.card) throw StateError('No such card at the Trading Post.');
+    _putUp(offered, wanted.id);
+    notifyListeners();
+    return _tradeBoard();
+  }
+
+  /// Puts up your card [offered] for a copy of [wantedId], in the place of
+  /// your trade [renewed] if it's a renewal.
+  void _putUp(TradingCard offered, String wantedId, {_MockTrade? renewed}) {
     if (!_tradingCards.any((c) => c.id == offered.id)) {
       throw StateError("That isn't your card any more.");
     }
     if (_tradingCards.any((c) => c.id == offered.id && c.sleeved)) {
       throw StateError('That card is sleeved: only its duplicates trade.');
     }
-    if (_upForTrade(null).contains(offered.id)) {
+    if (_trades.any(
+      (t) => t != renewed && t.isOpen && t.owner.id == you.id && t.offered.id == offered.id,
+    )) {
       throw StateError('That card is up in another trade of yours.');
     }
-    if (wanted.kind != AlbumKind.card) throw StateError('No such card at the Trading Post.');
-    if (wanted.id == offered.card.id) throw StateError("That's the same card.");
+    if (wantedId == offered.card.id) throw StateError("That's the same card.");
     if (_tradesLeft == 0) {
       throw StateError("You've made your ${TradingPost.tradesPerDay} trades for today.");
     }
@@ -2996,19 +3008,22 @@ class MockGameSession extends GameSession {
         id: 'trade-${_trades.length + 1}',
         owner: you,
         offered: offered,
-        wantedId: wanted.id,
+        wantedId: wantedId,
         day: _day,
       ),
     );
-    notifyListeners();
-    return _tradeBoard();
+    renewed
+      ?..renewed = true
+      ..close(TradeStatus.withdrawn, _day);
   }
 
   @override
   Future<TradeBoard> answerTrade(Trade trade, TradeAnswer answer) async {
     _tradeOffers;
     final t = _trades.where((t) => t.id == trade.id).firstOrNull;
-    if (t == null || !t.isOpen) throw StateError("That trade isn't open any more.");
+    if (t == null || !(t.isOpen || answer == TradeAnswer.renew)) {
+      throw StateError("That trade isn't open any more.");
+    }
     switch (answer) {
       case TradeAnswer.accept:
         if (t.owner.id == you.id) throw StateError("That's your own trade.");
@@ -3022,6 +3037,11 @@ class MockGameSession extends GameSession {
       case TradeAnswer.withdraw:
         if (t.owner.id != you.id) throw StateError("That trade isn't yours.");
         t.close(TradeStatus.withdrawn, _day);
+      case TradeAnswer.renew:
+        if (t.owner.id != you.id) throw StateError("That trade isn't yours.");
+        final lately = t.status == TradeStatus.expired && t.answeredDay! > _day - 3;
+        if (!t.isOpen && !lately) throw StateError("That trade can't be renewed any more.");
+        _putUp(t.offered, t.wantedId, renewed: t);
     }
     notifyListeners();
     return _tradeBoard();
@@ -3939,6 +3959,10 @@ class _MockTrade {
   Player? receiver;
   TradingCard? received;
   int? answeredDay;
+
+  /// Put up again as a new trade: it only counts for its day, and isn't
+  /// shown any more.
+  bool renewed = false;
 
   bool get isOpen => status == TradeStatus.open;
 

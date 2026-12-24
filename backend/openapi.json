@@ -5216,7 +5216,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.106.0"
+    "version": "0.107.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -10353,6 +10353,65 @@
           }
         ],
         "summary": "Accept Trade",
+        "tags": [
+          "trading-post"
+        ]
+      }
+    },
+    "/servers/{code}/trading-post/trades/{trade_id}/renew": {
+      "post": {
+        "description": "Puts up a trade of yours again for a full day, while it's open or\nshortly after it expired. Counts as one of your trades of the day.",
+        "operationId": "renew_trade_servers__code__trading_post_trades__trade_id__renew_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "trade_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Trade Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Renew Trade",
         "tags": [
           "trading-post"
         ]
