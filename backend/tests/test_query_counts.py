@@ -52,6 +52,9 @@ class QueryCountTests(FinaleTestCase):
         # one query for all of them, and no hand-out worked out again.
         self.assertEqual(len(self.reading(statements, "challenger_prompt")), 1)
         self.assertEqual(self.reading(statements, "hint_assignment"), [])
+        # Who won is stored with each fight: no fighters (#628).
+        self.assertEqual(len(self.reading(statements, "fight")), 1)
+        self.assertEqual(self.reading(statements, "fighter"), [])
 
     def test_your_challengers_load_their_fights_together(self) -> None:
         # Three queries per challenger before (#611).

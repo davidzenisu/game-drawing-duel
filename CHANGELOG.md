@@ -9,6 +9,12 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.105.2] - 2026-12-24
+
+### Fixed
+- The **campaign** and the **week's ranking** open faster: they no longer load
+  every fighter of every fight to know who won.
+
 ## [0.105.1] - 2026-12-24
 
 ### Fixed

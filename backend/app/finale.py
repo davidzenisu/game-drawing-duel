@@ -22,11 +22,11 @@ from dataclasses import dataclass, replace
 
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, load_only, selectinload
 from sqlalchemy.orm.attributes import set_committed_value
 
 from app import days, fights, player_stats, rules, speed
-from app.models import Boost, Character, Fight, Fighter, Server, WeeklyHero
+from app.models import Boost, Character, Fight, Server, WeeklyHero
 
 
 def finale_day(server: Server, day: int) -> int:
@@ -65,7 +65,8 @@ def ranking(session: Session, server: Server, day: int) -> list[Ranked]:
     complete (`app.fights.complete_boosts`, `app.fights.complete_fights`).
 
     A few queries whatever the number of challengers: the challengers, all of
-    their fights with the fighters, and all of their boost stars at once."""
+    their fights and all of their boost stars at once. Of the fights only who
+    won, not the fighters: the campaign ranks every week it has (#628)."""
     drawn_from, drawn_to = days.drawn_for_fights(day - 6, day)
     challengers = session.scalars(
         select(Character)
@@ -83,7 +84,9 @@ def ranking(session: Session, server: Server, day: int) -> list[Ranked]:
         select(Fight)
         .where(Fight.challenger_id.in_(ids), Fight.day <= day)
         .order_by(Fight.day, Fight.id)
-        .options(selectinload(Fight.fighters).selectinload(Fighter.character))
+        .options(
+            load_only(Fight.challenger_id, Fight.owner_seat_id, Fight.fighters_win)
+        )
     ):
         fought[fight.challenger_id].append(fight)
     boosted = dict(
@@ -96,10 +99,7 @@ def ranking(session: Session, server: Server, day: int) -> list[Ranked]:
     entries = []
     for challenger in challengers:
         against = fought[challenger.id]
-        won = [
-            (f.owner_seat_id, not fights.outcome(session, f).fighters_win)
-            for f in against
-        ]
+        won = [(f.owner_seat_id, not _fighters_won(session, f)) for f in against]
         wins = sum(w for _, w in won)
         stars = rules.challenger_stars(boosted.get(challenger.id, 0))
         entries.append(Ranked(challenger, stars, len(against), wins, tuple(won)))
@@ -127,6 +127,14 @@ def ranking(session: Session, server: Server, day: int) -> list[Ranked]:
         ]
     )
     return [entries[i] for i in order]
+
+
+def _fighters_won(session: Session, fight: Fight) -> bool:
+    """As `fights.outcome`, which loads the fighters: only needed for fights
+    picked before results were stored (`fights.decide_fights`)."""
+    if fight.fighters_win is None:
+        return fights.outcome(session, fight).fighters_win
+    return fight.fighters_win
 
 
 def heroes_of(
