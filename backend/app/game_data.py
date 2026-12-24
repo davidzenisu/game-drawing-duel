@@ -6,6 +6,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.models import (
+    ArenaResult,
     Boost,
     BoostBalanceWeek,
     BusyStreakDay,
@@ -49,6 +50,7 @@ def delete_game_data(session: Session, server: Server) -> list[uuid.UUID]:
         delete(ChallengerPrompt).where(ChallengerPrompt.author_seat_id.in_(seat_ids)),
         delete(Character).where(Character.server_id == server.id),
         delete(SetupAssignment).where(SetupAssignment.artist_seat_id.in_(seat_ids)),
+        delete(ArenaResult).where(ArenaResult.server_id == server.id),
         delete(BoostBalanceWeek).where(BoostBalanceWeek.server_id == server.id),
         delete(BusyStreakDay).where(BusyStreakDay.seat_id.in_(seat_ids)),
     ):

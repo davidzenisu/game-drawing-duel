@@ -1,4 +1,4 @@
-from app.models.arena import ArenaHero, ArenaVote
+from app.models.arena import ArenaHero, ArenaResult, ArenaVote
 from app.models.campaign import CampaignProgress, CampaignSharedHero, CampaignWorld
 from app.models.card import CallToArms, Card, Recruit, Sleeve
 from app.models.character import Character
@@ -18,6 +18,7 @@ from app.models.upgrade import Upgrade
 
 __all__ = [
     "ArenaHero",
+    "ArenaResult",
     "ArenaVote",
     "Boost",
     "BoostBalanceWeek",

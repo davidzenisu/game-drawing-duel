@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    JSON,
     DateTime,
     Float,
     ForeignKey,
@@ -103,3 +104,40 @@ class ArenaHero(Base):
     )
 
     character: Mapped[Character | None] = relationship()
+
+
+class ArenaResult(Base):
+    """A stored value: a decided Arena's ranking (`app.arena.results`),
+    everyone's (`seat_id` null) or a player's own. It never changes once the
+    Arena is decided, so it's stored the first time it's asked for and read
+    from here on, instead of the Arena's thousands of votes. Cleared with
+    the server's markers by `POST /manage/servers/{code}/recalculate` (or by
+    deleting the rows by hand), and computed afresh the next time (README,
+    "Stored markers")."""
+
+    __tablename__ = "arena_result"
+    __table_args__ = (
+        # One row without a seat: everyone's.
+        UniqueConstraint(
+            "server_id", "week", "seat_id", postgresql_nulls_not_distinct=True
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=new_id)
+    server_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("server.id", ondelete="CASCADE"), nullable=False
+    )
+    # The Arena: the last day of its challengers' week.
+    week: Mapped[int] = mapped_column(Integer, nullable=False)
+    seat_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("server_seat.id", ondelete="CASCADE"), index=True
+    )
+    # Its challengers, best first, each a list: id, rating, score, matchups,
+    # opponents (`app.arena.Result`).
+    data: Mapped[list] = mapped_column(JSON, nullable=False)
+    stored_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+        server_default=func.now(),
+    )

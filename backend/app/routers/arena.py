@@ -135,16 +135,21 @@ def get_arena_ranking(
         return None
     crowned = arena.winners_of(session, server, week)
     winners = {h.character_id: h for h in crowned}
-    entries = arena.challengers(session, server, week)
-    votes = arena.votes_of(session, server, week)
-    personal = arena.personal_standings(entries, votes, seat)
-    # Everyone's ranking stays secret until the Arena is decided.
-    secret = this_week and not reveal
-    everyone = (
-        []
-        if secret
-        else arena.ranking(session, server, week, crowned, entries=entries, votes=votes)
-    )
+    if reveal or this_week:
+        # The open Arena, by its votes so far.
+        entries = arena.challengers(session, server, week)
+        votes = arena.votes_of(session, server, week)
+        personal = arena.personal_standings(entries, votes, seat)
+        # Everyone's ranking stays secret until the Arena is decided.
+        everyone = (
+            arena.ranking(session, server, week, crowned, entries=entries, votes=votes)
+            if reveal
+            else []
+        )
+    else:
+        everyone, personal = arena.decided_rankings(session, server, seat, week)
+        # Keeps the rankings it worked out (`ArenaResult`).
+        session.commit()
 
     def standing(place: int, s: arena.Standing) -> ArenaStanding:
         return ArenaStanding(
