@@ -709,16 +709,23 @@ def _chance_fighters(rng: random.Random, owned: list[Character]) -> list[Charact
     return best[:MAX_FIGHTERS]
 
 
-def fights_on(session: Session, server: Server, day: int) -> list[Fight]:
-    return list(
-        session.scalars(
-            select(Fight)
-            .join(ServerSeat, ServerSeat.id == Fight.owner_seat_id)
-            .where(ServerSeat.server_id == server.id, Fight.day == day)
-            .options(*_FIGHT_RESPONSE)
-            .order_by(ServerSeat.position, Fight.one_more)
-        )
+def fights_on(
+    session: Session, server: Server, day: int, seat: ServerSeat | None = None
+) -> list[Fight]:
+    """The fights of `day`, in roster order of the fighters' players; with
+    `seat`, only theirs and the ones against a challenger they drew."""
+    query = (
+        select(Fight)
+        .join(ServerSeat, ServerSeat.id == Fight.owner_seat_id)
+        .where(ServerSeat.server_id == server.id, Fight.day == day)
+        .options(*_FIGHT_RESPONSE)
+        .order_by(ServerSeat.position, Fight.one_more)
     )
+    if seat is not None:
+        query = query.join(Character, Character.id == Fight.challenger_id).where(
+            or_(Fight.owner_seat_id == seat.id, Character.artist_seat_id == seat.id)
+        )
+    return list(session.scalars(query))
 
 
 def win_rewards(server: Server, day: int, fight: Fight) -> list[str]:

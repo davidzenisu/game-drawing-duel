@@ -300,6 +300,29 @@ def _votes_by_day(session: Session, seat: ServerSeat, week: int) -> Counter[int]
     return Counter({day: count for day, count in rows})
 
 
+def _drawn_by(session: Session, server: Server, week: int) -> Counter[uuid.UUID]:
+    """How many of the Arena of `week`'s challengers (`challengers`) each
+    seat drew, counted by the database."""
+    drawn_from, drawn_to = days.drawn_for_fights(week - 6, week)
+    heroes = select(WeeklyHero.character_id).where(
+        WeeklyHero.server_id == server.id,
+        WeeklyHero.day == week,
+        WeeklyHero.character_id.is_not(None),
+    )
+    rows = session.execute(
+        select(Character.artist_seat_id, func.count())
+        .where(
+            Character.server_id == server.id,
+            Character.assignment_id.is_(None),
+            Character.day >= drawn_from,
+            Character.day <= drawn_to,
+            Character.id.not_in(heroes),
+        )
+        .group_by(Character.artist_seat_id)
+    )
+    return Counter({seat_id: count for seat_id, count in rows})
+
+
 def _voted_pairs(
     session: Session, seat: ServerSeat, week: int
 ) -> dict[tuple[uuid.UUID, uuid.UUID], int]:
@@ -385,17 +408,18 @@ def state(
     """`seat`'s Arena on `day`, with its next matchup unless not
     `with_matchup`. The finales must be decided (`finale.settle`). A few
     queries for the Arena, whatever its size: its challengers (not ranked:
-    matchups don't need their week's ranking), your votes (only counted
-    without the matchup) and everyone's, counted (`tally`)."""
+    matchups don't need their week's ranking) and your votes, both only
+    counted without the matchup, and everyone's votes, counted (`tally`)."""
     week = open_week(server, day)
     if week is None:
         return ArenaState()
-    entries = challengers(session, server, week, ranked=False)
     if with_matchup:
+        entries = challengers(session, server, week, ranked=False)
         voted = _voted_pairs(session, seat, week)
         return _state(session, server, seat, day, week, entries, voted)
+    drawn = _drawn_by(session, server, week)
     by_day = _votes_by_day(session, seat, week)
-    return _counted(session, server, seat, day, week, entries, by_day)
+    return _counted(session, server, seat, day, week, drawn, by_day)
 
 
 def _counted(
@@ -404,19 +428,20 @@ def _counted(
     seat: ServerSeat,
     day: int,
     week: int,
-    entries: list[Character],
+    drawn: Counter[uuid.UUID],
     by_day: Counter[int],
     rewarded: bool | None = None,
 ) -> ArenaState:
-    """`seat`'s Arena of `week` on `day`, without its matchups, from its
-    challengers and how many votes `seat` cast on each day; whether today's
-    pack earned its stars is looked up unless `rewarded`."""
-    theirs = sum(c.artist_seat_id != seat.id for c in entries)
+    """`seat`'s Arena of `week` on `day`, without its matchups, from how
+    many of its challengers each seat drew (`_drawn_by`) and how many votes
+    `seat` cast on each day; whether today's pack earned its stars is looked
+    up unless `rewarded`."""
+    theirs = drawn.total() - drawn[seat.id]
     pairs = theirs * (theirs - 1) // 2  # As many as `_pairs` gives.
     before = sum(n for d, n in by_day.items() if d < day)
     return ArenaState(
         week=week,
-        challengers=len(entries),
+        challengers=drawn.total(),
         votes_today=by_day[day],
         cap=rules.arena_daily_cap(pairs - before, ends_on(week) - day + 1),
         rewarded=bool(stars.granted(session, seat.id, [_pack_reason(day)]))
@@ -437,8 +462,9 @@ def _state(
 ) -> ArenaState:
     """`_counted` with the next matchups, from the pairs `seat` voted on
     (`_voted_pairs`)."""
+    drawn = Counter(c.artist_seat_id for c in entries)
     state = _counted(
-        session, server, seat, day, week, entries, Counter(voted.values()), rewarded
+        session, server, seat, day, week, drawn, Counter(voted.values()), rewarded
     )
     left = state.cap - state.votes_today
     if left <= 0:
@@ -478,9 +504,8 @@ def vote(
         raise VoteRejected("The winner must be one of the matchup")
     in_arena = challengers(session, server, week, ranked=False)
     voted = _voted_pairs(session, seat, week)
-    current = _counted(
-        session, server, seat, day, week, in_arena, Counter(voted.values())
-    )
+    drawn = Counter(c.artist_seat_id for c in in_arena)
+    current = _counted(session, server, seat, day, week, drawn, Counter(voted.values()))
     if current.votes_today >= current.cap:
         raise VoteRejected("That's all for today")
     entries = {c.id: c for c in in_arena}

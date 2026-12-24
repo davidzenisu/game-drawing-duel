@@ -1,8 +1,10 @@
 import re
+import uuid
 from contextlib import contextmanager
 
-from sqlalchemy import event
+from sqlalchemy import event, select
 
+from app.models import Fight, ServerSeat
 from tests.test_finale import FinaleTestCase
 
 
@@ -95,3 +97,42 @@ class QueryCountTests(FinaleTestCase):
                 if "character.id = ?" in s
             ]
         )
+
+    def test_today_counts_the_arenas_challengers(self) -> None:
+        self.get_ok("today")
+        with self.queries() as statements:
+            shown = self.get_ok("today")
+        self.assertGreater(shown["arena"]["challengers"], 0)
+        self.assertEqual(
+            shown["arena"], self.get_ok("arena")["status"], "as the Arena counts them"
+        )
+        # The week's drawings by their artists, not one by one (#628).
+        week = [
+            s for s in self.reading(statements, "character") if "character.day >=" in s
+        ]
+        self.assertTrue([s for s in week if "count(*)" in s])
+
+    def test_today_loads_only_your_fights_of_yesterday(self) -> None:
+        self.get_ok("today")
+        loaded: list[Fight] = []
+
+        def count(fight, _context) -> None:
+            loaded.append(fight)
+
+        event.listen(Fight, "load", count)
+        try:
+            shown = self.get_ok("today")
+        finally:
+            event.remove(Fight, "load", count)
+        yesterday = shown["day"] - 1
+        with self.session_factory() as session:
+            fights = session.scalars(select(Fight).where(Fight.day == yesterday)).all()
+            seat = session.scalar(select(ServerSeat).where(ServerSeat.position == 0))
+            yours = {
+                f.id
+                for f in fights
+                if seat.id in (f.owner_seat_id, f.challenger.artist_seat_id)
+            }
+        self.assertLess(len(yours), len(fights), "others fought too")
+        self.assertEqual({uuid.UUID(r["id"]) for r in shown["results"]}, yours)
+        self.assertEqual({f.id for f in loaded if f.day == yesterday}, yours)

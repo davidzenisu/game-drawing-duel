@@ -157,8 +157,7 @@ def _today(session: Session, server: Server, seat: ServerSeat) -> TodayResponse:
         boost_forfeited=fights.missed_drawing(session, server, day, seat),
         results=[
             fight_response(session, server, f)
-            for f in fights.fights_on(session, server, day - 1)
-            if seat.id in {f.owner_seat_id, f.challenger.artist_seat_id}
+            for f in fights.fights_on(session, server, day - 1, seat)
         ],
         hurry_sent_to=hurry_target,
         hurry_message=hurry_message,
@@ -934,6 +933,6 @@ def get_fights_of_day(
     # In roster order of the fighters' players.
     return [
         fight_response(session, server, fight)
-        for fight in fights.fights_on(session, server, day)
+        for fight in fights.fights_on(session, server, day, seat)
         if fights.your_fight(fight, seat)
     ]
