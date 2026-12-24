@@ -2,7 +2,6 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
-    JSON,
     DateTime,
     Float,
     ForeignKey,
@@ -107,9 +106,9 @@ class ArenaHero(Base):
 
 
 class ArenaResult(Base):
-    """A stored value: a decided Arena's ranking (`app.arena.results`),
-    everyone's (`seat_id` null) or a player's own. It never changes once the
-    Arena is decided, so it's stored the first time it's asked for and read
+    """A stored value: a challenger's standing in a decided Arena
+    (`app.arena.results`), in everyone's ranking (`seat_id` null) or in a
+    player's own. It never changes once the Arena is decided, so it's stored the first time it's asked for and read
     from here on, instead of the Arena's thousands of votes. Cleared with
     the server's markers by `POST /manage/servers/{code}/recalculate` (or by
     deleting the rows by hand), and computed afresh the next time (README,
@@ -117,9 +116,13 @@ class ArenaResult(Base):
 
     __tablename__ = "arena_result"
     __table_args__ = (
-        # One row without a seat: everyone's.
+        # Without a seat, everyone's ranking: once per challenger too.
         UniqueConstraint(
-            "server_id", "week", "seat_id", postgresql_nulls_not_distinct=True
+            "server_id",
+            "week",
+            "seat_id",
+            "character_id",
+            postgresql_nulls_not_distinct=True,
         ),
     )
 
@@ -132,9 +135,16 @@ class ArenaResult(Base):
     seat_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("server_seat.id", ondelete="CASCADE"), index=True
     )
-    # Its challengers, best first, each a list: id, rating, score, matchups,
-    # opponents (`app.arena.Result`).
-    data: Mapped[list] = mapped_column(JSON, nullable=False)
+    character_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("character.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # Its place in the ranking, from 1.
+    place: Mapped[int] = mapped_column(Integer, nullable=False)
+    # As in `app.arena.Standing`.
+    rating: Mapped[float] = mapped_column(Float, nullable=False)
+    score: Mapped[float] = mapped_column(Float, nullable=False)
+    matchups: Mapped[int] = mapped_column(Integer, nullable=False)
+    opponents: Mapped[float | None] = mapped_column(Float)
     stored_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

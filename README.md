@@ -433,7 +433,7 @@ that only depend on days that are over are stored the same way:
 | `server.settled_through_day` | Every finale and Arena over by that day is decided (`app.finale.settle`), so settling returns at once until the next day | After settling, to yesterday. It only ever moves up | By the recalculate route, or by hand |
 | `busy_streak_day` rows | A player's busy streak (Addict, `app.player_stats`) through a day that's over | For every day that's over, the first time player stats, a week's trophies or the account menu's streak ask for it, worked out forward from the latest stored one | By the recalculate route, or by deleting the server's seats' rows by hand |
 | `boost_balance_week` rows | A week's boost balance (`app.boost_balance`): its stars and the fights they come from | The first time it's asked for once the fights up to the week before's Saturday are all completed (`fights_completed_through`) and decided | By the recalculate route, or by deleting the server's rows by hand |
-| `arena_result` rows | A decided Arena's ranking, everyone's and each player's own (`app.arena.results`) | For everyone at once, the first time anyone asks for one (the album, the Arena's ranking) once it's decided | By the recalculate route, or by deleting the server's rows by hand |
+| `arena_result` rows | A decided Arena's rankings, a row per challenger: everyone's (`seat_id` null) and each player's own (`app.arena.results`) | For everyone at once, the first time anyone asks for one (the album, the Arena's ranking) once it's decided | By the recalculate route, or by deleting the server's rows by hand |
 
 Completing a day up to its marker returns at once. A null marker (every
 server right after the migration) makes the next request run the full

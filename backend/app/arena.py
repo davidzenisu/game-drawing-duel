@@ -30,7 +30,7 @@ from collections import Counter
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass, replace
 
-from sqlalchemy import case, func, or_, select, union_all
+from sqlalchemy import case, func, insert, or_, select, union_all
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased, selectinload
 
@@ -669,41 +669,41 @@ def results(
     its votes are loaded once and not again (#628). They go in with the
     request's next commit."""
     weeks = set(weeks)
-    stored: dict[tuple[int, uuid.UUID | None], list] = {
-        (week, seat_id): data
-        for week, seat_id, data in session.execute(
-            select(ArenaResult.week, ArenaResult.seat_id, ArenaResult.data).where(
-                ArenaResult.server_id == server.id,
-                ArenaResult.week.in_(weeks),
-                or_(ArenaResult.seat_id.is_(None), ArenaResult.seat_id == seat.id),
-            )
+    everyones: dict[int, list[Result]] = {week: [] for week in weeks}
+    own: dict[int, list[Result]] = {week: [] for week in weeks}
+    for week, is_everyones, *values in session.execute(
+        select(
+            ArenaResult.week,
+            ArenaResult.seat_id.is_(None),
+            ArenaResult.character_id,
+            ArenaResult.rating,
+            ArenaResult.score,
+            ArenaResult.matchups,
+            ArenaResult.opponents,
         )
-    }
+        .where(
+            ArenaResult.server_id == server.id,
+            ArenaResult.week.in_(weeks),
+            or_(ArenaResult.seat_id.is_(None), ArenaResult.seat_id == seat.id),
+        )
+        .order_by(ArenaResult.place)
+    ):
+        if is_everyones:
+            everyones[week].append(Result(*values, rules.ARENA_MIN_MATCHUPS))
+        else:
+            own[week].append(Result(*values, rules.ARENA_PERSONAL_MIN_MATCHUPS))
     for week in sorted(weeks):
-        if (week, None) not in stored or (week, seat.id) not in stored:
-            for seat_id, data in _computed_results(session, server, week).items():
-                stored[week, seat_id] = data
-
-    def read(week: int, seat_id: uuid.UUID | None, least: int) -> list[Result]:
-        return [
-            Result(uuid.UUID(id), rating, score, matchups, opponents, least)
-            for id, rating, score, matchups, opponents in stored[week, seat_id]
-        ]
-
-    return {
-        week: (
-            read(week, None, rules.ARENA_MIN_MATCHUPS),
-            read(week, seat.id, rules.ARENA_PERSONAL_MIN_MATCHUPS),
-        )
-        for week in weeks
-    }
+        if not everyones[week] or not own[week]:
+            computed = _computed_results(session, server, week)
+            everyones[week], own[week] = computed[None], computed[seat.id]
+    return {week: (everyones[week], own[week]) for week in weeks}
 
 
 def _computed_results(
     session: Session, server: Server, week: int
-) -> dict[uuid.UUID | None, list]:
+) -> dict[uuid.UUID | None, list[Result]]:
     """The Arena of `week`'s rankings from its votes, by seat, everyone's
-    under None, as `ArenaResult.data`; stored if it's decided."""
+    under None; stored if it's decided."""
     entries = challengers(session, server, week)
     votes = votes_of(session, server, week)
     ranked = {None: ranking(session, server, week, entries=entries, votes=votes)}
@@ -711,7 +711,14 @@ def _computed_results(
         ranked[seat.id] = personal_standings(entries, votes, seat)
     computed = {
         seat_id: [
-            [str(s.challenger.id), s.rating, s.score, s.matchups, s.opponents]
+            Result(
+                s.challenger.id,
+                s.rating,
+                s.score,
+                s.matchups,
+                s.opponents,
+                s.min_matchups,
+            )
             for s in standings_
         ]
         for seat_id, standings_ in ranked.items()
@@ -723,20 +730,33 @@ def _computed_results(
         return computed
     there = set(
         session.scalars(
-            select(ArenaResult.seat_id).where(
-                ArenaResult.server_id == server.id, ArenaResult.week == week
-            )
+            select(ArenaResult.seat_id)
+            .where(ArenaResult.server_id == server.id, ArenaResult.week == week)
+            .distinct()
         )
     )
-    try:
-        with session.begin_nested():
-            session.add_all(
-                ArenaResult(server_id=server.id, week=week, seat_id=seat_id, data=data)
-                for seat_id, data in computed.items()
-                if seat_id not in there
-            )
-    except IntegrityError:
-        pass  # Someone else stored them at the same time.
+    rows = [
+        {
+            "server_id": server.id,
+            "week": week,
+            "seat_id": seat_id,
+            "character_id": r.challenger_id,
+            "place": place,
+            "rating": r.rating,
+            "score": r.score,
+            "matchups": r.matchups,
+            "opponents": r.opponents,
+        }
+        for seat_id, results_ in computed.items()
+        if seat_id not in there
+        for place, r in enumerate(results_, 1)
+    ]
+    if rows:
+        try:
+            with session.begin_nested():
+                session.execute(insert(ArenaResult), rows)
+        except IntegrityError:
+            pass  # Someone else stored them at the same time.
     return computed
 
 

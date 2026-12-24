@@ -674,6 +674,11 @@ class StoredResultTests(ArenaTestCase):
         with self.session_factory() as session:
             return session.scalar(select(func.count()).select_from(ArenaResult))
 
+    def rankings_stored(self) -> set:
+        """Whose rankings are stored, None for everyone's."""
+        with self.session_factory() as session:
+            return set(session.scalars(select(ArenaResult.seat_id)))
+
     def votes_loaded(self, call) -> int:
         loaded: list[ArenaVote] = []
 
@@ -700,8 +705,8 @@ class StoredResultTests(ArenaTestCase):
         self.assertEqual(self.stored(), 0)
         self.assertEqual(self.votes_loaded(self.arena_ranking), 4 * len(PLAYERS))
         with self.session_factory() as session:
-            seats = session.scalar(select(func.count()).select_from(ServerSeat))
-        self.assertEqual(self.stored(), seats + 1, "everyone's and each player's")
+            seats = set(session.scalars(select(ServerSeat.id)))
+        self.assertEqual(self.rankings_stored(), {None, *seats})
         self.assertEqual(self.votes_loaded(self.rankings), 0)
 
     def test_the_stored_rankings_are_the_computed_ones(self) -> None:
