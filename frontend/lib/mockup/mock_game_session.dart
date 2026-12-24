@@ -2406,9 +2406,7 @@ class MockGameSession extends GameSession {
             artist: card.card.artist,
             theme: card.theme,
             copies: held,
-            holders: _free(card.card.id)
-                ? null
-                : _friends.where((f) => _copyToGive(f, card.card.id) != null).length,
+            holders: _friends.where((f) => _copyToGive(f, card.card.id) != null).length,
             card: held > 0 ? card.card : null,
             role: card.role,
             stars: card.stars,

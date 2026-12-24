@@ -514,9 +514,7 @@ class _AlbumEntries:
             character=character_response(c) if n else None,
             holders=(
                 self.holders[c.id]
-                if self.holders is not None
-                and entry.kind == album.Kind.CARD
-                and not self.free(c.id)
+                if self.holders is not None and entry.kind == album.Kind.CARD
                 else None
             ),
             role=entry.role.value if entry.role else None,

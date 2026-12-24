@@ -355,6 +355,9 @@ class Trade {
   final int? answeredDay;
 
   bool get isOpen => status == TradeStatus.open;
+
+  /// "Kim gives it for Pirate Toad", of the card put up.
+  String get givesText => '${owner.name} gives it for ${canAccept ? 'your ' : ''}${wanted.title}';
 }
 
 /// The trades of your server ([GameSession.trades]).
@@ -383,6 +386,11 @@ class TradeBoard {
     for (final t in trades)
       if (t.isOpen && !t.mine && !t.canAccept) t,
   ];
+
+  /// Another player's open trade that gives the challenger [id], one you
+  /// can accept first. Its card isn't in the [AlbumEntry.holders].
+  Trade? giving(String id) =>
+      [...forYou, ...others].where((t) => t.offered.card.id == id).firstOrNull;
 
   /// Your open trades.
   List<Trade> get yours => [
@@ -833,9 +841,18 @@ class AlbumEntry {
   /// Your cards of it, or your copies of a hero or setup drawing.
   final int copies;
 
-  /// How many other players could give one in a trade now; only for a card
-  /// you don't have, and null when unknown.
+  /// How many other players could give one in a trade now; only for a card,
+  /// and null when unknown.
   final int? holders;
+
+  /// "2 players have it", as far as they could trade it now; null when
+  /// unknown.
+  String? get holdersText => switch (holders) {
+    null => null,
+    0 => 'Nobody has it to trade',
+    1 => '1 player has it',
+    final n => '$n players have it',
+  };
 
   /// Its drawing, only when you have it.
   final CharacterCard? card;

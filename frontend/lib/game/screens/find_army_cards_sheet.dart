@@ -65,21 +65,8 @@ class FindArmyCardsSheet extends StatelessWidget {
   final VoidCallback onTrades;
   final VoidCallback onRetry;
 
-  /// "2 players have it", as far as they could trade it now.
-  static String holdersText(int holders) => switch (holders) {
-    0 => 'Nobody has it to trade',
-    1 => '1 player has it',
-    _ => '$holders players have it',
-  };
-
-  /// Another player's open trade that gives [entry], one you can accept
-  /// first.
-  static Trade? _tradeOf(TradeBoard board, AlbumEntry entry) =>
-      [...board.forYou, ...board.others].where((t) => t.offered.card.id == entry.id).firstOrNull;
-
   Widget _missing(TradeBoard board, AlbumEntry entry) {
-    final trade = _tradeOf(board, entry);
-    final holders = entry.holders;
+    final trade = board.giving(entry.id);
     return ArmyCardTile(
       key: ValueKey('find-card-${entry.id}'),
       onTap: board.tradesLeft == 0
@@ -91,11 +78,10 @@ class FindArmyCardsSheet extends StatelessWidget {
         entry.theme!.label,
         if (wanted.contains(entry.id)) 'Wanted',
         if (replaces(entry.theme!) case final title?) 'Replaces $title',
-        if (trade != null)
-          '${trade.owner.name} gives it for ${trade.canAccept ? 'your ' : ''}${trade.wanted.title}',
+        if (trade != null) trade.givesText,
       ],
       // The one up in that trade isn't counted.
-      detail: holders != null && (holders > 0 || trade == null) ? holdersText(holders) : null,
+      detail: entry.holders == 0 && trade != null ? null : entry.holdersText,
       child: SizedBox(
         height: 200,
         child: AlbumTile(entry: entry, week: week),

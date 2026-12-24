@@ -185,14 +185,16 @@ class TradeApiTests(ArenaTestCase):
             self.assertEqual(response.status_code, 200, response.text)
             entries = {e["id"]: e for e in response.json()["entries"]}
             for entry in entries.values():
-                if entry["kind"] != "card" or entry["copies"]:
-                    self.assertIsNone(entry["holders"], "only cards you miss")
+                if entry["kind"] != "card":
+                    self.assertIsNone(entry["holders"], "only cards trade")
             return entries[wanted]["holders"]
 
         self.assertEqual(holders(), 0)
         robins = self.give(ROBIN, [wanted, wanted])
         self.assertEqual(holders(), 1, "a player with two copies counts once")
-        self.assertIsNone(holders(ROBIN), "Robin has it")
+        self.assertEqual(holders(ROBIN), 0, "your own copies don't count")
+        self.give(ADMIN, [wanted])
+        self.assertEqual(holders(ROBIN), 1, "a card you have counts others too")
         self.trade(robins[0], other, ROBIN)
         self.assertEqual(holders(), 1, "the other copy is free")
         trade = self.trade(robins[1], other, ROBIN)
