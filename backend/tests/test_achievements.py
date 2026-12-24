@@ -1,7 +1,7 @@
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 from app import rules
-from app.models import Character, Fight, Pull, PullGrant, Server, ServerSeat
+from app.models import Character, Fight, Fighter, Pull, PullGrant, Server, ServerSeat
 from tests.test_fights import PLAYERS, FightTestCase
 from tests.test_setup import ADMIN
 
@@ -296,3 +296,39 @@ class AchievementTests(FightTestCase):
     def test_king_slayer_by_chance_doesnt_count(self) -> None:
         self.fought([True], by_chance=True, challenger_stars=15)
         self.assertEqual(self.achievements()["slayer:10"]["progress"], 0)
+
+    def test_fighters_extra_stars_count_without_loading_the_fighters(self) -> None:
+        self.fought([True], fighter_stars=3)  # 3 and 1 extra against 3: close.
+        self.fought([True], fighter_stars=4, first_day=5)  # 4 and 2 extra: not.
+        characters = self.starters()
+        with self.session_factory() as session:
+            seat = self.seat(session, 0)
+            for day, extras in ((4, (1, 0)), (5, (1, 1))):
+                fight = session.scalar(
+                    select(Fight).where(
+                        Fight.owner_seat_id == seat.id, Fight.day == day
+                    )
+                )
+                for position, extra in enumerate(extras):
+                    session.add(
+                        Fighter(
+                            fight_id=fight.id,
+                            position=position,
+                            character_id=characters[position].id,
+                            extra_stars=extra,
+                        )
+                    )
+            session.commit()
+        loaded: list[Fighter] = []
+
+        def count(fighter, _context) -> None:
+            loaded.append(fighter)
+
+        event.listen(Fighter, "load", count)
+        try:
+            achievements = self.achievements()
+        finally:
+            event.remove(Fighter, "load", count)
+        self.assertEqual(achievements["close:1"]["progress"], 1)
+        self.assertEqual(achievements["close:3"]["progress"], 1)
+        self.assertEqual(loaded, [])
