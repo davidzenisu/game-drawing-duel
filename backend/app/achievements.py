@@ -27,13 +27,13 @@ levels it can't reach
 
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, load_only
 
 from app import fights as fight_rules
 from app import pulls, speed, stars
-from app.models import Character, Fight, Server, ServerSeat, StarGrant
+from app.models import Character, Fight, Fighter, Server, ServerSeat, StarGrant
 from app.rules import (
     ACHIEVEMENT_CLOSE_CALLS,
     ACHIEVEMENT_FIGHT_STARS,
@@ -89,7 +89,20 @@ class _FightTally:
 
 
 def _fight_tally(session: Session, seat: ServerSeat) -> _FightTally:
-    """How the fights `seat` picked the fighters for went."""
+    """How the fights `seat` picked the fighters for went. The fighters' extra
+    stars are added up by the database, not loaded (#628)."""
+    extra_stars = dict(
+        session.execute(
+            select(Fighter.fight_id, func.sum(Fighter.extra_stars))
+            .join(Fight, Fight.id == Fighter.fight_id)
+            .where(
+                Fight.owner_seat_id == seat.id,
+                Fight.by_chance.is_(False),
+                Fighter.extra_stars != 0,
+            )
+            .group_by(Fighter.fight_id)
+        ).all()
+    )
     fights = session.scalars(
         select(Fight)
         .where(
@@ -100,7 +113,16 @@ def _fight_tally(session: Session, seat: ServerSeat) -> _FightTally:
             Fight.settled(),
         )
         .order_by(Fight.day, Fight.one_more)
-        .options(selectinload(Fight.fighters))
+        .options(
+            load_only(
+                Fight.fighters_win,
+                Fight.surrendered,
+                Fight.boosts,
+                Fight.fighter_stars,
+                Fight.challenger_stars,
+                Fight.challenger_extra_stars,
+            )
+        )
     ).all()
     wins = best = streak = close = strongest = 0
     for fight in fights:
@@ -111,7 +133,7 @@ def _fight_tally(session: Session, seat: ServerSeat) -> _FightTally:
         streak = streak + 1 if won else 0
         wins += won
         best = max(best, streak)
-        fighters = fight.fighter_stars + sum(f.extra_stars for f in fight.fighters)
+        fighters = fight.fighter_stars + extra_stars.get(fight.id, 0)
         challenger = fight.challenger_stars + fight.challenger_extra_stars
         close += won and fighters == challenger + 1
         if won:
@@ -125,8 +147,12 @@ def of(session: Session, server: Server, seat: ServerSeat) -> list[Achievement]:
     Slayer, each level from the lowest."""
     owned = set(pulls.copies(session, seat))
     starters = session.scalars(
-        select(Character).where(
-            Character.server_id == server.id, Character.assignment_id.is_not(None)
+        select(Character)
+        .where(Character.server_id == server.id, Character.assignment_id.is_not(None))
+        .options(
+            load_only(
+                Character.artist_seat_id, Character.subject_seat_id, Character.rarity
+            )
         )
     ).all()
     collected = set(
