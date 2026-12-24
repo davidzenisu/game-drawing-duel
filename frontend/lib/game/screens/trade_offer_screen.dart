@@ -75,6 +75,11 @@ class _TradeOfferScreenState extends State<TradeOfferScreen> {
             wanted: wanted,
             given: given,
             copies: given == null ? null : board.copiesOf(given.card.id),
+            // Nobody else may have it, but one up in an open trade.
+            availability: switch (board.giving(wanted.id)) {
+              final trade? when wanted.holders == 0 => trade.givesText,
+              _ => wanted.holdersText,
+            },
             weekOf: c.weekOf,
             vertical: wide,
           );
@@ -234,6 +239,7 @@ class _Summary extends StatelessWidget {
     required this.wanted,
     required this.given,
     required this.copies,
+    required this.availability,
     required this.weekOf,
     required this.vertical,
   });
@@ -243,22 +249,44 @@ class _Summary extends StatelessWidget {
 
   /// How many of [given] you have.
   final int? copies;
+
+  /// How many players have [wanted] to trade, when known.
+  final String? availability;
   final int Function(int day) weekOf;
 
   /// Stacked, in a side panel, rather than side by side.
   final bool vertical;
 
+  static const _cardHeight = 190.0;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    Widget side(String label, Widget card) => Column(
+    Widget side(String label, Widget card, {String? note}) => Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(label, style: text.labelLarge),
         const SizedBox(height: 6),
-        SizedBox(width: 130, height: 190, child: card),
+        SizedBox(width: 130, height: _cardHeight, child: card),
+        if (note != null) ...[
+          const SizedBox(height: 6),
+          SizedBox(
+            width: 130,
+            child: Text(
+              note,
+              key: const ValueKey('wanted-availability'),
+              style: text.bodySmall,
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ],
       ],
+    );
+    final arrow = Icon(
+      vertical ? Icons.swap_vert_rounded : Icons.swap_horiz_rounded,
+      size: 32,
+      color: scheme.primary,
     );
     final children = [
       side('You give', switch (given) {
@@ -277,19 +305,28 @@ class _Summary extends StatelessWidget {
       }),
       Padding(
         padding: const EdgeInsets.all(12),
-        child: Icon(
-          vertical ? Icons.swap_vert_rounded : Icons.swap_horiz_rounded,
-          size: 32,
-          color: scheme.primary,
-        ),
+        // Beside the cards, whatever's below them.
+        child: vertical ? arrow : SizedBox(height: _cardHeight, child: arrow),
       ),
-      side('You want', AlbumTile(entry: wanted, week: weekOf(wanted.week))),
+      side(
+        'You want',
+        AlbumTile(entry: wanted, week: weekOf(wanted.week)),
+        note: availability,
+      ),
     ];
     return Padding(
       padding: const EdgeInsets.all(16),
       child: vertical
-          ? Column(mainAxisAlignment: MainAxisAlignment.center, children: children)
-          : Row(mainAxisAlignment: MainAxisAlignment.center, children: children),
+          ? Center(
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: children),
+              ),
+            )
+          : Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: children,
+            ),
     );
   }
 }

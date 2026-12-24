@@ -19,7 +19,8 @@ import 'trades_screen.dart';
 /// drawings, each with its number (`#season-number`), by day, the newest
 /// first or the oldest. The ones you have show with their drawing, the
 /// others as blanks with their number, name and type; tapping a blank card
-/// opens a trade for it (`TradeOfferScreen`). With [onPick], it picks
+/// opens a trade for it (`TradeOfferScreen`), and shows how many players
+/// have it. With [onPick], it picks
 /// the card a trade wants: any card, had or not. A day whose every card and
 /// crowned hero you have can be sleeved from below its header (`sleeveDay`).
 class CardsScreen extends StatefulWidget {
@@ -456,6 +457,9 @@ class _CardsScreenState extends State<CardsScreen> {
                                     key: ValueKey('album-${entry.id}'),
                                     entry: entry,
                                     week: widget.controller.weekOf(entry.week),
+                                    forTrade:
+                                        entry.kind == AlbumKind.card &&
+                                        (widget.onPick != null || !entry.owned),
                                     onTap: switch (widget.onPick) {
                                       final pick? when entry.kind == AlbumKind.card => () => pick(
                                         context,
@@ -733,9 +737,18 @@ class _TimelineScrubberState extends State<TimelineScrubber> {
 /// it, as a reduced collectible card, or a blank with its number, name and
 /// type.
 class AlbumTile extends StatelessWidget {
-  const AlbumTile({super.key, required this.entry, required this.week, this.onTap});
+  const AlbumTile({
+    super.key,
+    required this.entry,
+    required this.week,
+    this.forTrade = false,
+    this.onTap,
+  });
 
   final AlbumEntry entry;
+
+  /// Shown to trade for it: with how many players have it.
+  final bool forTrade;
 
   /// Opens its details, or a trade for a blank card; null for neither.
   final VoidCallback? onTap;
@@ -745,12 +758,25 @@ class AlbumTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final holders = forTrade ? entry.holders : null;
     final tile = switch (entry.card) {
-      null => _Blank(entry: entry, trades: onTap != null),
+      null => _Blank(entry: entry, trades: onTap != null, holders: holders),
       final card => Center(
-        child: CollectibleCardTile(
-          face: CardFace.ofEntry(entry, card, week: week),
-          copies: entry.copies,
+        child: Stack(
+          children: [
+            CollectibleCardTile(
+              face: CardFace.ofEntry(entry, card, week: week),
+              copies: entry.copies,
+            ),
+            if (holders != null)
+              Positioned(
+                left: 0,
+                right: 0,
+                // Over the drawing, clear of the number and stars.
+                bottom: 48,
+                child: Center(child: _Holders(holders)),
+              ),
+          ],
         ),
       ),
     };
@@ -758,7 +784,10 @@ class AlbumTile extends StatelessWidget {
       null => tile,
       final onTap => Semantics(
         button: true,
-        label: entry.owned ? 'Show ${entry.label} in full' : 'Trade for ${entry.label}',
+        label: [
+          entry.owned && !forTrade ? 'Show ${entry.label} in full' : 'Trade for ${entry.label}',
+          if (forTrade) ?entry.holdersText,
+        ].join(' · '),
         child: InkWell(borderRadius: BorderRadius.circular(14), onTap: onTap, child: tile),
       ),
     };
@@ -766,12 +795,14 @@ class AlbumTile extends StatelessWidget {
 }
 
 /// A card you don't have yet: only its number and name, who drew it, its
-/// type and a card's stars, with a trade icon if tapping it [trades].
+/// type and a card's stars, with a trade icon if tapping it [trades], and how
+/// many players have it ([holders]), if given.
 class _Blank extends StatelessWidget {
-  const _Blank({required this.entry, this.trades = false});
+  const _Blank({required this.entry, this.trades = false, this.holders});
 
   final AlbumEntry entry;
   final bool trades;
+  final int? holders;
 
   /// Its frame once you have it, for its type's colours.
   CardFrame get _frame => switch (entry.kind) {
@@ -870,17 +901,51 @@ class _Blank extends StatelessWidget {
         ),
       ),
     );
-    if (!trades) return blank;
+    if (!trades && holders == null) return blank;
     return Stack(
       fit: StackFit.expand,
       children: [
         blank,
-        Positioned(
-          top: 8,
-          right: 8,
-          child: Icon(Icons.swap_horiz_rounded, size: 18, color: theme.colorScheme.primary),
-        ),
+        if (holders case final holders?) Positioned(top: 6, left: 6, child: _Holders(holders)),
+        if (trades)
+          Positioned(
+            top: 8,
+            right: 8,
+            child: Icon(Icons.swap_horiz_rounded, size: 18, color: theme.colorScheme.primary),
+          ),
       ],
+    );
+  }
+}
+
+/// How many other players have a card to trade, in short; its tile says it
+/// in full to screen readers.
+class _Holders extends StatelessWidget {
+  const _Holders(this.count);
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ink = theme.colorScheme.onSurface.withValues(alpha: count == 0 ? 0.6 : 1);
+    return ExcludeSemantics(
+      child: Container(
+        key: const ValueKey('tile-holders'),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.people_alt_rounded, size: 14, color: ink),
+            const SizedBox(width: 4),
+            Text('$count', style: theme.textTheme.labelMedium?.copyWith(color: ink)),
+          ],
+        ),
+      ),
     );
   }
 }

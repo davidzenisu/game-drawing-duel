@@ -140,6 +140,14 @@ void main() {
       findsOneWidget,
       reason: "and who drew it",
     );
+    expect(
+      find.descendant(
+        of: find.descendant(of: tile, matching: find.byKey(const ValueKey('tile-holders'))),
+        matching: find.text('${wanted.holders}'),
+      ),
+      findsOneWidget,
+      reason: 'and how many players have it',
+    );
     await tester.tap(tile);
     await tester.pumpAndSettle();
 
@@ -237,6 +245,100 @@ void main() {
     expect(find.text('Your trades (1)'), findsOneWidget);
     expect(find.text(TradesScreen.tradesLeftText(TradingPost.tradesPerDay - 1)), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('how many players have the card you want', (tester) async {
+    tester.view.physicalSize = const Size(400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await _tradingGame();
+    final board = await game.trades();
+    final album = await game.cardAlbum();
+    final mine = album.firstWhere((e) => e.kind == AlbumKind.card && e.owned);
+    final missing = album.firstWhere((e) => e.kind == AlbumKind.card && !e.owned);
+    expect(mine.holders, isNotNull, reason: 'for a card you have too');
+    expect(album.where((e) => e.kind != AlbumKind.card).map((e) => e.holders).toSet(), {null});
+
+    // On the tiles, only to trade: a card you have shows it while picking.
+    final badge = find.byKey(const ValueKey('tile-holders'));
+    Future<void> tile(AlbumEntry entry, {required bool forTrade}) => tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: SizedBox(
+            width: 170,
+            height: 240,
+            child: Material(
+              child: AlbumTile(entry: entry, week: 1, forTrade: forTrade, onTap: () {}),
+            ),
+          ),
+        ),
+      ),
+    );
+    for (final entry in [mine, missing]) {
+      await tile(entry, forTrade: true);
+      expect(find.descendant(of: badge, matching: find.text('${entry.holders}')), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp('Trade for ${entry.label} · ${entry.holdersText}')),
+        findsOneWidget,
+      );
+      await tile(entry, forTrade: false);
+      expect(badge, findsNothing);
+    }
+
+    // In words, below the card you want.
+    final given = board.cards.first;
+    AlbumEntry wanted(int? holders) => AlbumEntry(
+      season: missing.season,
+      number: missing.number,
+      id: given.card.id,
+      kind: missing.kind,
+      day: missing.day,
+      week: missing.week,
+      title: missing.title,
+      copies: 0,
+      holders: holders,
+      theme: missing.theme,
+      role: missing.role,
+      stars: missing.stars,
+      cardRarity: missing.cardRarity,
+    );
+    Trade gives({required bool canAccept}) => Trade(
+      id: 'theirs',
+      owner: game.server.players.last,
+      mine: false,
+      offered: given,
+      wanted: mine,
+      status: TradeStatus.open,
+      expiresAt: DateTime.now().add(const Duration(hours: 5)),
+      canAccept: canAccept,
+    );
+    final kim = game.server.players.last.name;
+    for (final (holders, trade, text) in [
+      (2, null, '2 players have it'),
+      (1, gives(canAccept: true), '1 player has it'),
+      (0, null, 'Nobody has it to trade'),
+      (0, gives(canAccept: false), '$kim gives it for ${mine.title}'),
+      (0, gives(canAccept: true), '$kim gives it for your ${mine.title}'),
+      (null, null, null),
+    ]) {
+      for (final size in const [Size(400, 1000), Size(1000, 500)]) {
+        tester.view.physicalSize = size;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: TradeOfferScreen(
+              key: UniqueKey(),
+              controller: game,
+              board: TradeBoard(tradesLeft: 3, trades: [?trade], cards: board.cards),
+              wanted: wanted(holders),
+            ),
+          ),
+        );
+        final note = find.byKey(const ValueKey('wanted-availability'));
+        expect(text == null ? null : tester.widget<Text>(note).data, text);
+        if (text == null) expect(note, findsNothing);
+        expect(tester.takeException(), isNull, reason: '$text at $size');
+      }
+    }
   });
 
   test('which trades can be renewed', () async {
