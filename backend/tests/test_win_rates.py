@@ -308,3 +308,37 @@ class WinRateTests(FightTestCase):
         self.add_votes(0, 1, [True] * 10, week=ARENA - 7)
         self.add_votes(0, 1, [True] * 10, week=ARENA + 7)
         self.assertEqual(self.win_rates()["win_rates"], [])
+
+    def test_the_database_counts_the_votes_like_meetings_does(self) -> None:
+        self.to_day(15)
+        self.add_votes(0, 1, [True, False, None, True, True, False, True] * 2)
+        self.add_votes(1, 2, [False, True, True, None, False], voters=[0, 0, 1])
+        self.add_votes(2, 0, [True] * 6, voters=[1])
+        self.add_votes(2, 2, [True] * 2, voters=[0])
+        with self.session_factory() as session:
+            server = session.scalar(select(Server).where(Server.code == self.code))
+            subjects = dict(
+                session.execute(select(Character.id, Character.subject_seat_id)).all()
+            )
+            votes = session.scalars(
+                select(ArenaVote)
+                .where(ArenaVote.week == ARENA, ArenaVote.winner_id.is_not(None))
+                .order_by(ArenaVote.voted_at, ArenaVote.id)
+            ).all()
+            expected = win_rates.meetings(
+                [
+                    (
+                        v.voter_seat_id,
+                        subjects[v.winner_id],
+                        subjects[
+                            v.second_id if v.winner_id == v.first_id else v.first_id
+                        ],
+                    )
+                    for v in votes
+                ],
+                rules.WIN_RATE_MATCHUPS_PER_VOTER,
+            )
+            self.assertEqual(len(expected), 6, "every pair, both ways")
+            self.assertEqual(
+                win_rates._counted_meetings(session, server, ARENA), expected
+            )
