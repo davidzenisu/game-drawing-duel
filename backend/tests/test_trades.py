@@ -338,6 +338,91 @@ class TradeApiTests(ArenaTestCase):
         self.assertEqual(self.owner(card[0]), self.seat_id(ADMIN))
         self.assertEqual(self.answer(str(uuid.uuid4())).status_code, 409)
 
+    def renewed(self, trade_id: str) -> dict:
+        """Renews a trade and returns the one that takes its place."""
+        response = self.answer(trade_id, "renew", ADMIN)
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()["trades"][0]
+
+    def assert_not_renewed(self, trade_id: str, why: str, subject: str = ADMIN):
+        response = self.answer(trade_id, "renew", subject)
+        self.assertEqual(response.status_code, 409, response.text)
+        self.assertIn(why, response.json()["detail"])
+
+    def test_renewing_an_open_trade(self) -> None:
+        card = self.give(ADMIN, self.pool[:1])[0]
+        self.give(ROBIN, self.pool[1:2])
+        old = self.trade(card, self.pool[1])
+        self.assert_not_renewed(old["id"], "isn't yours", ROBIN)
+        self.assert_not_renewed(str(uuid.uuid4()), "No such trade")
+
+        later = utc_now() + timedelta(hours=rules.TRADE_HOURS - 1)
+        with mock.patch("app.routers.trading_post.utc_now", return_value=later):
+            trade = self.renewed(old["id"])
+        self.assertEqual(trade["status"], "open")
+        self.assertEqual(trade["offered"]["id"], card)
+        self.assertEqual(trade["wanted"]["id"], old["wanted"]["id"])
+        shown = self.trades()
+        self.assertEqual([t["id"] for t in shown["trades"]], [trade["id"]])
+        self.assertEqual(
+            shown["trades_left"], rules.TRADES_PER_DAY - 2, "the same day too"
+        )
+        self.assert_not_renewed(old["id"], "can't be renewed")
+        self.assertEqual(self.answer(old["id"]).status_code, 409)
+
+        # A full day from the renewal, not on top of the time left.
+        with self.session_factory() as session:
+            expires = session.get(Trade, uuid.UUID(trade["id"])).expires_at
+        self.assertEqual(
+            expires.replace(tzinfo=None),
+            (later + timedelta(hours=rules.TRADE_HOURS)).replace(tzinfo=None),
+        )
+
+        again = self.renewed(trade["id"])
+        self.assertEqual(self.trades()["trades_left"], 0)
+        self.assert_not_renewed(again["id"], "trades for today")
+        self.assertEqual(self.trades()["trades"][0]["status"], "open", "it stays up")
+        self.assertEqual(self.answer(again["id"]).status_code, 200)
+        self.assert_not_renewed(again["id"], "can't be renewed")
+
+    def test_renewing_an_expired_trade(self) -> None:
+        card = self.give(ADMIN, self.pool[:1])[0]
+        self.give(ROBIN, self.pool[1:2])
+        old = self.trade(card, self.pool[1])
+        withdrawn = self.trade(self.give(ADMIN, self.pool[2:3])[0], self.pool[1])
+        self.answer(withdrawn["id"], "withdraw", ADMIN)
+        self.assert_not_renewed(withdrawn["id"], "can't be renewed")
+        with self.session_factory() as session:
+            row = session.get(Trade, uuid.UUID(old["id"]))
+            row.expires_at = utc_now() - timedelta(hours=1)
+            session.commit()
+        self.next_day()
+        self.assertEqual(self.status(ROBIN)["trade_offers"], 0)
+
+        # Its card is up in another trade since.
+        other = self.trade(card, self.pool[3])
+        self.assert_not_renewed(old["id"], "another trade")
+        self.answer(other["id"], "withdraw", ADMIN)
+
+        left = self.trades()["trades_left"]
+        trade = self.renewed(old["id"])
+        self.assertEqual(self.trades()["trades_left"], left - 1)
+        self.assertNotIn(old["id"], [t["id"] for t in self.trades()["trades"]])
+        self.assertEqual(self.status(ROBIN)["trade_offers"], 1)
+        self.assertEqual(self.answer(trade["id"]).status_code, 200)
+
+    def test_an_expired_trade_is_renewed_only_while_listed(self) -> None:
+        old = self.trade(self.give(ADMIN, self.pool[:1])[0], self.pool[1])
+        with self.session_factory() as session:
+            row = session.get(Trade, uuid.UUID(old["id"]))
+            row.expires_at = utc_now() - timedelta(hours=1)
+            session.commit()
+        self.assertEqual(self.trades()["trades"][0]["status"], "expired")
+        for _ in range(trades.LATELY_DAYS):
+            self.next_day()
+        self.assertEqual(self.trades()["trades"], [])
+        self.assert_not_renewed(old["id"], "can't be renewed")
+
     def test_a_card_sent_in_an_army_cancels_its_trade(self) -> None:
         call = self.trading_post()["calls"][0]
         with self.session_factory() as session:

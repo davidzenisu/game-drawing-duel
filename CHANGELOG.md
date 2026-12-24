@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.107.0] - 2026-12-24
+
+### Added
+- **Renew a trade**: keep one of your trades open for another 24 hours with
+  **Renew**, for one of your 3 trades of the day. It works on trades that
+  expired in the last days too, under **Lately**.
+
 ## [0.106.0] - 2026-12-24
 
 ### Added

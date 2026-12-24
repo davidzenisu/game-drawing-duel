@@ -1975,6 +1975,8 @@ void main() {
           (accept.method, accept.url.path),
           ('POST', '/servers/123456/trading-post/trades/trade-1/accept'),
         );
+        await admin.answerTrade(open, TradeAnswer.renew);
+        expect(backend.requests.last.url.path, '/servers/123456/trading-post/trades/trade-1/renew');
 
         // The album: your cards with their drawing, the others only by
         // number and name.

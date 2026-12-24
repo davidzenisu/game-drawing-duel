@@ -807,8 +807,8 @@ abstract class GameSession extends ChangeNotifier {
       Future.error(UnsupportedError(_noTradingPost));
 
   /// Accepts another player's trade, giving a copy of the card they want
-  /// for theirs at once, or withdraws one of yours ([answer]); completes
-  /// with the trades.
+  /// for theirs at once, or withdraws or renews one of yours ([answer]);
+  /// completes with the trades.
   Future<TradeBoard> answerTrade(Trade trade, TradeAnswer answer) =>
       Future.error(UnsupportedError(_noTradingPost));
 
@@ -1274,5 +1274,6 @@ abstract class GameSession extends ChangeNotifier {
 String backIn(int days) => days <= 1 ? 'back tomorrow' : 'back in $days days';
 
 /// Your answer to a trade ([GameSession.answerTrade]): accept another
-/// player's, or withdraw one you put up.
-enum TradeAnswer { accept, withdraw }
+/// player's, or withdraw one you put up or renew it
+/// ([TradeBoard.canRenew]).
+enum TradeAnswer { accept, withdraw, renew }

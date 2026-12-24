@@ -387,8 +387,9 @@ enum Tutorial {
         icon: Icons.timer_outlined,
         title: 'Open for ${TradingPost.tradeHours} hours',
         text:
-            'A trade expires after ${TradingPost.tradeHours} hours, and you can withdraw yours before. You take '
-            'part in up to ${TradingPost.tradesPerDay} trades a day, putting them up or accepting them. A card '
+            'A trade expires after ${TradingPost.tradeHours} hours. You can withdraw yours before, or renew '
+            'it for another ${TradingPost.tradeHours}. You take part in up to ${TradingPost.tradesPerDay} trades '
+            'a day, putting them up, renewing or accepting them. A card '
             'in one of your trades stays yours until '
             "it's traded: if it goes into an army first, the trade is cancelled.",
       ),
