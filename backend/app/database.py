@@ -3,6 +3,7 @@ from collections.abc import Generator
 from datetime import UTC, datetime
 from functools import lru_cache
 
+import psycopg
 from fastapi import HTTPException
 from sqlalchemy import MetaData, create_engine
 from sqlalchemy.engine import URL, make_url
@@ -26,6 +27,16 @@ def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+class BinaryCursor(psycopg.Cursor):
+    """Asks PostgreSQL for results in its binary format: a UUID, most of what
+    the game's rows hold, takes 16 bytes instead of 36, and a time 8 instead
+    of about 30. What the database sends out is limited (#628)."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.format = psycopg.pq.Format.BINARY
+
+
 def engine_options(url: URL) -> dict:
     """How the API connects to its database.
 
@@ -36,7 +47,8 @@ def engine_options(url: URL) -> dict:
     instance keeps a bigger pool than SQLAlchemy's default 5 + 10, and a
     request waiting for a free connection gives up after a few seconds
     rather than 30 (`DATABASE_POOL_SIZE`, `DATABASE_MAX_OVERFLOW` and
-    `DATABASE_POOL_TIMEOUT` change those)."""
+    `DATABASE_POOL_TIMEOUT` change those). Results come in PostgreSQL's
+    binary format (`BinaryCursor`)."""
     if not url.drivername.startswith("postgresql"):
         return {"pool_pre_ping": True}
     return {
@@ -46,7 +58,7 @@ def engine_options(url: URL) -> dict:
         "pool_timeout": float(os.getenv("DATABASE_POOL_TIMEOUT", "10")),
         # The pooler closes idle client connections after a while.
         "pool_recycle": 300,
-        "connect_args": {"prepare_threshold": None},
+        "connect_args": {"prepare_threshold": None, "cursor_factory": BinaryCursor},
     }
 
 
