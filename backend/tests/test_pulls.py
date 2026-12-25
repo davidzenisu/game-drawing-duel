@@ -13,11 +13,15 @@ class PullTestCase(LaunchTestCase):
 
     def setUp(self) -> None:
         super().setUp()
+        self.code = self.play_once(self._launch)
+
+    def _launch(self) -> str:
         # A test session played alone: Basic, Knight and Legend of others.
         self.code = self.create(is_test=True).json()["code"]
         self.start(self.code)
         self.draw_all(self.code, ADMIN)
         self.finish(self.code)
+        return self.code
 
     def gacha(self):
         return self.get(f"/servers/{self.code}/gacha").json()

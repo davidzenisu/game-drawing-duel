@@ -14,6 +14,9 @@ class QueryCountTests(FinaleTestCase):
 
     def setUp(self) -> None:
         super().setUp()
+        self.play_once(self._to_day_nine)
+
+    def _to_day_nine(self) -> None:
         # Day 9: everyone drew a challenger every day of the first week.
         with self.without_rest():
             while self.today()["day"] < 9:

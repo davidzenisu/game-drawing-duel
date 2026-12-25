@@ -33,6 +33,9 @@ class TodayTestCase(LaunchTestCase):
 
     def setUp(self) -> None:
         super().setUp()
+        self.code = self.play_once(self._launch)
+
+    def _launch(self) -> str:
         # A test session with Alex (seat 0) and Sam (seat 1).
         self.code = self.create(is_test=True).json()["code"]
         self.sign_up(SAM, "Sam")
@@ -55,6 +58,7 @@ class TodayTestCase(LaunchTestCase):
                     for t in texts
                 )
             session.commit()
+        return self.code
 
     def today(self, subject: str = ADMIN):
         return self.get(f"/servers/{self.code}/today", subject).json()

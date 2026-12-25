@@ -26,6 +26,9 @@ class FinaleTestCase(FightTestCase):
 
     def setUp(self) -> None:
         super().setUp()
+        self.play_once(self._to_day_four)
+
+    def _to_day_four(self) -> None:
         # Day 1 is a Monday: day 7 ends the week, day 8 starts the next.
         with self.session_factory() as session:
             server = session.scalar(select(Server).where(Server.code == self.code))
@@ -47,6 +50,9 @@ class FinaleTestCase(FightTestCase):
             )
 
     def go_to_day(self, day: int) -> None:
+        self.play_once(self._play_to_day, day)
+
+    def _play_to_day(self, day: int) -> None:
         while self.today()["day"] < day:
             self.next_day()
 
@@ -135,7 +141,7 @@ class FinaleTests(FinaleTestCase):
         # draws random players of the roster, so not every one has one.
         with self.session_factory() as session:
             hero = session.get(Character, uuid.UUID(first))
-            legend = session.scalar(
+            legend, *others = session.scalars(
                 select(Character).where(
                     Character.server_id == hero.server_id,
                     Character.assignment_id.is_not(None),
@@ -143,6 +149,16 @@ class FinaleTests(FinaleTestCase):
                 )
             )
             hero.subject_seat_id = legend.subject_seat_id
+            # Only one: the others portray someone else.
+            someone_else = session.scalar(
+                select(ServerSeat.id).where(
+                    ServerSeat.server_id == hero.server_id,
+                    ServerSeat.id != legend.subject_seat_id,
+                )
+            )
+            for other in others:
+                if other.subject_seat_id == legend.subject_seat_id:
+                    other.subject_seat_id = someone_else
             session.commit()
         self.go_to_day(7)
         self.assertIsNone(self.ranking(), "not before the week is over")
@@ -200,7 +216,7 @@ class FinaleTests(FinaleTestCase):
                     )
                 )
             }
-        self.assertEqual(len(legends), 1, "one setup legend per player")
+        self.assertEqual(len(legends), 1, "the one starter legend")
         rate_up = self.get(f"/servers/{self.code}/gacha").json()["rate_up"]
         self.assertEqual(set(rate_up), {first} | legends)
         for subject in PLAYERS:

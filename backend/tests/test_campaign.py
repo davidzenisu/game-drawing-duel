@@ -860,11 +860,8 @@ class CampaignApiTests(ArenaTestCase):
                 session.delete(progress)
             session.commit()
 
-    def to_the_first_world(self) -> dict:
-        self.pull_launch_bonus()
-        self.go_to_day(8)
-        self.vote_all_week()
-        self.next_day()
+    def first_world(self) -> dict:
+        self.to_the_first_world()
         [world] = self.campaign()["worlds"]
         return world
 
@@ -889,7 +886,7 @@ class CampaignApiTests(ArenaTestCase):
         self.assertIn(response.status_code, (403, 404), "only the server's players")
 
     def test_a_world_its_challengers_win_rates_and_stages(self) -> None:
-        world = self.to_the_first_world()
+        world = self.first_world()
         self.assertEqual(world["week"], 7)
         self.assertEqual(len(world["stages"]), 4, "the first week's fight days")
         with self.session_factory() as session:
@@ -931,7 +928,7 @@ class CampaignApiTests(ArenaTestCase):
     def test_a_fight_each_hero_once_a_loss_ends_the_attempt_a_retry_starts_over(
         self,
     ) -> None:
-        world = self.to_the_first_world()
+        world = self.first_world()
         owned = self.free(world, 1)
         self.assertEqual(
             self.fight(2, owned[:1]).status_code,
@@ -974,7 +971,7 @@ class CampaignApiTests(ArenaTestCase):
         self.assertEqual(retried.json()["stages"][0]["attempt"], [])
 
     def test_a_clear_gives_its_pull_and_medals_once(self) -> None:
-        world = self.to_the_first_world()
+        world = self.first_world()
         before = self.get(f"/servers/{self.code}/gacha").json()
         result = self.clear(world)
         self.assertTrue(result["cleared"])
@@ -1007,7 +1004,7 @@ class CampaignApiTests(ArenaTestCase):
         )
 
     def test_a_stage_s_three_medals_give_a_card_pack_once(self) -> None:
-        world = self.to_the_first_world()
+        world = self.first_world()
         result = self.clear(world)
         full = {m.value for m in Medal}
         self.assertEqual(result["card_pack"], full <= set(result["medals"]))
@@ -1096,7 +1093,7 @@ class CampaignApiTests(ArenaTestCase):
         )
 
     def test_a_supporting_hero_fights_once_and_thanks_its_owner_once(self) -> None:
-        world = self.to_the_first_world()
+        world = self.first_world()
         stage = world["stages"][0]
         sams = {c["id"] for c in self.collection(SAM)}
         # One of the admin's heroes Sam doesn't own, who can fight one of the
@@ -1168,7 +1165,7 @@ class CampaignApiTests(ArenaTestCase):
         self.assertEqual(len(self.gifts()), 1, "once per player and stage")
 
     def test_locked_in_once_the_attempt_started_until_a_retry(self) -> None:
-        world = self.to_the_first_world()
+        world = self.first_world()
         # Any player lending another a hero they don't own.
         owner, borrower, lent = self.first(
             (
@@ -1198,5 +1195,5 @@ class CampaignApiTests(ArenaTestCase):
         self.assertEqual(response.json()["stages"][0]["support"], None)
 
     def test_a_first_clear_without_support_thanks_nobody(self) -> None:
-        self.clear(self.to_the_first_world())
+        self.clear(self.first_world())
         self.assertEqual(self.gifts(), [])

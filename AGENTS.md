@@ -49,6 +49,20 @@ one unformatted. Format what you change before committing:
   the files you changed. If it touches others, leave them out of the
   commit and say so.
 
+## Backend tests
+
+Most of the backend tests' time goes into playing the game's days through
+the API, so what several tests start with is played once and copied:
+
+- Get to a point of the game with the helpers that share it (`setUp`,
+  `go_to_day`, `to_the_first_world`…), before the test does anything else.
+- Put a new start several tests share in a method, and call it with
+  `self.play_once(...)` (`backend/tests/helpers.py`, which has its rules).
+- Share helpers through a base class without tests (`TradingPostTestCase`):
+  a subclass of a class with tests runs those again.
+- CI lists the 20 slowest tests at the end of the backend's Test step;
+  check that new ones don't stand out.
+
 ## GitHub issues
 
 Every change, bugfix or feature, is tracked by a GitHub issue.
