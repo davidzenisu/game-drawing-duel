@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/models.dart';
@@ -815,6 +816,175 @@ void main() {
       expect(find.byType(FullScreenCard), findsNothing);
     },
   );
+
+  test('a filtered day still completes and sleeves by all its cards', () async {
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    final album = await game.cardAlbum();
+    final whole = AlbumDay.group(album).firstWhere(
+      (d) => d.season > 0 && !d.complete && d.entries.map((e) => e.artist).toSet().length > 1,
+    );
+    final artist = whole.entries.first.artist;
+    final filter = AlbumFilter(artist: artist);
+    final day = AlbumDay.group(album, filter: filter).firstWhere((d) => d.day == whole.day);
+    expect(day.shown, isNotEmpty);
+    expect(day.shown.length, lessThan(day.entries.length));
+    expect(day.shown.every((e) => e.artist == artist), isTrue);
+    expect(day.entries, whole.entries);
+    expect(day.complete, isFalse);
+
+    await game.mockupCompleteDay(whole.day);
+    final after = AlbumDay.group(
+      await game.cardAlbum(),
+      filter: filter,
+    ).firstWhere((d) => d.day == whole.day);
+    expect(after.sleevable, isTrue);
+  });
+
+  testWidgets('the album filters by who a card portrays and who drew it, and its details step '
+      'through the matching ones only', (tester) async {
+    tester.view.physicalSize = const Size(360, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    for (final day in AlbumDay.group(await game.cardAlbum()).where((d) => d.season > 0)) {
+      await game.mockupCompleteDay(day.day);
+    }
+    final album = await game.cardAlbum();
+    List<AlbumEntry> of(AlbumFilter filter) => [
+      for (final day in AlbumDay.group(album, filter: filter)) ...day.shown,
+    ];
+    // An artist with several cards you have, and one of the players they drew.
+    final artist = game.server.players
+        .map((p) => p.name)
+        .firstWhere((name) => of(AlbumFilter(artist: name)).where((e) => e.opens).length > 2);
+    final byArtist = of(AlbumFilter(artist: artist));
+    final subject = byArtist.first.subject!;
+    final both = of(AlbumFilter(subject: subject, artist: artist));
+    expect(both.length, lessThan(byArtist.length));
+    expect(byArtist.length, lessThan(album.length));
+
+    Finder choice(String filter, String name) => find.descendant(
+      of: find.byKey(ValueKey('filter-$filter')),
+      matching: find.byWidgetPredicate(
+        (w) => w is ChoiceChip && [name, '$name (you)'].contains((w.label as Text).data),
+      ),
+    );
+    Finder collected(List<AlbumEntry> entries) => find.textContaining(
+      'Collected ${entries.where((e) => e.owned).length} of ${entries.length} ·',
+    );
+
+    await tester.pumpWidget(MaterialApp(home: CardsScreen(controller: game)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(collected(album), findsOneWidget, reason: 'starts without a filter');
+
+    await tester.tap(find.byTooltip('Filter'));
+    await tester.pumpAndSettle();
+    await tester.tap(choice('artist', artist));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(collected(byArtist), findsOneWidget);
+    expect(find.text('Drawn by $artist'), findsOneWidget);
+    expect(
+      tester.widgetList<AlbumTile>(find.byType(AlbumTile)).every((t) => t.entry.artist == artist),
+      isTrue,
+    );
+
+    // The details step through the artist's cards only.
+    final opens = byArtist.where((e) => e.opens).toList();
+    await tester.tap(find.byKey(ValueKey('album-${opens.first.id}')));
+    await tester.pumpAndSettle();
+    for (final (index, entry) in opens.indexed) {
+      expect(find.text('${index + 1} / ${opens.length}'), findsOneWidget);
+      expect(find.text('${entry.label} · ${entry.card!.subject}'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+    }
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(collected(byArtist), findsOneWidget, reason: 'still filtered');
+
+    // Both at once.
+    await tester.tap(find.byTooltip('Filter'));
+    await tester.pumpAndSettle();
+    await tester.tap(choice('subject', subject));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(collected(both), findsOneWidget);
+
+    // A chip removes its filter.
+    await tester.tap(find.text('Drawn by $artist'));
+    await tester.pumpAndSettle();
+    expect(find.text('Drawn by $artist'), findsNothing);
+    expect(collected(of(AlbumFilter(subject: subject))), findsOneWidget);
+    await tester.tap(find.text('Drawing of $subject'));
+    await tester.pumpAndSettle();
+    expect(collected(album), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the collected counts wrap on a phone, and Jump to still lands on its day', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    final day = AlbumDay.group(await game.cardAlbum())[1];
+    await tester.pumpWidget(MaterialApp(home: CardsScreen(controller: game)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final summary = find.textContaining('Collected ');
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.descendant(of: summary, matching: find.byType(RichText)),
+    );
+    expect(paragraph.text.toPlainText(), contains('Season\u00A01:'));
+    expect(paragraph.didExceedMaxLines, isFalse);
+    expect(paragraph.maxLines, isNull);
+    expect(tester.getSize(summary).height, greaterThan(24), reason: 'more than one line');
+
+    final listTop = tester.getTopLeft(find.byType(CustomScrollView)).dy;
+    await tester.tap(find.byTooltip('Jump to'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Week ${game.weekOf(day.week)}'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Day ${day.day} · ${day.theme!.label}'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getCenter(find.textContaining('· Day ${day.day} ·')).dy,
+      moreOrLessEquals(listTop + 16 + 16, epsilon: 1),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a filter nothing matches says so, and clears', (tester) async {
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    final album = await game.cardAlbum();
+    final names = [for (final p in game.server.players) p.name];
+    final (subject, artist) = [
+      for (final s in names)
+        for (final a in names)
+          if (!album.any(AlbumFilter(subject: s, artist: a).matches)) (s, a),
+    ].first;
+    await tester.pumpWidget(MaterialApp(home: CardsScreen(controller: game)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Filter'));
+    await tester.pumpAndSettle();
+    tester
+        .widget<AlbumFilterSheet>(find.byType(AlbumFilterSheet))
+        .onChanged(AlbumFilter(subject: subject, artist: artist));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('No cards match this filter.'), findsOneWidget);
+    await tester.tap(find.text('Clear filter'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlbumTile), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('a complete day sleeves from the album, once you confirm, for 3 stars', (
     tester,
