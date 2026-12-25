@@ -160,6 +160,9 @@ def _campaign_response(
         worlds=[
             _world_response(session, server, w, seat)
             for w in campaign_worlds.worlds(session, server)
+            # A week without challengers left has an empty world: nothing to
+            # play.
+            if w.data["stages"]
         ],
         shared_hero=_shared_response(shared[seat.id]) if seat.id in shared else None,
         shared_heroes=[

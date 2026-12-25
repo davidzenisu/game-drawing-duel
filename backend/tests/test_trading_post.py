@@ -238,6 +238,10 @@ class TradingPostApiTests(TradingPostTestCase):
             self.assertEqual([r.status_code for r in responses], [200] * len(paths))
             return [r.json() for r in responses]
 
+        def saved_worlds() -> int:
+            with self.session_factory() as session:
+                return session.scalar(select(func.count(CampaignWorld.id)))
+
         self.to_the_first_world()
         self.go_to_day(22)
         answers()  # Settles what there is to.
@@ -248,11 +252,12 @@ class TradingPostApiTests(TradingPostTestCase):
             self.assertEqual(len(reads), 1, "a new process reads them, once")
             self.assertEqual(answers(), first, "the same from memory")
             self.assertEqual(len(reads), 1)
-            before = len(first[-1]["worlds"])
+            before = saved_worlds()
             # A new week's world: only that one is read.
             self.go_to_day(29)
             reads.clear()
-            self.assertEqual(len(answers()[-1]["worlds"]), before + 1)
+            answers()
+            self.assertEqual(saved_worlds(), before + 1)
             self.assertLessEqual(len(reads), 1)
         finally:
             event.remove(self.engine, "before_cursor_execute", count)
@@ -495,6 +500,15 @@ class WeekWithoutCardsTests(FightTestCase):
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(len(response.json()["opened"]), rules.CARD_PACK_SIZE)
         self.assertEqual({c["day"] for c in response.json()["opened"]}, {25})
+
+    def test_the_campaign_leaves_out_a_world_without_stages(self) -> None:
+        self.launched(9, 23)
+        self.assertEqual(self.cards_by_week()[3], 0, "saved, but empty")
+        response = self.get(f"/servers/{self.code}/campaign", ADMIN)
+        self.assertEqual(response.status_code, 200, response.text)
+        worlds = response.json()["worlds"]
+        self.assertEqual([w["week"] for w in worlds], [10])
+        self.assertNotEqual(worlds[0]["stages"], [])
 
     def test_packs_keep_the_newest_week_that_has_cards(self) -> None:
         # Launched on a Thursday: week 1 ends on day 4, with one day's fights.

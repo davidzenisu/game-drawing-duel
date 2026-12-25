@@ -20,7 +20,7 @@ The first time a player opens it, an intro shows (replayable under **How to play
 - **Win rates**: a world uses the win rates from the **Arena of its own challengers** (see [Win Rates](./win-rates.md)), not this week's.
 - **Names**: a world and each of its stages get a funny name, drawn from premade lists (one for worlds, one per theme for stages) when the world is generated. A world is **presented** by its week's first Arena winner: "Sam presents: The Realm of Unread Group Chats with Baron of The Lunch Table" (its player, the world's name, its title), with "Week 1" in small above it; a week without an Arena winner shows just the world's name. Admins are to edit the lists in **Game content**, like the prompts, later; for now they're the same premade lists online and in the mockup.
 - A world shows its **win rates**, compactly, above its stages: every pair of players with extra stars ("Alex +1 ★ vs Sam"), or that there are none.
-- The **Campaign** screen lists the worlds, newest first, each with a strip of its stages' sceneries, its stages cleared and its medals ("1 of 4 stages cleared · 2 of 12 medals"). Before the first world, it says "The first world opens once the Arena of week 1 is decided, on the Monday of week 3."
+- The **Campaign** screen lists the worlds, newest first, each with a strip of its stages' sceneries, its stages cleared and its medals ("1 of 4 stages cleared · 2 of 12 medals"). Before the first world, it says "Week 1's world opens once its Arena is decided, on the Monday of week 3. A week without challengers left gets none." A week whose challengers were all crowned, or that had none (a launch week that ends before the first fights on day 4), isn't listed: its world has no stages.
 
 # Stages
 

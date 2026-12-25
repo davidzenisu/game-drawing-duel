@@ -104,7 +104,8 @@ class _CampaignScreenState extends State<CampaignScreen> {
                           child: Padding(
                             padding: EdgeInsets.all(16),
                             child: Text(
-                              'The first world opens once the Arena of week 1 is decided, on the Monday of week 3.',
+                              "Week 1's world opens once its Arena is decided, on the Monday of week 3. "
+                              'A week without challengers left gets none.',
                             ),
                           ),
                         ),
