@@ -9,6 +9,12 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.112.2] - 2026-12-25
+
+### Fixed
+- **Worlds without stages** no longer show in the Campaign: a week whose
+  challengers were all crowned, or that had none, leaves nothing to play.
+
 ## [0.112.1] - 2026-12-25
 
 ### Fixed
