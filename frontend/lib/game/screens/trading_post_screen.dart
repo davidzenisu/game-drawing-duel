@@ -41,6 +41,15 @@ class TradingPostScreen extends StatefulWidget {
       ? 'A medal pack'
       : "Today's pack";
 
+  /// Without a pack waiting: when the next one comes. Before the first
+  /// week with cards reached it, that's the day it does, [firstCardsOn], if
+  /// it's known yet.
+  static String noPacksText({required bool cardsCame, int? firstCardsOn}) => cardsCame
+      ? 'Opened. Come back tomorrow for the next one.'
+      : firstCardsOn == null
+      ? 'No cards have reached the Trading Post yet.'
+      : 'No cards have reached the Trading Post yet: the first ones come on day $firstCardsOn.';
+
   /// How long the daily pack waiting at [index] (oldest first) of
   /// [dailyPacks] has left: packs open oldest first, so the ones waiting are
   /// the last [dailyPacks] days', today's the newest, and each goes away at
@@ -244,7 +253,12 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                       const Icon(Icons.inventory_2_rounded, size: 48),
                                     const SizedBox(height: 8),
                                     Text(
-                                      TradingPostScreen.packsTitle(packs, medalPacks: medalPacks),
+                                      packReady || packWeek != null
+                                          ? TradingPostScreen.packsTitle(
+                                              packs,
+                                              medalPacks: medalPacks,
+                                            )
+                                          : 'No packs yet',
                                       style: text.titleLarge,
                                     ),
                                     const SizedBox(height: 4),
@@ -254,7 +268,10 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                               packs,
                                               medalPacks: medalPacks,
                                             )
-                                          : 'Opened. Come back tomorrow for the next one.',
+                                          : TradingPostScreen.noPacksText(
+                                              cardsCame: packWeek != null,
+                                              firstCardsOn: c.tradingPost?.nextCallsOn,
+                                            ),
                                       textAlign: TextAlign.center,
                                     ),
                                     if (packWeek != null) ...[

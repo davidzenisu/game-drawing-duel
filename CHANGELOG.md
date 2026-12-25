@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.112.1] - 2026-12-25
+
+### Fixed
+- **Packs that couldn't be opened** ("No cards yet") no longer show at the
+  Trading Post: a week without cards, like a first week that ends before its
+  first fights, brings no packs. The Trading Post tells the day the first
+  cards come instead, and medal packs can be opened until then.
+
 ## [0.112.0] - 2026-12-25
 
 ### Added

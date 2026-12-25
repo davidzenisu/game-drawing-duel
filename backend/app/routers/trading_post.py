@@ -72,7 +72,7 @@ def trading_post_status(
         packs=len(waiting) + len(medals),
         medal_packs=len(medals),
         pack_week=trading_post.pack_week(session, server, day),
-        # A pack waits only from a day the first week's cards reached it
+        # A pack waits only from the day the first cards reached it
         # (`trading_post.first_pack_day`), so each has a week.
         pack_weeks=[
             week
