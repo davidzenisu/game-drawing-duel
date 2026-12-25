@@ -9,6 +9,12 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.111.1] - 2026-12-25
+
+### Fixed
+- **Day headers in the album** are no longer cut off on phones: a long theme
+  name goes on a second line, and the count of your cards keeps its distance.
+
 ## [0.111.0] - 2026-12-25
 
 ### Added

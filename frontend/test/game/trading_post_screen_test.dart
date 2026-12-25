@@ -925,39 +925,55 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the collected counts wrap on a phone, and Jump to still lands on its day', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(360, 740);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
-    final day = AlbumDay.group(await game.cardAlbum())[1];
-    await tester.pumpWidget(MaterialApp(home: CardsScreen(controller: game)));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    final summary = find.textContaining('Collected ');
-    final paragraph = tester.renderObject<RenderParagraph>(
-      find.descendant(of: summary, matching: find.byType(RichText)),
-    );
-    expect(paragraph.text.toPlainText(), contains('Season\u00A01:'));
-    expect(paragraph.didExceedMaxLines, isFalse);
-    expect(paragraph.maxLines, isNull);
-    expect(tester.getSize(summary).height, greaterThan(24), reason: 'more than one line');
+  testWidgets(
+    'the collected counts and day headers wrap on a phone, and Jump to still lands on its day',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+      final day = AlbumDay.group(await game.cardAlbum())[1];
+      await tester.pumpWidget(MaterialApp(home: CardsScreen(controller: game)));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      final summary = find.textContaining('Collected ');
+      final counts = tester.renderObject<RenderParagraph>(
+        find.descendant(of: summary, matching: find.byType(RichText)),
+      );
+      expect(counts.text.toPlainText(), contains('Season\u00A01:'));
+      expect(counts.maxLines, isNull);
+      expect(tester.getSize(summary).height, greaterThan(24), reason: 'more than one line');
 
-    final listTop = tester.getTopLeft(find.byType(CustomScrollView)).dy;
-    await tester.tap(find.byTooltip('Jump to'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Week ${game.weekOf(day.week)}'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Day ${day.day} · ${day.theme!.label}'));
-    await tester.pumpAndSettle();
-    expect(
-      tester.getCenter(find.textContaining('· Day ${day.day} ·')).dy,
-      moreOrLessEquals(listTop + 16 + 16, epsilon: 1),
-    );
-    expect(tester.takeException(), isNull);
-  });
+      final listTop = tester.getTopLeft(find.byType(CustomScrollView)).dy;
+      await tester.tap(find.byTooltip('Jump to'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Week ${game.weekOf(day.week)}'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Day ${day.day} · ${day.theme!.label}'));
+      await tester.pumpAndSettle();
+      final header = find.textContaining('· Day ${day.day} ·');
+      expect(tester.getSize(header).height, greaterThan(32), reason: 'it wraps too');
+      expect(
+        tester.getCenter(header).dy,
+        moreOrLessEquals(listTop + 16 + tester.getSize(header).height / 2, epsilon: 1),
+      );
+      // In full, clear of its count.
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: header, matching: find.byType(RichText)),
+      );
+      expect(paragraph.maxLines, isNull);
+      final count = find.descendant(
+        of: find.ancestor(of: header, matching: find.byType(Row)).first,
+        matching: find.text('${day.shown.where((e) => e.owned).length}/${day.shown.length}'),
+      );
+      expect(
+        tester.getTopLeft(count).dx - tester.getTopRight(header).dx,
+        greaterThanOrEqualTo(8),
+        reason: 'a gap before the count',
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('a filter nothing matches says so, and clears', (tester) async {
     final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
@@ -1151,10 +1167,10 @@ void main() {
     await tester.pumpAndSettle();
     final header = find.textContaining('Season 1 · Week ${game.weekOf(day.week)} · Day ${day.day}');
     expect(header, findsOneWidget);
-    // The header's row is 32 high, its text centred in it.
+    // The header's row is at least 32 high, its text centred in it.
     expect(
       tester.getCenter(header).dy,
-      moreOrLessEquals(listTop + 16 + 16, epsilon: 1),
+      moreOrLessEquals(listTop + 16 + max(32, tester.getSize(header).height) / 2, epsilon: 1),
       reason: 'at the top',
     );
 
@@ -1177,7 +1193,7 @@ void main() {
     expect(scroll.pixels, 0);
     expect(
       find.text(
-        'Season 1 · Week ${game.weekOf(days.first.week)} · Day ${days.first.day} · ${days.first.theme!.label}',
+        'Season 1 · Week ${game.weekOf(days.first.week)} · Day ${days.first.day} · ${days.first.theme!.label.replaceAll(' ', '\u00A0')}',
       ),
       findsNWidgets(2),
       reason: 'the header and the bubble',
@@ -1186,7 +1202,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'Season 1 · Week ${game.weekOf(days.first.week)} · Day ${days.first.day} · ${days.first.theme!.label}',
+        'Season 1 · Week ${game.weekOf(days.first.week)} · Day ${days.first.day} · ${days.first.theme!.label.replaceAll(' ', '\u00A0')}',
       ),
       findsOneWidget,
     );
