@@ -406,7 +406,7 @@ def settle(session: Session, server: Server, day: int) -> None:
             select(CallToArms.week).where(CallToArms.server_id == server.id)
         )
     )
-    # On every Trading Post request: the worlds only once there's one to do.
+    # On every Trading Post request: the rest only once there's one to do.
     if weeks <= done:
         return
     worlds = trading_post.open_worlds(session, server, day)

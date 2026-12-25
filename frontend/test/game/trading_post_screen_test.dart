@@ -36,6 +36,22 @@ import 'package:frontend/theme/palette.dart';
 import '../helpers.dart';
 
 void main() {
+  test('without a pack, the Trading Post tells when the next one comes', () {
+    expect(
+      TradingPostScreen.noPacksText(cardsCame: true, firstCardsOn: 29),
+      'Opened. Come back tomorrow for the next one.',
+    );
+    expect(
+      TradingPostScreen.noPacksText(cardsCame: false, firstCardsOn: 25),
+      'No cards have reached the Trading Post yet: the first ones come on day 25.',
+    );
+    expect(
+      TradingPostScreen.noPacksText(cardsCame: false),
+      'No cards have reached the Trading Post yet.',
+      reason: "their world isn't there yet",
+    );
+  });
+
   test('a card is a dud, an enemy or a boss by its type', () {
     expect(
       [for (final role in CardRole.values) CardRarity.ofRole(role)],
