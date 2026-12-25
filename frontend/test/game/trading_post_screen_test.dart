@@ -975,6 +975,170 @@ void main() {
     },
   );
 
+  group('the album search', () {
+    /// Opens the album on a phone, with [picks] to pick a card; every other
+    /// day's cards are yours.
+    Future<List<AlbumEntry>> openAlbum(WidgetTester tester, {List<AlbumEntry>? picks}) async {
+      tester.view.physicalSize = const Size(360, 740);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+      final days = AlbumDay.group(await game.cardAlbum()).where((d) => d.season > 0);
+      for (final (index, day) in days.indexed) {
+        if (index.isEven) await game.mockupCompleteDay(day.day);
+      }
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CardsScreen(
+            controller: game,
+            onPick: picks == null ? null : (_, entry) async => picks.add(entry),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      return game.cardAlbum();
+    }
+
+    List<AlbumEntry> of(
+      List<AlbumEntry> album, {
+      AlbumFilter filter = const AlbumFilter(),
+      String search = '',
+    }) => [for (final day in AlbumDay.group(album, filter: filter, search: search)) ...day.shown];
+
+    Finder collected(List<AlbumEntry> entries) => find.textContaining(
+      'Collected ${entries.where((e) => e.owned).length} of ${entries.length} ·',
+    );
+
+    Future<void> search(WidgetTester tester, String text) async {
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('album-search')), text);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> filterBy(WidgetTester tester, AlbumFilter filter) async {
+      await tester.tap(find.byTooltip('Filter'));
+      await tester.pumpAndSettle();
+      tester.widget<AlbumFilterSheet>(find.byType(AlbumFilterSheet)).onChanged(filter);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('finds cards by title within the filter; the details step beyond them, and '
+        'coming back shows the last one in the whole album', (tester) async {
+      final album = await openAlbum(tester);
+      // A card of an artist with others you have before and after it, whose
+      // title others don't all share.
+      final (filter, steps, target) = [
+        for (final p
+            in tester.widget<CardsScreen>(find.byType(CardsScreen)).controller.server.players)
+          for (final filter in [AlbumFilter(artist: p.name), AlbumFilter(subject: p.name)])
+            if (of(album, filter: filter).where((e) => e.opens).toList() case final steps)
+              for (final e in steps.skip(4).take(max(0, steps.length - 6)))
+                if (of(album, filter: filter, search: e.title).length <
+                    of(album, search: e.title).length)
+                  (filter, steps, e),
+      ].first;
+      final found = of(album, filter: filter, search: target.title);
+      expect(found.length, lessThan(steps.length));
+
+      await filterBy(tester, filter);
+      await search(tester, '  ${target.title.toUpperCase()} ');
+      expect(collected(found), findsOneWidget, reason: 'whatever the case, within the filter');
+      expect(
+        tester
+            .widgetList<AlbumTile>(find.byType(AlbumTile))
+            .every((t) => t.entry.title == target.title && filter.matches(t.entry)),
+        isTrue,
+      );
+
+      final tile = find.byKey(ValueKey('album-${target.id}'));
+      await tester.scrollUntilVisible(
+        tile,
+        200,
+        scrollable: find.descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
+      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      final index = steps.indexWhere((e) => e.id == target.id);
+      expect(find.text('${index + 1} / ${steps.length}'), findsOneWidget);
+      await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text('${index + 2} / ${steps.length}'), findsOneWidget);
+      final last = steps[index + 1];
+      expect(find.text('${last.label} · ${last.card!.subject}'), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('album-search')), findsNothing, reason: 'search over');
+      expect(find.byKey(ValueKey('album-${last.id}')).hitTestable(), findsOneWidget);
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 20000));
+      await tester.pumpAndSettle();
+      expect(collected(of(album, filter: filter)), findsOneWidget, reason: 'still filtered');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a card you miss opens a trade; back closes the search', (tester) async {
+      final album = await openAlbum(tester);
+      final missing = album.firstWhere((e) => e.kind == AlbumKind.card && !e.owned);
+      await search(tester, missing.title);
+      final tile = tester.widget<AlbumTile>(
+        find.byWidgetPredicate((w) => w is AlbumTile && !w.entry.owned).first,
+      );
+      expect(tile.forTrade, isTrue);
+      expect(tile.onTap, isNotNull);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('album-search')), findsNothing);
+      expect(collected(album), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('says when nothing is found, and clears the filter or the text', (tester) async {
+      final album = await openAlbum(tester);
+      await search(tester, 'zzzz');
+      expect(find.text('No card has “zzzz” in its title.'), findsOneWidget);
+      expect(find.text('Clear filter'), findsNothing, reason: 'none is on');
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
+      expect(collected(album), findsOneWidget);
+
+      final entry = album.last;
+      final other = album
+          .map((e) => e.artist)
+          .nonNulls
+          .firstWhere((a) => !album.any((e) => e.artist == a && e.titleMatches(entry.title)));
+      await filterBy(tester, AlbumFilter(artist: other));
+      await tester.enterText(find.byKey(const ValueKey('album-search')), entry.title);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('and matches this filter.'), findsOneWidget);
+      await tester.tap(find.text('Clear filter'));
+      await tester.pumpAndSettle();
+      expect(collected(of(album, search: entry.title)), findsOneWidget, reason: 'still searching');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('finds the card to pick for a trade', (tester) async {
+      final picks = <AlbumEntry>[];
+      final album = await openAlbum(tester, picks: picks);
+      final wanted = album.lastWhere((e) => e.kind == AlbumKind.card);
+      await search(tester, wanted.title);
+      final first = of(album, search: wanted.title).firstWhere((e) => e.kind == AlbumKind.card);
+      await tester.tap(find.byKey(ValueKey('album-${first.id}')));
+      await tester.pumpAndSettle();
+      expect(picks.map((e) => e.id), [first.id]);
+      expect(find.byType(AlbumDetailScreen), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   testWidgets('a filter nothing matches says so, and clears', (tester) async {
     final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
     final album = await game.cardAlbum();

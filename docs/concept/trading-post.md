@@ -80,6 +80,8 @@ The album shows them by day, the newest first, with a button to show the oldest 
 
 **Filter** (the button before **Jump to**) opens a sheet to narrow the album down by player: **Drawing of** (who a card portrays) and **Drawn by** (who drew it), each **Anyone** or one of the server's players; with both set, a card has to match both. The album follows at once, blanks included, and when picking the card you want for a trade too. The filters that are on show as chips above the album ("Drawing of Kim", "Drawn by Sam"), each removed with a tap. Days without a match are left out, from **Jump to** and the timeline too, and the counts at the top and of each day cover the matching cards only. If nothing matches, the album says so, with **Clear filter**. Sleeving still goes by all of a day's cards. The filter starts empty each time the album opens.
 
+**Search** (the first button, a magnifying glass) opens a field in place of the album's title to find cards by their title. The album narrows down while you type to the cards whose title contains the text, upper or lower case alike, blanks included, and when picking the card you want for a trade too. The filter stays on, its chips in sight, so only cards that match it are found, and the counts cover the cards found only. If nothing is found, the album says so, with **Clear filter** if one is on. Tapping a card does what it does in the album: one you have opens its details, a blank one a trade for it. The details step through all the cards you have that match the filter, not only the ones found, and coming back from them ends the search, with the album at the card you last looked at. The back button closes the search too.
+
 **Tapping** one you have opens its **details**: the card in full; tapping it shows it alone, as large as it fits, where it **tilts** as you point at it: hovering it with a mouse or dragging a finger across it turns it a little in 3D, the side you point at giving way, while it catches a light, and a foil sheen sweeps across every card but a dud, strongest on a boss and a legend; it eases back flat when you let go. (It doesn't tilt in the details, where dragging scrolls and swipes.) Below it, its number and what it is ("#1-12 · Boss card", "Arena winner, 1st (Legend)", "Weekly hero (Hero)"), and:
 
 - who drew it, the day it was drawn and fought, its season and week, its theme and who wrote its prompt;
@@ -88,7 +90,7 @@ The album shows them by day, the newest first, with a button to show the oldest 
 - its place in its week's **Arena**, always out of how many ("Place 5 of 14", "Arena winner (Legend) · 1 of 14", "Not ranked · 12 of 14 (3 of 5 matchups)", or "Not in the Arena: a weekly hero"), and its place by **your votes**, out of how many ("4 of 12", "Not voted on", or "Your drawing");
 - how many you have.
 
-A setup drawing shows only who drew it, its Rarity and its Type. The arrows at the top, swiping and the ← → keys step to the one before or after, through the ones you have, in the album's order ("3 / 14"); with a filter on, only through the ones that match it.
+A setup drawing shows only who drew it, its Rarity and its Type. The arrows at the top, swiping and the ← → keys step to the one before or after, through the ones you have, in the album's order ("3 / 14"); with a filter on, only through the ones that match it, and never only through the ones a search found.
 
 ## Sleeving a day
 

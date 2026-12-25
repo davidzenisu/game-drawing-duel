@@ -957,6 +957,10 @@ class AlbumEntry {
   /// Its number in the album, like `#1-12`.
   String get label => '#$season-$number';
 
+  /// Whether its title contains [search], whatever the case and the spaces
+  /// around it; any title does for an empty one.
+  bool titleMatches(String search) => title.toLowerCase().contains(search.trim().toLowerCase());
+
   /// The same entry with [number].
   AlbumEntry withNumber(int number) => AlbumEntry(
     season: season,
@@ -1045,32 +1049,36 @@ class AlbumDay {
   /// In the album's order, lowest-ranked first, the crowned heroes last.
   final List<AlbumEntry> entries;
 
-  /// The [entries] the album's filter leaves; all of them without one.
+  /// The [entries] the album's filter and search leave; all of them without
+  /// either.
   /// Sleeving the day always goes by all its [entries].
   final List<AlbumEntry> shown;
 
   /// The album's [entries] by day, the newest first, or the oldest first
   /// if not [newestFirst]; each day's own order stays. Days without an
-  /// entry that matches [filter] are left out.
+  /// entry that matches both [filter] and [search] (by its title) are left
+  /// out.
   static List<AlbumDay> group(
     List<AlbumEntry> entries, {
     bool newestFirst = true,
     AlbumFilter filter = const AlbumFilter(),
+    String search = '',
   }) {
+    bool matches(AlbumEntry entry) => filter.matches(entry) && entry.titleMatches(search);
     final days = <(int, int), List<AlbumEntry>>{};
     for (final entry in entries) {
       days.putIfAbsent((entry.season, entry.day), () => []).add(entry);
     }
     final result = [
       for (final MapEntry(key: (season, day), value: of) in days.entries)
-        if (of.any(filter.matches))
+        if (of.any(matches))
           AlbumDay(
             season: season,
             day: day,
             week: of.first.week,
             theme: of.map((e) => e.theme).nonNulls.firstOrNull,
             entries: List.unmodifiable(of),
-            shown: List.unmodifiable(of.where(filter.matches)),
+            shown: List.unmodifiable(of.where(matches)),
           ),
     ]..sort((a, b) => a.season != b.season ? a.season.compareTo(b.season) : a.day.compareTo(b.day));
     return newestFirst ? result.reversed.toList() : result;

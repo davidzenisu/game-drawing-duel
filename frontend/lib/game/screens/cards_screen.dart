@@ -24,7 +24,9 @@ import 'trades_screen.dart';
 /// the card a trade wants: any card, had or not. A day whose every card and
 /// crowned hero you have can be sleeved from below its header (`sleeveDay`).
 /// It filters by who a card portrays and who drew it ([AlbumFilter]); the
-/// details then step through the matching ones only.
+/// details then step through the matching ones only. Its search finds cards
+/// by their title among those; opening one steps through all of them again,
+/// and coming back ends the search, at the card last looked at.
 class CardsScreen extends StatefulWidget {
   const CardsScreen({super.key, required this.controller, this.onPick});
 
@@ -48,8 +50,14 @@ class _CardsScreenState extends State<CardsScreen> {
   AlbumFilter _filter = const AlbumFilter();
   final _scroll = ScrollController();
 
-  /// Where each day's header starts in the list, as last laid out.
-  List<(AlbumDay, double)> _offsets = const [];
+  /// Whether the search field is open, and what's typed in it.
+  bool _searching = false;
+  final _search = TextEditingController();
+
+  /// Where each day's header and its cards' grid start in the list, as last
+  /// laid out, and how many columns the grids have.
+  List<(AlbumDay, double, double)> _offsets = const [];
+  int _columns = 1;
 
   // The list's layout, fixed or measured so where a day starts can be
   // worked out without building it: the summary and each day's header (as
@@ -82,6 +90,7 @@ class _CardsScreenState extends State<CardsScreen> {
   @override
   void dispose() {
     _scroll.dispose();
+    _search.dispose();
     super.dispose();
   }
 
@@ -275,33 +284,34 @@ class _CardsScreenState extends State<CardsScreen> {
     return max(_minHeaderHeight, title.height);
   }
 
-  /// Where each of [days] starts in a list [width] wide, as the grid lays
-  /// it out (`SliverGridDelegateWithMaxCrossAxisExtent`).
+  /// How many columns the grids have in a list [width] wide, as
+  /// `SliverGridDelegateWithMaxCrossAxisExtent` lays them out.
+  static int _columnsIn(double width) =>
+      max(1, ((width - _padding - _rightPadding) / (_maxTileWidth + _spacing)).ceil());
+
+  /// Where each of [days] starts in a list with [columns], and the grid with
+  /// its cards.
   /// The summary above them is [summaryHeight] high, and each day's header
   /// [headerHeight], without its padding.
   /// [badged] says which days have a row below their header ([_dayBadge]).
-  static List<(AlbumDay, double)> offsetsOf(
+  static List<(AlbumDay, double, double)> offsetsOf(
     List<AlbumDay> days,
-    double width, {
+    int columns, {
     required double summaryHeight,
     required double Function(AlbumDay day) headerHeight,
     bool Function(AlbumDay day)? badged,
   }) {
-    final columns = max(
-      1,
-      ((width - _padding - _rightPadding) / (_maxTileWidth + _spacing)).ceil(),
-    );
     var offset = _summaryPadding + summaryHeight;
-    final offsets = <(AlbumDay, double)>[];
+    final offsets = <(AlbumDay, double, double)>[];
     for (final day in days) {
-      offsets.add((day, offset));
-      final rows = (day.shown.length / columns).ceil();
-      offset +=
+      final grid =
+          offset +
           _headerPadding +
           headerHeight(day) +
-          (badged?.call(day) ?? false ? _badgeHeight : 0) +
-          rows * _tileExtent +
-          max(0, rows - 1) * _spacing;
+          (badged?.call(day) ?? false ? _badgeHeight : 0);
+      offsets.add((day, offset, grid));
+      final rows = (day.shown.length / columns).ceil();
+      offset = grid + rows * _tileExtent + max(0, rows - 1) * _spacing;
     }
     return offsets;
   }
@@ -332,10 +342,24 @@ class _CardsScreenState extends State<CardsScreen> {
     );
   }
 
+  /// Shows [entry] at the top of the list, below its day's header if it's in
+  /// the first row.
+  void _showEntry(AlbumEntry entry) {
+    if (!_scroll.hasClients) return;
+    for (final (day, start, grid) in _offsets) {
+      final index = day.shown.indexOf(entry);
+      if (index < 0) continue;
+      final row = index ~/ _columns;
+      final offset = row == 0 ? start : grid + row * (_tileExtent + _spacing) - _spacing;
+      _scroll.jumpTo(min(offset, _scroll.position.maxScrollExtent));
+      return;
+    }
+  }
+
   /// The day shown at the top of the list.
   AlbumDay? _dayAt(double offset) {
     AlbumDay? shown;
-    for (final (day, start) in _offsets) {
+    for (final (day, start, _) in _offsets) {
       if (start > offset + 1) break;
       shown = day;
     }
@@ -362,6 +386,17 @@ class _CardsScreenState extends State<CardsScreen> {
     if (_scroll.hasClients) _scroll.jumpTo(0);
     setState(() => _filter = filter);
   }
+
+  /// Shows what the search finds, from the top.
+  void _onSearch(String _) {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    setState(() {});
+  }
+
+  void _closeSearch() => setState(() {
+    _searching = false;
+    _search.clear();
+  });
 
   Future<void> _showFilter() => showModalBottomSheet<void>(
     context: context,
@@ -397,45 +432,93 @@ class _CardsScreenState extends State<CardsScreen> {
     ),
   );
 
-  Widget _noMatch() => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 12,
-      children: [
-        const Text('No cards match this filter.'),
-        FilledButton.tonal(
-          onPressed: () => _setFilter(const AlbumFilter()),
-          child: const Text('Clear filter'),
+  Widget _noMatch() {
+    final search = _search.text.trim();
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 12,
+          children: [
+            Text(
+              search.isEmpty
+                  ? 'No cards match this filter.'
+                  : 'No card has “$search” in its title'
+                        '${_filter.isEmpty ? '' : ' and matches this filter'}.',
+              textAlign: TextAlign.center,
+            ),
+            if (!_filter.isEmpty)
+              FilledButton.tonal(
+                onPressed: () => _setFilter(const AlbumFilter()),
+                child: const Text('Clear filter'),
+              ),
+          ],
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 
-  /// Opens [entry]'s details, to step from through the ones of [days] that
-  /// match the filter.
-  void _open(List<AlbumDay> days, AlbumEntry entry) {
+  /// Opens [entry]'s details, to step from through all the ones that match
+  /// the filter, whatever the search. Coming back ends the search, at the
+  /// card last looked at.
+  Future<void> _open(AlbumEntry entry) async {
     final entries = [
-      for (final day in days)
+      for (final day in AlbumDay.group(_album!, newestFirst: _newestFirst, filter: _filter))
         for (final e in day.shown)
           if (e.opens) e,
     ];
-    Navigator.of(context).push(
+    var shown = entry;
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => AlbumDetailScreen(
           entries: entries,
           initial: max(0, entries.indexOf(entry)),
           weekOf: widget.controller.weekOf,
+          onShown: (entry) => shown = entry,
         ),
       ),
     );
+    if (!mounted || !_searching) return;
+    _closeSearch();
+    // Once the whole album is laid out again.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showEntry(shown);
+    });
   }
+
+  /// The field to search the album, in place of its title.
+  Widget _searchField() => TextField(
+    key: const ValueKey('album-search'),
+    controller: _search,
+    autofocus: true,
+    textInputAction: TextInputAction.search,
+    onChanged: _onSearch,
+    decoration: const InputDecoration(hintText: 'Search by title', border: InputBorder.none),
+  );
+
+  /// The title; while picking, on two lines where the buttons leave little
+  /// room, smaller where that's still too long.
+  Widget _title(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Text(
+      widget.onPick == null
+          ? 'Cards'
+          : MediaQuery.sizeOf(context).width < 520
+          ? CardsScreen.pickTitle.replaceFirst('card ', 'card\n')
+          : CardsScreen.pickTitle,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final album = _album;
     final text = Theme.of(context).textTheme;
     final seasons = <int, (int, int)>{};
-    final matching = [...?album?.where(_filter.matches)];
+    final search = _search.text;
+    final matching = [
+      ...?album?.where((entry) => _filter.matches(entry) && entry.titleMatches(search)),
+    ];
     for (final entry in matching) {
       final (owned, all) = seasons[entry.season] ?? (0, 0);
       seasons[entry.season] = (owned + (entry.owned ? 1 : 0), all + 1);
@@ -451,15 +534,33 @@ class _CardsScreenState extends State<CardsScreen> {
     ].join(' · ');
     final days = album == null
         ? const <AlbumDay>[]
-        : AlbumDay.group(album, newestFirst: _newestFirst, filter: _filter);
-    return Scaffold(
+        : AlbumDay.group(album, newestFirst: _newestFirst, filter: _filter, search: search);
+    final scaffold = Scaffold(
       appBar: AppBar(
-        // Smaller where the buttons leave too little room.
-        title: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(widget.onPick == null ? 'Cards' : CardsScreen.pickTitle),
-        ),
+        leading: _searching
+            ? IconButton(
+                icon: const BackButtonIcon(),
+                tooltip: 'Close search',
+                onPressed: _closeSearch,
+              )
+            : null,
+        title: _searching ? _searchField() : _title(context),
         actions: [
+          if (_searching && search.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.close_rounded),
+              tooltip: 'Clear search',
+              onPressed: () {
+                _search.clear();
+                _onSearch('');
+              },
+            ),
+          if (!_searching && album != null && album.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.search_rounded),
+              tooltip: 'Search',
+              onPressed: () => setState(() => _searching = true),
+            ),
           if (album != null && album.isNotEmpty)
             IconButton(
               icon: Badge(
@@ -469,17 +570,18 @@ class _CardsScreenState extends State<CardsScreen> {
               tooltip: 'Filter',
               onPressed: _showFilter,
             ),
-          if (days.isNotEmpty)
+          if (!_searching && days.isNotEmpty)
             IconButton(
-              icon: const Icon(Icons.manage_search_rounded),
+              icon: const Icon(Icons.calendar_month_rounded),
               tooltip: 'Jump to',
               onPressed: () => _showJumpTo(days),
             ),
-          IconButton(
-            icon: Icon(_newestFirst ? Icons.arrow_downward : Icons.arrow_upward),
-            tooltip: _newestFirst ? 'Newest first' : 'Oldest first',
-            onPressed: () => setState(() => _newestFirst = !_newestFirst),
-          ),
+          if (!_searching)
+            IconButton(
+              icon: Icon(_newestFirst ? Icons.arrow_downward : Icons.arrow_upward),
+              tooltip: _newestFirst ? 'Newest first' : 'Oldest first',
+              onPressed: () => setState(() => _newestFirst = !_newestFirst),
+            ),
         ],
       ),
       body: _loading && album == null
@@ -506,9 +608,10 @@ class _CardsScreenState extends State<CardsScreen> {
                             final width = constraints.maxWidth - _padding - _rightPadding;
                             double headerHeight(AlbumDay day) =>
                                 _headerHeight(context, day, width, titleStyle, countStyle);
+                            _columns = _columnsIn(constraints.maxWidth);
                             _offsets = offsetsOf(
                               days,
-                              constraints.maxWidth,
+                              _columns,
                               summaryHeight: _sizeOf(context, summary, summaryStyle, width).height,
                               headerHeight: headerHeight,
                               badged: (day) => _dayBadge(day) != null,
@@ -521,6 +624,9 @@ class _CardsScreenState extends State<CardsScreen> {
                                   ).copyWith(scrollbars: false),
                                   child: CustomScrollView(
                                     controller: _scroll,
+                                    // Out of the way of what the search finds.
+                                    keyboardDismissBehavior:
+                                        ScrollViewKeyboardDismissBehavior.onDrag,
                                     slivers: [
                                       SliverPadding(
                                         padding: const EdgeInsets.fromLTRB(
@@ -604,7 +710,7 @@ class _CardsScreenState extends State<CardsScreen> {
                                                 onTap: switch (widget.onPick) {
                                                   final pick? when entry.kind == AlbumKind.card =>
                                                     () => pick(context, entry),
-                                                  null when entry.opens => () => _open(days, entry),
+                                                  null when entry.opens => () => _open(entry),
                                                   null
                                                       when !entry.owned &&
                                                           entry.kind == AlbumKind.card =>
@@ -644,6 +750,14 @@ class _CardsScreenState extends State<CardsScreen> {
                 ),
               ],
             ),
+    );
+    // Going back closes the search first.
+    return PopScope(
+      canPop: !_searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _closeSearch();
+      },
+      child: scaffold,
     );
   }
 }
