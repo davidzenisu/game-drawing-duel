@@ -219,12 +219,12 @@ void main() {
     expect(game.tradingPost?.open, isTrue);
     expect(game.tradingPost?.packReady, isTrue);
 
-    expect(game.tradingPost?.packWeek, 7, reason: 'week 1, the newest (and only) one');
+    expect(game.tradingPost?.packWeek, 7, reason: 'week 0, the newest (and only) one');
 
     await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
     await tester.pumpAndSettle();
     expect(find.text('None yet'), findsOneWidget);
-    expect(find.text(TradingPostScreen.packWeekText(1)), findsOneWidget);
+    expect(find.text(TradingPostScreen.packWeekText(0)), findsOneWidget);
     await tester.tap(find.text('Open pack'));
     // It's ripped open full screen, printed with its rate up's week.
     await tester.pump();
@@ -235,7 +235,7 @@ void main() {
       findsNothing,
       reason: "the cards don't show behind it before it's ripped open",
     );
-    expect(tester.widget<BoosterPack>(find.byType(BoosterPack)).week, 1);
+    expect(tester.widget<BoosterPack>(find.byType(BoosterPack)).week, 0);
     await tester.tap(find.text('Skip'));
     await tester.pump();
     expect(
@@ -262,7 +262,7 @@ void main() {
 
     final cards = await game.tradingPostCards();
     for (final card in cards.cards) {
-      expect(card.week, 7, reason: "week 1's challengers, the only ones that reached it");
+      expect(card.week, 7, reason: "week 0's challengers, the only ones that reached it");
       expect(card.rarity, CardRarity.ofRole(card.role));
     }
   });
@@ -328,7 +328,7 @@ void main() {
     expect((game.tradingPost?.nextCallsWeek, game.tradingPost?.nextCallsOn), (14, 29));
     expect({for (final c in (await game.tradingPostCards()).calls) c.week}, {7});
 
-    // Week 2's world opened today: its medal pack holds its cards.
+    // Week 1's world opened today: its medal pack holds its cards.
     game.earnAllMedals(14, 1);
     await game.openCardPack();
     final opened = (await game.openCardPack()).opened;
@@ -342,11 +342,11 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text(TradingPostScreen.nextCallsText(2, 29)),
+      find.text(TradingPostScreen.nextCallsText(1, 29)),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text(TradingPostScreen.nextCallsText(2, 29)), findsOneWidget);
+    expect(find.text(TradingPostScreen.nextCallsText(1, 29)), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -414,12 +414,12 @@ void main() {
       14,
       14,
       14,
-    ], reason: "week 2's cards came on day 29");
+    ], reason: "week 1's cards came on day 29");
     await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
     await tester.pumpAndSettle();
     expect(
       [for (final pack in tester.widgetList<BoosterPack>(find.byType(BoosterPack))) pack.week],
-      [1, 1, 2, 2, 2],
+      [0, 0, 1, 1, 1],
       reason: "each in its own day's rate-up week's colours",
     );
     await tester.pumpWidget(MaterialApp(home: DailyHubScreen(controller: game)));
@@ -547,9 +547,9 @@ void main() {
     expect(
       season.where((e) => e.kind == AlbumKind.hero),
       isNotEmpty,
-      reason: "week 1's crowned heroes",
+      reason: "week 0's crowned heroes",
     );
-    expect({for (final e in season) e.week}, {7, 14}, reason: "week 2's with its world");
+    expect({for (final e in season) e.week}, {7, 14}, reason: "week 1's with its world");
     for (final e in season) {
       expect(e.card == null, !e.owned, reason: 'a blank until you have it');
     }
@@ -661,7 +661,7 @@ void main() {
     (tester) async {
       final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
       final card = (await game.openCardPack()).opened.first;
-      final face = CardFace.ofCard(card, week: 1);
+      final face = CardFace.ofCard(card, week: 0);
       await tester.pumpWidget(
         MaterialApp(
           home: Center(
@@ -687,7 +687,7 @@ void main() {
       expect(find.text(card.label), findsOneWidget);
       expect(find.text(card.card.artist), findsOneWidget);
       expect(find.byIcon(Icons.brush_rounded), findsOneWidget, reason: 'its artist, by a brush');
-      expect(find.text('Week 1'), findsOneWidget);
+      expect(find.text('Week 0'), findsOneWidget);
 
       TiltingCardState state() => tester.state<TiltingCardState>(find.byType(TiltingCard));
       final box = tester.getRect(find.byType(TiltingCard));
@@ -1514,7 +1514,7 @@ void main() {
   test("every call to arms can be answered with the Trading Post's cards", () async {
     final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
     final calls = (await game.tradingPostCards()).calls;
-    expect(calls, isNotEmpty, reason: "week 1's heroes call");
+    expect(calls, isNotEmpty, reason: "week 0's heroes call");
     // Every card a pack can hold: the first week's.
     final pool = [for (final card in game.cardPool) ArmyCard.of(card)];
     for (final call in calls) {

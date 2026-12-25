@@ -89,27 +89,27 @@ void main() {
     () async {
       final game = await launchedGame(launchDate: firstMonday, day: 8, drawing: true);
       expect(game.hasCampaign, isTrue);
-      expect(await game.campaignWorlds(), isEmpty, reason: "week 1's Arena opens today");
+      expect(await game.campaignWorlds(), isEmpty, reason: "week 0's Arena opens today");
       final weekOneHeroes = [for (final h in game.weeklyHeroes) h.card.id];
       expect(weekOneHeroes, isNotEmpty);
       while (game.day < 14) {
         await game.advanceDay();
       }
-      expect(await game.campaignWorlds(), isEmpty, reason: "the last day of week 1's Arena");
+      expect(await game.campaignWorlds(), isEmpty, reason: "the last day of week 0's Arena");
       await game.advanceDay();
       expect(game.arenaWinners, isNotEmpty);
       final worlds = await game.campaignWorlds();
       expect(worlds, hasLength(1));
       final world = worlds.single;
-      expect(world.number, 1);
-      expect(world.subtitle, 'Week 1');
+      expect(world.number, 0);
+      expect(world.subtitle, 'Week 0');
       final winner = game.arenaWinners.first.card;
       expect(world.presenter?.id, winner.id, reason: "the week's first Arena winner presents it");
       expect(world.title, '${winner.subject} presents: ${world.name} with ${winner.title}');
       expect(
         {for (final s in world.stages) s.theme},
         {DailyTheme.snow, DailyTheme.jungle, DailyTheme.space, DailyTheme.castle},
-        reason: 'a stage for each day week 1 had fights: Thursday (day 4) to Sunday',
+        reason: 'a stage for each day week 0 had fights: Thursday (day 4) to Sunday',
       );
       final fought = {
         for (final stage in world.stages) ...[
@@ -138,8 +138,8 @@ void main() {
         await game.advanceDay();
       }
       final later = await game.campaignWorlds();
-      expect(later.map((w) => w.number), [2, 1], reason: 'newest first');
-      expect(later.first.stages, hasLength(7), reason: 'week 2 had fights every day');
+      expect(later.map((w) => w.number), [1, 0], reason: 'newest first');
+      expect(later.first.stages, hasLength(7), reason: 'week 1 had fights every day');
       expect(later.last.name, world.name);
       expect(
         [
@@ -160,21 +160,21 @@ void main() {
     expect(game.day, 15);
     expect(game.arenaWinners, isNotEmpty);
     final worlds = await game.campaignWorlds();
-    expect(worlds.map((w) => w.number), [1]);
-    expect(worlds.single.stages, hasLength(4), reason: "week 1's fights are on days 4 to 7");
+    expect(worlds.map((w) => w.number), [0]);
+    expect(worlds.single.stages, hasLength(4), reason: "week 0's fights are on days 4 to 7");
   });
 
-  test('starting on day 22, the Trading Post is open with week 1\'s cards', () async {
+  test('starting on day 22, the Trading Post is open with week 0\'s cards', () async {
     final game = MockGameSession(seed: 1);
     await game.startOnDayTwentyTwo('Pat');
     expect(game.day, 22);
-    expect(game.weekOf(game.day), 4);
-    expect((await game.campaignWorlds()).map((w) => w.number), [2, 1]);
+    expect(game.weekOf(game.day), 3);
+    expect((await game.campaignWorlds()).map((w) => w.number), [1, 0]);
     expect(game.tradingPost?.open, isTrue);
     expect(game.tradingPost?.packReady, isTrue, reason: "today's pack to open");
     final cards = await game.tradingPostCards();
     expect(cards.cards, isEmpty);
-    expect(cards.calls, isNotEmpty, reason: "week 1's heroes call");
+    expect(cards.calls, isNotEmpty, reason: "week 0's heroes call");
     expect((await game.cardAlbum()).where((e) => e.season == 1), isNotEmpty);
   });
 

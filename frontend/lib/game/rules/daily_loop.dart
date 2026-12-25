@@ -238,7 +238,7 @@ abstract final class StarRewards {
   static const weekStat = 3;
 
   /// The Addict streak ([PlayerStatKind.busyStreak]) starts over every this
-  /// many weeks, counted from the launch week: weeks 1 to 4, 5 to 8…
+  /// many weeks, counted from the launch week: weeks 0 to 3, 4 to 7…
   static const addictRoundWeeks = 4;
 
   /// Writing a title for one of the players picked least this week earns

@@ -19,7 +19,7 @@ from tests.test_finale import FinaleTestCase
 
 class ArenaTestCase(FinaleTestCase):
     """A test session launched on a Monday: everyone draws a challenger on
-    days 2 to 5, so week 1 has 12 challengers, all fought that week."""
+    days 2 to 5, so week 0 has 12 challengers, all fought that week."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -415,7 +415,7 @@ class ArenaTests(ArenaTestCase):
         for r in ranking["challengers"]:
             self.assertGreaterEqual(r["opponents"], 0)
             self.assertLessEqual(r["opponents"], 1)
-        # The Arena of week 2's challengers is open now.
+        # The Arena of week 1's challengers is open now.
         self.assertEqual(self.today()["arena"]["week"], 14)
 
         self.pull_launch_bonus_on_arena()
@@ -430,7 +430,7 @@ class ArenaTests(ArenaTestCase):
         self.assertEqual(len(response.json()["outcomes"]), 10)
 
     def test_an_arena_without_challengers_crowns_nobody(self) -> None:
-        # Nobody draws in week 2, so week 2's Arena is empty.
+        # Nobody draws in week 1, so week 1's Arena is empty.
         self.go_to_day(22)
         self.assertEqual(self.today()["arena_heroes"], [])
         self.assertEqual(self.arena_ranking()["challengers"], [])
