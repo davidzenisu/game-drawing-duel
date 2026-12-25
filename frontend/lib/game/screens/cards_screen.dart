@@ -51,11 +51,15 @@ class _CardsScreenState extends State<CardsScreen> {
   /// Where each day's header starts in the list, as last laid out.
   List<(AlbumDay, double)> _offsets = const [];
 
-  // The list's layout, fixed so where a day starts can be worked out
-  // without building it: the summary (as high as its lines, below its
-  // padding), each day's header, the grid.
+  // The list's layout, fixed or measured so where a day starts can be
+  // worked out without building it: the summary and each day's header (as
+  // high as their lines, with their padding), the grid.
   static const _summaryPadding = 16.0;
-  static const _headerHeight = 16.0 + 32 + 8;
+  static const _headerPadding = 16.0 + 8;
+  static const _minHeaderHeight = 32.0;
+
+  /// Between a header's title and its count.
+  static const _headerGap = 8.0;
 
   /// The row below a day's header with its sleeve button or seal
   /// ([_dayBadge]), when it has one.
@@ -248,18 +252,39 @@ class _CardsScreenState extends State<CardsScreen> {
       'Season ${day.season}',
       'Week ${widget.controller.weekOf(day.week)}',
       'Day ${day.day}',
-      if (day.theme case final theme?) theme.label,
+      // Breaks lines before the theme, not within it.
+      if (day.theme case final theme?) theme.label.replaceAll(' ', '\u00A0'),
     ].join(' · ');
+  }
+
+  /// How many of the day's cards you have: "3/12".
+  static String _count(AlbumDay day) =>
+      '${day.shown.where((e) => e.owned).length}/${day.shown.length}';
+
+  /// How high [day]'s header is in [width], without its padding: its title
+  /// wraps beside its count.
+  double _headerHeight(
+    BuildContext context,
+    AlbumDay day,
+    double width,
+    TextStyle titleStyle,
+    TextStyle countStyle,
+  ) {
+    final count = _sizeOf(context, _count(day), countStyle, width).width;
+    final title = _sizeOf(context, _header(day), titleStyle, width - count - _headerGap);
+    return max(_minHeaderHeight, title.height);
   }
 
   /// Where each of [days] starts in a list [width] wide, as the grid lays
   /// it out (`SliverGridDelegateWithMaxCrossAxisExtent`).
-  /// The summary above them is [summaryHeight] high.
+  /// The summary above them is [summaryHeight] high, and each day's header
+  /// [headerHeight], without its padding.
   /// [badged] says which days have a row below their header ([_dayBadge]).
   static List<(AlbumDay, double)> offsetsOf(
     List<AlbumDay> days,
     double width, {
     required double summaryHeight,
+    required double Function(AlbumDay day) headerHeight,
     bool Function(AlbumDay day)? badged,
   }) {
     final columns = max(
@@ -272,7 +297,8 @@ class _CardsScreenState extends State<CardsScreen> {
       offsets.add((day, offset));
       final rows = (day.shown.length / columns).ceil();
       offset +=
-          _headerHeight +
+          _headerPadding +
+          headerHeight(day) +
           (badged?.call(day) ?? false ? _badgeHeight : 0) +
           rows * _tileExtent +
           max(0, rows - 1) * _spacing;
@@ -280,16 +306,16 @@ class _CardsScreenState extends State<CardsScreen> {
     return offsets;
   }
 
-  /// How high [text] is, wrapped to [width].
-  static double _heightOf(BuildContext context, String text, TextStyle style, double width) {
+  /// How large [text] is, wrapped to [width].
+  static Size _sizeOf(BuildContext context, String text, TextStyle style, double width) {
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
     )..layout(maxWidth: max(0, width));
-    final height = painter.height;
+    final size = painter.size;
     painter.dispose();
-    return height;
+    return size;
   }
 
   /// Scrolls to [day]'s header.
@@ -415,6 +441,8 @@ class _CardsScreenState extends State<CardsScreen> {
       seasons[entry.season] = (owned + (entry.owned ? 1 : 0), all + 1);
     }
     final summaryStyle = DefaultTextStyle.of(context).style.merge(text.bodyMedium);
+    final titleStyle = DefaultTextStyle.of(context).style.merge(text.titleMedium);
+    final countStyle = DefaultTextStyle.of(context).style.merge(text.labelLarge);
     final summary = [
       'Collected ${matching.where((e) => e.owned).length} of ${matching.length}',
       // Breaks lines between the seasons, not within one.
@@ -475,15 +503,14 @@ class _CardsScreenState extends State<CardsScreen> {
                       ? _noMatch()
                       : LayoutBuilder(
                           builder: (context, constraints) {
+                            final width = constraints.maxWidth - _padding - _rightPadding;
+                            double headerHeight(AlbumDay day) =>
+                                _headerHeight(context, day, width, titleStyle, countStyle);
                             _offsets = offsetsOf(
                               days,
                               constraints.maxWidth,
-                              summaryHeight: _heightOf(
-                                context,
-                                summary,
-                                summaryStyle,
-                                constraints.maxWidth - _padding - _rightPadding,
-                              ),
+                              summaryHeight: _sizeOf(context, summary, summaryStyle, width).height,
+                              headerHeight: headerHeight,
                               badged: (day) => _dayBadge(day) != null,
                             );
                             return Stack(
@@ -516,21 +543,14 @@ class _CardsScreenState extends State<CardsScreen> {
                                           ),
                                           sliver: SliverToBoxAdapter(
                                             child: SizedBox(
-                                              height: 32,
+                                              height: headerHeight(day),
                                               child: Row(
+                                                spacing: _headerGap,
                                                 children: [
                                                   Expanded(
-                                                    child: Text(
-                                                      _header(day),
-                                                      style: text.titleMedium,
-                                                      maxLines: 1,
-                                                      overflow: TextOverflow.ellipsis,
-                                                    ),
+                                                    child: Text(_header(day), style: titleStyle),
                                                   ),
-                                                  Text(
-                                                    '${day.shown.where((e) => e.owned).length}/${day.shown.length}',
-                                                    style: text.labelLarge,
-                                                  ),
+                                                  Text(_count(day), style: countStyle),
                                                 ],
                                               ),
                                             ),
