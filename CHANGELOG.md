@@ -9,6 +9,19 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.112.0] - 2026-12-25
+
+### Added
+- **Search your cards by title**: the album's new **Search** button finds
+  cards by their title, among the ones that match your filter, also when you
+  pick the card you want for a trade. Open one, and the arrows, swiping and
+  the ← → keys go through all your cards that match the filter again, not
+  only the ones found.
+
+### Changed
+- **Jump to** in the album has a calendar icon now, to tell it from
+  **Search**.
+
 ## [0.111.1] - 2026-12-25
 
 ### Fixed

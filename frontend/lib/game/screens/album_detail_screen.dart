@@ -18,6 +18,7 @@ class AlbumDetailScreen extends StatefulWidget {
     required this.entries,
     required this.initial,
     required this.weekOf,
+    this.onShown,
   });
 
   /// The entries that open ([AlbumEntry.opens]) and match the album's
@@ -27,6 +28,9 @@ class AlbumDetailScreen extends StatefulWidget {
 
   /// The week number of a week's last day, like [GameSession.weekOf].
   final int Function(int day) weekOf;
+
+  /// Called with each entry stepped to.
+  final ValueChanged<AlbumEntry>? onShown;
 
   @override
   State<AlbumDetailScreen> createState() => _AlbumDetailScreenState();
@@ -78,7 +82,10 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
           body: PageView.builder(
             controller: _pages,
             itemCount: widget.entries.length,
-            onPageChanged: (index) => setState(() => _index = index),
+            onPageChanged: (index) {
+              setState(() => _index = index);
+              widget.onShown?.call(widget.entries[index]);
+            },
             itemBuilder: (context, index) =>
                 AlbumDetails(entry: widget.entries[index], weekOf: widget.weekOf),
           ),
