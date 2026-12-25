@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/models.dart';
@@ -921,6 +922,40 @@ void main() {
     await tester.tap(find.text('Drawing of $subject'));
     await tester.pumpAndSettle();
     expect(collected(album), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the collected counts wrap on a phone, and Jump to still lands on its day', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 22, drawing: true);
+    final day = AlbumDay.group(await game.cardAlbum())[1];
+    await tester.pumpWidget(MaterialApp(home: CardsScreen(controller: game)));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final summary = find.textContaining('Collected ');
+    final paragraph = tester.renderObject<RenderParagraph>(
+      find.descendant(of: summary, matching: find.byType(RichText)),
+    );
+    expect(paragraph.text.toPlainText(), contains('Season\u00A01:'));
+    expect(paragraph.didExceedMaxLines, isFalse);
+    expect(paragraph.maxLines, isNull);
+    expect(tester.getSize(summary).height, greaterThan(24), reason: 'more than one line');
+
+    final listTop = tester.getTopLeft(find.byType(CustomScrollView)).dy;
+    await tester.tap(find.byTooltip('Jump to'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Week ${game.weekOf(day.week)}'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Day ${day.day} · ${day.theme!.label}'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getCenter(find.textContaining('· Day ${day.day} ·')).dy,
+      moreOrLessEquals(listTop + 16 + 16, epsilon: 1),
+    );
     expect(tester.takeException(), isNull);
   });
 

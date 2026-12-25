@@ -70,7 +70,7 @@ Under **Heroes**, **Cards** (for the same accounts, greyed out until the Trading
 - **Season 0**: the setup drawings, by artist (in the roster's order), then rarity from basic to legend.
 - **Every other season**: week by week and day by day, by the day each challenger was fought (two days after it was drawn, so it has that day's theme), and each day lowest-ranked first: the challengers without an Arena rating, then the rated ones from the lowest rating up, then the Arena's winners from 3rd to 1st, then the weekly hero last.
 
-The album shows them by day, the newest first, with a button to show the oldest first; each day's header says its season, week, day and theme ("Season 1 · Week 1 · Day 9 · Hot Sandy Beaches"), season 0's "Season 0 · Setup drawings", with how many of its cards you have ("3/12"). At the top, how many you collected of all and per season ("Collected 14 of 52 · Season 0: 8 of 20 · Season 1: 6 of 32"). Every entry shows its number, printed on the card:
+The album shows them by day, the newest first, with a button to show the oldest first; each day's header says its season, week, day and theme ("Season 1 · Week 1 · Day 9 · Hot Sandy Beaches"), season 0's "Season 0 · Setup drawings", with how many of its cards you have ("3/12"). At the top, how many you collected of all and per season ("Collected 14 of 52 · Season 0: 8 of 20 · Season 1: 6 of 32"), on as many lines as it needs. Every entry shows its number, printed on the card:
 
 - a card you have shows as a reduced card, with how many of it you have ("×1", "×2");
 - a crowned hero or setup drawing you own a copy of shows as one too, in its rarity's frame: it's in the album, but not a card, so it doesn't trade or go in an army;

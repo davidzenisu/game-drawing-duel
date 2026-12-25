@@ -9,7 +9,7 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
-## [0.111.0] - 2026-12-24
+## [0.111.0] - 2026-12-25
 
 ### Added
 - **Filter your cards by player**: the album's new **Filter** button shows
@@ -17,6 +17,10 @@ the game is in early development (0.x), versions stay below 1.0.
   once, also when you pick the card you want for a trade. In a card's
   details, the arrows, swiping and the ← → keys then go through the
   matching cards only.
+
+### Fixed
+- **How many cards you collected**, at the top of the album, is no longer cut
+  off on phones: it wraps to show every season.
 
 ## [0.110.0] - 2026-12-24
 

@@ -52,8 +52,9 @@ class _CardsScreenState extends State<CardsScreen> {
   List<(AlbumDay, double)> _offsets = const [];
 
   // The list's layout, fixed so where a day starts can be worked out
-  // without building it: the summary line, each day's header, the grid.
-  static const _summaryHeight = 16.0 + 24;
+  // without building it: the summary (as high as its lines, below its
+  // padding), each day's header, the grid.
+  static const _summaryPadding = 16.0;
   static const _headerHeight = 16.0 + 32 + 8;
 
   /// The row below a day's header with its sleeve button or seal
@@ -253,17 +254,19 @@ class _CardsScreenState extends State<CardsScreen> {
 
   /// Where each of [days] starts in a list [width] wide, as the grid lays
   /// it out (`SliverGridDelegateWithMaxCrossAxisExtent`).
+  /// The summary above them is [summaryHeight] high.
   /// [badged] says which days have a row below their header ([_dayBadge]).
   static List<(AlbumDay, double)> offsetsOf(
     List<AlbumDay> days,
     double width, {
+    required double summaryHeight,
     bool Function(AlbumDay day)? badged,
   }) {
     final columns = max(
       1,
       ((width - _padding - _rightPadding) / (_maxTileWidth + _spacing)).ceil(),
     );
-    var offset = _summaryHeight;
+    var offset = _summaryPadding + summaryHeight;
     final offsets = <(AlbumDay, double)>[];
     for (final day in days) {
       offsets.add((day, offset));
@@ -275,6 +278,18 @@ class _CardsScreenState extends State<CardsScreen> {
           max(0, rows - 1) * _spacing;
     }
     return offsets;
+  }
+
+  /// How high [text] is, wrapped to [width].
+  static double _heightOf(BuildContext context, String text, TextStyle style, double width) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: max(0, width));
+    final height = painter.height;
+    painter.dispose();
+    return height;
   }
 
   /// Scrolls to [day]'s header.
@@ -399,6 +414,13 @@ class _CardsScreenState extends State<CardsScreen> {
       final (owned, all) = seasons[entry.season] ?? (0, 0);
       seasons[entry.season] = (owned + (entry.owned ? 1 : 0), all + 1);
     }
+    final summaryStyle = DefaultTextStyle.of(context).style.merge(text.bodyMedium);
+    final summary = [
+      'Collected ${matching.where((e) => e.owned).length} of ${matching.length}',
+      // Breaks lines between the seasons, not within one.
+      for (final MapEntry(key: season, value: (owned, all)) in seasons.entries)
+        'Season $season: $owned of $all'.replaceAll(' ', '\u00A0'),
+    ].join(' · ');
     final days = album == null
         ? const <AlbumDay>[]
         : AlbumDay.group(album, newestFirst: _newestFirst, filter: _filter);
@@ -456,6 +478,12 @@ class _CardsScreenState extends State<CardsScreen> {
                             _offsets = offsetsOf(
                               days,
                               constraints.maxWidth,
+                              summaryHeight: _heightOf(
+                                context,
+                                summary,
+                                summaryStyle,
+                                constraints.maxWidth - _padding - _rightPadding,
+                              ),
                               badged: (day) => _dayBadge(day) != null,
                             );
                             return Stack(
@@ -475,23 +503,7 @@ class _CardsScreenState extends State<CardsScreen> {
                                           0,
                                         ),
                                         sliver: SliverToBoxAdapter(
-                                          child: SizedBox(
-                                            height: 24,
-                                            child: Text(
-                                              [
-                                                'Collected ${matching.where((e) => e.owned).length} of ${matching.length}',
-                                                for (final MapEntry(
-                                                      key: season,
-                                                      value: (owned, all),
-                                                    )
-                                                    in seasons.entries)
-                                                  'Season $season: $owned of $all',
-                                              ].join(' · '),
-                                              style: text.bodyMedium,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
+                                          child: Text(summary, style: summaryStyle),
                                         ),
                                       ),
                                       for (final day in days) ...[
