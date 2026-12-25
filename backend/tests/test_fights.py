@@ -118,6 +118,9 @@ class ChanceTeamTests(SeededTestCase):
 class FightTestCase(LaunchTestCase):
     def setUp(self) -> None:
         super().setUp()
+        self.code = self.play_once(self._launch)
+
+    def _launch(self) -> str:
         # A test session with Alex (seat 0), Sam (1) and Robin (2).
         self.code = self.create(is_test=True).json()["code"]
         for position, subject in enumerate((SAM, ROBIN), 1):
@@ -137,6 +140,7 @@ class FightTestCase(LaunchTestCase):
             )
         # Day 3: they're boosted; tomorrow they're fought.
         self.next_day()
+        return self.code
 
     def next_day(self):
         return self.post("days/next")
@@ -792,17 +796,21 @@ class FightPairingTests(FightTestCase):
 
     def setUp(self) -> None:
         LaunchTestCase.setUp(self)
+        self.players = (ADMIN, *FRIEND_SUBJECTS)
+        self.code = self.play_once(self._launch_with_everyone)
+
+    def _launch_with_everyone(self) -> str:
         # A test session with all five players.
         self.code = self.create(is_test=True).json()["code"]
         for position, subject in enumerate(FRIEND_SUBJECTS, 1):
             self.sign_up(subject, FRIENDS[position - 1])
             self.claim(self.code, position, subject)
         self.start(self.code)
-        self.players = (ADMIN, *FRIEND_SUBJECTS)
         for subject in self.players:
             self.draw_all(self.code, subject)
             self.finish(self.code, subject)
         self.next_day()
+        return self.code
 
     def draw_challengers(self) -> None:
         for subject in self.players:
@@ -1042,8 +1050,8 @@ class OneMoreTests(FightTestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.pull_launch_bonus()
-        self.next_day()
+        self.play_once(self.pull_launch_bonus)
+        self.play_once(self.next_day)
 
     def gacha(self, subject: str = ADMIN) -> tuple[int, int]:
         gacha = self.get(f"/servers/{self.code}/gacha", subject).json()

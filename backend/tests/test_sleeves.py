@@ -5,28 +5,13 @@ from sqlalchemy import select
 
 from app import armies, rules, stars
 from app.models import CallToArms, Card, Trade
-from tests import test_trades as tt
-from tests.test_arena import ArenaTestCase
 from tests.test_fights import ADMIN, ROBIN
+from tests.test_trades import TradeTestCase, player
 from tests.test_trading_post import trading_post_cards
 
-player = tt.player
 
-
-class SleeveApiTests(ArenaTestCase):
+class SleeveApiTests(TradeTestCase):
     """Sleeving an album day's cards, see `app/sleeves.py`."""
-
-    # The Trading Post's and the trades' helpers, without their tests.
-    to_the_first_world = tt.TradeApiTests.to_the_first_world
-    trading_post = tt.TradeApiTests.trading_post
-    server = tt.TradeApiTests.server
-    seat_of = tt.TradeApiTests.seat_of
-    send = tt.TradeApiTests.send
-    give = tt.TradeApiTests.give
-    trades = tt.TradeApiTests.trades
-    put_up = tt.TradeApiTests.put_up
-    trade = tt.TradeApiTests.trade
-    answer = tt.TradeApiTests.answer
 
     def setUp(self) -> None:
         super().setUp()

@@ -23,6 +23,9 @@ class ArenaTestCase(FinaleTestCase):
 
     def setUp(self) -> None:
         super().setUp()
+        self.play_once(self._to_day_five)
+
+    def _to_day_five(self) -> None:
         # Day 4, from `FinaleTestCase`: days 2 and 3 are drawn.
         self.draw_challengers()
         self.next_day()
@@ -69,6 +72,16 @@ class ArenaTestCase(FinaleTestCase):
             if self.today()["day"] >= 14:
                 return
             self.next_day()
+
+    def to_the_first_world(self) -> None:
+        """Day 15: the first week's Arena is decided, its world opens."""
+        self.play_once(self._play_to_the_first_world)
+
+    def _play_to_the_first_world(self) -> None:
+        self.pull_launch_bonus()
+        self.go_to_day(8)
+        self.vote_all_week()
+        self.next_day()
 
 
 class ArenaTests(ArenaTestCase):
@@ -659,6 +672,9 @@ class StoredResultTests(ArenaTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.go_to_day(8)
+        self.play_once(self._vote)
+
+    def _vote(self) -> None:
         for subject in PLAYERS:
             for winner in (0, 1, None, 0):
                 self.vote(self.arena(subject)["matchup"], winner, subject)

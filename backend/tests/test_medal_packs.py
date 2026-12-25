@@ -2,26 +2,16 @@ from sqlalchemy import select
 
 from app import album, campaign, rules, trading_post
 from app.models import CampaignProgress, CampaignWorld, Card
-from tests import test_trading_post as tp
 from tests.helpers import bearer, make_token
-from tests.test_arena import ArenaTestCase
 from tests.test_fights import ADMIN, ROBIN
+from tests.test_trading_post import TradingPostTestCase
 
 FULL = sorted(m.value for m in campaign.Medal)
 
 
-class MedalPackApiTests(ArenaTestCase):
+class MedalPackApiTests(TradingPostTestCase):
     """The card pack a campaign stage's three medals give, see
     `trading_post.medal_packs`."""
-
-    # The Trading Post's helpers, without its tests.
-    status = tp.TradingPostApiTests.status
-    trading_post = tp.TradingPostApiTests.trading_post
-    album = tp.AlbumApiTests.album
-    open_pack = tp.TradingPostApiTests.open_pack
-    to_the_first_world = tp.TradingPostApiTests.to_the_first_world
-    server = tp.ArmyApiTests.server
-    seat_of = tp.ArmyApiTests.seat_of
 
     def earn(self, medals: list[str], stage: int = 1, week: int = 7) -> None:
         """Sets the admin's medals of a stage, as earned by clearing it."""

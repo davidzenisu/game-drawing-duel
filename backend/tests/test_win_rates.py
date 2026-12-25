@@ -57,6 +57,9 @@ class WinRateTests(FightTestCase):
 
     def setUp(self) -> None:
         super().setUp()
+        self.play_once(self._launch_on_a_monday)
+
+    def _launch_on_a_monday(self) -> None:
         # Day 1 is a Monday: days 1 to 7 are a week, day 8 starts the next.
         with self.session_factory() as session:
             server = session.scalar(select(Server).where(Server.code == self.code))
@@ -74,6 +77,9 @@ class WinRateTests(FightTestCase):
         return super().next_day()
 
     def to_day(self, day: int) -> None:
+        self.play_once(self._play_to_day, day)
+
+    def _play_to_day(self, day: int) -> None:
         # Chance picks fighters for everyone every day: a seat without a fight
         # would get one picked once the fighters are gone.
         with self.without_rest():

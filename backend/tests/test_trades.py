@@ -7,11 +7,9 @@ from sqlalchemy import event, select
 from app import album, armies, campaign_worlds, rules, stars, trades
 from app.database import utc_now
 from app.models import CallToArms, CampaignWorld, Card, Recruit, Trade
-from tests import test_trading_post as tp
 from tests.helpers import bearer, make_token
-from tests.test_arena import ArenaTestCase
 from tests.test_fights import ADMIN, ROBIN
-from tests.test_trading_post import trading_post_cards
+from tests.test_trading_post import TradingPostTestCase, trading_post_cards
 
 
 def player(subject: str) -> dict:
@@ -20,33 +18,8 @@ def player(subject: str) -> dict:
     return bearer(make_token(subject))
 
 
-class TradeApiTests(ArenaTestCase):
-    """Trades between players, see `app/trades.py` and
-    `app/routers/trading_post.py`."""
-
-    # The Trading Post's helpers, without its tests.
-    trading_post = tp.TradingPostApiTests.trading_post
-    status = tp.TradingPostApiTests.status
-    open_pack = tp.TradingPostApiTests.open_pack
-    to_the_first_world = tp.TradingPostApiTests.to_the_first_world
-    server = tp.ArmyApiTests.server
-    seat_of = tp.ArmyApiTests.seat_of
-    send = tp.ArmyApiTests.send
-    give = tp.ArmyApiTests.give
-
-    def setUp(self) -> None:
-        super().setUp()
-        self.to_the_first_world()
-        self.go_to_day(22)
-        with self.session_factory() as session:
-            # The challengers of the week that reached the Trading Post.
-            self.pool = [
-                c.id for c in trading_post_cards(session, self.server(session))
-            ]
-
-    def position(self, subject: str) -> int:
-        with self.session_factory() as session:
-            return self.seat_of(session, subject).position
+class TradeTestCase(TradingPostTestCase):
+    """The helpers of the tests around trades, without tests."""
 
     def trades(self, subject: str = ADMIN) -> dict:
         response = self.client.get(
@@ -73,6 +46,25 @@ class TradeApiTests(ArenaTestCase):
             f"/servers/{self.code}/trading-post/trades/{trade_id}/{verb}",
             headers=player(subject),
         )
+
+
+class TradeApiTests(TradeTestCase):
+    """Trades between players, see `app/trades.py` and
+    `app/routers/trading_post.py`."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.to_the_first_world()
+        self.go_to_day(22)
+        with self.session_factory() as session:
+            # The challengers of the week that reached the Trading Post.
+            self.pool = [
+                c.id for c in trading_post_cards(session, self.server(session))
+            ]
+
+    def position(self, subject: str) -> int:
+        with self.session_factory() as session:
+            return self.seat_of(session, subject).position
 
     def owner(self, card_id: str) -> uuid.UUID:
         with self.session_factory() as session:

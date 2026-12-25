@@ -90,8 +90,9 @@ def player(subject: str = ADMIN) -> dict[str, str]:
     return bearer(make_token(subject))
 
 
-class TradingPostApiTests(ArenaTestCase):
-    """The Trading Post's routes, see `app/routers/trading_post.py`."""
+class TradingPostTestCase(ArenaTestCase):
+    """The helpers of the tests around the Trading Post, without tests: a
+    subclass would run them again."""
 
     def trading_post(self, subject: str = ADMIN) -> dict:
         response = self.client.get(
@@ -112,11 +113,60 @@ class TradingPostApiTests(ArenaTestCase):
             f"/servers/{self.code}/trading-post/pack", headers=player(subject)
         )
 
-    def to_the_first_world(self) -> None:
-        self.pull_launch_bonus()
-        self.go_to_day(8)
-        self.vote_all_week()
-        self.next_day()
+    def server(self, session) -> Server:
+        return session.scalar(select(Server).where(Server.code == self.code))
+
+    def seat_of(self, session, subject: str) -> ServerSeat:
+        return session.scalar(
+            select(ServerSeat)
+            .join(Player, Player.id == ServerSeat.player_id)
+            .join(Server, Server.id == ServerSeat.server_id)
+            .where(Server.code == self.code, Player.auth0_id == subject)
+        )
+
+    def send(self, call_id: str, card_ids: list[str], subject: str = ADMIN):
+        return self.client.post(
+            f"/servers/{self.code}/trading-post/calls/{call_id}/army",
+            headers=player(subject),
+            json={"card_ids": card_ids},
+        )
+
+    def give(self, subject: str, character_ids: list[str], week: int = 7) -> list[str]:
+        """Gives `subject` a card of each of `character_ids`."""
+        with self.session_factory() as session:
+            seat = self.seat_of(session, subject)
+            # Each in a pack of its own, after those it has (used up or not).
+            first = (
+                session.scalar(
+                    select(func.max(Card.day)).where(Card.seat_id == seat.id)
+                )
+                or 99
+            ) + 1
+            cards = [
+                Card(
+                    seat_id=seat.id,
+                    owner_id=seat.id,
+                    character_id=uuid.UUID(id),
+                    week=week,
+                    day=first + i,
+                    slot=0,
+                )
+                for i, id in enumerate(character_ids)
+            ]
+            session.add_all(cards)
+            session.commit()
+            return [str(c.id) for c in cards]
+
+    def album(self, subject: str = ADMIN) -> list[dict]:
+        response = self.client.get(
+            f"/servers/{self.code}/trading-post/album", headers=player(subject)
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()["entries"]
+
+
+class TradingPostApiTests(TradingPostTestCase):
+    """The Trading Post's routes, see `app/routers/trading_post.py`."""
 
     def test_for_every_player_calls_to_arms_included(self) -> None:
         self.to_the_first_world()
@@ -578,52 +628,8 @@ class ArmyRuleTests(SeededTestCase):
             self.assertEqual(call.target, 42)
 
 
-class ArmyApiTests(TradingPostApiTests):
+class ArmyApiTests(TradingPostTestCase):
     """Calls to arms and armies, see `app/routers/trading_post.py`."""
-
-    def server(self, session) -> Server:
-        return session.scalar(select(Server).where(Server.code == self.code))
-
-    def seat_of(self, session, subject: str) -> ServerSeat:
-        return session.scalar(
-            select(ServerSeat)
-            .join(Player, Player.id == ServerSeat.player_id)
-            .join(Server, Server.id == ServerSeat.server_id)
-            .where(Server.code == self.code, Player.auth0_id == subject)
-        )
-
-    def send(self, call_id: str, card_ids: list[str], subject: str = ADMIN):
-        return self.client.post(
-            f"/servers/{self.code}/trading-post/calls/{call_id}/army",
-            headers=player(subject),
-            json={"card_ids": card_ids},
-        )
-
-    def give(self, subject: str, character_ids: list[str], week: int = 7) -> list[str]:
-        """Gives `subject` a card of each of `character_ids`."""
-        with self.session_factory() as session:
-            seat = self.seat_of(session, subject)
-            # Each in a pack of its own, after those it has (used up or not).
-            first = (
-                session.scalar(
-                    select(func.max(Card.day)).where(Card.seat_id == seat.id)
-                )
-                or 99
-            ) + 1
-            cards = [
-                Card(
-                    seat_id=seat.id,
-                    owner_id=seat.id,
-                    character_id=uuid.UUID(id),
-                    week=week,
-                    day=first + i,
-                    slot=0,
-                )
-                for i, id in enumerate(character_ids)
-            ]
-            session.add_all(cards)
-            session.commit()
-            return [str(c.id) for c in cards]
 
     def test_the_crowned_heroes_call_to_arms(self) -> None:
         self.to_the_first_world()
@@ -830,15 +836,8 @@ class SharedArmyRulesTests(SeededTestCase):
             self.assertEqual(armies.problems(parsed, army), problems, call)
 
 
-class AlbumApiTests(ArmyApiTests):
+class AlbumApiTests(TradingPostTestCase):
     """The card album, see `app/album.py`."""
-
-    def album(self, subject: str = ADMIN) -> list[dict]:
-        response = self.client.get(
-            f"/servers/{self.code}/trading-post/album", headers=player(subject)
-        )
-        self.assertEqual(response.status_code, 200, response.text)
-        return response.json()["entries"]
 
     def test_for_everyone(self) -> None:
         response = self.client.get(

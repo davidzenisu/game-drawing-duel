@@ -13,7 +13,7 @@ class ServerTestCase(ApiTestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.sign_up(ADMIN, "Alex")
+        self.play_once(self.sign_up, ADMIN, "Alex")
 
     def create(
         self,

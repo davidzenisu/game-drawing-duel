@@ -16,6 +16,9 @@ class CompletionMarkerTests(FightTestCase):
 
     def setUp(self) -> None:
         super().setUp()
+        self.play_once(self._to_day_five)
+
+    def _to_day_five(self) -> None:
         # Day 3: nobody boosts, day 4: nobody fights, so chance does both.
         with self.without_rest():
             self.next_day()
