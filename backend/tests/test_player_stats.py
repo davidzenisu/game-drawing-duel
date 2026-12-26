@@ -155,7 +155,7 @@ class PlayerStatsTests(PlayerStatsTestCase):
             ]
             self.assertEqual(len(mine), 1)
             self.assertEqual((mine[0]["stars"], mine[0]["pulls"]), (3, 0))
-            self.assertEqual(mine[0]["message"], "Trophy: Addict in week 1!")
+            self.assertEqual(mine[0]["message"], "Trophy: Addict in week 0!")
             for subject in PLAYERS[1:]:
                 self.assertFalse(
                     [g for g in self.gifts(subject) if "Addict" in g["message"]]
@@ -363,7 +363,7 @@ class PlayerStatsTests(PlayerStatsTestCase):
         gifts = self.gifts(PLAYERS[2])
         self.assertEqual(
             [g["message"] for g in gifts if "Hurry Crew" in g["message"]],
-            ["Trophy: Hurry Crew in week 1!"],
+            ["Trophy: Hurry Crew in week 0!"],
         )
         self.assertFalse([g for g in self.gifts() if "Hurry Crew" in g["message"]])
 
@@ -371,7 +371,7 @@ class PlayerStatsTests(PlayerStatsTestCase):
         self,
     ) -> None:
         # Only the admin writes a title on day 4: drawn on day 5, fought on
-        # day 7, a Sunday, so it's ranked in week 1. Day 2 and 3's
+        # day 7, a Sunday, so it's ranked in week 0. Day 2 and 3's
         # challengers were drawn from premade titles.
         written = self.post(
             "today/prompt", ADMIN, {"subject_position": 1, "title": "Prompt Bard"}
@@ -404,7 +404,7 @@ class PlayerStatsTests(PlayerStatsTestCase):
         )
         self.assertEqual(
             [g["message"] for g in self.gifts() if "Prompt Engineer" in g["message"]],
-            ["Trophy: Prompt Engineer in week 1!"],
+            ["Trophy: Prompt Engineer in week 0!"],
         )
 
     def test_grand_artist_counts_the_boosts_of_the_ranked_challengers_you_drew(
@@ -623,7 +623,7 @@ class AddictRoundTests(PlayerStatsTestCase):
             server = session.scalars(
                 select(Server).where(Server.code == self.code)
             ).one()
-            # Day 1 is a Monday: weeks 1 to 4 are days 1 to 28.
+            # Day 1 is a Monday: weeks 0 to 3 are days 1 to 28.
             starts = {
                 day: player_stats.round_start(server, day)
                 for day in (1, 28, 29, 56, 57)

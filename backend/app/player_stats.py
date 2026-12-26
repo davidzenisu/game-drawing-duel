@@ -170,7 +170,7 @@ def _did_all(
 def round_start(server: Server, day: int) -> int:
     """The first day of the Addict round `day` falls in: the streak starts
     over every `rules.ADDICT_ROUND_WEEKS` weeks, counted from the launch
-    week (weeks 1 to 4, 5 to 8…), so on a Monday, or on day 1 for the
+    week (weeks 0 to 3, 4 to 7…), so on a Monday, or on day 1 for the
     first round."""
     return max(1, _round_monday(server, day, 0))
 
@@ -183,7 +183,7 @@ def next_round_start(server: Server, day: int) -> int:
 def _round_monday(server: Server, day: int, later: int) -> int:
     """The Monday that starts `day`'s round, or the round `later` rounds on;
     the first round's may be before day 1."""
-    rounds = (week_number(server, day) - 1) // rules.ADDICT_ROUND_WEEKS + later
+    rounds = week_number(server, day) // rules.ADDICT_ROUND_WEEKS + later
     return days.week_start(server, 1) + rounds * rules.ADDICT_ROUND_WEEKS * 7
 
 
@@ -409,9 +409,9 @@ def first_places(server: Server, by_seat: dict[uuid.UUID, int]) -> list[ServerSe
 
 
 def week_number(server: Server, day: int) -> int:
-    """The week `day` falls in: week 1 is the launch week (Monday to Sunday,
+    """The week `day` falls in: week 0 is the launch week (Monday to Sunday,
     so it may be short)."""
-    return (days.week_start(server, day) - days.week_start(server, 1)) // 7 + 1
+    return (days.week_start(server, day) - days.week_start(server, 1)) // 7
 
 
 def award(session: Session, server: Server, day: int) -> list[Trophy | Gift]:

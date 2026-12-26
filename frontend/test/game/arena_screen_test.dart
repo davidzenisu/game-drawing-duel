@@ -32,7 +32,7 @@ void main() {
       await game.startOnDayEight('Pat');
       await tester.pumpWidget(MaterialApp(home: ArenaScreen(controller: game)));
       await _settle(tester);
-      expect(find.text("Week 1's challengers"), findsOneWidget);
+      expect(find.text("Week 0's challengers"), findsOneWidget);
       expect(find.text('0 of ${Arena.pack} for ${Arena.packStars} ★'), findsOneWidget);
 
       Future<void> voted(int votes) async {
@@ -169,7 +169,7 @@ void main() {
       ),
     );
     await _settle(tester);
-    expect(find.textContaining("Week 1's"), findsOneWidget);
+    expect(find.textContaining("Week 0's"), findsOneWidget);
     expect(find.textContaining('ratings stay secret'), findsOneWidget);
     await tester.tap(find.text('Last week'));
     await _settle(tester);

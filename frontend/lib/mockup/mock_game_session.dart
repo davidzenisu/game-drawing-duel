@@ -253,13 +253,13 @@ class MockGameSession extends GameSession {
   Future<void> startOnDayEight(String firstName) => _startOn(8, firstName);
 
   /// Like [startOnDayEight], two weeks on: the Monday of the third week, the
-  /// first Arena decided and week 1's campaign world open.
+  /// first Arena decided and week 0's campaign world open.
   @override
   Future<void> startOnDayFifteen(String firstName) => _startOn(15, firstName);
 
   /// Like [startOnDayFifteen], a week on: the Monday of the fourth week, the
   /// second Arena decided, weeks 1 and 2's campaign worlds open, and the
-  /// Trading Post open with week 1's cards and today's pack to open.
+  /// Trading Post open with week 0's cards and today's pack to open.
   @override
   Future<void> startOnDayTwentyTwo(String firstName) => _startOn(22, firstName);
 
@@ -2002,7 +2002,7 @@ class MockGameSession extends GameSession {
   bool get hasCampaign => !server.isSpeed;
 
   /// A world is generated once the Arena of its challengers is decided,
-  /// the Monday a week after their week is over (week 1's on day 15), with
+  /// the Monday a week after their week is over (week 0's on day 15), with
   /// [arena]'s ratings and winners; its win rates are the sample table, like
   /// the win rates that Arena gives; its first winner presents it. A stage
   /// for each day its week had

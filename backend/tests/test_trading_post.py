@@ -117,7 +117,7 @@ class TradingPostTestCase(ArenaTestCase):
         )
 
     def two_weeks_drawn(self) -> None:
-        """Day 12, with challengers in week 2 too, so its world has cards."""
+        """Day 12, with challengers in week 1 too, so its world has cards."""
         self.play_once(self._play_two_weeks_drawn)
 
     def _play_two_weeks_drawn(self) -> None:
@@ -275,7 +275,7 @@ class TradingPostApiTests(TradingPostTestCase):
                 "pack_week": 7,
                 "pack_weeks": [7],
                 "medal_packs": 0,
-                # Nobody drew in week 2: its world has no heroes to call.
+                # Nobody drew in week 1: its world has no heroes to call.
                 "next_calls_week": None,
                 "next_calls_on": None,
                 "trade_offers": 0,
@@ -454,10 +454,10 @@ class WeekWithoutCardsTests(FightTestCase):
         return response.json()
 
     def test_no_packs_before_the_first_week_with_cards(self) -> None:
-        # Launched on a Friday: week 1 ends on day 3, before any fight.
+        # Launched on a Friday: week 0 ends on day 3, before any fight.
         self.launched(9, 23)
         weeks = self.cards_by_week()
-        self.assertEqual(weeks[3], 0, "week 1 has no cards")
+        self.assertEqual(weeks[3], 0, "week 0 has no cards")
         self.assertGreater(weeks[10], 0)
         status = self.status()
         self.assertTrue(status["open"])
@@ -511,11 +511,11 @@ class WeekWithoutCardsTests(FightTestCase):
         self.assertNotEqual(worlds[0]["stages"], [])
 
     def test_packs_keep_the_newest_week_that_has_cards(self) -> None:
-        # Launched on a Thursday: week 1 ends on day 4, with one day's fights.
+        # Launched on a Thursday: week 0 ends on day 4, with one day's fights.
         self.launched(8, 26)
         weeks = self.cards_by_week()
         self.assertGreater(weeks[4], 0)
-        self.assertEqual(weeks[11], 0, "week 2 has no cards")
+        self.assertEqual(weeks[11], 0, "week 1 has no cards")
         status = self.status()
         self.assertEqual(status["pack_week"], 4)
         self.assertEqual(status["pack_weeks"], [4] * rules.CARD_PACKS_KEPT)

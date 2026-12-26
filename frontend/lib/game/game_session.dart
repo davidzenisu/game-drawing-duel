@@ -860,17 +860,17 @@ abstract class GameSession extends ChangeNotifier {
   /// steps it goes through are decorated, up to its fight.
   bool isChristmasChallenger(CharacterCard challenger) => isChristmas(challenger.day - 1);
 
-  /// The week [day] falls in: week 1 is the launch week. Weeks run from
+  /// The week [day] falls in: week 0 is the launch week. Weeks run from
   /// Monday to Sunday, so the first one may be short. Today's theme tells
   /// its weekday ([DailyTheme] runs Monday to Sunday).
   int weekOf(int day) {
     // This week's Monday, then the launch week's: on or before day 1.
     final weekStart = this.day - theme.index;
     final firstWeekStart = weekStart - ((weekStart + 5) ~/ 7) * 7;
-    return (day - firstWeekStart) ~/ 7 + 1;
+    return (day - firstWeekStart) ~/ 7;
   }
 
-  /// The season [day] falls in ([Seasons]): season 1 is weeks 1 to 6.
+  /// The season [day] falls in ([Seasons]): season 1 is weeks 0 to 6.
   int seasonOf(int day) => Seasons.of(weekOf(day));
 
   bool isUnlocked(DrawingAssignment assignment) {
@@ -972,12 +972,12 @@ abstract class GameSession extends ChangeNotifier {
       throw UnsupportedError('Only the mockup simulates a first week.');
 
   /// Mockup only, like [startOnDayEight] two weeks on: the game starts on
-  /// day 15, with the first Arena decided and week 1's campaign world open.
+  /// day 15, with the first Arena decided and week 0's campaign world open.
   Future<void> startOnDayFifteen(String firstName) =>
       throw UnsupportedError('Only the mockup simulates the first weeks.');
 
   /// Mockup only, like [startOnDayFifteen] a week on: the game starts on
-  /// day 22, the Monday of week 4, with the Trading Post open with week 1's
+  /// day 22, the Monday of week 3, with the Trading Post open with week 0's
   /// cards, and weeks 1 and 2's campaign worlds.
   Future<void> startOnDayTwentyTwo(String firstName) =>
       throw UnsupportedError('Only the mockup simulates the first weeks.');

@@ -97,7 +97,7 @@ class MedalPackApiTests(TradingPostTestCase):
         """Week 14's world opens on day 22, its cards reach the Trading Post
         on day 29: in between, they're in the album, trades and medal packs,
         not in the daily packs nor calls to arms."""
-        # Week 2 drawn too, so its world has challengers.
+        # Week 1 drawn too, so its world has challengers.
         next_day = self.next_day
 
         def drawing_next_day() -> None:

@@ -574,7 +574,7 @@ class CampaignWorldTests(ArenaTestCase):
 
     def test_a_world_is_generated_once_its_arena_is_decided(self) -> None:
         self.go_to_day(8)
-        self.assertEqual(self.worlds(), [], "week 1's Arena opens today")
+        self.assertEqual(self.worlds(), [], "week 0's Arena opens today")
         self.vote_all_week()
         self.assertEqual(self.worlds(), [], "the last day of its votes")
         self.next_day()
@@ -586,7 +586,7 @@ class CampaignWorldTests(ArenaTestCase):
         self.assertEqual(
             {s.theme for s in stages},
             {"snow", "jungle", "space", "castle"},
-            "a stage for each day week 1 had fights: Thursday (day 4) to Sunday",
+            "a stage for each day week 0 had fights: Thursday (day 4) to Sunday",
         )
         self.assertEqual([len(s.fights) for s in stages], campaign.fight_counts(4))
         with self.session_factory() as session:
@@ -687,8 +687,8 @@ class CampaignWorldTests(ArenaTestCase):
             self.assertEqual(
                 campaign_worlds.fight_themes(server, 14), [t.value for t in rules.Theme]
             )
-            # A server launched on a Saturday: week 1 is days 1 and 2 and has
-            # no fights; week 2's are from day 4, Tuesday, on.
+            # A server launched on a Saturday: week 0 is days 1 and 2 and has
+            # no fights; week 1's are from day 4, Tuesday, on.
             server.launched_at = server.launched_at - timedelta(days=2)
             self.assertEqual(campaign_worlds.fight_themes(server, 2), [])
             self.assertEqual(
@@ -1149,7 +1149,7 @@ class CampaignApiTests(ArenaTestCase):
         )
         [(message, stars)] = self.gifts()
         self.assertEqual(stars, campaign.SUPPORT_STARS)
-        self.assertRegex(message, r"^\w+ cleared world 1/stage 1 with your \w+!$")
+        self.assertRegex(message, r"^\w+ cleared world 0/stage 1 with your \w+!$")
         pending = self.get(f"/servers/{self.code}/gifts", ADMIN).json()
         self.assertIn(
             (message, campaign.SUPPORT_STARS),

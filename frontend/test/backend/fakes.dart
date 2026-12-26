@@ -1037,7 +1037,7 @@ class FakeBackend {
           return _json(404, {'detail': 'Speed mode has no player stats'});
         }
         final position = int.parse(path[4]);
-        // Week 1 is days 1 to 7, over from day 8 on.
+        // Week 0 is days 1 to 7, over from day 8 on.
         if ((days[code] ?? 1) < 8) return _json(200, null);
         return _json(
           200,

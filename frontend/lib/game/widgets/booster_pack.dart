@@ -53,7 +53,7 @@ class BoosterPack extends StatelessWidget {
   ];
 
   /// The wrapper's colour for [week]'s pack.
-  static Color colorOf(int? week) => colors[((week ?? 1) - 1) % colors.length];
+  static Color colorOf(int? week) => colors[(week ?? 0) % colors.length];
 
   double get height => width * aspect;
 

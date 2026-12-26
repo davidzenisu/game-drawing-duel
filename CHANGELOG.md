@@ -9,6 +9,17 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.113.0] - 2026-12-25
+
+### Changed
+- **Weeks count from 0**: a server's first week, usually not a full one, is
+  now always week 0, and the first full week after it week 1. Every week's
+  number is one lower than before, on running servers too; what happens on
+  which day stays the same.
+- **Season 1 runs until week 6**: week 0 and six more weeks. Season 2 is
+  weeks 7 to 12. On servers past their sixth week, some cards get a new number
+  in the album.
+
 ## [0.112.2] - 2026-12-25
 
 ### Fixed
