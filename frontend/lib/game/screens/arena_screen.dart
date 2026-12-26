@@ -7,6 +7,7 @@ import '../game_session.dart';
 import '../rules/daily_loop.dart';
 import '../rules/models.dart';
 import '../sound.dart';
+import '../unavailable.dart';
 import '../widgets/session_builder.dart';
 import '../widgets/card_art.dart';
 import '../widgets/game_action.dart';
@@ -211,11 +212,12 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
   Widget _body(BuildContext context) {
     final status = _status;
     if (status == null) {
+      final firstWeek = !controller.server.isSpeed && controller.weekOf(controller.day) == 0;
       return _Message(
         icon: Icons.stadium_rounded,
-        title: 'The Arena opens next week',
-        text: controller.server.isSpeed
-            ? 'Speed mode has no Arena.'
+        title: firstWeek ? 'The Arena opens next week' : 'No Arena this week',
+        text: !firstWeek
+            ? Unavailable.arena(controller)!
             : "Once this week is over, the Arena opens with this week's challengers, but its weekly hero: "
                   'everyone votes on them for a week, and the top ${Arena.maxWinners} become Arena winners.',
       );
@@ -239,8 +241,15 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
           child: current == null
               ? _Message(
                   icon: status.canVote ? Icons.done_all_rounded : Icons.bedtime_rounded,
-                  title: status.canVote ? 'Every matchup voted on' : "That's all for today",
-                  text: status.canVote
+                  title: status.nothingToVoteOn
+                      ? 'Nothing for you to vote on'
+                      : status.canVote
+                      ? 'Every matchup voted on'
+                      : "That's all for today",
+                  text: status.nothingToVoteOn
+                      ? 'This Arena has no matchups left for you: you voted on them, or they have a drawing of '
+                            'your own. Its winners are crowned on Monday.'
+                      : status.canVote
                       ? 'You voted on every matchup of this Arena. Its winners are crowned on Monday.'
                       : 'Come back tomorrow for more matchups. The Arena runs until Sunday; its winners are '
                             'crowned on Monday.',
@@ -382,7 +391,9 @@ class _StatusBar extends StatelessWidget {
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    packDone
+                    status.nothingToVoteOn
+                        ? 'Nothing to vote on'
+                        : packDone
                         ? status.canVote
                               ? '${status.packStars} ★ earned · ${status.cap - status.votesToday} more today'
                               : '${status.packStars} ★ earned · done for today'
@@ -398,8 +409,10 @@ class _StatusBar extends StatelessWidget {
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
-                value: packDone
-                    ? (status.cap == 0 ? 1 : status.votesToday / status.cap)
+                value: status.nothingToVoteOn
+                    ? 0
+                    : packDone
+                    ? status.votesToday / status.cap
                     : (status.votesToday / status.pack).clamp(0.0, 1.0),
                 minHeight: 6,
                 color: packDone ? AppPalette.victory : AppPalette.star,

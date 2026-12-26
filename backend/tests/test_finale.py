@@ -239,7 +239,7 @@ class FinaleTests(FinaleTestCase):
     def test_finales_from_before_keep_their_three_heroes(self) -> None:
         self.go_to_day(8)
         ranked = [r["character"]["id"] for r in self.ranking()["challengers"]]
-        # Week 1 as a finale from before crowned it: its top 3, 4★ to 2★.
+        # Week 0 as a finale from before crowned it: its top 3, 4★ to 2★.
         with self.session_factory() as session:
             hero = session.scalar(select(WeeklyHero))
             for place, rarity in ((2, "legend"), (3, "adventurer")):

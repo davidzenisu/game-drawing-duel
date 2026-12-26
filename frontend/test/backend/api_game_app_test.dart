@@ -130,7 +130,7 @@ void main() {
     expect(
       (
         find.text('Day 1').evaluate().length,
-        find.text('Season 1 · Week 1 · Enchanted Forest').evaluate().length,
+        find.text('Season 1 · Week 0 · Enchanted Forest').evaluate().length,
       ),
       (1, 1),
     );
@@ -149,7 +149,7 @@ void main() {
     expect(
       (
         find.text('Day 2').evaluate().length,
-        find.text('Season 1 · Week 1 · Hot Sandy Beaches').evaluate().length,
+        find.text('Season 1 · Week 0 · Hot Sandy Beaches').evaluate().length,
       ),
       (1, 1),
     );

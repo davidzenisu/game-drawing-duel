@@ -753,19 +753,20 @@ CHALLENGER_RETRY_STARS = (1, 2, 3)
 # Once a week is over, the first place of each player stat (`app.player_stats`)
 # wins a trophy worth these stars, as a gift; tied first places each win one.
 STARS_FOR_WEEK_STAT = 3
-# A season is this many weeks, counted from the launch week: season 1 is
-# weeks 1 to 6, season 2 weeks 7 to 12 and so on. The card album numbers its
-# cards by season (season 0 holds the setup drawings).
+# A season is this many weeks. Season 1 has the launch week (week 0, usually
+# not a full one) on top: it's weeks 0 to 6, season 2 weeks 7 to 12 and so on.
+# The card album numbers its cards by season (season 0 holds the setup
+# drawings).
 SEASON_WEEKS = 6
 
 
 def season_of(week: int) -> int:
-    """The season of week `week` (week 1 is the launch week)."""
-    return (week - 1) // SEASON_WEEKS + 1
+    """The season of week `week` (week 0 is the launch week)."""
+    return max(week - 1, 0) // SEASON_WEEKS + 1
 
 
 # The Addict streak (`app.player_stats`) starts over every this many weeks,
-# counted from the launch week: weeks 1 to 4, 5 to 8 and so on.
+# counted from the launch week: weeks 0 to 3, 4 to 7 and so on.
 ADDICT_ROUND_WEEKS = 4
 # Writing a challenger title for one of the players picked least this week
 # earns these stars on top of `STARS_FOR_PROMPT` (see `least_picked`).

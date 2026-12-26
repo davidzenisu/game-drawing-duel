@@ -18,7 +18,7 @@ The game runs on three time dimensions, each picking its best drawings in its ow
 
 # A season's drawings
 
-A **season** is 6 weeks, back to back, counted from the launch week (week 1, which may be short): season 1 is weeks 1 to 6, season 2 weeks 7 to 12 and so on. Its **drawings** are the challengers that count for its weeks, by the day of their fight, as in the week ranking and the album: a challenger drawn on the Friday of a season's week 6 is fought on the Monday after, so it's the next season's.
+A **season** is 6 weeks, back to back. A server's first week is **week 0**, usually not a full one, and season 1 has it on top: season 1 is weeks 0 to 6, season 2 weeks 7 to 12 and so on. Its **drawings** are the challengers that count for its weeks, by the day of their fight, as in the week ranking and the album: a challenger drawn on the Friday of a season's week 6 is fought on the Monday after, so it's the next season's.
 
 A week's drawings go through four phases (see [Trading Post](./trading-post.md)): the daily loop in their own week, the Arena the week after, the campaign the week after that, and the Trading Post a week later. So a season's last week reaches the Trading Post in the next season's week 3, and by then every drawing of the season is crowned or a card, in the daily packs.
 
@@ -35,10 +35,10 @@ A season's **finale** fills the **next season's weeks 4 to 6**, on the season's 
 Season 1 has no finale: season 2's weeks 4 to 6 hold season 1's. The finale keeps the seasons apart: a season's drawings only ever compete with each other, and each season finishes off the one before.
 
 ```
-week:      1  2  3  4  5  6 |  7  8  9  10    11    12   | 13 14 15  16    17    18
-season:    ----- season 1 ----- | ----------- season 2 ------------ | ----------- season 3 ------------
-finale:    (none)               |          Foil  Hall  Boss     |           Foil  Hall  Boss
-                                |          (of season 1)        |           (of season 2)
+week:      0  1  2  3  4  5  6 |  7  8  9  10    11    12   | 13 14 15  16    17    18
+season:    ------ season 1 ------ | ----------- season 2 ------------ | ----------- season 3 ------------
+finale:    (none)                 |          Foil  Hall  Boss     |           Foil  Hall  Boss
+                                  |          (of season 1)        |           (of season 2)
 ```
 
 # Season by season
@@ -47,18 +47,18 @@ Season 1 builds up week by week, as the first week's drawings reach each phase:
 
 | Week | Open |
 |---|---|
-| 1 | Daily loop |
-| 2 | Daily loop, Arena |
-| 3 | Daily loop, Arena, Campaign |
-| 4 to 6 | Daily loop, Arena, Campaign, Trading Post (calls to arms) |
+| 0 | Daily loop |
+| 1 | Daily loop, Arena |
+| 2 | Daily loop, Arena, Campaign |
+| 3 to 6 | Daily loop, Arena, Campaign, Trading Post (calls to arms) |
 
 Every later season has everything open all along, and its weeks 4 to 6 add the previous season's finale:
 
 | Week | Open |
 |---|---|
-| 1 to 3 | Daily loop, Arena, Campaign, Trading Post |
-| 4 | the same, plus the foil week |
-| 5 | the same, plus the Hall of Giants |
-| 6 | the same, plus the Final Boss |
+| 1 to 3 (weeks 7 to 9 in season 2) | Daily loop, Arena, Campaign, Trading Post |
+| 4 (week 10) | the same, plus the foil week |
+| 5 (week 11) | the same, plus the Hall of Giants |
+| 6 (week 12) | the same, plus the Final Boss |
 
 Speed mode has no weeks, so it has no seasons either.

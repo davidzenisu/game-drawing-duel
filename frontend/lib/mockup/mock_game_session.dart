@@ -253,13 +253,13 @@ class MockGameSession extends GameSession {
   Future<void> startOnDayEight(String firstName) => _startOn(8, firstName);
 
   /// Like [startOnDayEight], two weeks on: the Monday of the third week, the
-  /// first Arena decided and week 1's campaign world open.
+  /// first Arena decided and week 0's campaign world open.
   @override
   Future<void> startOnDayFifteen(String firstName) => _startOn(15, firstName);
 
   /// Like [startOnDayFifteen], a week on: the Monday of the fourth week, the
   /// second Arena decided, weeks 1 and 2's campaign worlds open, and the
-  /// Trading Post open with week 1's cards and today's pack to open.
+  /// Trading Post open with week 0's cards and today's pack to open.
   @override
   Future<void> startOnDayTwentyTwo(String firstName) => _startOn(22, firstName);
 
@@ -1536,11 +1536,12 @@ class MockGameSession extends GameSession {
   }
 
   /// The Arena open on [day]: the last day of the week before; none in the
-  /// first week and in speed mode.
+  /// first week, after a week that left too few challengers and in speed
+  /// mode.
   int? _arenaWeek(int day) {
     if (server.isSpeed) return null;
     final week = _days.weekStart(day) - 1;
-    return week >= 7 ? week : null;
+    return week >= 7 && _arenaChallengers(week).length >= Arena.minChallengers ? week : null;
   }
 
   /// The Arena of [week]'s challengers: the week's, but its weekly heroes,
@@ -1802,8 +1803,8 @@ class MockGameSession extends GameSession {
     if (reveal || thisWeek) {
       // The Arena open today, as if decided now, without winners: secret
       // unless revealed.
-      final week = _days.weekStart(_day) - 1;
-      if (week < 7) return null;
+      final week = _arenaWeek(_day);
+      if (week == null) return null;
       everyone = _withMine(_decideArena(week), crowned: false);
       if (!mine) return everyone;
       return ArenaRanking(
@@ -2002,7 +2003,7 @@ class MockGameSession extends GameSession {
   bool get hasCampaign => !server.isSpeed;
 
   /// A world is generated once the Arena of its challengers is decided,
-  /// the Monday a week after their week is over (week 1's on day 15), with
+  /// the Monday a week after their week is over (week 0's on day 15), with
   /// [arena]'s ratings and winners; its win rates are the sample table, like
   /// the win rates that Arena gives; its first winner presents it. A stage
   /// for each day its week had

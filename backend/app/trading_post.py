@@ -16,7 +16,7 @@ import random
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import arena, campaign, campaign_worlds, finale, randomness, rules, speed
@@ -60,12 +60,20 @@ def first_day(server: Server) -> int:
     return opens_on(finale.finale_day(server, 1))
 
 
-def open_weeks(session: Session, server: Server, day: int) -> set[int]:
-    """The weeks of `open_worlds`, without loading the worlds."""
-    weeks = session.scalars(
-        select(CampaignWorld.week).where(CampaignWorld.server_id == server.id)
+def card_weeks(session: Session, server: Server) -> list[int]:
+    """The weeks whose campaign world has cards, oldest first. A week may
+    leave none: nobody drew, all its challengers were crowned, or the launch
+    week ended before the first fights. Its world is there, but empty.
+    Cheap, for the daily polls: a process reads each world only once
+    (`campaign_worlds.worlds`)."""
+    return sorted(
+        w.week for w in campaign_worlds.worlds(session, server) if w.data["foes"]
     )
-    return {w for w in weeks if opens_on(w) <= day}
+
+
+def open_weeks(session: Session, server: Server, day: int) -> set[int]:
+    """The weeks of `open_worlds` that have cards (`card_weeks`)."""
+    return {w for w in card_weeks(session, server) if opens_on(w) <= day}
 
 
 def open_worlds(session: Session, server: Server, day: int) -> list[CampaignWorld]:
@@ -89,13 +97,12 @@ def card_worlds(session: Session, server: Server, day: int) -> list[CampaignWorl
 
 def next_calls(session: Session, server: Server, day: int) -> int | None:
     """The oldest week whose campaign world is there but whose calls to arms
-    aren't yet: they come on `opens_on` of it. None without one. Cheap: it
-    doesn't load the worlds."""
+    aren't yet: they come on `opens_on` of it, with its first cards. Weeks
+    without cards have no calls (`card_weeks`). None without one. Cheap,
+    like `card_weeks`."""
     if speed.is_speed(server):
         return None
-    weeks = session.scalars(
-        select(CampaignWorld.week).where(CampaignWorld.server_id == server.id)
-    )
+    weeks = card_weeks(session, server)
     return min((w for w in weeks if opens_on(w) > day), default=None)
 
 
@@ -120,18 +127,13 @@ def pool(worlds: list[CampaignWorld]) -> list[Drawn]:
 
 
 def first_pack_day(session: Session, server: Server) -> int | None:
-    """The first day with a pack: the first week's cards reached the
-    Trading Post (`first_day`) and its campaign world is there. None before,
-    and in speed mode. Cheap, for the daily polls: it doesn't load the
-    worlds."""
+    """The first day with a pack: the first week that has cards
+    (`card_weeks`) reached the Trading Post. None before its campaign world
+    is there, and in speed mode. Cheap, like `card_weeks`."""
     if speed.is_speed(server):
         return None
-    first = session.scalar(
-        select(func.min(CampaignWorld.week)).where(CampaignWorld.server_id == server.id)
-    )
-    if first is None:
-        return None
-    return max(first_day(server), opens_on(first))
+    weeks = card_weeks(session, server)
+    return max(first_day(server), opens_on(weeks[0])) if weeks else None
 
 
 def waiting_packs(
@@ -199,13 +201,7 @@ def pack_week(session: Session, server: Server, day: int) -> int | None:
     `waiting_packs`."""
     if speed.is_speed(server) or day < first_day(server):
         return None
-    return session.scalar(
-        select(func.max(CampaignWorld.week)).where(
-            CampaignWorld.server_id == server.id,
-            # opens_on(week) <= day
-            CampaignWorld.week <= day - opens_on(0),
-        )
-    )
+    return max(open_weeks(session, server, day), default=None)
 
 
 def draw_pack(cards: list[Drawn], rng: random.Random) -> list[Drawn]:

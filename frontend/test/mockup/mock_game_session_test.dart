@@ -36,7 +36,7 @@ void main() {
     expect(rates.rates, isEmpty);
     // You led the Addict streak: its trophy waits on the notification board.
     final trophy = game.gifts.singleWhere((g) => g.message.startsWith('Trophy: '));
-    expect(trophy.message, 'Trophy: Addict in week 1!');
+    expect(trophy.message, 'Trophy: Addict in week 0!');
     expect((trophy.pulls, trophy.stars), (0, StarRewards.weekStat));
     final last = (await game.playerStats(StatPeriod.lastWeek))!;
     final addict = last.stats.firstWhere((s) => s.kind == PlayerStatKind.busyStreak);

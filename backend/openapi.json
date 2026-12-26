@@ -658,7 +658,7 @@
         "type": "object"
       },
       "ArenaResponse": {
-        "description": "Your Arena today; null fields when there's none (the first week,\nspeed mode).",
+        "description": "Your Arena today; null fields when there's none (the first week, a\nweek with too few challengers before it, speed mode).",
         "properties": {
           "matchup": {
             "anyOf": [
@@ -5285,7 +5285,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.112.0"
+    "version": "0.113.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -6541,7 +6541,7 @@
     },
     "/servers/{code}/arena/ranking": {
       "get": {
-        "description": "The latest decided Arena, best first, with its winners, each with its\nstanding in your own ranking too. Null before the first one is decided,\nand always in speed mode.\n\nWith `mine`, your own ranking of it instead, from your votes alone:\nevery challenger you voted on at least once ranked, then the others,\nyour own drawings left out, each with its standing in everyone's\nranking. With `this_week` too, your ranking of the Arena open today, so\nfar; everyone's stays secret until it's decided.\n\nWith `reveal`, for accounts with the admin permission, the Arena open\ntoday instead, ranked by its votes so far, without winners yet, for\ndebugging (your own, with everyone's standings, with `mine`). Null in\nthe first week.",
+        "description": "The latest decided Arena, best first, with its winners, each with its\nstanding in your own ranking too. Null before the first one is decided,\nand always in speed mode.\n\nWith `mine`, your own ranking of it instead, from your votes alone:\nevery challenger you voted on at least once ranked, then the others,\nyour own drawings left out, each with its standing in everyone's\nranking. With `this_week` too, your ranking of the Arena open today, so\nfar; everyone's stays secret until it's decided.\n\nWith `reveal`, for accounts with the admin permission, the Arena open\ntoday instead, ranked by its votes so far, without winners yet, for\ndebugging (your own, with everyone's standings, with `mine`). Null\nwithout an open Arena.",
         "operationId": "get_arena_ranking_servers__code__arena_ranking_get",
         "parameters": [
           {

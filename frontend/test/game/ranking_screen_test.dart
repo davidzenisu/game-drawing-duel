@@ -21,7 +21,7 @@ void _phone(WidgetTester tester) {
 
 void main() {
   test('weeks are numbered from the launch week, Monday to Sunday', () async {
-    // Launched on a Wednesday: week 1 is days 1 to 5, week 2 starts on Monday, day 6.
+    // Launched on a Wednesday: week 0 is days 1 to 5, week 1 starts on Monday, day 6.
     final game = await launchedGame(launchDate: firstMonday.add(const Duration(days: 2)));
     for (final day in [1, 1, 2, 3, 6, 9]) {
       while (game.day < day) {
@@ -31,7 +31,7 @@ void main() {
         [
           for (final d in [1, 5, 6, 12, 13]) game.weekOf(d),
         ],
-        [1, 1, 2, 2, 3],
+        [0, 0, 1, 1, 2],
         reason: 'on day $day',
       );
     }
@@ -96,7 +96,7 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'fits a phone');
       // The players' view of this week first.
       expect(find.byType(PlayerStatsView), findsOneWidget);
-      expect(find.textContaining('Week 1, so far.'), findsOneWidget);
+      expect(find.textContaining('Week 0, so far.'), findsOneWidget);
       expect(find.textContaining('wins a trophy worth 3 ★'), findsOneWidget);
       final week = (await controller.playerStats(StatPeriod.week))!;
       final wins = week.stats.firstWhere((s) => s.kind == PlayerStatKind.mostWins);
@@ -162,7 +162,7 @@ void main() {
       final total = week.portrayed.fold(0, (sum, p) => sum + p.$2);
       expect(total, greaterThan(0));
       expect(
-        find.textContaining('Week 1, so far: $total challengers drawn for this week'),
+        find.textContaining('Week 0, so far: $total challengers drawn for this week'),
         findsOneWidget,
       );
       expect(find.textContaining('#1'), findsNothing, reason: 'no ranking before the week is over');
@@ -240,7 +240,7 @@ void main() {
     tester,
   ) async {
     _phone(tester);
-    // Day 10: week 2, with week 1's challengers in the Arena.
+    // Day 10: week 1, with week 0's challengers in the Arena.
     final controller = await launchedGame(launchDate: firstMonday, day: 10);
     expect(controller.canManageServers, isTrue, reason: 'like a server admin in the mockup');
     await tester.pumpWidget(MaterialApp(home: RankingScreen(controller: controller)));
@@ -264,7 +264,7 @@ void main() {
     final ranking = (await controller.weekRanking(reveal: true))!;
     expect(ranking.challengers, isNotEmpty);
     expect(
-      find.textContaining('Revealed: week 2 so far, ${ranking.challengers.length} challengers'),
+      find.textContaining('Revealed: week 1 so far, ${ranking.challengers.length} challengers'),
       findsOneWidget,
     );
     expect(find.textContaining('Weekly hero'), findsNothing, reason: 'none crowned yet');
@@ -273,7 +273,7 @@ void main() {
     await tester.tap(find.text('Arena'));
     await tester.pumpAndSettle();
     expect(
-      find.textContaining("Revealed: the Arena of week 1's challengers so far"),
+      find.textContaining("Revealed: the Arena of week 0's challengers so far"),
       findsOneWidget,
     );
     expect(find.textContaining('Arena winner'), findsNothing, reason: 'not decided yet');
@@ -299,7 +299,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(
-      find.text('Week 1. The first place of each category won a trophy worth 3 ★.'),
+      find.text('Week 0. The first place of each category won a trophy worth 3 ★.'),
       findsOneWidget,
     );
     await tester.tap(find.text('Grand Artist'));
@@ -600,7 +600,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'fits a phone');
     expect(
-      find.textContaining('Week 1: ${ranking.challengers.length} challengers'),
+      find.textContaining('Week 0: ${ranking.challengers.length} challengers'),
       findsOneWidget,
     );
     final hero = ranking.challengers.first;

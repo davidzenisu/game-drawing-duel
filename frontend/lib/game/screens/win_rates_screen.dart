@@ -84,7 +84,7 @@ class _WinRatesScreenState extends State<WinRatesScreen> {
                   sliver: SliverToBoxAdapter(
                     child: Text(
                       // The first Arena is voted on in the second week.
-                      '${widget.controller.weekOf(widget.controller.day) < 3 ? 'No win rates yet: they start once the first Arena is over, in week 3.' : 'From the Arena votes of days ${rates.fromDay} to ${rates.toDay}, on the challengers of days ${(rates.fromDay - 7).clamp(1, rates.toDay)} to ${rates.toDay - 7}.'} '
+                      '${widget.controller.weekOf(widget.controller.day) < 2 ? 'No win rates yet: they start once the first Arena is over, in week 2.' : 'From the Arena votes of days ${rates.fromDay} to ${rates.toDay}, on the challengers of days ${(rates.fromDay - 7).clamp(1, rates.toDay)} to ${rates.toDay - 7}.'} '
                       "Clearly win the Arena matchups against a player's portraits for +${WinRates.stars} ★ against "
                       'them the week after.',
                       style: textTheme.bodyMedium,

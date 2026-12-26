@@ -21,6 +21,7 @@ from app import (
 )
 from app.models import (
     CallToArms,
+    CampaignProgress,
     CampaignWorld,
     Card,
     Character,
@@ -32,7 +33,7 @@ from app.models import (
 )
 from tests.helpers import SeededTestCase, bearer, make_token
 from tests.test_arena import ArenaTestCase
-from tests.test_fights import ADMIN, ROBIN
+from tests.test_fights import ADMIN, ROBIN, LaunchedOnTestCase
 
 
 class CardRuleTests(SeededTestCase):
@@ -112,6 +113,16 @@ class TradingPostTestCase(ArenaTestCase):
         return self.client.post(
             f"/servers/{self.code}/trading-post/pack", headers=player(subject)
         )
+
+    def two_weeks_drawn(self) -> None:
+        """Day 12, with challengers in week 1 too, so its world has cards."""
+        self.play_once(self._play_two_weeks_drawn)
+
+    def _play_two_weeks_drawn(self) -> None:
+        self.go_to_day(8)
+        for _ in range(4):
+            self.draw_challengers()
+            self.next_day()
 
     def server(self, session) -> Server:
         return session.scalar(select(Server).where(Server.code == self.code))
@@ -225,6 +236,10 @@ class TradingPostApiTests(TradingPostTestCase):
             self.assertEqual([r.status_code for r in responses], [200] * len(paths))
             return [r.json() for r in responses]
 
+        def saved_worlds() -> int:
+            with self.session_factory() as session:
+                return session.scalar(select(func.count(CampaignWorld.id)))
+
         self.to_the_first_world()
         self.go_to_day(22)
         answers()  # Settles what there is to.
@@ -235,11 +250,12 @@ class TradingPostApiTests(TradingPostTestCase):
             self.assertEqual(len(reads), 1, "a new process reads them, once")
             self.assertEqual(answers(), first, "the same from memory")
             self.assertEqual(len(reads), 1)
-            before = len(first[-1]["worlds"])
+            before = saved_worlds()
             # A new week's world: only that one is read.
             self.go_to_day(29)
             reads.clear()
-            self.assertEqual(len(answers()[-1]["worlds"]), before + 1)
+            answers()
+            self.assertEqual(saved_worlds(), before + 1)
             self.assertLessEqual(len(reads), 1)
         finally:
             event.remove(self.engine, "before_cursor_execute", count)
@@ -257,8 +273,9 @@ class TradingPostApiTests(TradingPostTestCase):
                 "pack_week": 7,
                 "pack_weeks": [7],
                 "medal_packs": 0,
-                "next_calls_week": 14,
-                "next_calls_on": 29,
+                # Nobody drew in week 1: its world has no heroes to call.
+                "next_calls_week": None,
+                "next_calls_on": None,
                 "trade_offers": 0,
                 "accepted_trades": [],
             },
@@ -381,7 +398,7 @@ class TradingPostApiTests(TradingPostTestCase):
         self.assertEqual(self.open_pack().status_code, 409)
 
     def test_an_older_pack_keeps_its_own_day_s_world(self) -> None:
-        self.to_the_first_world()
+        self.two_weeks_drawn()
         # Week 14's cards come on day 29; day 28's pack is still week 7's.
         self.go_to_day(29)
         status = self.status()
@@ -399,6 +416,93 @@ class TradingPostApiTests(TradingPostTestCase):
             {7},
             "only week 7 had reached it",
         )
+
+
+class WeekWithoutCardsTests(LaunchedOnTestCase):
+    """Weeks whose world is empty bring no packs and no calls to arms."""
+
+    def cards_by_week(self) -> dict[int, int]:
+        with self.session_factory() as session:
+            return {
+                w.week: len(w.data["foes"])
+                for w in session.scalars(select(CampaignWorld))
+            }
+
+    def status(self) -> dict:
+        response = self.get(f"/servers/{self.code}/trading-post/status", ADMIN)
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()
+
+    def test_no_packs_before_the_first_week_with_cards(self) -> None:
+        # Launched on a Friday: week 0 ends on day 3, before any fight.
+        self.launched(9, 23)
+        weeks = self.cards_by_week()
+        self.assertEqual(weeks[3], 0, "week 0 has no cards")
+        self.assertGreater(weeks[10], 0)
+        status = self.status()
+        self.assertTrue(status["open"])
+        self.assertEqual((status["packs"], status["pack_ready"]), (0, False))
+        self.assertEqual((status["pack_week"], status["pack_weeks"]), (None, []))
+        self.assertEqual((status["next_calls_week"], status["next_calls_on"]), (10, 25))
+        response = self.post("trading-post/pack")
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("No pack to open", response.json()["detail"])
+
+        # The next week's medal packs open meanwhile.
+        with self.session_factory() as session:
+            world = session.scalar(
+                select(CampaignWorld).where(CampaignWorld.week == 10)
+            )
+            seat = session.scalar(
+                select(ServerSeat)
+                .join(Player, Player.id == ServerSeat.player_id)
+                .where(Player.auth0_id == ADMIN)
+            )
+            session.add(
+                CampaignProgress(
+                    world_id=world.id,
+                    seat_id=seat.id,
+                    stage=1,
+                    cleared=True,
+                    medals=[m.value for m in campaign.Medal],
+                )
+            )
+            session.commit()
+        self.assertEqual(self.status()["pack_weeks"], [10])
+        response = self.post("trading-post/pack")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual({c["week"] for c in response.json()["opened"]}, {10})
+
+        self._play_to(25)
+        status = self.status()
+        self.assertEqual((status["packs"], status["pack_weeks"]), (1, [10]))
+        response = self.post("trading-post/pack")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(len(response.json()["opened"]), rules.CARD_PACK_SIZE)
+        self.assertEqual({c["day"] for c in response.json()["opened"]}, {25})
+
+    def test_the_campaign_leaves_out_a_world_without_stages(self) -> None:
+        self.launched(9, 23)
+        self.assertEqual(self.cards_by_week()[3], 0, "saved, but empty")
+        response = self.get(f"/servers/{self.code}/campaign", ADMIN)
+        self.assertEqual(response.status_code, 200, response.text)
+        worlds = response.json()["worlds"]
+        self.assertEqual([w["week"] for w in worlds], [10])
+        self.assertNotEqual(worlds[0]["stages"], [])
+
+    def test_packs_keep_the_newest_week_that_has_cards(self) -> None:
+        # Launched on a Thursday: week 0 ends on day 4, with one day's fights.
+        self.launched(8, 26)
+        weeks = self.cards_by_week()
+        self.assertGreater(weeks[4], 0)
+        self.assertEqual(weeks[11], 0, "week 1 has no cards")
+        status = self.status()
+        self.assertEqual(status["pack_week"], 4)
+        self.assertEqual(status["pack_weeks"], [4] * rules.CARD_PACKS_KEPT)
+        for _ in range(rules.CARD_PACKS_KEPT):
+            response = self.post("trading-post/pack")
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual({c["week"] for c in response.json()["opened"]}, {4})
 
 
 def _card(

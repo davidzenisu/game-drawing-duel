@@ -9,6 +9,40 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.113.1] - 2026-12-26
+
+### Fixed
+- **An Arena with nothing to vote on** no longer opens: after a week that left
+  fewer than two challengers for it, like a short week 0 without fights, the
+  Arena button says there's none this week.
+- The Arena no longer says you **earned 3 ★** on a day without matchups for
+  you. It tells you there's nothing for you to vote on instead.
+
+## [0.113.0] - 2026-12-25
+
+### Changed
+- **Weeks count from 0**: a server's first week, usually not a full one, is
+  now always week 0, and the first full week after it week 1. Every week's
+  number is one lower than before, on running servers too; what happens on
+  which day stays the same.
+- **Season 1 runs until week 6**: week 0 and six more weeks. Season 2 is
+  weeks 7 to 12. On servers past their sixth week, some cards get a new number
+  in the album.
+
+## [0.112.2] - 2026-12-25
+
+### Fixed
+- **Worlds without stages** no longer show in the Campaign: a week whose
+  challengers were all crowned, or that had none, leaves nothing to play.
+
+## [0.112.1] - 2026-12-25
+
+### Fixed
+- **Packs that couldn't be opened** ("No cards yet") no longer show at the
+  Trading Post: a week without cards, like a first week that ends before its
+  first fights, brings no packs. The Trading Post tells the day the first
+  cards come instead, and medal packs can be opened until then.
+
 ## [0.112.0] - 2026-12-25
 
 ### Added

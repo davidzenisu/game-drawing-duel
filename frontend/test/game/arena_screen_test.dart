@@ -5,6 +5,7 @@ import 'package:frontend/game/rules/daily_loop.dart';
 import 'package:frontend/game/screens/arena_screen.dart';
 import 'package:frontend/game/screens/ranking_screen.dart';
 import 'package:frontend/game/screens/ranking_detail_screen.dart';
+import 'package:frontend/game/unavailable.dart';
 import 'package:frontend/game/widgets/sketch_canvas.dart';
 import 'package:frontend/mockup/mock_game_session.dart';
 
@@ -23,6 +24,19 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
+/// A mockup game whose Arena is [status], none at all with null.
+class _ArenaGame extends MockGameSession {
+  _ArenaGame() : super(seed: 1, launchDate: DateTime.utc(2026, 11, 4, 9));
+
+  ArenaStatus? status;
+
+  @override
+  ArenaStatus? get arena => status;
+
+  @override
+  Future<ArenaRound> arenaRound() async => ArenaRound(status: status);
+}
+
 void main() {
   testWidgets(
     'the card is dragged toward the better one, or thrown with ← / →; "Can\'t decide" is a draw',
@@ -32,7 +46,7 @@ void main() {
       await game.startOnDayEight('Pat');
       await tester.pumpWidget(MaterialApp(home: ArenaScreen(controller: game)));
       await _settle(tester);
-      expect(find.text("Week 1's challengers"), findsOneWidget);
+      expect(find.text("Week 0's challengers"), findsOneWidget);
       expect(find.text('0 of ${Arena.pack} for ${Arena.packStars} ★'), findsOneWidget);
 
       Future<void> voted(int votes) async {
@@ -157,6 +171,48 @@ void main() {
     expect(find.text('The Arena opens next week'), findsOneWidget);
   });
 
+  testWidgets('after a week with too few challengers, there is no Arena', (tester) async {
+    _phone(tester);
+    final game = _ArenaGame();
+    await game.startOnDayEight('Pat');
+    expect(Unavailable.arena(game), startsWith('No Arena this week: last week left too few'));
+    await tester.pumpWidget(MaterialApp(home: ArenaScreen(controller: game)));
+    await _settle(tester);
+    expect(find.text('No Arena this week'), findsOneWidget);
+    expect(find.text(Unavailable.arena(game)!), findsOneWidget);
+    expect(find.textContaining('earned'), findsNothing);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: RankingScreen(controller: game, view: RankingView.arena),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(Unavailable.arena(game)!), findsOneWidget);
+  });
+
+  testWidgets('without a matchup for you, the Arena says so, not that you earned stars', (
+    tester,
+  ) async {
+    _phone(tester);
+    final game = _ArenaGame()
+      ..status = const ArenaStatus(
+        week: 7,
+        endsOn: 14,
+        challengers: 2,
+        votesToday: 0,
+        cap: 0,
+        pack: 0,
+      );
+    await game.startOnDayEight('Pat');
+    await tester.pumpWidget(MaterialApp(home: ArenaScreen(controller: game)));
+    await _settle(tester);
+    expect(find.text('Nothing to vote on'), findsOneWidget);
+    expect(find.text('Nothing for you to vote on'), findsOneWidget);
+    expect(find.textContaining('earned'), findsNothing);
+    expect(find.text("That's all for today"), findsNothing);
+  });
+
   testWidgets("the week ranking's Arena view: this week's Arena, then the latest decided one", (
     tester,
   ) async {
@@ -169,7 +225,7 @@ void main() {
       ),
     );
     await _settle(tester);
-    expect(find.textContaining("Week 1's"), findsOneWidget);
+    expect(find.textContaining("Week 0's"), findsOneWidget);
     expect(find.textContaining('ratings stay secret'), findsOneWidget);
     await tester.tap(find.text('Last week'));
     await _settle(tester);
