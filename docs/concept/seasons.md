@@ -35,10 +35,10 @@ A season's **finale** fills the **next season's weeks 4 to 6**, on the season's 
 Season 1 has no finale: season 2's weeks 4 to 6 hold season 1's. The finale keeps the seasons apart: a season's drawings only ever compete with each other, and each season finishes off the one before.
 
 ```
-week:      0  1  2  3  4  5  6 |  7  8  9  10    11    12   | 13 14 15  16    17    18
-season:    ------ season 1 ------ | ----------- season 2 ------------ | ----------- season 3 ------------
-finale:    (none)                 |          Foil  Hall  Boss     |           Foil  Hall  Boss
-                                  |          (of season 1)        |           (of season 2)
+week:      0  1  2  3  4  5  6 | 7  8  9  10    11    12   | 13 14 15  16    17    18
+season:    ---- season 1 ----- | ------- season 2 -------- | ------- season 3 --------
+finale:    (none)              |          Foil  Hall  Boss |            Foil  Hall  Boss
+                               |          (of season 1)    |            (of season 2)
 ```
 
 # Season by season
