@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from sqlalchemy import event, func, select
 
@@ -13,7 +14,7 @@ from app.models import (
 )
 from tests.helpers import SeededTestCase, bearer, make_token
 from tests.test_admin import SERVER_ADMIN
-from tests.test_fights import ADMIN, PLAYERS, ROBIN, SAM
+from tests.test_fights import ADMIN, PLAYERS, ROBIN, SAM, LaunchedOnTestCase
 from tests.test_finale import FinaleTestCase
 
 
@@ -415,8 +416,8 @@ class ArenaTests(ArenaTestCase):
         for r in ranking["challengers"]:
             self.assertGreaterEqual(r["opponents"], 0)
             self.assertLessEqual(r["opponents"], 1)
-        # The Arena of week 1's challengers is open now.
-        self.assertEqual(self.today()["arena"]["week"], 14)
+        # Nobody drew in week 1, so it has no Arena.
+        self.assertIsNone(self.today()["arena"])
 
         self.pull_launch_bonus_on_arena()
 
@@ -768,3 +769,64 @@ class StoredResultTests(ArenaTestCase):
         self.assertEqual(self.stored(), 0)
         self.assertEqual(self.rankings(), before)
         self.assertGreater(self.stored(), 0)
+
+
+class WeekWithoutArenaTests(LaunchedOnTestCase):
+    """A week that leaves fewer than two challengers has no Arena."""
+
+    def arena(self, subject: str = ADMIN) -> dict:
+        response = self.get(f"/servers/{self.code}/arena", subject)
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()
+
+    def assert_no_arena(self) -> None:
+        self.assertIsNone(self.today()["arena"])
+        state = self.arena()
+        self.assertEqual((state["status"], state["matchup"]), (None, None))
+        for query in ("mine=true&this_week=true", "reveal=true"):
+            response = self.client.get(
+                f"/servers/{self.code}/arena/ranking?{query}",
+                headers=bearer(make_token(ADMIN, permissions=SERVER_ADMIN)),
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertIsNone(response.json(), query)
+
+    def test_none_after_a_first_week_without_fights(self) -> None:
+        # Launched on a Friday: week 0 ends on day 3, before any fight.
+        self.launched(9, 3)
+        self.assertIsNone(self.today()["arena"])
+        self.next_day()
+        self.assert_no_arena()
+        # Day 2's challengers were fought today, on Monday, so the next
+        # Arena opens as usual.
+        self._play_to(11)
+        status = self.today()["arena"]
+        self.assertEqual((status["week"], status["challengers"]), (10, 2))
+        self.assertIsNotNone(self.arena()["status"])
+
+    def test_open_with_two_and_closed_with_one(self) -> None:
+        # Launched on a Thursday: week 0 has day 2's 3 challengers, fought
+        # on day 4, one of them crowned the weekly hero.
+        self.launched(8, 5)
+        states = [self.arena(subject) for subject in PLAYERS]
+        for state in states:
+            self.assertEqual(state["status"]["challengers"], 2)
+        # Only the weekly hero's artist drew neither.
+        open_for = [s for s in states if s["matchup"]]
+        self.assertEqual(len(open_for), 1)
+        self.assertEqual(sorted(s["status"]["cap"] for s in states), [0, 0, 1])
+        ids = [c["id"] for c in open_for[0]["matchup"]]
+        with patch.object(arena, "MIN_CHALLENGERS", 3):
+            self.assert_no_arena()
+            subject = PLAYERS[states.index(open_for[0])]
+            response = self.client.post(
+                f"/servers/{self.code}/arena/votes",
+                json={"challenger_ids": ids, "winner_id": None},
+                headers=bearer(make_token(subject)),
+            )
+            self.assertEqual(response.status_code, 409)
+            self.assertIn("isn't open", response.json()["detail"])
+
+        # Nobody drew in week 1.
+        self._play_to(12)
+        self.assert_no_arena()

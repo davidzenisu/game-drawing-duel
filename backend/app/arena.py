@@ -8,7 +8,9 @@ others, and everyone votes on it through week X+1. Once week X+1 is over,
 the Arena's top 3 are crowned Arena winners and join the gacha pool as a
 legend, a hero and an adventurer by place; the other challengers leave the Arena. So the
 Arena only ever holds a past week's challengers, never the present one's,
-and the first one opens in a server's second week.
+and the first one opens in a server's second week. A week that leaves fewer
+than `MIN_CHALLENGERS` to vote on (too few drawn, like in a launch week that
+ends before the first fights) has none.
 
 A player never gets a matchup with a drawing of their own, and votes on each
 pair once: for one of them, or a draw ("can't decide"). A day's first
@@ -48,10 +50,14 @@ from app.models import (
 # An Arena is voted on for the 7 days of the week after its challengers'.
 DAYS = 7
 
+# A matchup takes two challengers: with fewer, there's no Arena that week.
+MIN_CHALLENGERS = 2
+
 
 def open_week(server: Server, day: int) -> int | None:
     """The Arena open on `day`: the last day of the week before (its
-    challengers' week); None in the first week and in speed mode."""
+    challengers' week); None in the first week and in speed mode. There's
+    only one if the week left enough challengers (`MIN_CHALLENGERS`)."""
     if speed.is_speed(server):
         return None
     week = days.week_start(server, day) - 1
@@ -197,8 +203,8 @@ def personal_standings(
 class ArenaState:
     """A player's Arena on a day."""
 
-    # The Arena open today; None when there's none (the first week, speed
-    # mode).
+    # The Arena open today; None when there's none (the first week, a
+    # week with too few challengers before it, speed mode).
     week: int | None = None
     # How many challengers it holds, and how many pairs you can vote on.
     challengers: int = 0
@@ -424,9 +430,13 @@ def state(
         return ArenaState()
     if with_matchup:
         entries = challengers(session, server, week, ranked=False)
+        if len(entries) < MIN_CHALLENGERS:
+            return ArenaState()
         voted = _voted_pairs(session, seat, week)
         return _state(session, server, seat, day, week, entries, voted)
     drawn = _drawn_by(session, server, week)
+    if drawn.total() < MIN_CHALLENGERS:
+        return ArenaState()
     by_day = _votes_by_day(session, seat, week)
     return _counted(session, server, seat, day, week, drawn, by_day)
 
@@ -512,6 +522,8 @@ def vote(
     if winner is not None and winner not in pair:
         raise VoteRejected("The winner must be one of the matchup")
     in_arena = challengers(session, server, week, ranked=False)
+    if len(in_arena) < MIN_CHALLENGERS:
+        raise VoteRejected("The Arena isn't open")
     voted = _voted_pairs(session, seat, week)
     drawn = Counter(c.artist_seat_id for c in in_arena)
     current = _counted(session, server, seat, day, week, drawn, Counter(voted.values()))

@@ -2,11 +2,10 @@ import json
 import random
 import uuid
 from dataclasses import replace
-from datetime import UTC, datetime
 from pathlib import Path
 from unittest import mock
 
-from sqlalchemy import delete, event, func, select
+from sqlalchemy import event, func, select
 
 from app import (
     album,
@@ -31,11 +30,10 @@ from app.models import (
     Recruit,
     Server,
     ServerSeat,
-    WeeklyHero,
 )
 from tests.helpers import SeededTestCase, bearer, make_token
 from tests.test_arena import ArenaTestCase
-from tests.test_fights import ADMIN, ROBIN, FightTestCase
+from tests.test_fights import ADMIN, ROBIN, LaunchedOnTestCase
 
 
 class CardRuleTests(SeededTestCase):
@@ -420,26 +418,8 @@ class TradingPostApiTests(TradingPostTestCase):
         )
 
 
-class WeekWithoutCardsTests(FightTestCase):
+class WeekWithoutCardsTests(LaunchedOnTestCase):
     """Weeks whose world is empty bring no packs and no calls to arms."""
-
-    def launched(self, date: int, day: int) -> None:
-        """`day` of a server launched on `date` October 2026 (the 8th is a
-        Thursday)."""
-        self.play_once(self._play_launched, date, day)
-
-    def _play_launched(self, date: int, day: int) -> None:
-        with self.session_factory() as session:
-            server = session.scalar(select(Server).where(Server.code == self.code))
-            server.launched_at = datetime(2026, 10, date, 9, tzinfo=UTC)
-            # Finales decided while the launch date was a different weekday.
-            session.execute(delete(WeeklyHero).where(WeeklyHero.server_id == server.id))
-            session.commit()
-        self._play_to(day)
-
-    def _play_to(self, day: int) -> None:
-        while self.today()["day"] < day:
-            self.next_day()
 
     def cards_by_week(self) -> dict[int, int]:
         with self.session_factory() as session:

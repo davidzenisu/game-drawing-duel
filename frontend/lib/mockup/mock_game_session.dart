@@ -1536,11 +1536,12 @@ class MockGameSession extends GameSession {
   }
 
   /// The Arena open on [day]: the last day of the week before; none in the
-  /// first week and in speed mode.
+  /// first week, after a week that left too few challengers and in speed
+  /// mode.
   int? _arenaWeek(int day) {
     if (server.isSpeed) return null;
     final week = _days.weekStart(day) - 1;
-    return week >= 7 ? week : null;
+    return week >= 7 && _arenaChallengers(week).length >= Arena.minChallengers ? week : null;
   }
 
   /// The Arena of [week]'s challengers: the week's, but its weekly heroes,
@@ -1802,8 +1803,8 @@ class MockGameSession extends GameSession {
     if (reveal || thisWeek) {
       // The Arena open today, as if decided now, without winners: secret
       // unless revealed.
-      final week = _days.weekStart(_day) - 1;
-      if (week < 7) return null;
+      final week = _arenaWeek(_day);
+      if (week == null) return null;
       everyone = _withMine(_decideArena(week), crowned: false);
       if (!mine) return everyone;
       return ArenaRanking(
