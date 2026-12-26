@@ -112,7 +112,7 @@ void main() {
     int total(CampaignStage s) => s.fights.fold(0, (sum, f) => sum + f.stars);
 
     test('makes every theme a stage, the easiest first, without crowned challengers', () {
-      expect({for (final s in world.stages) s.theme}, DailyTheme.values.toSet());
+      expect({for (final s in world.stages) s.theme}, DailyTheme.seasons.first.toSet());
       expect(world.stages.first.theme, DailyTheme.beach);
       expect(world.stages.last.theme, DailyTheme.forest);
       expect(world.stages.map((s) => s.number), [1, 2, 3, 4, 5, 6, 7]);

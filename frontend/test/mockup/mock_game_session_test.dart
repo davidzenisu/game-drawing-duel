@@ -15,6 +15,19 @@ import 'package:frontend/game/rules/upgrades.dart';
 import '../helpers.dart';
 
 void main() {
+  test('starting on season 2 jumps to week 7, with season 2\'s themes', () async {
+    final game = MockGameSession(seed: 1, launchDate: DateTime.utc(2026, 11, 4, 9));
+    await game.startOnSeasonTwo('Pat');
+    expect(game.phase, GamePhase.daily);
+    expect(game.day, 50);
+    expect((game.weekOf(game.day), game.seasonOf(game.day)), (7, 2));
+    expect(game.theme, DailyTheme.sunken, reason: 'season 2\'s Monday');
+    expect(game.themeOfDay(49), DailyTheme.castle, reason: 'season 1\'s last Sunday');
+    expect(game.themeOfDay(56), DailyTheme.candy);
+    // Today's prompt is for the challenger fought in 3 days: Thursday's.
+    expect(game.promptTheme, DailyTheme.temple);
+  });
+
   test('starting on day 8 jumps to the Monday after a first week', () async {
     // A Wednesday: the first week ran from Monday a week before.
     final game = MockGameSession(seed: 1, launchDate: DateTime.utc(2026, 11, 4, 9));

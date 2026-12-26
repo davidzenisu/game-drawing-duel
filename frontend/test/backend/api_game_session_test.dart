@@ -623,7 +623,7 @@ void main() {
       expect(alex.day, 1);
 
       // In December 2026, the 21st is a Monday.
-      final today = 21 + alex.theme.index;
+      final today = 21 + alex.theme.weekday;
       for (final (reason, off) in [
         ('today', 0),
         ('loaded before midnight', 1),

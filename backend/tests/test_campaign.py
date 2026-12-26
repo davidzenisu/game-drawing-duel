@@ -323,7 +323,8 @@ class CampaignRuleTests(SeededTestCase):
     def test_a_world_every_theme_easiest_first_more_stars_stage_by_stage(self) -> None:
         world = self.generate()
         self.assertEqual(
-            {s.theme for s in world.stages}, {t.value for t in rules.Theme}
+            {s.theme for s in world.stages},
+            {t.value for t in rules.SEASON_THEMES[0]},
         )
         self.assertEqual(world.stages[0].theme, "beach")
         self.assertEqual(world.stages[-1].theme, "forest")
@@ -685,7 +686,8 @@ class CampaignWorldTests(ArenaTestCase):
                 ["snow", "jungle", "space", "castle"],
             )
             self.assertEqual(
-                campaign_worlds.fight_themes(server, 14), [t.value for t in rules.Theme]
+                campaign_worlds.fight_themes(server, 14),
+                [t.value for t in rules.SEASON_THEMES[0]],
             )
             # A server launched on a Saturday: week 0 is days 1 and 2 and has
             # no fights; week 1's are from day 4, Tuesday, on.

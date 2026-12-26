@@ -1,6 +1,7 @@
 import '../game/game_session.dart';
 import '../game/rules/daily_loop.dart';
 import '../game/rules/models.dart';
+import '../game/rules/seasons.dart';
 import '../game/rules/themes.dart';
 import 'bot_artist.dart';
 
@@ -13,7 +14,12 @@ import 'bot_artist.dart';
 /// first three on D + 1 and fight the fourth on D + 2, the same steps as
 /// online without its pairing rules.
 class DemoDays {
-  DemoDays({required this.players, required this.launchedOn, required this.bots});
+  DemoDays({
+    required this.players,
+    required this.launchedOn,
+    required this.bots,
+    this.speed = false,
+  });
 
   /// The roster, you included.
   final List<Player> players;
@@ -22,6 +28,10 @@ class DemoDays {
   final DateTime launchedOn;
 
   final BotArtist bots;
+
+  /// A speed mode session: no seasons, its themes mixed
+  /// ([DailyTheme.ofSpeedDay]).
+  final bool speed;
 
   static const titles = [
     'Druid of the Delayed 7:42',
@@ -52,7 +62,15 @@ class DemoDays {
   /// The calendar day [day] falls on.
   DateTime dateOf(int day) => launchedOn.add(Duration(days: day - 1));
 
-  DailyTheme themeOf(int day) => DailyTheme.ofDate(dateOf(day));
+  /// The theme of [day]: the one of its weekday in its season, by the week
+  /// it falls in (week 0 is the launch week), or in speed mode the one of
+  /// the day's set.
+  DailyTheme themeOf(int day) {
+    final weekday = dateOf(day).weekday - DateTime.monday;
+    if (speed) return DailyTheme.ofSpeedDay(day, weekday);
+    final week = (weekStart(day) - weekStart(1)) ~/ DateTime.daysPerWeek;
+    return DailyTheme.of(season: Seasons.of(week), weekday: weekday);
+  }
 
   /// The first day of [day]'s week, which starts on Monday.
   int weekStart(int day) =>

@@ -71,7 +71,7 @@ void main() {
       );
       expect(read.drafts, isEmpty);
       expect(read.problems, [
-        'Line 3: unknown theme "moon", use one of forest, beach, volcano, snow, jungle, space, castle, christmas.',
+        'Line 3: unknown theme "moon", use one of forest, beach, volcano, snow, jungle, space, castle, sunken, bazaar, swamp, temple, frontier, sky, candy, christmas.',
         'Line 4: the description is empty.',
         'Line 5: the premade title is empty.',
         'Line 6: the premade title is longer than 60 characters.',

@@ -11,6 +11,13 @@ enum HintPool {
   jungle(DailyTheme.jungle),
   space(DailyTheme.space),
   castle(DailyTheme.castle),
+  sunken(DailyTheme.sunken),
+  bazaar(DailyTheme.bazaar),
+  swamp(DailyTheme.swamp),
+  temple(DailyTheme.temple),
+  frontier(DailyTheme.frontier),
+  sky(DailyTheme.sky),
+  candy(DailyTheme.candy),
   christmas(null);
 
   const HintPool(this.theme);

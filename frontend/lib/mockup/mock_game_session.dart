@@ -85,6 +85,34 @@ class MockGameSession extends GameSession {
       ('a challenger who rules from the couch', 'The Nap Emperor'),
       ('a challenger hosting Sunday brunch', 'Baron of the Brunch Table'),
     ],
+    DailyTheme.sunken: [
+      ('a challenger who forgot their umbrella', 'Umbrella-less Sea Wanderer'),
+      ('a challenger splashing through puddles', 'Puddle Kraken'),
+    ],
+    DailyTheme.bazaar: [
+      ('a challenger queueing at the supermarket', 'Sultan of the Express Lane'),
+      ('a challenger hunting bargains at a flea market', 'Flea Market Treasure Hunter'),
+    ],
+    DailyTheme.swamp: [
+      ('a challenger feeding their sourdough starter', 'Keeper of the Sourdough Beast'),
+      ('a challenger stuck in a meeting that never ends', 'Sinker in the Meeting Bog'),
+    ],
+    DailyTheme.temple: [
+      ('a challenger cramming for an exam', 'Scholar of the All-Nighter'),
+      ('a challenger at the pub quiz', 'Oracle of the Pub Quiz'),
+    ],
+    DailyTheme.frontier: [
+      ('a challenger arguing over splitting the bill', 'Duelist of the Split Bill'),
+      ('a challenger chasing the last bus home', 'Rider of the Last Night Bus'),
+    ],
+    DailyTheme.sky: [
+      ('a challenger who always wants the window seat', 'Claimant of the Window Seat'),
+      ('a challenger flying a kite', 'Kite Lord of the Windy Hill'),
+    ],
+    DailyTheme.candy: [
+      ('a challenger raiding the fridge at midnight', 'Midnight Snack Marauder'),
+      ('a challenger licking the mixing bowl', 'Licker of the Mixing Bowl'),
+    ],
   };
 
   /// A few of the starter prompts the API keeps in its database, per setup
@@ -262,6 +290,11 @@ class MockGameSession extends GameSession {
   /// Trading Post open with week 0's cards and today's pack to open.
   @override
   Future<void> startOnDayTwentyTwo(String firstName) => _startOn(22, firstName);
+
+  /// Like [startOnDayTwentyTwo], four weeks on: the Monday of week 7, season
+  /// 2's first day, with season 2's themes.
+  @override
+  Future<void> startOnSeasonTwo(String firstName) => _startOn(50, firstName);
 
   /// Signs up, creates a regular server with five friends and plays it to
   /// [target], a Monday ([target] - 1 a multiple of 7).
@@ -554,6 +587,7 @@ class MockGameSession extends GameSession {
       players: server.players,
       launchedOn: (_jumpLaunch ?? launchDate ?? DateTime.now()).toUtc(),
       bots: _bots,
+      speed: server.isSpeed,
     );
     server.setupDone.addAll(server.artists.map((p) => p.id));
     for (final artist in server.artists) {
@@ -2143,7 +2177,7 @@ class MockGameSession extends GameSession {
   /// (day 22 for a game launched on a Monday).
   int get _tradingPostOpensOn {
     // This week's Monday, then the launch week's, as in [weekOf].
-    final monday = _day - theme.index;
+    final monday = _day - theme.weekday;
     return _cardsOn(monday - ((monday + 5) ~/ 7) * 7 + 6);
   }
 

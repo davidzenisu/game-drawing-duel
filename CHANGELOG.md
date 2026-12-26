@@ -9,6 +9,20 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.115.0] - 2026-12-26
+
+### Added
+- **Seven new themes for season 2**: from week 7, the days are the Sunken
+  City (Monday), the Desert Bazaar (Tuesday), the Mushroom Swamp (Wednesday),
+  the Lost Temple (Thursday), the Wild West Town (Friday), the Sky Islands
+  (Saturday) and the Candy Kingdom (Sunday), each with its own scenery, 14
+  new prompts and campaign stages. Season 1's themes stay with season 1's
+  challengers, in the album and the calls to arms.
+
+### Changed
+- **Speed mode** now mixes both seasons' themes: every other day takes season
+  2's.
+
 ## [0.114.0] - 2026-12-26
 
 ### Changed
