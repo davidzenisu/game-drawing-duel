@@ -6,9 +6,15 @@ repo:
 title: themes
 category: concept
 ---
-Every day has a fantasy theme, set by the real weekday in UTC. The game only shows the fantasy name and its background. A challenger keeps the theme of the day it was drawn as its scenery: it's boosted and fought in front of that background. The everyday side comes through the **prompts**: a description shown while writing a challenger title, each with a **premade title** used when the player writes none.
+Every day has a fantasy theme, set by the real weekday in UTC and the season (see [Seasons](./seasons.md)): every season has its own seven themes, one per weekday. The game only shows the fantasy name and its background. A challenger takes the theme of the day it's fought, three days after its prompt was written, as its scenery: it's boosted and fought in front of that background. The everyday side comes through the **prompts**: a description shown while writing a challenger title, each with a **premade title** used when the player writes none.
 
 Hints don't stick to one real-life setting. Anything that fits the fantasy theme works: Volcano Lair covers saunas, burnt dinners, hot coffee and short tempers alike. They live in the database, so new ones can be added at any time on the Game content screen, one by one or many at once from a CSV file (a row per prompt: its theme, or `christmas` for the [Christmas](#christmas) ones, its description and premade title).
+
+## Seasons
+
+A season is weeks 0 to 6 for season 1, then six weeks each (weeks 7 to 12 for season 2, and so on). Its themes switch on the Monday its first week starts: season 2's on the Monday of week 7, whether the server launched on a Monday or not. A season that has no themes of its own yet keeps the last season's.
+
+**Season 1** (weeks 0 to 6):
 
 | Weekday   | Theme             | Everyday ideas                                                                           |
 | --------- | ----------------- | ---------------------------------------------------------------------------------------- |
@@ -20,6 +26,22 @@ Hints don't stick to one real-life setting. Anything that fits the fantasy theme
 | Saturday  | Outer Space       | furniture store mazes, treadmills, waiting rooms, gaming, technology research            |
 | Sunday    | Royal Castle      | the sofa, Sunday lunch, board games, blanket forts, breakfast in bed, family life        |
 
+**Season 2** (weeks 7 to 12):
+
+| Weekday   | Theme          | Everyday ideas                                                                              |
+| --------- | -------------- | ------------------------------------------------------------------------------------------- |
+| Monday    | Sunken City    | rainy commutes, long showers, aquariums, leaking roofs, laundry day, swimming lessons       |
+| Tuesday   | Desert Bazaar  | supermarket queues, parcels and online orders, flea markets, haggling, sales, water bottles |
+| Wednesday | Mushroom Swamp | forgotten leftovers, compost, sourdough, muddy hikes, wellies, mould in the bathroom        |
+| Thursday  | Lost Temple    | museums, school exams, ancient leftovers, the junk drawer, yoga class, grandparents' tech   |
+| Friday    | Wild West Town | the local pub, post office queues, road rage, standoffs over the TV remote, town meetings   |
+| Saturday  | Sky Islands    | flights and airport security, rooftop bars, fear of heights, weekend plans, office views    |
+| Sunday    | Candy Kingdom  | bakeries, birthday parties, sugar rushes, cafés, cake in the office, midnight snacks        |
+
+A challenger whose prompt was written in the last days of a season is fought in the next one, so it takes the next season's theme: a prompt of the Friday of week 6 is fought on the Monday of week 7, in the Sunken City. The campaign's stages, the album and the calls to arms go by the challengers' themes, so a week's armies take one card of each of its seven themes either way.
+
+**Speed mode** has no seasons: it mixes all of them, each day the theme of its weekday in the next season's set (season 1's on day 1, season 2's on day 2, season 1's again on day 3, and so on).
+
 ## Christmas
 
 From December 24 to 27 (UTC), every year, the game is decorated for Christmas. The days keep the theme of their weekday, for the challengers, the album, armies and the campaign alike; only two things change:
@@ -29,7 +51,7 @@ From December 24 to 27 (UTC), every year, the game is decorated for Christmas. T
 
 ## Prompts
 
-Every prompt is a description, shown as "Who is …?" while choosing a person and writing the day's challenger title, and the premade title that is drawn instead if that player writes none. A server gives every prompt to one player once only; once a theme's prompts are used up, players get "NO PROMPT".
+Every prompt is a description, shown as "Who is …?" while choosing a person and writing the day's challenger title, and the premade title that is drawn instead if that player writes none. A server gives every prompt to one player once only; once a theme's prompts are used up, players get "NO PROMPT". Season 1's themes list a few of theirs below; season 2's start with the 14 each listed, written so none repeats one of season 1's.
 
 ### Enchanted Forest (Monday)
 
@@ -108,6 +130,139 @@ Every prompt is a description, shown as "Who is …?" while choosing a person an
 | a challenger who refuses to tidy their room | Knight of the Messy Bedroom |
 | a challenger guarding the TV remote | Sovereign of the Remote |
 | a challenger bad at losing board games | Board Game Tyrant |
+
+### Sunken City (Monday, season 2)
+
+| Description | Premade title |
+| --- | --- |
+| a challenger sitting next to a dripping wet dog on the train | Companion of the Soggy Dog |
+| a challenger who takes forever in the shower | Lord of the Endless Shower |
+| a challenger tapping on the aquarium glass | Tapper of the Aquarium Glass |
+| a challenger catching drips from a leaking roof | Keeper of the Bucket Brigade |
+| a challenger mopping the kitchen floor | Mop Knight of the Kitchen Tiles |
+| a challenger at swimming lessons | Armband Champion of Lane Three |
+| a challenger who forgot their umbrella | Umbrella-less Sea Wanderer |
+| a challenger splashing through puddles | Puddle Kraken |
+| a challenger unblocking the sink | Plunger Lord of the Clogged Sink |
+| a challenger snoozing the alarm five times | Five-Snooze Siren of the Deep |
+| a challenger who spills coffee on their keyboard | Drowner of the Keyboard |
+| a challenger guarding the office water cooler | Guardian of the Water Cooler |
+| a challenger stuck in a car wash | Captain of the Car Wash |
+| a challenger who cries at every film | Tide of Tears |
+
+### Desert Bazaar (Tuesday, season 2)
+
+| Description | Premade title |
+| --- | --- |
+| a challenger queueing at the supermarket | Sultan of the Express Lane |
+| a challenger waiting all day for a parcel | Watcher of the Tracking Number |
+| a challenger hunting bargains at a flea market | Flea Market Treasure Hunter |
+| a challenger trying on every hat in the shop | Sultan of a Hundred Hats |
+| a challenger who forgot their water bottle | Parched Pilgrim |
+| a challenger who can't resist a sale | Duke of Three-for-Two Deals |
+| a challenger returning an online order | Caravan of Returns |
+| a challenger pushing a trolley that pulls to the left | Driver of the Wonky Trolley |
+| a challenger comparing prices on their phone | Oracle of Price Comparisons |
+| a challenger collecting loyalty points | Collector of Stamp Cards |
+| a challenger selling old stuff online | Bazaar Baron of Old Junk |
+| a challenger lost in a shopping mall | Nomad of the Shopping Mall |
+| a challenger who tries every free sample | Taster of Every Free Sample |
+| a challenger whose card got declined at the till | Caliph of the Declined Card |
+
+### Mushroom Swamp (Wednesday, season 2)
+
+| Description | Premade title |
+| --- | --- |
+| a challenger with a sponge that should have been thrown out months ago | Keeper of the Ancient Sponge |
+| a challenger feeding their sourdough starter | Keeper of the Sourdough Beast |
+| a challenger turning the compost | Compost Shaman |
+| a challenger whose shoes squelch all day | Squelcher of the Soggy Shoes |
+| a challenger scrubbing mould off the shower tiles | Mould Slayer of the Shower Tiles |
+| a challenger with a cold in the middle of the week | Sniffling Swamp Toad |
+| a challenger in a midweek slump | Slow Ooze of Hump Day |
+| a challenger with a fridge full of fermenting jars | Alchemist of the Pickle Jars |
+| a challenger who never takes the bin out | Lord of the Overflowing Bin |
+| a challenger brewing kombucha | Brewer of Fizzy Swamp Tea |
+| a challenger who forgot their gym bag in the car | Bearer of the Forgotten Gym Bag |
+| a challenger stuck in a meeting that never ends | Sinker in the Meeting Bog |
+| a challenger looking after a garden pond | Frog Prince of the Garden Pond |
+| a challenger drinking green smoothies | Sipper of Green Slime |
+
+### Lost Temple (Thursday, season 2)
+
+| Description | Premade title |
+| --- | --- |
+| a challenger cramming for an exam | Scholar of the All-Nighter |
+| a challenger wandering through a museum | Guardian of the Gift Shop |
+| a challenger who still has every school notebook | Keeper of the Ancient Notebooks |
+| a challenger dusting the ornaments nobody may touch | Guardian of the Untouchable Ornaments |
+| a challenger explaining tech to their grandparents | Translator of the Ancient Remote |
+| a challenger rediscovering their teenage diary | Reader of the Forbidden Diary |
+| a challenger who never deletes old emails | Hoarder of Unread Scrolls |
+| a challenger reciting facts nobody asked for | Sage of Unrequested Facts |
+| a challenger deciphering a doctor's handwriting | Decipherer of the Doctor's Scroll |
+| a challenger who keeps every receipt | Archivist of Faded Receipts |
+| a challenger at the pub quiz | Oracle of the Pub Quiz |
+| a challenger meditating in a noisy office | Monk of the Open Office |
+| a challenger looking for the right key on a huge keyring | Bearer of a Hundred Keys |
+| a challenger who still uses a very old phone | Relic Keeper of the Flip Phone |
+
+### Wild West Town (Friday, season 2)
+
+| Description | Premade title |
+| --- | --- |
+| a challenger buying the first round at the pub | Sheriff of the First Round |
+| a challenger in the post office queue | Outlaw of the Post Office Queue |
+| a challenger telling the same story every Friday | Storyteller of the Same Old Tale |
+| a challenger who always sits with their back to the wall | Gunslinger of the Corner Table |
+| a challenger at a residents' meeting | Mayor of the Residents' Meeting |
+| a challenger line dancing at a wedding | Line Dance Desperado |
+| a challenger leaving work early on a Friday | Fastest Clock-Out in the West |
+| a challenger arguing over splitting the bill | Duelist of the Split Bill |
+| a challenger shouting at the vending machine | Rustler of the Vending Machine |
+| a challenger who knows everyone at the bar | Saloon Regular of Table Four |
+| a challenger at poker night | Poker Night Card Shark |
+| a challenger chasing the last bus home | Rider of the Last Night Bus |
+| a challenger stealing yoghurts from the office fridge | Wanted: The Yoghurt Thief |
+| a challenger riding a mechanical bull at a party | Bull Rider of the Birthday Bash |
+
+### Sky Islands (Saturday, season 2)
+
+| Description | Premade title |
+| --- | --- |
+| a challenger who always wants the window seat | Claimant of the Window Seat |
+| a challenger at a rooftop bar | Baron of the Rooftop Bar |
+| a challenger who is afraid of heights | Knight of the Second Ladder Step |
+| a challenger making big weekend plans | Architect of Weekend Plans |
+| a challenger staring out of the office window | Gazer of the Office Window |
+| a challenger flying a kite | Kite Lord of the Windy Hill |
+| a challenger stuck in a lift between floors | Prisoner of the Floating Lift |
+| a challenger fighting for the armrest on a plane | Armrest Warlord of Row 23 |
+| a challenger whose luggage got lost | Seeker of the Lost Suitcase |
+| a challenger chasing a hat the wind blew away | Chaser of the Runaway Hat |
+| a challenger cleaning the gutters | Gutter Guardian of the High Roof |
+| a challenger daydreaming at their desk | Daydreamer of the Floating Isles |
+| a challenger on a swing who won't get off | Swing Champion of the Playground |
+| a challenger who sleeps through the whole flight | Sleeper of the Long-Haul Flight |
+
+### Candy Kingdom (Sunday, season 2)
+
+| Description | Premade title |
+| --- | --- |
+| a challenger baking a birthday cake | Baker of Lopsided Cakes |
+| a challenger on a sugar rush | Sugar Rush Royalty |
+| a challenger at a café with a huge slice of cake | Countess of the Cake Counter |
+| a challenger first in line for the office cake | First at the Office Cake |
+| a challenger raiding the fridge at midnight | Midnight Snack Marauder |
+| a challenger blowing out the candles before the song ends | Candle Snuffer of the Birthday Cake |
+| a challenger hiding chocolate from the family | Hider of the Secret Chocolate |
+| a challenger with a sweet tooth at the dentist | Candy Knight Facing the Dentist |
+| a challenger who eats dessert first | Rebel of Dessert First |
+| a challenger decorating cupcakes | Supreme Cupcake Decorator |
+| a challenger starting a diet tomorrow, for sure | Feaster of the Last Diet-Free Day |
+| a challenger with a giant bucket of popcorn at the cinema | Popcorn Bucket Paladin |
+| a challenger handing out sweets to the neighbours' kids | Giver of Gummy Bears |
+| a challenger licking the mixing bowl | Licker of the Mixing Bowl |
 
 ### Christmas (December 24 to 27)
 

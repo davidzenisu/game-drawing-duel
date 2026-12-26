@@ -34,7 +34,9 @@ from app.rules import (
     Theme,
     is_christmas,
     least_picked,
-    theme_of_date,
+    season_of,
+    season_theme,
+    speed_theme,
 )
 
 # Stands in if the author of a missing prompt got no hint ("NO PROMPT").
@@ -76,8 +78,14 @@ def calendar_date(server: Server, day: int) -> date:
 
 
 def theme_of(server: Server, day: int) -> Theme:
-    """The theme of a day of the game: the one of its weekday."""
-    return theme_of_date(date_of_day(server, day))
+    """The theme of a day of the game: the one of its weekday in its season
+    (by the week it falls in, week 0 the launch week). Speed mode has no
+    seasons and mixes them (`rules.speed_theme`)."""
+    weekday = date_of_day(server, day).weekday()
+    if speed.is_speed(server):
+        return speed_theme(day, weekday)
+    week = (week_start(server, day) - week_start(server, 1)) // 7
+    return season_theme(season_of(week), weekday)
 
 
 def week_start(server: Server, day: int) -> int:

@@ -334,8 +334,11 @@ UPGRADE_COSTS = {
 
 
 class Theme(StrEnum):
-    """The daily prompt themes, one per weekday from Monday to Sunday."""
+    """The daily prompt themes: every season has its own seven, one per
+    weekday from Monday to Sunday (`SEASON_THEMES`), listed season by
+    season."""
 
+    # Season 1.
     FOREST = "forest"
     BEACH = "beach"
     VOLCANO = "volcano"
@@ -343,11 +346,51 @@ class Theme(StrEnum):
     JUNGLE = "jungle"
     SPACE = "space"
     CASTLE = "castle"
+    # Season 2.
+    SUNKEN = "sunken"
+    BAZAAR = "bazaar"
+    SWAMP = "swamp"
+    TEMPLE = "temple"
+    FRONTIER = "frontier"
+    SKY = "sky"
+    CANDY = "candy"
 
 
-def theme_of_date(day: date) -> Theme:
-    """The theme of a calendar day (UTC): Monday's is the forest."""
-    return list(Theme)[day.weekday()]
+# Each season's themes, Monday to Sunday: season 1's first. A season without
+# a set of its own keeps the last one's until it's added.
+SEASON_THEMES = (
+    (
+        Theme.FOREST,
+        Theme.BEACH,
+        Theme.VOLCANO,
+        Theme.SNOW,
+        Theme.JUNGLE,
+        Theme.SPACE,
+        Theme.CASTLE,
+    ),
+    (
+        Theme.SUNKEN,
+        Theme.BAZAAR,
+        Theme.SWAMP,
+        Theme.TEMPLE,
+        Theme.FRONTIER,
+        Theme.SKY,
+        Theme.CANDY,
+    ),
+)
+
+
+def season_theme(season: int, weekday: int) -> Theme:
+    """The theme of `weekday` (Monday 0) in `season` (from 1)."""
+    return SEASON_THEMES[min(max(season, 1), len(SEASON_THEMES)) - 1][weekday]
+
+
+def speed_theme(day: int, weekday: int) -> Theme:
+    """The theme of a speed mode session's `day` (from 1), on `weekday`
+    (Monday 0): speed mode has no seasons, so it mixes all of them, each day
+    the theme of its weekday in the next set (season 1's on day 1, season
+    2's on day 2 and so on)."""
+    return SEASON_THEMES[(day - 1) % len(SEASON_THEMES)][weekday]
 
 
 class HintPool(StrEnum):
@@ -362,6 +405,13 @@ class HintPool(StrEnum):
     JUNGLE = "jungle"
     SPACE = "space"
     CASTLE = "castle"
+    SUNKEN = "sunken"
+    BAZAAR = "bazaar"
+    SWAMP = "swamp"
+    TEMPLE = "temple"
+    FRONTIER = "frontier"
+    SKY = "sky"
+    CANDY = "candy"
     CHRISTMAS = "christmas"
 
 

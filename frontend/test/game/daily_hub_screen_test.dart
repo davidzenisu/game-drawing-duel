@@ -97,9 +97,10 @@ void main() {
     await onDay(1, 'Season 1 · Week 0 · ${DailyTheme.forest.label}');
     // Season 1 is week 0 and 6 more: week 6, its last, is from Monday day 43
     // to Sunday day 49; week 7 starts season 2.
-    await onDay(49, 'Season 1 · Week 6 · ${DailyTheme.values.last.label}');
-    await onDay(50, 'Season 2 · Week 7 · ${DailyTheme.forest.label}');
-    await onDay(2, DailyTheme.beach.label, speed: true);
+    await onDay(49, 'Season 1 · Week 6 · ${DailyTheme.castle.label}');
+    await onDay(50, 'Season 2 · Week 7 · ${DailyTheme.sunken.label}');
+    // Speed mode mixes the seasons' themes: day 2 takes season 2's.
+    await onDay(2, DailyTheme.bazaar.label, speed: true);
   });
 
   testWidgets('speed mode greys out the steps its last days have no use for', (tester) async {

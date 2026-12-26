@@ -3,7 +3,6 @@ check its own implementation against too."""
 
 import json
 import random
-from datetime import date
 from pathlib import Path
 
 from app import rules
@@ -138,11 +137,25 @@ class SharedRulesTest(SeededTestCase):
             )
 
     def test_themes(self):
-        self.assertEqual([t.value for t in rules.Theme], SHARED["themes"])
-        # One per weekday, from Monday (2026-10-05) to Sunday.
-        week = [rules.theme_of_date(date(2026, 10, 5 + i)) for i in range(7)]
-        self.assertEqual(week, list(rules.Theme))
-        self.assertEqual(rules.theme_of_date(date(2026, 10, 12)), rules.Theme.FOREST)
+        themes = SHARED["themes"]
+        self.assertEqual(
+            [[t.value for t in season] for season in rules.SEASON_THEMES],
+            themes["seasons"],
+        )
+        self.assertEqual(
+            [t.value for t in rules.Theme],
+            [t for season in themes["seasons"] for t in season],
+        )
+        for season, weekday, theme in themes["cases"]:
+            with self.subTest(season=season, weekday=weekday):
+                self.assertEqual(rules.season_theme(season, weekday).value, theme)
+        for day, weekday, theme in themes["speed_cases"]:
+            with self.subTest(day=day, weekday=weekday):
+                self.assertEqual(rules.speed_theme(day, weekday).value, theme)
+        self.assertEqual(
+            {p.value for p in rules.HintPool} - {rules.HintPool.CHRISTMAS.value},
+            {t.value for t in rules.Theme},
+        )
 
     def test_fights(self):
         fights = SHARED["fights"]

@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/achievements.dart';
 import 'package:frontend/game/rules/campaign.dart';
+import 'package:frontend/game/rules/content.dart';
 import 'package:frontend/game/rules/daily_loop.dart';
 import 'package:frontend/game/rules/gacha.dart';
 import 'package:frontend/game/rules/models.dart';
@@ -333,11 +334,25 @@ void main() {
   });
 
   test('themes', () {
-    expect([for (final t in DailyTheme.values) t.name], rules['themes']);
-    // One per weekday, from Monday (2026-10-05) to Sunday.
-    final week = [for (var i = 0; i < 7; i++) DailyTheme.ofDate(DateTime.utc(2026, 10, 5 + i))];
-    expect(week, DailyTheme.values);
-    expect(DailyTheme.ofDate(DateTime.utc(2026, 10, 12)), DailyTheme.forest);
+    final themes = rules['themes'] as Map<String, dynamic>;
+    expect([
+      for (final season in DailyTheme.seasons) [for (final t in season) t.name],
+    ], themes['seasons']);
+    expect(DailyTheme.values, [for (final season in DailyTheme.seasons) ...season]);
+    for (final t in DailyTheme.values) {
+      expect(DailyTheme.seasons[t.index ~/ 7][t.weekday], t);
+    }
+    for (final [season as int, weekday as int, theme] in themes['cases'] as List) {
+      expect(
+        DailyTheme.of(season: season, weekday: weekday).name,
+        theme,
+        reason: '$season',
+      );
+    }
+    for (final [day as int, weekday as int, theme] in themes['speed_cases'] as List) {
+      expect(DailyTheme.ofSpeedDay(day, weekday).name, theme, reason: '$day');
+    }
+    expect([for (final p in HintPool.values) ?p.theme], DailyTheme.values);
   });
 
   group('gacha', () {

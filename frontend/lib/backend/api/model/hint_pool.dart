@@ -16,6 +16,13 @@ enum HintPool {
   jungle._(r'jungle'),
   space._(r'space'),
   castle._(r'castle'),
+  sunken._(r'sunken'),
+  bazaar._(r'bazaar'),
+  swamp._(r'swamp'),
+  temple._(r'temple'),
+  frontier._(r'frontier'),
+  sky._(r'sky'),
+  candy._(r'candy'),
   christmas._(r'christmas');
 
   /// Instantiate a new enum with the provided value.
@@ -89,6 +96,20 @@ class HintPoolTypeTransformer {
           return HintPool.space;
         case r'castle':
           return HintPool.castle;
+        case r'sunken':
+          return HintPool.sunken;
+        case r'bazaar':
+          return HintPool.bazaar;
+        case r'swamp':
+          return HintPool.swamp;
+        case r'temple':
+          return HintPool.temple;
+        case r'frontier':
+          return HintPool.frontier;
+        case r'sky':
+          return HintPool.sky;
+        case r'candy':
+          return HintPool.candy;
         case r'christmas':
           return HintPool.christmas;
         default:

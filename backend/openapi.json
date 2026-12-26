@@ -2923,6 +2923,13 @@
           "jungle",
           "space",
           "castle",
+          "sunken",
+          "bazaar",
+          "swamp",
+          "temple",
+          "frontier",
+          "sky",
+          "candy",
           "christmas"
         ],
         "title": "HintPool",
@@ -5285,7 +5292,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.114.0"
+    "version": "0.115.0"
   },
   "openapi": "3.1.0",
   "paths": {

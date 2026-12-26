@@ -96,7 +96,7 @@ abstract final class Campaign {
   /// [winRates] its Arena gave. [seed] picks the names and the twists.
   ///
   /// Every theme of [themes] (the themes of the days its week had fights;
-  /// all of them by default) is a stage, easiest first, with its
+  /// season 1's seven by default) is a stage, easiest first, with its
   /// [fightCounts] fights:
   /// a fight for each of its best challengers, then for the ones of other
   /// themes no stage has, the least fought first: once every challenger is
@@ -173,7 +173,7 @@ abstract final class Campaign {
     // Easiest theme first; ties in weekday order.
     final stageThemes = all.isEmpty
         ? const <DailyTheme>[]
-        : ((themes ?? DailyTheme.values).toList()..sort((a, b) {
+        : ((themes ?? DailyTheme.seasons.first).toList()..sort((a, b) {
             final byDifficulty = themeDifficulty(a).compareTo(themeDifficulty(b));
             return byDifficulty != 0 ? byDifficulty : a.index.compareTo(b.index);
           }));
@@ -930,6 +930,55 @@ class CampaignNames {
         'The Board Game Dungeon',
         'Throne of the Sofa',
         'Breakfast-in-Bed Keep',
+      ],
+      DailyTheme.sunken: [
+        'The Soggy Sock Trench',
+        'Puddle Reef of the 7:42',
+        'The Drowned Laundromat',
+        'Shipwreck of the Leaky Roof',
+        'The Endless Shower Abyss',
+      ],
+      DailyTheme.bazaar: [
+        'The Express Lane Dunes',
+        'Oasis of the Free Samples',
+        'The Wonky Trolley Caravan',
+        'Market of Final Offers',
+        'The Parcel Mirage',
+      ],
+      DailyTheme.swamp: [
+        'The Leftover Bog',
+        'Mire of the Endless Meeting',
+        'The Sourdough Marshes',
+        'Hump Day Hollow',
+        'The Overflowing Bin Fen',
+      ],
+      DailyTheme.temple: [
+        'The Junk Drawer Catacombs',
+        'Shrine of the Lost Receipt',
+        'The All-Nighter Archives',
+        'Hall of Unread Emails',
+        'The Ancient Remote Sanctum',
+      ],
+      DailyTheme.frontier: [
+        'The Post Office Showdown',
+        'Last Bus Gulch',
+        'The Split Bill Saloon',
+        'Vending Machine Canyon',
+        'The Friday Clock-Out Trail',
+      ],
+      DailyTheme.sky: [
+        'The Armrest Archipelago',
+        'Security Line Summit',
+        'The Window Seat Isles',
+        'Lost Luggage Lagoon',
+        'The Weekend Plan Heights',
+      ],
+      DailyTheme.candy: [
+        'The Mixing Bowl Mountains',
+        'Office Cake Plaza',
+        'The Sugar Rush Rapids',
+        'Midnight Snack Palace',
+        'The Last Diet-Free Day',
       ],
     },
   );

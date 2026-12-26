@@ -231,8 +231,8 @@ abstract final class StandardShowcase {
   /// [today] is that day's theme: weeks run Monday to Sunday, like the
   /// finales.
   static int week(int day, DailyTheme today) {
-    final launchWeekday = (today.index - (day - 1)) % DailyTheme.values.length;
-    return (day - 1 + launchWeekday) ~/ DailyTheme.values.length;
+    final launchWeekday = (today.weekday - (day - 1)) % DateTime.daysPerWeek;
+    return (day - 1 + launchWeekday) ~/ DateTime.daysPerWeek;
   }
 
   /// The showcase of [week] from [pool] for the players of [roster], in

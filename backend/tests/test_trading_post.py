@@ -523,7 +523,7 @@ def _card(
     )
 
 
-THEMES = [t.value for t in rules.Theme]
+THEMES = [t.value for t in rules.SEASON_THEMES[0]]
 
 
 class ArmyRuleTests(SeededTestCase):

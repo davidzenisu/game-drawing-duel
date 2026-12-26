@@ -393,7 +393,7 @@ def generate(
 ) -> World:
     """A world from its week's `foes` (crowned ones left out), with the win
     rates its Arena gave. Every theme of `themes` (the themes of the days its
-    week had fights, `fight_themes`; all of them by default) is a stage,
+    week had fights, `fight_themes`; season 1's seven by default) is a stage,
     easiest first: the
     average effective stars of its challengers (`effective_stars`: their
     own, boost and Arena stars and their player's net win-rate stars), a
@@ -435,7 +435,7 @@ def generate(
 
     average = difficulty(ranked)
     themes = sorted(
-        themes if themes is not None else (t.value for t in rules.Theme),
+        themes if themes is not None else (t.value for t in rules.SEASON_THEMES[0]),
         key=lambda t: (
             difficulty(by_theme[t]) if by_theme[t] else average,
             THEME_ORDER.index(rules.Theme(t)),
@@ -773,6 +773,55 @@ DEFAULT_NAMES = CampaignNames(
             "The Board Game Dungeon",
             "Throne of the Sofa",
             "Breakfast-in-Bed Keep",
+        ],
+        "sunken": [
+            "The Soggy Sock Trench",
+            "Puddle Reef of the 7:42",
+            "The Drowned Laundromat",
+            "Shipwreck of the Leaky Roof",
+            "The Endless Shower Abyss",
+        ],
+        "bazaar": [
+            "The Express Lane Dunes",
+            "Oasis of the Free Samples",
+            "The Wonky Trolley Caravan",
+            "Market of Final Offers",
+            "The Parcel Mirage",
+        ],
+        "swamp": [
+            "The Leftover Bog",
+            "Mire of the Endless Meeting",
+            "The Sourdough Marshes",
+            "Hump Day Hollow",
+            "The Overflowing Bin Fen",
+        ],
+        "temple": [
+            "The Junk Drawer Catacombs",
+            "Shrine of the Lost Receipt",
+            "The All-Nighter Archives",
+            "Hall of Unread Emails",
+            "The Ancient Remote Sanctum",
+        ],
+        "frontier": [
+            "The Post Office Showdown",
+            "Last Bus Gulch",
+            "The Split Bill Saloon",
+            "Vending Machine Canyon",
+            "The Friday Clock-Out Trail",
+        ],
+        "sky": [
+            "The Armrest Archipelago",
+            "Security Line Summit",
+            "The Window Seat Isles",
+            "Lost Luggage Lagoon",
+            "The Weekend Plan Heights",
+        ],
+        "candy": [
+            "The Mixing Bowl Mountains",
+            "Office Cake Plaza",
+            "The Sugar Rush Rapids",
+            "Midnight Snack Palace",
+            "The Last Diet-Free Day",
         ],
     },
 )

@@ -20,6 +20,8 @@ The game runs on three time dimensions, each picking its best drawings in its ow
 
 A **season** is 6 weeks, back to back. A server's first week is **week 0**, usually not a full one, and season 1 has it on top: season 1 is weeks 0 to 6, season 2 weeks 7 to 12 and so on. Its **drawings** are the challengers that count for its weeks, by the day of their fight, as in the week ranking and the album: a challenger drawn on the Friday of a season's week 6 is fought on the Monday after, so it's the next season's.
 
+Every season has its own seven **daily themes**, one per weekday (see [Themes](./themes.md)): season 1 runs from the Enchanted Forest to the Royal Castle, season 2 from the Sunken City to the Candy Kingdom. They switch on the Monday of the season's first week, so a season's drawings are the challengers of its own themes.
+
 A week's drawings go through four phases (see [Trading Post](./trading-post.md)): the daily loop in their own week, the Arena the week after, the campaign the week after that, and the Trading Post a week later. So a season's last week reaches the Trading Post in the next season's week 3, and by then every drawing of the season is crowned or a card, in the daily packs.
 
 # The finale

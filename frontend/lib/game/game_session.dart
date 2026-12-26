@@ -671,7 +671,7 @@ abstract class GameSession extends ChangeNotifier {
   DateTime? rateUpEndsAt([DateTime? now]) {
     if (server.isSpeed || server.isTest) return null;
     final utc = (now ?? DateTime.now()).toUtc();
-    return DateTime.utc(utc.year, utc.month, utc.day + DailyTheme.values.length - theme.index);
+    return DateTime.utc(utc.year, utc.month, utc.day + DateTime.daysPerWeek - theme.weekday);
   }
 
   /// Loads your Arena today, with the next matchup to vote on.
@@ -844,9 +844,15 @@ abstract class GameSession extends ChangeNotifier {
 
   List<Player> get otherPlayers => server.players.where((p) => !p.isYou).toList();
 
-  /// The theme of [day]: the one of its weekday, as today's [theme] is.
-  DailyTheme themeOfDay(int day) =>
-      DailyTheme.values[(theme.index + day - this.day) % DailyTheme.values.length];
+  /// The theme of [day]: the one of its weekday in its season, as today's
+  /// [theme] is. Speed mode has no seasons and mixes them
+  /// ([DailyTheme.ofSpeedDay]).
+  DailyTheme themeOfDay(int day) {
+    final weekday = (theme.weekday + day - this.day) % DateTime.daysPerWeek;
+    return server.isSpeed
+        ? DailyTheme.ofSpeedDay(day, weekday)
+        : DailyTheme.of(season: seasonOf(day), weekday: weekday);
+  }
 
   /// The calendar day (UTC, like the days' changes at midnight UTC) [day]
   /// falls on, for [dayLabel]. Counted from today's date, moved to the
@@ -855,7 +861,7 @@ abstract class GameSession extends ChangeNotifier {
   DateTime dateOf(int day) {
     const week = DateTime.daysPerWeek;
     final now = clock.now().toUtc();
-    final ahead = (theme.index - (now.weekday - DateTime.monday)) % week;
+    final ahead = (theme.weekday - (now.weekday - DateTime.monday)) % week;
     final off = ahead > week ~/ 2 ? ahead - week : ahead;
     return DateTime.utc(now.year, now.month, now.day + off + day - this.day);
   }
@@ -868,7 +874,7 @@ abstract class GameSession extends ChangeNotifier {
 
   /// The first day after this week, a Monday: when the finale and the Arena
   /// are decided, and the next Arena and campaign world open.
-  int get nextWeekStart => day + DailyTheme.values.length - theme.index;
+  int get nextWeekStart => day + DateTime.daysPerWeek - theme.weekday;
 
   /// The next day an Arena is decided: the end of this week's, or without
   /// one the end of next week's.
@@ -895,7 +901,7 @@ abstract class GameSession extends ChangeNotifier {
   /// its weekday ([DailyTheme] runs Monday to Sunday).
   int weekOf(int day) {
     // This week's Monday, then the launch week's: on or before day 1.
-    final weekStart = this.day - theme.index;
+    final weekStart = this.day - theme.weekday;
     final firstWeekStart = weekStart - ((weekStart + 5) ~/ 7) * 7;
     return (day - firstWeekStart) ~/ 7;
   }
@@ -1010,6 +1016,12 @@ abstract class GameSession extends ChangeNotifier {
   /// day 22, the Monday of week 3, with the Trading Post open with week 0's
   /// cards, and weeks 1 and 2's campaign worlds.
   Future<void> startOnDayTwentyTwo(String firstName) =>
+      throw UnsupportedError('Only the mockup simulates the first weeks.');
+
+  /// Mockup only, like [startOnDayTwentyTwo] four weeks on: the game starts
+  /// on day 50, the Monday of week 7 and season 2's first day, with season
+  /// 2's themes.
+  Future<void> startOnSeasonTwo(String firstName) =>
       throw UnsupportedError('Only the mockup simulates the first weeks.');
 
   /// Mockup only, see [isMockup]: hands you the cards of an army that
