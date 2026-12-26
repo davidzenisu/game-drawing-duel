@@ -165,10 +165,15 @@ void main() {
 
   testWidgets('before the second week, the Arena says when it opens', (tester) async {
     _phone(tester);
-    final game = await launchedGame();
+    final game = await launchedGame(launchDate: DateTime.utc(2026, 11, 4, 9));
     await tester.pumpWidget(MaterialApp(home: ArenaScreen(controller: game)));
     await _settle(tester);
     expect(find.text('The Arena opens next week'), findsOneWidget);
+    expect(find.textContaining('On Monday, 9 November, the Arena opens'), findsOneWidget);
+    expect(
+      Unavailable.arena(game),
+      "The Arena opens on Monday, 9 November, with this week's challengers.",
+    );
   });
 
   testWidgets('after a week with too few challengers, there is no Arena', (tester) async {
@@ -229,7 +234,10 @@ void main() {
     expect(find.textContaining('ratings stay secret'), findsOneWidget);
     await tester.tap(find.text('Last week'));
     await _settle(tester);
-    expect(find.textContaining('No Arena decided yet'), findsOneWidget);
+    expect(
+      find.text('No Arena decided yet. The first one is decided on ${game.dayLabel(15)}.'),
+      findsOneWidget,
+    );
 
     while (game.day < 15) {
       await game.advanceDay();
@@ -358,7 +366,10 @@ void main() {
     Finder details(Finder finder) =>
         find.descendant(of: find.byType(ArenaDetailScreen), matching: finder);
     expect(details(find.text('Place 1 by your votes')), findsOneWidget);
-    expect(details(find.text('Secret until the Arena is decided on Monday')), findsOneWidget);
+    expect(
+      details(find.text('Secret until the Arena is decided on ${game.dayLabel(15)}')),
+      findsOneWidget,
+    );
     final picked = mine.challengers.first;
     expect(
       details(find.text('#1 · beats an average drawing ${picked.beatsAverageText}')),

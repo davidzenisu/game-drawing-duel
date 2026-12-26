@@ -38,12 +38,12 @@ import '../helpers.dart';
 void main() {
   test('without a pack, the Trading Post tells when the next one comes', () {
     expect(
-      TradingPostScreen.noPacksText(cardsCame: true, firstCardsOn: 29),
+      TradingPostScreen.noPacksText(cardsCame: true, firstCardsOn: 'Monday, 2 November'),
       'Opened. Come back tomorrow for the next one.',
     );
     expect(
-      TradingPostScreen.noPacksText(cardsCame: false, firstCardsOn: 25),
-      'No cards have reached the Trading Post yet: the first ones come on day 25.',
+      TradingPostScreen.noPacksText(cardsCame: false, firstCardsOn: 'Monday, 2 November'),
+      'No cards have reached the Trading Post yet: the first ones come on Monday, 2 November.',
     );
     expect(
       TradingPostScreen.noPacksText(cardsCame: false),
@@ -205,7 +205,7 @@ void main() {
     );
     final tile = tester.widget<HubTile>(find.widgetWithText(HubTile, 'Trading Post'));
     expect(tile.onTap, isNull, reason: 'closed');
-    expect(tile.unavailable, contains('opens on day 22'));
+    expect(tile.unavailable, contains('opens on Monday, 26 October'));
   });
 
   testWidgets('a pack a day at the Trading Post', (tester) async {
@@ -342,11 +342,11 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: TradingPostScreen(controller: game)));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text(TradingPostScreen.nextCallsText(1, 29)),
+      find.text(TradingPostScreen.nextCallsText(1, 'Monday, 2 November')),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text(TradingPostScreen.nextCallsText(1, 29)), findsOneWidget);
+    expect(find.text(TradingPostScreen.nextCallsText(1, 'Monday, 2 November')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

@@ -326,11 +326,16 @@ class _RankingScreenState extends State<RankingScreen> {
                                     widget.controller.weekOf(widget.controller.day) >= 2 =>
                               'No Arena last week: the week before left too few challengers to vote on.',
                             RankingView.arena when _showsMyArena && _period == StatPeriod.week =>
-                              'No Arena this week. The first one opens once the first week is over, with its '
-                                  'challengers.',
+                              'No Arena this week. The first one opens on '
+                                  '${widget.controller.dayLabel(widget.controller.nextWeekStart)}, with this week\'s challengers.',
                             RankingView.arena =>
-                              'No Arena decided yet. The first one opens once the first week is over, and is '
-                                  'decided a week later.',
+                              'No Arena decided yet. The first one is decided on '
+                                  '${widget.controller.dayLabel(widget.controller.arenaDecidedOn)}.',
+                            _
+                                when _period == StatPeriod.lastWeek &&
+                                    widget.controller.weekOf(widget.controller.day) == 0 =>
+                              'No ranking yet. This week\'s shows here from '
+                                  '${widget.controller.dayLabel(widget.controller.nextWeekStart)} on.',
                             _ when _period == StatPeriod.lastWeek =>
                               'No ranking yet. Once the first week is over, it shows here.',
                             _ => 'Nothing to rank in this session.',
@@ -425,8 +430,10 @@ extension on _RankingScreenState {
       final status = controller.arena;
       if (status == null) return null;
       return Text(
-        "Week ${controller.weekOf(status.week)}'s ${status.challengers} challengers are in the Arena until Sunday, "
-        "all but the ones its finale crowned. Their ratings stay secret until the Arena is decided on Monday; then "
+        "Week ${controller.weekOf(status.week)}'s ${status.challengers} challengers are in the Arena until "
+        '${controller.dayLabel(controller.nextWeekStart - 1)}, '
+        "all but the ones its finale crowned. Their ratings stay secret until the Arena is decided on "
+        '${controller.dayLabel(controller.nextWeekStart)}; then '
         'the top ${Arena.maxWinners} become Arena winners. Pick My votes to see how your own votes rank them so '
         'far.',
         style: textTheme.bodyMedium,
@@ -445,7 +452,8 @@ extension on _RankingScreenState {
           Text(
             "Revealed: the Arena of week ${controller.weekOf(arena.week)}'s challengers so far, "
             '${arena.challengers.length} challengers ranked by the votes up to now, the ones with at least '
-            '${arena.minMatchups} matchups. Everyone else sees it once the Arena is decided on Monday. '
+            '${arena.minMatchups} matchups. Everyone else sees it once the Arena is decided on '
+            '${controller.dayLabel(controller.nextWeekStart)}. '
             '$_opponentsHint',
             style: textTheme.bodyMedium,
           ),
@@ -511,6 +519,7 @@ extension on _RankingScreenState {
     final arena = _myArenas[_period];
     if (arena == null) return null;
     final open = _period == StatPeriod.week;
+    final decidedOn = controller.dayLabel(controller.nextWeekStart);
     final weekName = "the Arena of week ${controller.weekOf(arena.week)}'s challengers";
     final ranked = [
       for (final entry in arena.challengers)
@@ -535,7 +544,7 @@ extension on _RankingScreenState {
           'Revealed: your votes so far on $weekName: $yours Next to each, its place by everyone\'s votes so far.',
         (true, false) =>
           'Your votes so far on $weekName: $yours Everyone\'s ranking stays secret until the Arena is decided '
-              'on Monday.',
+              'on $decidedOn.',
         _ =>
           'Your votes on $weekName, voted on in week ${controller.weekOf(arena.endsOn)}: $yours Next to each, its '
               'place by everyone\'s votes.',
@@ -546,12 +555,12 @@ extension on _RankingScreenState {
       children: [
         Text('$intro Tap a challenger for its details.', style: textTheme.bodyMedium),
         const SizedBox(height: 12),
-        for (final entry in ranked) _MyArenaTile(entry: entry),
+        for (final entry in ranked) _MyArenaTile(entry: entry, decidedOn: decidedOn),
         if (notVoted.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text('Not voted on', style: textTheme.titleMedium),
           const SizedBox(height: 4),
-          for (final entry in notVoted) _MyArenaTile(entry: entry),
+          for (final entry in notVoted) _MyArenaTile(entry: entry, decidedOn: decidedOn),
         ],
       ],
     );
@@ -564,9 +573,12 @@ extension on _RankingScreenState {
 /// once that's known, an Arena winner's in its rarity's colour; tap it for
 /// its details.
 class _MyArenaTile extends StatelessWidget {
-  const _MyArenaTile({required this.entry});
+  const _MyArenaTile({required this.entry, required this.decidedOn});
 
   final ArenaRanked entry;
+
+  /// When this week's Arena is decided ([GameSession.dayLabel]).
+  final String decidedOn;
 
   @override
   Widget build(BuildContext context) {
@@ -577,7 +589,7 @@ class _MyArenaTile extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _openArenaDetails(context, entry, mine: true),
+        onTap: () => _openArenaDetails(context, entry, mine: true, decidedOn: decidedOn),
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Row(
@@ -642,12 +654,16 @@ const _opponentsHint =
     'strong drawings counts for more; places follow it. Tap a challenger for its rating, its matchups and how '
     'often its opponents won.';
 
-void _openArenaDetails(BuildContext context, ArenaRanked entry, {bool mine = false}) =>
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ArenaDetailScreen(entry: entry, mine: mine),
-      ),
-    );
+void _openArenaDetails(
+  BuildContext context,
+  ArenaRanked entry, {
+  bool mine = false,
+  String? decidedOn,
+}) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => ArenaDetailScreen(entry: entry, mine: mine, decidedOn: decidedOn),
+  ),
+);
 
 /// An Arena winner, before and bigger than the other challengers, framed
 /// in the colour of the rarity it was crowned with; tap it for its details.

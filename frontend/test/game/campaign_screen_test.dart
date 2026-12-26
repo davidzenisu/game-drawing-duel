@@ -98,7 +98,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        "Week 0's world opens once its Arena is decided, on the Monday of week 2. "
+        "Week 0's world opens on Monday, 19 October, once its Arena is decided. "
         'A week without challengers left gets none.',
       ),
       findsOneWidget,

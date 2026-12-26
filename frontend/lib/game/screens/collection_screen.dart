@@ -471,7 +471,7 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
                     const SizedBox(height: 8),
                     Text(
                       '${card.prompt} · drawn by ${card.artist} · owned ×${owned.copies}'
-                      '${widget.controller.isResting(owned) ? ' · resting, ${backIn(widget.controller.restDaysLeft(owned))}' : ''}',
+                      '${widget.controller.isResting(owned) ? ' · resting, ${widget.controller.backOn(widget.controller.restDaysLeft(owned))}' : ''}',
                       style: textTheme.bodySmall,
                     ),
                     const SizedBox(height: 24),

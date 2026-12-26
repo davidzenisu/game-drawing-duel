@@ -42,13 +42,13 @@ class TradingPostScreen extends StatefulWidget {
       : "Today's pack";
 
   /// Without a pack waiting: when the next one comes. Before the first
-  /// week with cards reached it, that's the day it does, [firstCardsOn], if
+  /// week with cards reached it, that's the day it does, [firstCardsOn] ([GameSession.dayLabel]), if
   /// it's known yet.
-  static String noPacksText({required bool cardsCame, int? firstCardsOn}) => cardsCame
+  static String noPacksText({required bool cardsCame, String? firstCardsOn}) => cardsCame
       ? 'Opened. Come back tomorrow for the next one.'
       : firstCardsOn == null
       ? 'No cards have reached the Trading Post yet.'
-      : 'No cards have reached the Trading Post yet: the first ones come on day $firstCardsOn.';
+      : 'No cards have reached the Trading Post yet: the first ones come on $firstCardsOn.';
 
   /// How long the daily pack waiting at [index] (oldest first) of
   /// [dailyPacks] has left: packs open oldest first, so the ones waiting are
@@ -85,9 +85,9 @@ class TradingPostScreen extends StatefulWidget {
   static const ownedText = 'You have this hero';
 
   /// When the next week's calls to arms start: its cards are out, its heroes
-  /// call a week later.
-  static String nextCallsText(int week, int day) =>
-      'The calls to arms for week $week start on day $day.';
+  /// call a week later, on [day] ([GameSession.dayLabel]).
+  static String nextCallsText(int week, String day) =>
+      'The calls to arms for week $week start on $day.';
 
   /// The packs' text: the daily ones while any waits, then the medal packs.
   static String packsText(int packs, {int medalPacks = 0}) => [
@@ -270,7 +270,10 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                                             )
                                           : TradingPostScreen.noPacksText(
                                               cardsCame: packWeek != null,
-                                              firstCardsOn: c.tradingPost?.nextCallsOn,
+                                              firstCardsOn: switch (c.tradingPost?.nextCallsOn) {
+                                                final day? => c.dayLabel(day),
+                                                null => null,
+                                              },
                                             ),
                                       textAlign: TextAlign.center,
                                     ),
@@ -351,7 +354,12 @@ class _TradingPostScreenState extends State<TradingPostScreen> {
                               Card(
                                 child: ListTile(
                                   leading: const Icon(Icons.schedule_rounded),
-                                  title: Text(TradingPostScreen.nextCallsText(c.weekOf(week), day)),
+                                  title: Text(
+                                    TradingPostScreen.nextCallsText(
+                                      c.weekOf(week),
+                                      c.dayLabel(day),
+                                    ),
+                                  ),
                                 ),
                               ),
                             if (cards == null || cards.calls.isEmpty)

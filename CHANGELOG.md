@@ -9,6 +9,15 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.114.0] - 2026-12-26
+
+### Changed
+- **Real dates for what's still to come**: the game now says when something
+  opens by its weekday and calendar date, like "Monday, 28 December", instead
+  of "day 26". That goes for the Trading Post's first cards and calls to arms,
+  the first days' steps, the Arena and its winners, the campaign's next world,
+  win rates, the summon banners and resting heroes.
+
 ## [0.113.1] - 2026-12-26
 
 ### Fixed

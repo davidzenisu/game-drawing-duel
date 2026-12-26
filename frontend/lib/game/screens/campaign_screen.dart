@@ -100,11 +100,11 @@ class _CampaignScreenState extends State<CampaignScreen> {
                       SharedHeroCard(controller: c),
                       const SizedBox(height: 8),
                       if (worlds.isEmpty)
-                        const Card(
+                        Card(
                           child: Padding(
-                            padding: EdgeInsets.all(16),
+                            padding: const EdgeInsets.all(16),
                             child: Text(
-                              "Week 0's world opens once its Arena is decided, on the Monday of week 2. "
+                              '${_nextWorldText(c)} '
                               'A week without challengers left gets none.',
                             ),
                           ),
@@ -285,6 +285,16 @@ class _WorldCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// When the first world still to come opens: a week's, once its Arena, held
+/// the week after it, is decided.
+String _nextWorldText(GameSession c) {
+  final thisWeek = c.weekOf(c.day);
+  final (week, opensOn) = thisWeek == 0
+      ? (0, c.nextWeekStart + Arena.votingDays)
+      : (thisWeek - 1, c.nextWeekStart);
+  return "Week $week's world opens on ${c.dayLabel(opensOn)}, once its Arena is decided.";
 }
 
 /// A world's stages, easiest first: each opens once the one before is

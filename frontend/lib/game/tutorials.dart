@@ -122,7 +122,7 @@ enum Tutorial {
         icon: Icons.keyboard_double_arrow_up_rounded,
         title: 'Boost the challengers',
         text:
-            'From day ${LoopStep.boost}, spread ${_stars(Boost.stars)} across up to ${Boost.challengers} of '
+            'From day ${LoopStep.boost} of the game, spread ${_stars(Boost.stars)} across up to ${Boost.challengers} of '
             'yesterday\'s challengers, never your own or the one you fight tomorrow. One can take them all.',
       ),
       TutorialPage(
@@ -150,7 +150,7 @@ enum Tutorial {
         icon: Icons.groups_rounded,
         title: 'Up to ${FightSetup.maxFighters} fighters',
         text:
-            'From day ${LoopStep.fight}, send fighters from your collection against a challenger drawn two '
+            'From day ${LoopStep.fight} of the game, send fighters from your collection against a challenger drawn two '
             'days ago. Each brings its rarity\'s stars: '
             '${Rarity.values.map((r) => '${r.label} ${_stars(r.stars)}').join(', ')}.',
       ),

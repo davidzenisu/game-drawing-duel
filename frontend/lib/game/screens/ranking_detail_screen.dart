@@ -136,13 +136,17 @@ class RankingDetailScreen extends StatelessWidget {
 /// how often it would beat an average drawing by them, its rating from
 /// them and how often you picked it.
 class ArenaDetailScreen extends StatelessWidget {
-  const ArenaDetailScreen({super.key, required this.entry, this.mine = false});
+  const ArenaDetailScreen({super.key, required this.entry, this.mine = false, this.decidedOn});
 
   final ArenaRanked entry;
 
   /// Whether [entry] is in your own ranking ([ArenaRanking.mine]): its
   /// place is yours, everyone's standing shows once it's known.
   final bool mine;
+
+  /// When this week's Arena is decided ([GameSession.dayLabel]), for an
+  /// entry whose standing is secret until then.
+  final String? decidedOn;
 
   @override
   Widget build(BuildContext context) {
@@ -243,10 +247,13 @@ class ArenaDetailScreen extends StatelessWidget {
                       },
                     ),
                   ] else
-                    const DetailLine(
+                    DetailLine(
                       icon: Icons.lock_outline_rounded,
                       label: "Everyone's ranking",
-                      value: 'Secret until the Arena is decided on Monday',
+                      value: switch (decidedOn) {
+                        final day? => 'Secret until the Arena is decided on $day',
+                        null => 'Secret until the Arena is decided',
+                      },
                     ),
                   DetailLine(
                     icon: Icons.person_rounded,
