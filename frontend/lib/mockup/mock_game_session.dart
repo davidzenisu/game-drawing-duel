@@ -542,6 +542,10 @@ class MockGameSession extends GameSession {
     notifyListeners();
   }
 
+  /// The demo's own calendar: its days move on by hand, away from today's.
+  @override
+  DateTime dateOf(int day) => _days.dateOf(day);
+
   /// Fills the pool with your drawings and your friends' and starts day 1,
   /// on [launchDate] or today.
   @override

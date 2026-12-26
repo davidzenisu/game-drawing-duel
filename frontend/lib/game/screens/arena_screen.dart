@@ -211,6 +211,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
 
   Widget _body(BuildContext context) {
     final status = _status;
+    final decided = controller.dayLabel(controller.nextWeekStart);
     if (status == null) {
       final firstWeek = !controller.server.isSpeed && controller.weekOf(controller.day) == 0;
       return _Message(
@@ -218,7 +219,7 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
         title: firstWeek ? 'The Arena opens next week' : 'No Arena this week',
         text: !firstWeek
             ? Unavailable.arena(controller)!
-            : "Once this week is over, the Arena opens with this week's challengers, but its weekly hero: "
+            : "On $decided, the Arena opens with this week's challengers, but its weekly hero: "
                   'everyone votes on them for a week, and the top ${Arena.maxWinners} become Arena winners.',
       );
     }
@@ -248,11 +249,12 @@ class _ArenaScreenState extends State<ArenaScreen> with TickerProviderStateMixin
                       : "That's all for today",
                   text: status.nothingToVoteOn
                       ? 'This Arena has no matchups left for you: you voted on them, or they have a drawing of '
-                            'your own. Its winners are crowned on Monday.'
+                            'your own. Its winners are crowned on $decided.'
                       : status.canVote
-                      ? 'You voted on every matchup of this Arena. Its winners are crowned on Monday.'
-                      : 'Come back tomorrow for more matchups. The Arena runs until Sunday; its winners are '
-                            'crowned on Monday.',
+                      ? 'You voted on every matchup of this Arena. Its winners are crowned on $decided.'
+                      : 'Come back tomorrow for more matchups. The Arena runs until '
+                            '${controller.dayLabel(controller.nextWeekStart - 1)}; its winners are '
+                            'crowned on $decided.',
                 )
               : LayoutBuilder(
                   builder: (context, constraints) => AnimatedBuilder(

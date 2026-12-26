@@ -8,24 +8,7 @@ import '../widgets/game_action.dart';
 import 'fight_replay_screen.dart';
 
 /// E.g. "Saturday, 10 October 2026".
-String fightDate(DateTime date) {
-  const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-  const months = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
-  ];
-  return '${weekdays[date.weekday - 1]}, ${date.day} ${months[date.month - 1]} ${date.year}';
-}
+String fightDate(DateTime date) => '${weekdayDate(date)} ${date.year}';
 
 /// The days before today with fights, newest first, each opening that
 /// day's challengers to replay their fights.

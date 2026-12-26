@@ -14,7 +14,7 @@ abstract final class Unavailable {
 
   static String? _notYet(GameSession c, int step, String what) {
     if (c.sessionOver) return _over;
-    if (c.day < step) return '$what starts on day $step.';
+    if (c.day < step) return '$what starts on ${c.dayLabel(step)}.';
     if (c.server.isSpeed && c.day > _lastSpeedDay(step)) {
       return 'No more ${what.toLowerCase()} in this session: speed mode ends it on day ${_lastSpeedDay(step)}.';
     }
@@ -48,10 +48,10 @@ abstract final class Unavailable {
               )) {
                 (final days, false) when days.isNotEmpty =>
                   "No heroes are available for fighting today: they're all resting after their fights. "
-                      'The first one is ${backIn(days.reduce(min))}.',
+                      'The first one is ${c.backOn(days.reduce(min))}.',
                 (final days, true) when days.isNotEmpty =>
                   'No heroes are available for fighting today: they rest after their fights or portray '
-                      "${c.fightChallenger!.subject}, today's challenger. The first one is ${backIn(days.reduce(min))}.",
+                      "${c.fightChallenger!.subject}, today's challenger. The first one is ${c.backOn(days.reduce(min))}.",
                 (_, true) =>
                   'No heroes are available for fighting today: '
                       "they all portray ${c.fightChallenger!.subject}, today's challenger.",
@@ -63,19 +63,21 @@ abstract final class Unavailable {
   /// week to be over: by then, players have met them in fights and pulls.
   static String? winRates(GameSession c) => c.server.isSpeed
       ? 'Speed mode has no win rates.'
-      : 'Win rates open once the first week is over, on Monday.';
+      : 'Win rates open once the first week is over, on ${c.dayLabel(c.nextWeekStart)}.';
 
   /// Replays are of the days before today, from the first fights on.
   static String? fightReplay(GameSession c) => c.day > LoopStep.fight
       ? null
-      : 'The first fights are on day ${LoopStep.fight}: replay them from day ${LoopStep.fight + 1} on.';
+      : 'The first fights are on ${c.dayLabel(LoopStep.fight)}: '
+            'replay them from ${c.dayLabel(LoopStep.fight + 1)} on.';
 
   /// The Arena holds last week's challengers, so it opens in the second
   /// week, and not after a week that left too few for a matchup.
   static String? arena(GameSession c) {
     if (c.server.isSpeed) return 'Speed mode has no Arena.';
-    if (c.weekOf(c.day) == 0) return "The Arena opens next week, with this week's challengers.";
-    return 'No Arena this week: last week left too few challengers to vote on. The next one opens on Monday, '
+    final opens = c.dayLabel(c.nextWeekStart);
+    if (c.weekOf(c.day) == 0) return "The Arena opens on $opens, with this week's challengers.";
+    return 'No Arena this week: last week left too few challengers to vote on. The next one opens on $opens, '
         "with this week's challengers.";
   }
 
@@ -84,7 +86,7 @@ abstract final class Unavailable {
   static String? tradingPost(GameSession c) => switch (c.tradingPost) {
     null => 'Speed mode has no Trading Post.',
     final post when !post.open =>
-      "The Trading Post opens on day ${post.opensOn}, a week after the first campaign world, with its week's cards.",
+      "The Trading Post opens on ${c.dayLabel(post.opensOn)}, a week after the first campaign world, with its week's cards.",
     _ => null,
   };
 

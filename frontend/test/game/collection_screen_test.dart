@@ -192,9 +192,10 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 500));
       expect(
-        find.textContaining('resting, back in ${Rarity.legend.restDays} days'),
+        find.textContaining('resting, ${game.backOn(Rarity.legend.restDays)}'),
         findsOneWidget,
       );
+      expect(game.backOn(Rarity.legend.restDays), startsWith('back on '));
       expect(opacityOf(legend), 1);
       await tester.pumpWidget(const SizedBox());
     },

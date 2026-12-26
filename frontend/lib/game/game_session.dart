@@ -848,6 +848,36 @@ abstract class GameSession extends ChangeNotifier {
   DailyTheme themeOfDay(int day) =>
       DailyTheme.values[(theme.index + day - this.day) % DailyTheme.values.length];
 
+  /// The calendar day (UTC, like the days' changes at midnight UTC) [day]
+  /// falls on, for [dayLabel]. Counted from today's date, moved to the
+  /// closest one on the weekday of today's [theme]: a day loaded before
+  /// midnight or a wrong clock doesn't shift it.
+  DateTime dateOf(int day) {
+    const week = DateTime.daysPerWeek;
+    final now = clock.now().toUtc();
+    final ahead = (theme.index - (now.weekday - DateTime.monday)) % week;
+    final off = ahead > week ~/ 2 ? ahead - week : ahead;
+    return DateTime.utc(now.year, now.month, now.day + off + day - this.day);
+  }
+
+  /// [day] as players know it, to tell when something comes: "Monday, 28
+  /// December". Where days don't follow the calendar, "day 26": speed mode
+  /// plays them all on one date, and in test sessions they move on by hand.
+  String dayLabel(int day) =>
+      server.isSpeed || server.isTest ? 'day $day' : weekdayDate(dateOf(day));
+
+  /// The first day after this week, a Monday: when the finale and the Arena
+  /// are decided, and the next Arena and campaign world open.
+  int get nextWeekStart => day + DailyTheme.values.length - theme.index;
+
+  /// The next day an Arena is decided: the end of this week's, or without
+  /// one the end of next week's.
+  int get arenaDecidedOn => arena == null ? nextWeekStart + Arena.votingDays : nextWeekStart;
+
+  /// When a character that rests [days] more days is back, in a sentence:
+  /// "back tomorrow" or "back on Monday, 28 December".
+  String backOn(int days) => days <= 1 ? backIn(days) : 'back on ${dayLabel(day + days)}';
+
   /// Whether [day] is one of the [Christmas] days, which hand out festive
   /// prompts. A speed session plays all of its days on one date.
   bool isChristmas(int day) {
@@ -1274,8 +1304,29 @@ abstract class GameSession extends ChangeNotifier {
   Future<void> pollDay();
 }
 
-/// When a character that rests [days] more days is back: "back tomorrow" or
-/// "back in 3 days".
+/// E.g. "Monday, 28 December".
+String weekdayDate(DateTime date) {
+  const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+  return '${weekdays[date.weekday - 1]}, ${date.day} ${months[date.month - 1]}';
+}
+
+/// When a character that rests [days] more days is back, for a short label:
+/// "back tomorrow" or "back in 3 days". Sentences give the date
+/// ([GameSession.backOn]).
 String backIn(int days) => days <= 1 ? 'back tomorrow' : 'back in $days days';
 
 /// Your answer to a trade ([GameSession.answerTrade]): accept another

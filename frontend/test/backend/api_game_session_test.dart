@@ -614,6 +614,33 @@ void main() {
       );
     }
 
+    test("a day's calendar date, by the weekday of today's theme", () async {
+      final alex = await signedUp('alex', 'Alex');
+      await alex.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
+      await alex.startSetup();
+      await drawAll(alex);
+      await alex.launch();
+      expect(alex.day, 1);
+
+      // In December 2026, the 21st is a Monday.
+      final today = 21 + alex.theme.index;
+      for (final (reason, off) in [
+        ('today', 0),
+        ('loaded before midnight', 1),
+        ('a clock behind', -1),
+      ]) {
+        withClock(Clock.fixed(DateTime.utc(2026, 12, today + off, 12)), () {
+          expect(alex.dateOf(1), DateTime.utc(2026, 12, today), reason: reason);
+          expect(alex.dateOf(15), DateTime.utc(2026, 12, today + 14), reason: reason);
+          expect(alex.dateOf(alex.nextWeekStart), DateTime.utc(2026, 12, 28), reason: reason);
+        });
+      }
+      expect(weekdayDate(DateTime.utc(2026, 12, 28)), 'Monday, 28 December');
+      expect(alex.dayLabel(26), 'day 26', reason: "a test session's days move on by hand");
+      expect(alex.backOn(3), 'back on day 4');
+      expect(alex.backOn(1), 'back tomorrow');
+    });
+
     test('cancelling the setup sends everyone back to the server screen', () async {
       await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
       final sam = (await everyoneJoins()).first;

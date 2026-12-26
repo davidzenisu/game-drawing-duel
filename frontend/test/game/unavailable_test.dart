@@ -19,19 +19,22 @@ Future<MockGameSession> _speed(int day) => launchedGame(
 void main() {
   test('a regular server explains the steps that have not started', () async {
     final game = await launchedGame(launchDate: firstMonday);
-    expect(Unavailable.draw(game), 'Drawing starts on day 2.');
-    expect(Unavailable.boost(game), 'Boosting starts on day 3.');
+    expect(Unavailable.draw(game), 'Drawing starts on Tuesday, 6 October.');
+    expect(Unavailable.boost(game), 'Boosting starts on Wednesday, 7 October.');
     final day3 = await launchedGame(launchDate: firstMonday, day: 3);
     expect(
       Unavailable.boost(day3),
       "You didn't draw yesterday's challenger, so you can't boost today.",
     );
-    expect(Unavailable.fight(game), 'Fighting starts on day 4.');
+    expect(Unavailable.fight(game), 'Fighting starts on Thursday, 8 October.');
     expect(Unavailable.weekRanking(game), isNull, reason: "this week's player stats from day 1 on");
-    expect(Unavailable.winRates(game), 'Win rates open once the first week is over, on Monday.');
+    expect(
+      Unavailable.winRates(game),
+      'Win rates open once the first week is over, on Monday, 12 October.',
+    );
     expect(
       Unavailable.fightReplay(game),
-      'The first fights are on day 4: replay them from day 5 on.',
+      'The first fights are on Thursday, 8 October: replay them from Friday, 9 October on.',
     );
 
     await game.submitPrompt('Sunburnt', game.promptCandidates.first);
@@ -130,14 +133,19 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Boost challengers'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Boosting starts on day 3.'), findsOneWidget);
+    expect(find.text('Boosting starts on Wednesday, 7 October.'), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
 
     await tester.pumpWidget(MaterialApp(home: HeroesMenuScreen(controller: game)));
     await tester.pump();
     await tester.tap(find.text('Fight replay'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('The first fights are on day 4: replay them from day 5 on.'), findsOneWidget);
+    expect(
+      find.text(
+        'The first fights are on Thursday, 8 October: replay them from Friday, 9 October on.',
+      ),
+      findsOneWidget,
+    );
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpWidget(const SizedBox());
   });

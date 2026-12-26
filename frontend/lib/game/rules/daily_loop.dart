@@ -877,6 +877,9 @@ abstract final class Arena {
   static const rarities = [Rarity.legend, Rarity.hero, Rarity.adventurer];
   static const maxWinners = 3;
 
+  /// How many days an Arena is voted on, from Monday to Sunday.
+  static const votingDays = 7;
+
   /// A matchup takes two challengers: a week that leaves fewer has no Arena.
   static const minChallengers = 2;
 

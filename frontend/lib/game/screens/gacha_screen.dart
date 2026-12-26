@@ -92,6 +92,13 @@ class _GachaScreenState extends State<GachaScreen> {
     }
   }
 
+  /// When a closed banner opens at the earliest, once this week's finale or
+  /// the next Arena is decided; nothing in speed mode, which has neither.
+  String _opensOn(GachaBanner banner) => controller.server.isSpeed
+      ? ''
+      : ', on ${controller.dayLabel(banner == GachaBanner.arena ? controller.arenaDecidedOn : controller.nextWeekStart)}'
+            ' at the earliest';
+
   String _caption(GachaBanner banner) {
     if (_locked(banner)) {
       return banner == GachaBanner.arena
@@ -307,14 +314,14 @@ class _GachaScreenState extends State<GachaScreen> {
                                   switch (banner) {
                                     GachaBanner.standard =>
                                       'The characters drawn during the setup, every weekly hero and every Arena winner.'
-                                          '${weeklyOpen ? '' : ' Swipe to see the weekly banner, which opens once a finale crowns weekly heroes.'}',
+                                          '${weeklyOpen ? '' : ' Swipe to see the weekly banner, which opens once a finale crowns weekly heroes${_opensOn(GachaBanner.weekly)}.'}',
                                     GachaBanner.weekly when !weeklyOpen =>
-                                      'The same pool, with this week\'s rate-up. It opens once a finale crowns weekly heroes.',
+                                      'The same pool, with this week\'s rate-up. It opens once a finale crowns weekly heroes${_opensOn(banner)}.',
                                     GachaBanner.weekly =>
                                       'The same pool, with this week\'s rate-up.',
                                     GachaBanner.arena when _locked(banner) =>
                                       'The same pool, with the latest Arena winners rated up. It opens once the first '
-                                          'Arena crowns its winners, the Monday after its week of votes.',
+                                          'Arena crowns its winners${_opensOn(banner)}.',
                                     GachaBanner.arena =>
                                       'The same pool, with the latest Arena winners rated up.',
                                   },

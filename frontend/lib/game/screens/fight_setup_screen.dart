@@ -133,7 +133,8 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
     if (restDays > 0) {
       return (
         label: 'Resting, ${backIn(restDays)}',
-        reason: '${owned.card.title} rests after its last fight: it is ${backIn(restDays)}.',
+        reason:
+            '${owned.card.title} rests after its last fight: it is ${controller.backOn(restDays)}.',
       );
     }
     if (controller.portraysChallenger(owned, _challenger)) {
