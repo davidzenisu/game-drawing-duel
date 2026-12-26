@@ -5,11 +5,19 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from app import fights, randomness, rules, stars
 from app.fights import _chance_fighters, _spread_evenly
-from app.models import Boost, Character, Fight, Fighter, Server, ServerSeat
+from app.models import (
+    Boost,
+    Character,
+    Fight,
+    Fighter,
+    Server,
+    ServerSeat,
+    WeeklyHero,
+)
 from tests.helpers import SeededTestCase, bearer, make_token
 from tests.test_drawing_uploads import SKETCH
 from tests.test_launch import LaunchTestCase
@@ -226,6 +234,28 @@ class FightTestCase(LaunchTestCase):
                     )
                 )
             )
+
+
+class LaunchedOnTestCase(FightTestCase):
+    """Servers launched on other weekdays."""
+
+    def launched(self, date: int, day: int) -> None:
+        """`day` of a server launched on `date` October 2026 (the 8th is a
+        Thursday)."""
+        self.play_once(self._play_launched, date, day)
+
+    def _play_launched(self, date: int, day: int) -> None:
+        with self.session_factory() as session:
+            server = session.scalar(select(Server).where(Server.code == self.code))
+            server.launched_at = datetime(2026, 10, date, 9, tzinfo=UTC)
+            # Finales decided while the launch date was a different weekday.
+            session.execute(delete(WeeklyHero).where(WeeklyHero.server_id == server.id))
+            session.commit()
+        self._play_to(day)
+
+    def _play_to(self, day: int) -> None:
+        while self.today()["day"] < day:
+            self.next_day()
 
 
 class FightTests(FightTestCase):

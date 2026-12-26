@@ -71,10 +71,12 @@ abstract final class Unavailable {
       : 'The first fights are on day ${LoopStep.fight}: replay them from day ${LoopStep.fight + 1} on.';
 
   /// The Arena holds last week's challengers, so it opens in the second
-  /// week.
+  /// week, and not after a week that left too few for a matchup.
   static String? arena(GameSession c) {
     if (c.server.isSpeed) return 'Speed mode has no Arena.';
-    return "The Arena opens next week, with this week's challengers.";
+    if (c.weekOf(c.day) == 0) return "The Arena opens next week, with this week's challengers.";
+    return 'No Arena this week: last week left too few challengers to vote on. The next one opens on Monday, '
+        "with this week's challengers.";
   }
 
   /// A week's challengers reach the Trading Post a week after their

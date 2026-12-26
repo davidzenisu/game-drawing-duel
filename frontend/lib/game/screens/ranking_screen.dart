@@ -6,6 +6,7 @@ import '../../theme/palette.dart';
 import '../game_session.dart';
 import '../rules/daily_loop.dart';
 import '../rules/models.dart';
+import '../unavailable.dart';
 import '../widgets/card_art.dart';
 import '../widgets/game_action.dart';
 import '../widgets/sketch_canvas.dart';
@@ -316,6 +317,14 @@ class _RankingScreenState extends State<RankingScreen> {
                           child: Text(switch (_view) {
                             RankingView.arena when widget.controller.server.isSpeed =>
                               'Speed mode has no Arena.',
+                            RankingView.arena
+                                when _period == StatPeriod.week &&
+                                    widget.controller.weekOf(widget.controller.day) >= 1 =>
+                              Unavailable.arena(widget.controller)!,
+                            RankingView.arena
+                                when _period == StatPeriod.lastWeek &&
+                                    widget.controller.weekOf(widget.controller.day) >= 2 =>
+                              'No Arena last week: the week before left too few challengers to vote on.',
                             RankingView.arena when _showsMyArena && _period == StatPeriod.week =>
                               'No Arena this week. The first one opens once the first week is over, with its '
                                   'challengers.',
@@ -424,7 +433,7 @@ extension on _RankingScreenState {
       );
     }
     final arena = _arenas[_period];
-    if (arena == null || arena.challengers.isEmpty) return null;
+    if (arena == null || arena.challengers.length < Arena.minChallengers) return null;
     final unranked = [
       for (final entry in arena.challengers)
         if (!entry.qualified) entry,

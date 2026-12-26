@@ -26,8 +26,8 @@ class ArenaStatus(BaseModel):
 
 
 class ArenaResponse(BaseModel):
-    """Your Arena today; null fields when there's none (the first week,
-    speed mode)."""
+    """Your Arena today; null fields when there's none (the first week, a
+    week with too few challengers before it, speed mode)."""
 
     status: ArenaStatus | None = None
     # The next matchup to vote on, shown in this order; null at the cap or

@@ -117,8 +117,8 @@ def get_arena_ranking(
 
     With `reveal`, for accounts with the admin permission, the Arena open
     today instead, ranked by its votes so far, without winners yet, for
-    debugging (your own, with everyone's standings, with `mine`). Null in
-    the first week."""
+    debugging (your own, with everyone's standings, with `mine`). Null
+    without an open Arena."""
     server, seat = running_game(session, code, player.id)
     if this_week and not (mine or reveal):
         raise HTTPException(
@@ -138,6 +138,8 @@ def get_arena_ranking(
     if reveal or this_week:
         # The open Arena, by its votes so far.
         entries = arena.challengers(session, server, week)
+        if len(entries) < arena.MIN_CHALLENGERS:
+            return None
         votes = arena.votes_of(session, server, week)
         personal = arena.personal_standings(entries, votes, seat)
         # Everyone's ranking stays secret until the Arena is decided.

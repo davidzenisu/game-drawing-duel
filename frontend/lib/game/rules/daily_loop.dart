@@ -877,6 +877,9 @@ abstract final class Arena {
   static const rarities = [Rarity.legend, Rarity.hero, Rarity.adventurer];
   static const maxWinners = 3;
 
+  /// A matchup takes two challengers: a week that leaves fewer has no Arena.
+  static const minChallengers = 2;
+
   /// A day's first matchups earn [packStars] stars once all are voted on;
   /// voting goes on after them, unrewarded, up to the day's cap ([cap]).
   static const pack = 10;
@@ -933,6 +936,10 @@ class ArenaStatus {
   /// The votes left until today's stars; 0 once they're earned.
   int get packLeft => rewarded ? 0 : max(0, pack - votesToday);
 
+  /// Whether there's no matchup for you today: you voted on all of them on
+  /// the days before, or they all have a drawing of yours.
+  bool get nothingToVoteOn => cap == 0;
+
   /// Whether you can vote again today.
   bool get canVote => votesToday < cap;
 }
@@ -943,7 +950,8 @@ class ArenaStatus {
 class ArenaRound {
   const ArenaRound({required this.status, this.matchup, this.next});
 
-  /// Null when no Arena is open (the first week, speed mode).
+  /// Null when no Arena is open (the first week, a week with too few
+  /// challengers before it, speed mode).
   final ArenaStatus? status;
   final (CharacterCard, CharacterCard)? matchup;
   final (CharacterCard, CharacterCard)? next;

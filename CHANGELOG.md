@@ -9,6 +9,15 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.113.1] - 2026-12-26
+
+### Fixed
+- **An Arena with nothing to vote on** no longer opens: after a week that left
+  fewer than two challengers for it, like a short week 0 without fights, the
+  Arena button says there's none this week.
+- The Arena no longer says you **earned 3 ★** on a day without matchups for
+  you. It tells you there's nothing for you to vote on instead.
+
 ## [0.113.0] - 2026-12-25
 
 ### Changed
