@@ -22,7 +22,7 @@ The daily hub shows the 4 steps of the cycle as big buttons (icon and title, the
 | 1. Choose a challenger | 2. Draw a challenger |
 | 3. Boost challengers | 4. Pick your fighters |
 
-Above them, the hub's header shows the day ("Day 16") over its season, week and theme ("Season 1 · Week 3 · Misty Jungle"). A **season** is 6 weeks, counted from the launch week (week 1, which may be short): season 1 is weeks 1 to 6, season 2 weeks 7 to 12 and so on. Speed mode has no weeks, so its header shows the theme only.
+Above them, the hub's header shows the day ("Day 16") over its season, week and theme ("Season 1 · Week 3 · Misty Jungle"). A **season** is 6 weeks, counted from the launch week (week 1, which may be short): season 1 is weeks 1 to 6, season 2 weeks 7 to 12 and so on (how a season's drawings get their finale in the next one: see [Seasons](./seasons.md)). Speed mode has no weeks, so its header shows the theme only.
 
 When choosing a challenger, picking a player shows only their name, no drawing of them.
 
