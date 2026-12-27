@@ -429,9 +429,11 @@ class _Headline extends StatelessWidget {
     child: Text(
       text,
       textAlign: TextAlign.center,
-      style: Theme.of(
-        context,
-      ).textTheme.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+        color: Colors.white,
+        fontWeight: FontWeight.w800,
+        shadows: _textShadows,
+      ),
     ),
   );
 }
@@ -448,12 +450,16 @@ class _Caption extends StatelessWidget {
     child: Text(
       text,
       textAlign: TextAlign.center,
-      style: Theme.of(
-        context,
-      ).textTheme.titleMedium?.copyWith(color: Colors.white.withValues(alpha: 0.85)),
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        color: Colors.white.withValues(alpha: 0.9),
+        shadows: _textShadows,
+      ),
     ),
   );
 }
+
+/// A soft dark glow, so white text reads over the cards too.
+final _textShadows = [Shadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 12)];
 
 TextStyle? _bigNumber(BuildContext context, {Color color = Colors.white}) =>
     Theme.of(context).textTheme.displayLarge?.copyWith(
@@ -532,17 +538,20 @@ class _DrawingsPage extends StatelessWidget {
         ],
       );
     }
+    // Laid out from the bottom up, so the cards are painted first: close up,
+    // they run under the headline rather than over it.
     return Column(
       mainAxisSize: MainAxisSize.min,
+      verticalDirection: VerticalDirection.up,
       children: [
-        const _Caption('This season you drew'),
+        Flexible(child: _DrawingsReveal(drawings: drawings)),
+        const SizedBox(height: 20),
+        _Headline(drawings.length == 1 ? 'challenger' : 'challengers', delay: 300),
         _Pop(
           delay: 150,
           child: _CountUp(value: drawings.length, style: _bigNumber(context)),
         ),
-        _Headline(drawings.length == 1 ? 'challenger' : 'challengers', delay: 300),
-        const SizedBox(height: 20),
-        Flexible(child: _DrawingsReveal(drawings: drawings)),
+        const _Caption('This season you drew'),
       ],
     );
   }
@@ -616,58 +625,57 @@ class _DrawingsRevealState extends State<_DrawingsReveal> with SingleTickerProvi
         final close = max(1.0, min(gridWidth * 0.7 / card, gridHeight * 0.7 / cardHeight));
         final random = Random(count);
         final tilts = [for (var i = 0; i < count; i++) (random.nextDouble() - 0.5) * 0.25];
-        return ClipRect(
-          child: SizedBox(
-            width: gridWidth,
-            height: gridHeight,
-            child: AnimatedBuilder(
-              animation: _camera,
-              builder: (context, _) {
-                final t = _camera.value;
-                final zoom = Curves.easeInOutCubic.transform(
-                  ((t - _zoomFrom) / (1 - _zoomFrom)).clamp(0.0, 1.0),
-                );
-                // The cards are laid out as big as close up, so they stay
-                // sharp there, and shrink as the camera zooms out.
-                final scale = (close + (1 - close) * zoom) / close;
-                final focus = Offset.lerp(first, center, zoom)! * close;
-                final camera = Matrix4.translationValues(center.dx, center.dy, 0)
-                    .multiplied(Matrix4.diagonal3Values(scale, scale, 1))
-                    .multiplied(Matrix4.translationValues(-focus.dx, -focus.dy, 0));
-                return Transform(
-                  transform: camera,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      for (final (i, drawing) in drawings.indexed)
-                        Positioned(
-                          left: (i % columns) * (card + gap) * close,
-                          top: (i ~/ columns) * (cardHeight + gap) * close,
-                          width: card * close,
-                          child: Builder(
-                            builder: (context) {
-                              final appears = i == 0
-                                  ? 0.0
-                                  : _zoomFrom + (_lastCard - _zoomFrom) * i / count;
-                              final pop = ((t - appears) / 0.08).clamp(0.0, 1.0);
-                              return Opacity(
-                                opacity: pop,
-                                child: Transform.scale(
-                                  scale: 0.4 + 0.6 * Curves.easeOutBack.transform(pop),
-                                  child: Transform.rotate(
-                                    angle: tilts[i],
-                                    child: _Card(card: drawing, width: card * close),
-                                  ),
+        // Not clipped: close up, the cards run off to the screen's edges.
+        return SizedBox(
+          width: gridWidth,
+          height: gridHeight,
+          child: AnimatedBuilder(
+            animation: _camera,
+            builder: (context, _) {
+              final t = _camera.value;
+              final zoom = Curves.easeInOutCubic.transform(
+                ((t - _zoomFrom) / (1 - _zoomFrom)).clamp(0.0, 1.0),
+              );
+              // The cards are laid out as big as close up, so they stay
+              // sharp there, and shrink as the camera zooms out.
+              final scale = (close + (1 - close) * zoom) / close;
+              final focus = Offset.lerp(first, center, zoom)! * close;
+              final camera = Matrix4.translationValues(center.dx, center.dy, 0)
+                  .multiplied(Matrix4.diagonal3Values(scale, scale, 1))
+                  .multiplied(Matrix4.translationValues(-focus.dx, -focus.dy, 0));
+              return Transform(
+                transform: camera,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    for (final (i, drawing) in drawings.indexed)
+                      Positioned(
+                        left: (i % columns) * (card + gap) * close,
+                        top: (i ~/ columns) * (cardHeight + gap) * close,
+                        width: card * close,
+                        child: Builder(
+                          builder: (context) {
+                            final appears = i == 0
+                                ? 0.0
+                                : _zoomFrom + (_lastCard - _zoomFrom) * i / count;
+                            final pop = ((t - appears) / 0.08).clamp(0.0, 1.0);
+                            return Opacity(
+                              opacity: pop,
+                              child: Transform.scale(
+                                scale: 0.4 + 0.6 * Curves.easeOutBack.transform(pop),
+                                child: Transform.rotate(
+                                  angle: tilts[i],
+                                  child: _Card(card: drawing, width: card * close),
                                 ),
-                              );
-                            },
-                          ),
+                              ),
+                            );
+                          },
                         ),
-                    ],
-                  ),
-                );
-              },
-            ),
+                      ),
+                  ],
+                ),
+              );
+            },
           ),
         );
       },
@@ -1242,13 +1250,7 @@ class _Overview extends StatelessWidget {
         value: you.favourite?.player.name ?? '—',
         label: you.favourite == null
             ? 'you boosted nobody'
-            : 'your favourite · ${you.favourite!.value} ★',
-      ),
-      _SummaryTile(
-        icon: Icons.auto_awesome_rounded,
-        color: const Color(0xFF11998E),
-        value: '${you.boostsGiven} ★',
-        label: 'boost stars given',
+            : 'favourite · ${you.favourite!.value} ★',
       ),
       _SummaryTile(
         icon: Icons.alarm_rounded,
@@ -1293,16 +1295,33 @@ class _Overview extends StatelessWidget {
                   ],
                   Text('Your season', style: textTheme.titleLarge),
                   const SizedBox(height: 8),
-                  GridView.count(
-                    crossAxisCount: 2,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 8,
-                    crossAxisSpacing: 8,
-                    childAspectRatio: 1.6,
-                    children: [
-                      for (final (i, tile) in tiles.indexed) _Pop(delay: i * 120, child: tile),
-                    ],
+                  // The challengers drawn across, the others two by two.
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final height = (constraints.maxWidth - 8) / 2 / 1.6;
+                      Widget tile(int i) => SizedBox(
+                        height: height,
+                        child: _Pop(delay: i * 120, child: tiles[i]),
+                      );
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          tile(0),
+                          for (var i = 1; i < tiles.length; i += 2) ...[
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(child: tile(i)),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: i + 1 < tiles.length ? tile(i + 1) : const SizedBox(),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      );
+                    },
                   ),
                   if (you.top.isNotEmpty) ...[
                     const SizedBox(height: 16),

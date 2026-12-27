@@ -129,8 +129,8 @@ void main() {
     expect(find.text('Your season'), findsOneWidget);
     expect(find.text('${you.drawings.length}'), findsOneWidget);
     expect(find.text('+${you.boostStars} ★'), findsOneWidget);
-    expect(find.text('${you.boostsGiven} ★'), findsOneWidget);
-    expect(find.text('your favourite · ${you.favourite!.value} ★'), findsOneWidget);
+    expect(find.text('boost stars given'), findsNothing, reason: 'not meaningful');
+    expect(find.text('favourite · ${you.favourite!.value} ★'), findsOneWidget);
     expect(find.text('Your drawings', skipOffstage: false), findsNothing, reason: 'not needed');
     expect(find.text('Season champions', skipOffstage: false), findsOneWidget);
     for (final stat in PlayerStatKind.values) {
