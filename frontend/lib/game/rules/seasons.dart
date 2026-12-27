@@ -9,4 +9,10 @@ abstract final class Seasons {
 
   /// The season of [week] (week 0 is the launch week).
   static int of(int week) => max(week - 1, 0) ~/ weeks + 1;
+
+  /// The first week of [season]: week 0 for season 1, then [weeks] each.
+  static int firstWeek(int season) => season == 1 ? 0 : (season - 1) * weeks + 1;
+
+  /// The last week of [season].
+  static int lastWeek(int season) => season * weeks;
 }

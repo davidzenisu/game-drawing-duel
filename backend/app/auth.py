@@ -159,8 +159,18 @@ def reveal_secrets(claims: TokenClaims, reveal: bool = False) -> bool:
     return reveal
 
 
+def preview_ahead(claims: TokenClaims, preview: bool = False) -> bool:
+    """The `preview` query parameter of the season recap: shows a season's
+    recap before it opens, with its numbers so far, to test it on a live
+    server. Only accounts with the admin permission may ask for it."""
+    if preview and ADMIN_PERMISSION not in claims["permissions"]:
+        raise _forbidden(ADMIN_PERMISSION)
+    return preview
+
+
 Auth0Subject = Annotated[str, Depends(get_auth0_subject)]
 Reveal = Annotated[bool, Depends(reveal_secrets)]
+Preview = Annotated[bool, Depends(preview_ahead)]
 
 
 def get_current_player(
