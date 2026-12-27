@@ -93,6 +93,9 @@ def _response(recap: season_recap.Recap) -> SeasonRecapResponse:
             stars=f.stars,
             your_stars=f.your_stars,
             day=f.day,
+            extra_stars=f.extra_stars,
+            your_extra_stars=f.your_extra_stars,
+            surrendered=f.surrendered,
         )
 
     def total(t: season_recap.PlayerTotal | None) -> RecapPlayerTotal | None:

@@ -42,11 +42,16 @@ void main() {
     expect(you.favourite!.value, lessThanOrEqualTo(you.boostsGiven));
     expect(you.top, hasLength(3));
     expect(you.top.every((b) => b.stars <= b.possible && b.share <= 1), isTrue);
-    expect([
-      for (final b in you.top) b.stars,
-    ], [...you.top.map((b) => b.stars)]..sort((a, b) => b - a));
+    // By share, the earliest drawn first on a tie.
+    for (final (a, b) in [(you.top[0], you.top[1]), (you.top[1], you.top[2])]) {
+      expect(a.share > b.share || (a.share == b.share && a.card.day < b.card.day), isTrue);
+    }
     expect(you.bestWin!.yourStars, greaterThan(you.bestWin!.stars));
     expect(you.nemesis!.stars, greaterThan(you.nemesis!.yourStars));
+    // The mockup's best win took a win rate extra star, its nemesis was
+    // given up.
+    expect(you.bestWin!.yourExtraStars, 1);
+    expect(you.nemesis!.surrendered, isTrue);
     expect(you.hurrier!.messages, isNotEmpty);
     expect(recap.players, hasLength(game.server.players.length));
     for (final stat in PlayerStatKind.values) {
@@ -118,8 +123,10 @@ void main() {
     await next();
     expect(find.text('The strongest challenger you defeated'), findsOneWidget);
     expect(find.text('${you.bestWin!.yourStars} ★'), findsOneWidget);
+    expect(find.text('${you.bestWin!.yourStars - 1} + 1 from win rates'), findsOneWidget);
     await next();
     expect(find.text('Your nemesis'), findsOneWidget);
+    expect(find.text('You gave up'), findsOneWidget);
     await next();
     expect(find.text(you.hurrier!.player.name), findsOneWidget);
     for (final message in you.hurrier!.messages) {
@@ -169,6 +176,20 @@ void main() {
     expect(find.byType(RecapCardScreen), findsOneWidget);
     expect(find.textContaining('Your best win: '), findsOneWidget);
     expect(find.text('Drawn by'), findsOneWidget);
+    await tester.pageBack();
+    await settle();
+    expect(find.text('Gave up vs ${you.nemesis!.stars} ★'), findsOneWidget);
+    final win = you.bestWin!;
+    await tester.ensureVisible(find.text('Best win'));
+    await tester.tap(find.text('Best win'));
+    await settle();
+    expect(
+      find.textContaining(
+        'Your best win: ${win.yourStars} ★ (${win.yourStars - 1} + 1 from win rates) '
+        'vs ${win.stars} ★, on day ${win.day}',
+      ),
+      findsOneWidget,
+    );
     await tester.pageBack();
     await settle();
 

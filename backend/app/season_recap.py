@@ -6,11 +6,12 @@ sessions have no seasons, and no recap.
 - **You**: the challengers you drew that were fought in the season's weeks
   (as the week ranking counts them), the boost stars they got (chance's
   too) and from whom most, the boost stars you gave the challengers fought
-  in its weeks (chance's too) and to whose most, your three most boosted with the most they could
-  have got, the strongest challenger you defeated and the strongest that
-  defeated you (by its stars in the fight, the earlier on a tie; fights you
-  gave up don't count), and the player whose hurries hit you most, with a
-  few of their messages.
+  in its weeks (chance's too) and to whose most, your three most boosted
+  by their share of the most they could have got (the earliest drawn first
+  on a tie), the strongest challenger you defeated and the strongest that
+  defeated you, given up or not (by its stars in the fight with its win
+  rate extra stars, the earlier on a tie), and the player whose hurries hit
+  you most, with a few of their messages.
 - **Players**: every player's season totals of the week stats
   (`player_stats.values` over the season's days; the Addict stat its
   longest streak within the season), the trophies they won in its weeks,
@@ -24,11 +25,12 @@ tell whether you've seen it."""
 import uuid
 from collections import Counter
 from dataclasses import dataclass, field
+from fractions import Fraction
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import boost_balance, days, fights, player_stats, rules
+from app import boost_balance, days, player_stats, rules
 from app.models import (
     Boost,
     BusyStreakDay,
@@ -132,10 +134,16 @@ class Boosted:
 @dataclass(frozen=True)
 class Fought:
     character: Character
-    # The challenger's stars in the fight, and your fighters'.
+    # The challenger's stars in the fight, and your fighters', as the fight
+    # counted them: with their win rate extra stars (`app.win_rates`).
     stars: int
     your_stars: int
     day: int
+    # Of those, the win rate extra stars.
+    extra_stars: int = 0
+    your_extra_stars: int = 0
+    # You gave it up (`app.fights.surrender`): no fighters, 0 stars.
+    surrendered: bool = False
 
 
 @dataclass(frozen=True)
@@ -248,9 +256,18 @@ def _you(
             ).all()
         )
     )
+    # Your most boosted by their share of the most they could have got, the
+    # earliest drawn first on a tie.
+    boosted = [
+        Boosted(
+            c, stars[c.id], max(stars[c.id], possible_boost_stars(session, server, c))
+        )
+        for c in drawings
+        if stars[c.id] > 0
+    ]
     top = sorted(
-        (c for c in drawings if stars[c.id] > 0),
-        key=lambda c: (-stars[c.id], c.day or 0),
+        boosted,
+        key=lambda b: (-Fraction(b.stars, b.possible), b.character.day or 0),
     )[:TOP]
     return You(
         drawings=drawings,
@@ -258,14 +275,7 @@ def _you(
         fan=most(fans),
         boosts_given=sum(favourites.values()),
         favourite=most(favourites),
-        top=[
-            Boosted(
-                c,
-                stars[c.id],
-                max(stars[c.id], possible_boost_stars(session, server, c)),
-            )
-            for c in top
-        ],
+        top=top,
         best_win=_strongest(session, seat, first, last, won=True),
         nemesis=_strongest(session, seat, first, last, won=False),
         hurrier=_hurrier(session, server, seat, first, last),
@@ -275,24 +285,22 @@ def _you(
 def possible_boost_stars(
     session: Session, server: Server, challenger: Character
 ) -> int:
-    """The most boost stars `challenger` could have got: the boost stars of
-    its day (`boost_balance.stars`) from every player who had it among their
-    boost targets (`fights.boost_targets`), had they given it all of them."""
+    """The most boost stars `challenger` could have got: every player spreads
+    their boost stars of the day (`boost_balance.stars`) across
+    `rules.BOOST_CHALLENGERS` challengers, by hand or by chance, so every
+    challenger has that many boosters, each of whom could have given it all
+    of theirs."""
     # Boosted the day after it was drawn, the day before its fights.
     day = (challenger.day or 0) + days.FIGHT_AFTER_DRAWING - 1
-    boosters = sum(
-        challenger in fights.boost_targets(session, server, day, s)
-        for s in days.active_seats(server)
-    )
-    return boosters * boost_balance.stars(session, server, day)
+    return rules.BOOST_CHALLENGERS * boost_balance.stars(session, server, day)
 
 
 def _strongest(
     session: Session, seat: ServerSeat, first: int, last: int, *, won: bool
 ) -> Fought | None:
     """The strongest challenger `seat` defeated (`won`), or that defeated
-    them in a fight they sent fighters to: the most stars in the fight, the
-    earlier fight on a tie."""
+    them, given up or not: the most stars in the fight with its win rate
+    extra stars, the earlier fight on a tie."""
     fight = session.scalars(
         select(Fight)
         .where(
@@ -301,23 +309,31 @@ def _strongest(
             Fight.day <= last,
             Fight.settled(),
             Fight.fighters_win.is_(won),
-            Fight.surrendered.is_(False),
             Fight.challenger_stars.is_not(None),
         )
         .options(
             selectinload(Fight.challenger).selectinload(Character.artist),
             selectinload(Fight.challenger).selectinload(Character.subject),
+            selectinload(Fight.fighters),
         )
-        .order_by(Fight.challenger_stars.desc(), Fight.day, Fight.one_more)
+        .order_by(
+            (Fight.challenger_stars + Fight.challenger_extra_stars).desc(),
+            Fight.day,
+            Fight.one_more,
+        )
         .limit(1)
     ).first()
     if fight is None:
         return None
+    your_extra = sum(f.extra_stars for f in fight.fighters)
     return Fought(
         fight.challenger,
-        fight.challenger_stars or 0,
-        fight.fighter_stars or 0,
+        (fight.challenger_stars or 0) + fight.challenger_extra_stars,
+        (fight.fighter_stars or 0) + your_extra,
         fight.day,
+        extra_stars=fight.challenger_extra_stars,
+        your_extra_stars=your_extra,
+        surrendered=fight.surrendered,
     )
 
 

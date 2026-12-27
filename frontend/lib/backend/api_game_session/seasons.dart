@@ -30,6 +30,9 @@ mixin _Seasons on _ApiSessionBase {
             stars: f.stars,
             yourStars: f.yourStars,
             day: f.day,
+            extraStars: f.extraStars,
+            yourExtraStars: f.yourExtraStars,
+            surrendered: f.surrendered,
           );
     RecapPlayerTotal? total(api.RecapPlayerTotal? t) => t == null
         ? null

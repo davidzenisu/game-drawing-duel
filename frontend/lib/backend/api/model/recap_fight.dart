@@ -11,7 +11,10 @@ class RecapFight {
   RecapFight({
     required this.character,
     required this.day,
+    this.extraStars = 0,
     required this.stars,
+    this.surrendered = false,
+    this.yourExtraStars = 0,
     required this.yourStars,
   });
 
@@ -19,14 +22,23 @@ class RecapFight {
 
   int day;
 
+  int extraStars;
+
   int stars;
+
+  bool surrendered;
+
+  int yourExtraStars;
 
   int yourStars;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     r'character': character,
     r'day': day,
+    r'extra_stars': extraStars,
     r'stars': stars,
+    r'surrendered': surrendered,
+    r'your_extra_stars': yourExtraStars,
     r'your_stars': yourStars,
   };
 
@@ -41,7 +53,10 @@ class RecapFight {
     return RecapFight(
       character: CharacterResponse.fromJson(json[r'character'])!,
       day: mapValueOfType<int>(json, r'day')!,
+      extraStars: mapValueOfType<int>(json, r'extra_stars') ?? 0,
       stars: mapValueOfType<int>(json, r'stars')!,
+      surrendered: mapValueOfType<bool>(json, r'surrendered') ?? false,
+      yourExtraStars: mapValueOfType<int>(json, r'your_extra_stars') ?? 0,
       yourStars: mapValueOfType<int>(json, r'your_stars')!,
     );
   }
