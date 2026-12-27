@@ -490,6 +490,101 @@ def music():
     return out
 
 
+def recap_music():
+    """The season recap's own: 16 bars at 84 bpm in D minor (Dm – Bb – F – C), slow
+    and epic: a soaring lead over brass-like chords, timpani and a march; the
+    second half climbs an octave and ends on A major, leading back round.
+    It loops seamlessly too."""
+    beat, bars = 60 / 84, 16
+    out = buf(bars * 4 * beat)
+
+    def place(sig, at):
+        i = n_(at) % len(out)
+        end = i + len(sig)
+        if end <= len(out):
+            out[i:end] += sig
+        else:
+            cut = len(out) - i
+            out[i:] += sig[:cut]
+            out[: len(sig) - cut] += sig[cut:]
+
+    melody = [
+        ("D5", 2), ("E5", 1), ("F5", 1), ("D5", 3), ("A4", 1),
+        ("C5", 2), ("D5", 1), ("E5", 1), ("C5", 3), ("G4", 1),
+        ("D5", 2), ("E5", 1), ("F5", 1), ("G5", 2), ("F5", 1), ("D5", 1),
+        ("A5", 2), ("G5", 1), ("F5", 1), ("E5", 4),
+        ("A5", 2), ("G5", 1), ("F5", 1), ("F5", 3), ("D5", 1),
+        ("C6", 2), ("A#5", 1), ("A5", 1), ("G5", 3), ("E5", 1),
+        ("A5", 2), ("A#5", 1), ("A5", 1), ("F5", 2), ("D5", 2),
+        ("C5", 2), ("E5", 1), ("G5", 1), ("A5", 4),
+    ]  # fmt: skip
+    pos = 0.0
+    for note, d in melody:
+        big = pos >= 8 * 4 * beat  # the second half: doubled an octave down
+        x = fat(f(note), d * beat, 0.25, vib=0.01 if d >= 2 else 0.003, vib_rate=5)
+        lead = x * env(len(x), 0.02, 0.15, 0.6, 0.08)
+        place(echo(0.18 * lead, delay=beat * 0.75, fb=0.3, taps=3), pos)
+        if big:
+            y = pulse(f(note) / 2, d * beat, 0.5)
+            place(0.08 * y * env(len(y), 0.02, 0.15, 0.6, 0.08), pos)
+        pos += d * beat
+    chords = [
+        ("D", ["D", "F", "A"]),
+        ("A#", ["A#", "D", "F"]),
+        ("F", ["F", "A", "C"]),
+        ("C", ["C", "E", "G"]),
+    ]
+    for bar in range(bars):
+        root, tones = chords[bar % 4]
+        if bar == bars - 1:
+            root, tones = "A", ["A", "C#", "E"]
+        t0 = bar * 4 * beat
+        big = bar >= 8
+        # Brass-like chords, swelling in over the bar.
+        for tn in tones:
+            x = pulse(f(tn + "4"), 4 * beat, 0.5)
+            place(0.045 * x * env(len(x), 0.5, 0.3, 0.8, 0.3), t0)
+        # A low, steady bass: the root, then its octave on beat 3.
+        for k, mult in [(0, 1), (2, 2)]:
+            x = tri(f(root + "2") * mult, 2 * beat)
+            place(0.45 * x * env(len(x), 0.01, 0.3, 0.6, 0.1), t0 + k * beat)
+        # A slow arpeggio in eighths, in sixteenths in the second half.
+        steps = 16 if big else 8
+        for s_ in range(steps):
+            tn = (tones + [tones[1]])[s_ % 4]
+            x = pulse(f(tn + "5"), 4 * beat / steps, 0.125)
+            place(
+                0.04 * x * env(len(x), 0.002, 0.05, 0.4, 0.02),
+                t0 + s_ * 4 * beat / steps,
+            )
+        # Timpani on 1 and 3, a march snare on 2 and 4 (and their offbeats later).
+        for k in (0, 2):
+            x = tri(f(root + "2") * 0.75, 0.6, slide=f(root + "2") * 0.6)
+            place(0.7 * x * expdecay(len(x), 0.22), t0 + k * beat)
+        for k in [1, 3] + ([1.5, 3.5] if big else []):
+            x = biquad(noise(0.25, 2), "bp", 1200, 0.7)
+            g = 0.3 if k in (1, 3) else 0.12
+            place(g * x * env(len(x), 0.001, 0.2, 0.0, 0.02), t0 + k * beat)
+        if bar % 8 == 0:  # a cymbal swell opens each half
+            x = crash(2.5, 0.9, 5000)
+            place(0.2 * x, t0)
+        if bar % 4 == 3:  # a timpani roll into the next phrase
+            for k in range(8):
+                x = tri(f(root + "2") * 0.75, 0.12, slide=f(root + "2") * 0.6)
+                place(
+                    0.08 * (k + 2) * x * expdecay(len(x), 0.06), t0 + (3 + k / 8) * beat
+                )
+    return out
+
+
+def recap_pop():
+    """A card popping up in the season recap: a bubbly blip, rising."""
+    x = pulse(f("C6"), 0.07, 0.25, slide=f("G6"))
+    b = buf(0.12)
+    mix(b, x * env(len(x), 0.001, 0.03, 0.3, 0.03), 0)
+    return b
+
+
 # ---------------------------------------------------------------- output
 RARITIES = ["basic", "adventurer", "hero", "legend"]
 
@@ -545,6 +640,10 @@ save("summon_flip", flip(), 0.45)
 
 # Music
 save("music", music(), 0.5, loop=True)
+
+# The season recap
+save("recap_music", recap_music(), 0.5, loop=True)
+save("recap_pop", recap_pop(), 0.3)
 
 
 # Buttons: a mouse click, a crisp tick as it goes down and a fainter one

@@ -120,7 +120,8 @@ void main() {
       ..boxLands()
       ..tapeTearing()
       ..tapeCut()
-      ..cardFlips();
+      ..cardFlips()
+      ..recapPop();
     for (final rarity in Rarity.values) {
       sound
         ..boxShakes(rarity)
@@ -134,7 +135,7 @@ void main() {
       reason: 'every sound played is preloaded',
     );
     expect(GameSound.effectFiles.toSet(), sound.played.toSet(), reason: 'and only those');
-    for (final file in [...GameSound.effectFiles, GameSound.musicFile]) {
+    for (final file in [...GameSound.effectFiles, GameSound.musicFile, GameSound.recapMusicFile]) {
       final data = await rootBundle.load('assets/sounds/$file');
       expect(data.lengthInBytes, greaterThan(0), reason: file);
     }

@@ -31,6 +31,9 @@ class GameSound {
   /// The background music.
   static const musicFile = 'music.wav';
 
+  /// The season recap's own music, played instead while it's open.
+  static const recapMusicFile = 'recap_music.wav';
+
   /// Every sound effect, the most frequent first: downloaded and decoded as
   /// soon as sound effects are on, so each plays right on time (one that
   /// isn't ready in time is skipped rather than played late).
@@ -63,6 +66,7 @@ class GameSound {
     'fight_win.mp3',
     'fight_lose.mp3',
     'unlock.mp3',
+    'recap_pop.mp3',
   ];
 
   static const _musicVolume = 0.35;
@@ -70,6 +74,10 @@ class GameSound {
 
   SoundLoop? _music;
   int _ducks = 0;
+  String _track = musicFile;
+
+  /// The music played when it's on: [musicFile], or a screen's own.
+  String get track => _track;
 
   void toggleMusic() => setMusic(!music.value);
 
@@ -95,7 +103,7 @@ class GameSound {
   /// Gets the sounds turned on ready ahead of time, e.g. as the game starts.
   void preload() {
     if (effects.value) _output.preload(effectFiles);
-    if (music.value) _output.preload([musicFile]);
+    if (music.value) _output.preload([_track]);
   }
 
   /// Starts the background music if it's on (stops it if off).
@@ -104,8 +112,18 @@ class GameSound {
       _music?.stop();
       _music = null;
     } else {
-      _music ??= _output.loop(musicFile, volume: _ducks > 0 ? _duckedVolume : _musicVolume);
+      _music ??= _output.loop(_track, volume: _ducks > 0 ? _duckedVolume : _musicVolume);
     }
+  }
+
+  /// Plays [file] as the music instead, e.g. a screen's own while it's open,
+  /// until set back to [musicFile].
+  void playMusic(String file) {
+    if (file == _track) return;
+    _track = file;
+    _music?.stop();
+    _music = null;
+    startMusic();
   }
 
   /// Turns the music down while a screen with sounds of its own is open,
@@ -159,6 +177,9 @@ class GameSound {
   // Rewards: pulls or stars received, an upgrade unlocked.
   void reward() => play('reward.mp3');
   void unlock() => play('unlock.mp3');
+
+  // The season recap: a card popping up in the mosaic of your drawings.
+  void recapPop() => play('recap_pop.mp3', volume: 0.5);
 
   // The summon, for the rarest card in the box.
   /// For the box landing (#296), played as it first touches down.
