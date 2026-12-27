@@ -808,6 +808,9 @@ STARS_FOR_WEEK_STAT = 3
 # The card album numbers its cards by season (season 0 holds the setup
 # drawings).
 SEASON_WEEKS = 6
+# Closing a season's recap for the first time earns this many pulls, once per
+# season (`app.season_recap`).
+SEASON_RECAP_PULLS = 10
 
 
 def season_of(week: int) -> int:

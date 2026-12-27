@@ -17,7 +17,9 @@ sessions have no seasons, and no recap.
   and the season champions: each stat's first places, ties included.
 
 Nothing is stored: it's all read from the drawings, the boosts, the fights,
-the hurries and the trophies."""
+the hurries and the trophies. Closing a season's recap for the first time
+earns `rules.SEASON_RECAP_PULLS` pulls, once per season: their grants also
+tell whether you've seen it."""
 
 import uuid
 from collections import Counter
@@ -32,6 +34,7 @@ from app.models import (
     BusyStreakDay,
     Character,
     Fight,
+    PullGrant,
     Server,
     ServerSeat,
     Trophy,
@@ -56,6 +59,52 @@ def is_open(server: Server, season: int, today: int) -> bool:
     """Whether `season`'s recap is open on `today`: once the next season
     started."""
     return season >= 1 and today > last_day(server, season)
+
+
+def open_seasons(server: Server, today: int) -> list[int]:
+    """The seasons whose recap is open on `today`, oldest first; none in
+    speed mode, which has no seasons."""
+    if server.mode == "speed":
+        return []
+    seasons = []
+    while is_open(server, len(seasons) + 1, today):
+        seasons.append(len(seasons) + 1)
+    return seasons
+
+
+def _reason(season: int, n: int) -> str:
+    return f"season-recap:{season}:{n}"
+
+
+def unseen(session: Session, server: Server, seat: ServerSeat, today: int) -> list[int]:
+    """The open seasons whose recap `seat` hasn't closed yet, oldest first:
+    their pulls are still to earn."""
+    seasons = open_seasons(server, today)
+    if not seasons:
+        return []
+    seen = set(
+        session.scalars(
+            select(PullGrant.reason).where(
+                PullGrant.seat_id == seat.id,
+                PullGrant.reason.in_([_reason(s, 1) for s in seasons]),
+            )
+        )
+    )
+    return [s for s in seasons if _reason(s, 1) not in seen]
+
+
+def seen(session: Session, seat: ServerSeat, season: int) -> None:
+    """`seat` closed `season`'s recap: the first time, its pulls are theirs."""
+    if session.scalar(
+        select(PullGrant.id).where(
+            PullGrant.seat_id == seat.id, PullGrant.reason == _reason(season, 1)
+        )
+    ):
+        return
+    session.add_all(
+        PullGrant(seat_id=seat.id, reason=_reason(season, n))
+        for n in range(1, rules.SEASON_RECAP_PULLS + 1)
+    )
 
 
 @dataclass(frozen=True)
