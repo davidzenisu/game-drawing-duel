@@ -5,7 +5,8 @@ sessions have no seasons, and no recap.
 
 - **You**: the challengers you drew that were fought in the season's weeks
   (as the week ranking counts them), the boost stars they got (chance's
-  too) and from whom most, your three most boosted with the most they could
+  too) and from whom most, the boost stars you gave the challengers fought
+  in its weeks (chance's too) and to whose most, your three most boosted with the most they could
   have got, the strongest challenger you defeated and the strongest that
   defeated you (by its stars in the fight, the earlier on a tie; fights you
   gave up don't count), and the player whose hurries hit you most, with a
@@ -100,6 +101,8 @@ class You:
     drawings: list[Character]
     boost_stars: int
     fan: PlayerTotal | None
+    boosts_given: int
+    favourite: PlayerTotal | None
     top: list[Boosted]
     best_win: Fought | None
     nemesis: Fought | None
@@ -162,8 +165,30 @@ def _you(
             stars[challenger] += given
             fans[booster] += given
     seats = {s.id: s for s in server.seats}
-    fan = max(
-        fans.items(), key=lambda item: (item[1], -seats[item[0]].position), default=None
+
+    def most(counts: Counter[uuid.UUID]) -> PlayerTotal | None:
+        """The seat with the most, the first in the roster on a tie."""
+        found = max(
+            counts.items(),
+            key=lambda item: (item[1], -seats[item[0]].position),
+            default=None,
+        )
+        return PlayerTotal(seats[found[0]], found[1]) if found else None
+
+    favourites: Counter[uuid.UUID] = Counter(
+        dict(
+            session.execute(
+                select(Character.artist_seat_id, func.sum(Boost.stars))
+                .join(Boost, Boost.challenger_id == Character.id)
+                .where(
+                    Boost.booster_seat_id == seat.id,
+                    Character.server_id == server.id,
+                    Character.day >= drawn_from,
+                    Character.day <= drawn_to,
+                )
+                .group_by(Character.artist_seat_id)
+            ).all()
+        )
     )
     top = sorted(
         (c for c in drawings if stars[c.id] > 0),
@@ -172,7 +197,9 @@ def _you(
     return You(
         drawings=drawings,
         boost_stars=sum(stars.values()),
-        fan=PlayerTotal(seats[fan[0]], fan[1]) if fan else None,
+        fan=most(fans),
+        boosts_given=sum(favourites.values()),
+        favourite=most(favourites),
         top=[
             Boosted(
                 c,

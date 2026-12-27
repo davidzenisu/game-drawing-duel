@@ -1932,6 +1932,17 @@ class MockGameSession extends GameSession {
     final fan = fans.entries.isEmpty
         ? null
         : fans.entries.reduce((a, b) => b.value > a.value ? b : a);
+    // You give all of your stars every day, the most to one friend.
+    final given = <Player, int>{};
+    for (var day = max(1, first - 1); friends.isNotEmpty && day <= last - 1; day++) {
+      for (var i = 0; i < Boost.stars; i++) {
+        final friend = friends[(day * 5 + i * (season + 1) + (i == 0 ? 0 : day)) % friends.length];
+        given[friend] = (given[friend] ?? 0) + 1;
+      }
+    }
+    final favourite = given.entries.isEmpty
+        ? null
+        : given.entries.reduce((a, b) => b.value > a.value ? b : a);
     final top = [...drawings.where((c) => starsOf(c) > 0)]
       ..sort((a, b) => starsOf(b).compareTo(starsOf(a)));
     final fought = _ranked(first - 2, last - 2).where((r) => r.card.artist != you.name);
@@ -1989,6 +2000,10 @@ class MockGameSession extends GameSession {
         drawings: drawings,
         boostStars: drawings.fold(0, (sum, c) => sum + starsOf(c)),
         fan: fan == null ? null : RecapPlayerTotal(player: fan.key, value: fan.value),
+        boostsGiven: given.values.fold(0, (sum, n) => sum + n),
+        favourite: favourite == null
+            ? null
+            : RecapPlayerTotal(player: favourite.key, value: favourite.value),
         top: [
           for (final c in top.take(3)) RecapBoosted(card: c, stars: starsOf(c), possible: possible),
         ],

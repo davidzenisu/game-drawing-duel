@@ -250,6 +250,8 @@ mixin _Arena on _ApiSessionBase {
         drawings: [for (final c in you.drawings) await _card(server, c)],
         boostStars: you.boostStars,
         fan: total(you.fan),
+        boostsGiven: you.boostsGiven,
+        favourite: total(you.favourite),
         top: [
           for (final b in you.top)
             RecapBoosted(

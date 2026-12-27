@@ -28,7 +28,9 @@ class RecapYou {
     required this.drawings,
     required this.boostStars,
     required this.top,
+    this.boostsGiven = 0,
     this.fan,
+    this.favourite,
     this.bestWin,
     this.nemesis,
     this.hurrier,
@@ -42,6 +44,11 @@ class RecapYou {
 
   /// The player who gave them the most boost stars.
   final RecapPlayerTotal? fan;
+
+  /// The boost stars you gave the challengers fought in the season (chance's
+  /// too), and the player whose challengers got the most of them.
+  final int boostsGiven;
+  final RecapPlayerTotal? favourite;
 
   /// Your three most boosted challengers, the most boosted first.
   final List<RecapBoosted> top;
@@ -85,8 +92,9 @@ class RecapFight {
   final int day;
 }
 
-/// A player and how much: your biggest fan's boost stars, or your hurrier's
-/// hurries and their [messages], newest first.
+/// A player and how much: your biggest fan's boost stars, the ones you gave
+/// your favourite, or your hurrier's hurries and their [messages], newest
+/// first.
 class RecapPlayerTotal {
   const RecapPlayerTotal({required this.player, required this.value, this.messages = const []});
 

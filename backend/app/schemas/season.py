@@ -40,8 +40,8 @@ class RecapFight(BaseModel):
 
 
 class RecapPlayerTotal(BaseModel):
-    """A player and how much: your biggest fan's boost stars, or your
-    hurrier's hurries."""
+    """A player and how much: your biggest fan's boost stars, the ones you
+    gave your favourite, or your hurrier's hurries."""
 
     position: int
     value: int
@@ -58,6 +58,10 @@ class RecapYou(BaseModel):
     boost_stars: int
     # The player who gave them the most boost stars.
     fan: RecapPlayerTotal | None = None
+    # The boost stars you gave the challengers fought in the season, and the
+    # player whose challengers got the most of them.
+    boosts_given: int
+    favourite: RecapPlayerTotal | None = None
     # Your three most boosted challengers, the most boosted first.
     top: list[RecapBoosted]
     # The strongest challenger you defeated, and the strongest that defeated

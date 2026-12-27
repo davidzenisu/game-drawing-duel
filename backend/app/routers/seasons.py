@@ -90,6 +90,8 @@ def _response(recap: season_recap.Recap) -> SeasonRecapResponse:
             drawings=[character(c) for c in you.drawings],
             boost_stars=you.boost_stars,
             fan=total(you.fan),
+            boosts_given=you.boosts_given,
+            favourite=total(you.favourite),
             top=[
                 RecapBoosted(
                     character=character(b.character),

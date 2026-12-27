@@ -97,6 +97,24 @@ class SeasonRecapTests(ArenaTestCase):
             [(b["character"]["id"], b["stars"]) for b in you["top"]],
             [(str(c.id), stars[str(c.id)]) for c in top],
         )
+        # The ones you gave, to whose challengers most.
+        with self.session_factory() as session:
+            seat = self.seat(session)
+            given = Counter()
+            for artist, stars_given in session.execute(
+                select(Character.artist_seat_id, Boost.stars)
+                .join(Boost, Boost.challenger_id == Character.id)
+                .where(Boost.booster_seat_id == seat.id, Character.day <= 12)
+            ):
+                given[positions[artist]] += stars_given
+        self.assertGreater(you["boosts_given"], 0)
+        self.assertEqual(you["boosts_given"], sum(given.values()))
+        self.assertEqual(you["favourite"]["value"], max(given.values()))
+        self.assertEqual(
+            you["favourite"]["position"],
+            min(p for p, n in given.items() if n == max(given.values())),
+            "the first in the roster on a tie",
+        )
         for b, most in zip(you["top"], possible, strict=True):
             self.assertEqual(b["possible"], max(most, b["stars"]))
             self.assertGreaterEqual(b["possible"], b["stars"])

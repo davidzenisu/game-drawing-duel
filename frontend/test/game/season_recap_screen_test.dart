@@ -30,6 +30,9 @@ void main() {
     expect(you.boostStars, greaterThan(0));
     expect(you.fan, isNotNull);
     expect(you.fan!.player.isYou, isFalse);
+    expect(you.boostsGiven, greaterThan(0));
+    expect(you.favourite!.player.isYou, isFalse);
+    expect(you.favourite!.value, lessThanOrEqualTo(you.boostsGiven));
     expect(you.top, hasLength(3));
     expect(you.top.every((b) => b.stars <= b.possible && b.share <= 1), isTrue);
     expect([
@@ -102,6 +105,10 @@ void main() {
     expect(find.text('Your biggest fan'), findsOneWidget);
     expect(find.text(you.fan!.player.name), findsOneWidget);
     await next();
+    expect(find.text('The player you boosted most'), findsOneWidget);
+    expect(find.text(you.favourite!.player.name), findsOneWidget);
+    expect(find.text('got ${you.favourite!.value}\u00a0★ from you'), findsOneWidget);
+    await next();
     expect(find.text('Your most boosted'), findsOneWidget);
     for (final b in you.top) {
       expect(find.text('${(b.share * 100).round()}%'), findsWidgets);
@@ -122,6 +129,9 @@ void main() {
     expect(find.text('Your season'), findsOneWidget);
     expect(find.text('${you.drawings.length}'), findsOneWidget);
     expect(find.text('+${you.boostStars} ★'), findsOneWidget);
+    expect(find.text('${you.boostsGiven} ★'), findsOneWidget);
+    expect(find.text('your favourite · ${you.favourite!.value} ★'), findsOneWidget);
+    expect(find.text('Your drawings', skipOffstage: false), findsNothing, reason: 'not needed');
     expect(find.text('Season champions', skipOffstage: false), findsOneWidget);
     for (final stat in PlayerStatKind.values) {
       expect(find.text(stat.label, skipOffstage: false), findsOneWidget);

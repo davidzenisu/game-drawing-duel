@@ -108,7 +108,18 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
 }
 
 /// The pages of the story, the overview last.
-enum _StoryPage { intro, drawings, boosts, fan, top, bestWin, nemesis, hurrier, overview }
+enum _StoryPage {
+  intro,
+  drawings,
+  boosts,
+  fan,
+  favourite,
+  top,
+  bestWin,
+  nemesis,
+  hurrier,
+  overview,
+}
 
 /// A story page: a dark, colourful background with floating sparkles,
 /// progress bars on top, and its content animating in.
@@ -135,6 +146,7 @@ class _Story extends StatelessWidget {
     _StoryPage.drawings: (Color(0xFFFF512F), Color(0xFFDD2476)),
     _StoryPage.boosts: (Color(0xFFF7971E), Color(0xFFFF5E62)),
     _StoryPage.fan: (Color(0xFFEC008C), Color(0xFF7B2FF7)),
+    _StoryPage.favourite: (Color(0xFF4568DC), Color(0xFFB06AB3)),
     _StoryPage.top: (Color(0xFF11998E), Color(0xFF2B5876)),
     _StoryPage.bestWin: (Color(0xFFDAA520), Color(0xFF8E2DE2)),
     _StoryPage.nemesis: (Color(0xFF8E0E00), Color(0xFF1F1C18)),
@@ -271,6 +283,7 @@ class _Story extends StatelessWidget {
       _StoryPage.drawings => _DrawingsPage(season: recap.season, drawings: you.drawings),
       _StoryPage.boosts => _BoostsPage(stars: you.boostStars, drawings: you.drawings.length),
       _StoryPage.fan => _FanPage(fan: you.fan, total: you.boostStars),
+      _StoryPage.favourite => _FavouritePage(favourite: you.favourite, total: you.boostsGiven),
       _StoryPage.top => _TopPage(top: you.top),
       _StoryPage.bestWin => _FightPage(fight: you.bestWin, won: true),
       _StoryPage.nemesis => _FightPage(fight: you.nemesis, won: false),
@@ -519,7 +532,6 @@ class _DrawingsPage extends StatelessWidget {
         ],
       );
     }
-    final random = Random(drawings.length);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -530,28 +542,135 @@ class _DrawingsPage extends StatelessWidget {
         ),
         _Headline(drawings.length == 1 ? 'challenger' : 'challengers', delay: 300),
         const SizedBox(height: 20),
-        Flexible(
-          child: SingleChildScrollView(
-            physics: const NeverScrollableScrollPhysics(),
-            child: Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final (i, card) in drawings.indexed)
-                  _Pop(
-                    delay: 500 + i * 1200 ~/ drawings.length,
-                    from: Offset(random.nextDouble() * 4 - 2, random.nextDouble() * 4 - 2),
-                    child: Transform.rotate(
-                      angle: (random.nextDouble() - 0.5) * 0.25,
-                      child: _Card(card: card, width: drawings.length > 24 ? 40 : 56),
-                    ),
+        Flexible(child: _DrawingsReveal(drawings: drawings)),
+      ],
+    );
+  }
+}
+
+/// All your drawings as a grid of cards, seen through a camera: it starts
+/// close on the first as it pops up, then zooms out while the others pop up
+/// one after another, until all of them show.
+class _DrawingsReveal extends StatefulWidget {
+  const _DrawingsReveal({required this.drawings});
+
+  final List<CharacterCard> drawings;
+
+  @override
+  State<_DrawingsReveal> createState() => _DrawingsRevealState();
+}
+
+class _DrawingsRevealState extends State<_DrawingsReveal> with SingleTickerProviderStateMixin {
+  late final _camera = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2800),
+  );
+
+  /// When the camera starts zooming out, and when the last card pops up.
+  static const _zoomFrom = 0.18;
+  static const _lastCard = 0.85;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_camera.isDismissed) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _camera.value = 1;
+      } else {
+        _camera.forward();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _camera.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final drawings = widget.drawings;
+    final count = drawings.length;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 6.0;
+        final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 400.0;
+        final height = constraints.maxHeight.isFinite ? constraints.maxHeight : 400.0;
+        // The biggest cards that fit them all.
+        var card = 80.0;
+        var columns = 1;
+        while (true) {
+          columns = max(1, ((width + gap) / (card + gap)).floor());
+          final rows = (count / columns).ceil();
+          if (card <= 16 || rows * (card / cardAspectRatio + gap) - gap <= height) break;
+          card -= 2;
+        }
+        final cardHeight = card / cardAspectRatio;
+        final rows = (count / columns).ceil();
+        final gridWidth = min(count, columns) * (card + gap) - gap;
+        final gridHeight = rows * (cardHeight + gap) - gap;
+        final first = Offset(card / 2, cardHeight / 2);
+        final center = Offset(gridWidth / 2, gridHeight / 2);
+        // Close enough on the first that it fills most of the view.
+        final close = max(1.0, min(gridWidth * 0.7 / card, gridHeight * 0.7 / cardHeight));
+        final random = Random(count);
+        final tilts = [for (var i = 0; i < count; i++) (random.nextDouble() - 0.5) * 0.25];
+        return ClipRect(
+          child: SizedBox(
+            width: gridWidth,
+            height: gridHeight,
+            child: AnimatedBuilder(
+              animation: _camera,
+              builder: (context, _) {
+                final t = _camera.value;
+                final zoom = Curves.easeInOutCubic.transform(
+                  ((t - _zoomFrom) / (1 - _zoomFrom)).clamp(0.0, 1.0),
+                );
+                // The cards are laid out as big as close up, so they stay
+                // sharp there, and shrink as the camera zooms out.
+                final scale = (close + (1 - close) * zoom) / close;
+                final focus = Offset.lerp(first, center, zoom)! * close;
+                final camera = Matrix4.translationValues(center.dx, center.dy, 0)
+                    .multiplied(Matrix4.diagonal3Values(scale, scale, 1))
+                    .multiplied(Matrix4.translationValues(-focus.dx, -focus.dy, 0));
+                return Transform(
+                  transform: camera,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      for (final (i, drawing) in drawings.indexed)
+                        Positioned(
+                          left: (i % columns) * (card + gap) * close,
+                          top: (i ~/ columns) * (cardHeight + gap) * close,
+                          width: card * close,
+                          child: Builder(
+                            builder: (context) {
+                              final appears = i == 0
+                                  ? 0.0
+                                  : _zoomFrom + (_lastCard - _zoomFrom) * i / count;
+                              final pop = ((t - appears) / 0.08).clamp(0.0, 1.0);
+                              return Opacity(
+                                opacity: pop,
+                                child: Transform.scale(
+                                  scale: 0.4 + 0.6 * Curves.easeOutBack.transform(pop),
+                                  child: Transform.rotate(
+                                    angle: tilts[i],
+                                    child: _Card(card: drawing, width: card * close),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                    ],
                   ),
-              ],
+                );
+              },
             ),
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 }
@@ -673,6 +792,72 @@ class _FanPage extends StatelessWidget {
         const SizedBox(height: 12),
         if (total > 0)
           _Caption('${(100 * fan.value / total).round()}% of all your boost stars.', delay: 600),
+      ],
+    );
+  }
+}
+
+/// The player whose challengers you boosted most, stars flying into their
+/// name.
+class _FavouritePage extends StatelessWidget {
+  const _FavouritePage({required this.favourite, required this.total});
+
+  final RecapPlayerTotal? favourite;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final favourite = this.favourite;
+    if (favourite == null) {
+      return const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _Pop(child: Icon(Icons.volunteer_activism_outlined, size: 96, color: Colors.white)),
+          _Headline("You didn't boost anyone this season", delay: 200),
+          SizedBox(height: 12),
+          _Caption('Your stars are waiting for their favourite.', delay: 400),
+        ],
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const _Caption('The player you boosted most'),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 180,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              for (var i = 0; i < 10; i++)
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: Duration(milliseconds: 900 + i * 90),
+                  curve: Curves.easeInCubic,
+                  builder: (context, t, child) => Transform.translate(
+                    offset: Offset.fromDirection(i * pi / 5 + t * 1.5, 130 * (1 - t)),
+                    child: Opacity(opacity: sin(t * pi).clamp(0.0, 1.0), child: child),
+                  ),
+                  child: const Icon(Icons.star_rounded, color: AppPalette.star, size: 24),
+                ),
+              _Pop(
+                delay: 700,
+                child: Text(
+                  favourite.player.name,
+                  textAlign: TextAlign.center,
+                  style: _bigNumber(context)?.copyWith(fontSize: 52),
+                ),
+              ),
+            ],
+          ),
+        ),
+        _Headline('got ${favourite.value}\u00a0★ from you', delay: 900),
+        const SizedBox(height: 12),
+        if (total > 0)
+          _Caption(
+            '${(100 * favourite.value / total).round()}% of the $total\u00a0★ you gave.',
+            delay: 1100,
+          ),
       ],
     );
   }
@@ -1052,6 +1237,20 @@ class _Overview extends StatelessWidget {
         label: you.fan == null ? 'no biggest fan' : 'biggest fan · ${you.fan!.value} ★',
       ),
       _SummaryTile(
+        icon: Icons.volunteer_activism_rounded,
+        color: const Color(0xFF4568DC),
+        value: you.favourite?.player.name ?? '—',
+        label: you.favourite == null
+            ? 'you boosted nobody'
+            : 'your favourite · ${you.favourite!.value} ★',
+      ),
+      _SummaryTile(
+        icon: Icons.auto_awesome_rounded,
+        color: const Color(0xFF11998E),
+        value: '${you.boostsGiven} ★',
+        label: 'boost stars given',
+      ),
+      _SummaryTile(
         icon: Icons.alarm_rounded,
         color: const Color(0xFFE53935),
         value: you.hurrier?.player.name ?? '—',
@@ -1156,29 +1355,6 @@ class _Overview extends StatelessWidget {
                                           : 'Your nemesis: ${fight.stars} ★ vs your ${fight.yourStars} ★, on day ${fight.day}',
                                     ),
                                   ),
-                          ),
-                      ],
-                    ),
-                  ],
-                  if (you.drawings.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    Text('Your drawings', style: textTheme.titleMedium),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final c in you.drawings)
-                          Semantics(
-                            button: true,
-                            label: 'Your drawing: ${c.title}',
-                            child: GestureDetector(
-                              onTap: () => _open(context, c, 'Drawn by you'),
-                              child: SizedBox(
-                                width: 52,
-                                child: CardboardCard(child: SketchView(c.sketch)),
-                              ),
-                            ),
                           ),
                       ],
                     ),

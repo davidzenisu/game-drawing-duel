@@ -3831,7 +3831,7 @@
         "type": "object"
       },
       "RecapPlayerTotal": {
-        "description": "A player and how much: your biggest fan's boost stars, or your\nhurrier's hurries.",
+        "description": "A player and how much: your biggest fan's boost stars, the ones you\ngave your favourite, or your hurrier's hurries.",
         "properties": {
           "messages": {
             "default": [],
@@ -3902,6 +3902,10 @@
             "title": "Boost Stars",
             "type": "integer"
           },
+          "boosts_given": {
+            "title": "Boosts Given",
+            "type": "integer"
+          },
           "drawings": {
             "items": {
               "$ref": "#/components/schemas/CharacterResponse"
@@ -3910,6 +3914,16 @@
             "type": "array"
           },
           "fan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapPlayerTotal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "favourite": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/RecapPlayerTotal"
@@ -3950,6 +3964,7 @@
         "required": [
           "drawings",
           "boost_stars",
+          "boosts_given",
           "top"
         ],
         "title": "RecapYou",

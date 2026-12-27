@@ -11,8 +11,10 @@ class RecapYou {
   RecapYou({
     this.bestWin,
     required this.boostStars,
+    required this.boostsGiven,
     this.drawings = const [],
     this.fan,
+    this.favourite,
     this.hurrier,
     this.nemesis,
     this.top = const [],
@@ -22,9 +24,13 @@ class RecapYou {
 
   int boostStars;
 
+  int boostsGiven;
+
   List<CharacterResponse> drawings;
 
   RecapPlayerTotal? fan;
+
+  RecapPlayerTotal? favourite;
 
   RecapPlayerTotal? hurrier;
 
@@ -35,8 +41,10 @@ class RecapYou {
   Map<String, dynamic> toJson() => <String, dynamic>{
     r'best_win': bestWin,
     r'boost_stars': boostStars,
+    r'boosts_given': boostsGiven,
     r'drawings': drawings,
     r'fan': fan,
+    r'favourite': favourite,
     r'hurrier': hurrier,
     r'nemesis': nemesis,
     r'top': top,
@@ -53,8 +61,10 @@ class RecapYou {
     return RecapYou(
       bestWin: RecapFight.fromJson(json[r'best_win']),
       boostStars: mapValueOfType<int>(json, r'boost_stars')!,
+      boostsGiven: mapValueOfType<int>(json, r'boosts_given')!,
       drawings: CharacterResponse.listFromJson(json[r'drawings']),
       fan: RecapPlayerTotal.fromJson(json[r'fan']),
+      favourite: RecapPlayerTotal.fromJson(json[r'favourite']),
       hurrier: RecapPlayerTotal.fromJson(json[r'hurrier']),
       nemesis: RecapFight.fromJson(json[r'nemesis']),
       top: RecapBoosted.listFromJson(json[r'top']),
@@ -67,5 +77,5 @@ class RecapYou {
   ].toList(growable: growable);
 
   /// The keys a JSON object must have.
-  static const requiredKeys = <String>{'boost_stars', 'drawings', 'top'};
+  static const requiredKeys = <String>{'boost_stars', 'boosts_given', 'drawings', 'top'};
 }

@@ -72,16 +72,17 @@ It's your own season, told like a "wrapped": a story of full-screen pages, each 
 | Page | What it shows |
 |---|---|
 | **Season N Wrapped** | the title, popping in |
-| **Your drawings** | how many challengers you drew that were fought in the season's weeks (as the week ranking counts them), counting up, and all of them flying in together as a mosaic of cards |
+| **Your drawings** | how many challengers you drew that were fought in the season's weeks (as the week ranking counts them), counting up, and all of them as a grid of cards: the camera starts close on the first as it pops up, then zooms out while the others pop up one after another, until all of them show |
 | **Boost stars** | the boost stars they got, chance's too, counting up as stars burst out, and the average per challenger |
 | **Your biggest fan** | the player who gave them the most boost stars, with hearts floating up, and their share of all your boost stars |
+| **The player you boosted most** | the player whose challengers fought in the season got the most of the boost stars you gave (chance's too), with stars flying into their name, and their share of all the boost stars you gave |
 | **Your most boosted** | your top 3 on a podium (2nd, 1st, 3rd), each with a ring filling up to its share of the most boost stars it could have got: every player who had it among their boost targets giving it all of their stars of the day |
 | **Your best win** | the strongest challenger you defeated, by its stars in the fight (the earlier fight on a tie), slamming in against your fighters' stars |
 | **Your nemesis** | the strongest challenger that defeated you in a fight you sent fighters to (fights you gave up don't count), shaking in |
-| **Your hurrier** | the player whose hurries hit you most (the first to hurry you on a tie), with an alarm clock ringing and up to 5 of their messages popping up as chat bubbles, newest first |
+| **Your hurrier** | the player whose hurries hit you most (the first to hurry you on a tie; on any other tie, the first in the roster), with an alarm clock ringing and up to 5 of their messages popping up as chat bubbles, newest first |
 
 A page with nothing to show says so lightly ("Undefeated!", "Nobody hurried you"…) rather than disappearing, so the story has the same pages for everyone. With animations turned off on the device, the sparkles stay still.
 
-The story ends on an **overview**: your season at a glance (challengers drawn, boost stars, biggest fan, hurrier), your top 3, best win and nemesis, and all your drawings, each opening its details: the drawing big (tap it for full screen), what got it there, who drew it, the day and theme, and who wrote its prompt. Below them come the **season champions**: every player's season totals of the week's player stats (Giant Slayer, Grand Artist, Addict, Hurry Crew, Prompt Engineer; Addict counts their longest streak within the season), the trophies of each they won over the season's weeks, and each stat's champions, its first places, ties included, if anyone scored. **Replay** plays the story again. Once more seasons are over, chips at the top switch between their recaps.
+The story ends on an **overview**: your season at a glance (challengers drawn, boost stars received and given, biggest fan, the player you boosted most, hurrier), and your top 3, best win and nemesis, each opening its details: the drawing big (tap it for full screen), what got it there, who drew it, the day and theme, and who wrote its prompt. Below them come the **season champions**: every player's season totals of the week's player stats (Giant Slayer, Grand Artist, Addict, Hurry Crew, Prompt Engineer; Addict counts their longest streak within the season), the trophies of each they won over the season's weeks, and each stat's champions, its first places, ties included, if anyone scored. **Replay** plays the story again. Once more seasons are over, chips at the top switch between their recaps.
 
 Speed mode has no weeks, so it has no seasons, and no recap, either.
