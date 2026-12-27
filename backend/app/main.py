@@ -27,6 +27,7 @@ from app.routers import (
     me,
     player_stats,
     pool,
+    seasons,
     servers,
     setup,
     suggestions,
@@ -135,6 +136,7 @@ app.include_router(gifts.router, dependencies=_authenticated)
 app.include_router(suggestions.router, dependencies=_authenticated)
 app.include_router(achievements.router, dependencies=_authenticated)
 app.include_router(player_stats.router, dependencies=_authenticated)
+app.include_router(seasons.router, dependencies=_authenticated)
 # Also needs the content permission.
 app.include_router(content.router, dependencies=_authenticated)
 app.include_router(admin.router, dependencies=_authenticated)

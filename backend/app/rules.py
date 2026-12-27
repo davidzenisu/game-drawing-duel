@@ -815,6 +815,13 @@ def season_of(week: int) -> int:
     return max(week - 1, 0) // SEASON_WEEKS + 1
 
 
+def season_weeks(season: int) -> range:
+    """The weeks of `season`: weeks 0 to 6 for season 1 (the launch week on
+    top), then `SEASON_WEEKS` each."""
+    first = 0 if season == 1 else (season - 1) * SEASON_WEEKS + 1
+    return range(first, season * SEASON_WEEKS + 1)
+
+
 # The Addict streak (`app.player_stats`) starts over every this many weeks,
 # counted from the launch week: weeks 0 to 3, 4 to 7 and so on.
 ADDICT_ROUND_WEEKS = 4

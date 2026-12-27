@@ -3758,6 +3758,218 @@
         "title": "RecalculateResponse",
         "type": "object"
       },
+      "RecapBoosted": {
+        "description": "One of your most boosted challengers of the season.",
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "possible": {
+            "title": "Possible",
+            "type": "integer"
+          },
+          "stars": {
+            "title": "Stars",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "character",
+          "stars",
+          "possible"
+        ],
+        "title": "RecapBoosted",
+        "type": "object"
+      },
+      "RecapFight": {
+        "description": "A fight of yours: the challenger, its stars in the fight and your\nfighters', and its day.",
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "day": {
+            "title": "Day",
+            "type": "integer"
+          },
+          "stars": {
+            "title": "Stars",
+            "type": "integer"
+          },
+          "your_stars": {
+            "title": "Your Stars",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "character",
+          "stars",
+          "your_stars",
+          "day"
+        ],
+        "title": "RecapFight",
+        "type": "object"
+      },
+      "RecapPlayer": {
+        "properties": {
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "stats": {
+            "items": {
+              "$ref": "#/components/schemas/RecapStat"
+            },
+            "title": "Stats",
+            "type": "array"
+          }
+        },
+        "required": [
+          "position",
+          "stats"
+        ],
+        "title": "RecapPlayer",
+        "type": "object"
+      },
+      "RecapPlayerTotal": {
+        "description": "A player and how much: your biggest fan's boost stars, the ones you\ngave your favourite, or your hurrier's hurries.",
+        "properties": {
+          "messages": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "position",
+          "value"
+        ],
+        "title": "RecapPlayerTotal",
+        "type": "object"
+      },
+      "RecapStat": {
+        "properties": {
+          "champion": {
+            "title": "Champion",
+            "type": "boolean"
+          },
+          "stat": {
+            "title": "Stat",
+            "type": "string"
+          },
+          "trophies": {
+            "title": "Trophies",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stat",
+          "value",
+          "trophies",
+          "champion"
+        ],
+        "title": "RecapStat",
+        "type": "object"
+      },
+      "RecapYou": {
+        "description": "Your own season: your story's pages.",
+        "properties": {
+          "best_win": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapFight"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "boost_stars": {
+            "title": "Boost Stars",
+            "type": "integer"
+          },
+          "boosts_given": {
+            "title": "Boosts Given",
+            "type": "integer"
+          },
+          "drawings": {
+            "items": {
+              "$ref": "#/components/schemas/CharacterResponse"
+            },
+            "title": "Drawings",
+            "type": "array"
+          },
+          "fan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapPlayerTotal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "favourite": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapPlayerTotal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hurrier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapPlayerTotal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nemesis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapFight"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "top": {
+            "items": {
+              "$ref": "#/components/schemas/RecapBoosted"
+            },
+            "title": "Top",
+            "type": "array"
+          }
+        },
+        "required": [
+          "drawings",
+          "boost_stars",
+          "boosts_given",
+          "top"
+        ],
+        "title": "RecapYou",
+        "type": "object"
+      },
       "ReceivedHurry": {
         "description": "A hurry that hit a player: who sent it, never its message.",
         "properties": {
@@ -3781,6 +3993,32 @@
           "sender_position"
         ],
         "title": "ReceivedHurry",
+        "type": "object"
+      },
+      "SeasonRecapResponse": {
+        "description": "A finished season's recap, open from the first day of the next\nseason: your own season, and every player's season totals.",
+        "properties": {
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/RecapPlayer"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          },
+          "you": {
+            "$ref": "#/components/schemas/RecapYou"
+          }
+        },
+        "required": [
+          "season",
+          "players",
+          "you"
+        ],
+        "title": "SeasonRecapResponse",
         "type": "object"
       },
       "SeatResponse": {
@@ -8308,6 +8546,74 @@
         "summary": "Get Ranking",
         "tags": [
           "today"
+        ]
+      }
+    },
+    "/servers/{code}/seasons/{season}/recap": {
+      "get": {
+        "description": "`season`'s recap, from the first day of the next season on: your own\nseason (your drawings, the boost stars they got and from whom most, your\nmost boosted, your best win and your nemesis, your hurrier) and every\nplayer's season totals of the week stats with their trophies and the\nseason champions. Speed mode sessions have no seasons.\n\nWith `preview`, for server admins to test it on a live server: the\nseason going on too, with its numbers up to today.",
+        "operationId": "get_season_recap_servers__code__seasons__season__recap_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "title": "Season",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "preview",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Preview",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonRecapResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Season Recap",
+        "tags": [
+          "seasons"
         ]
       }
     },
