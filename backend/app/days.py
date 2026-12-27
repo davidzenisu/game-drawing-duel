@@ -42,6 +42,11 @@ from app.rules import (
 # Stands in if the author of a missing prompt got no hint ("NO PROMPT").
 FALLBACK_TITLE = "The Mystery Challenger"
 
+# How long after midnight UTC a regular server still takes the drawing of the
+# day before, for one started before midnight: the drawing time, a slow
+# upload and some looking at it.
+LATE_DRAWING = timedelta(minutes=10)
+
 
 def _launch_date(server: Server) -> date:
     launched = server.launched_at
@@ -61,6 +66,33 @@ def current_day(server: Server, now: datetime | None = None) -> int:
         return speed.clock(server, now).day
     today = (now or datetime.now(UTC)).astimezone(UTC).date()
     return (today - _launch_date(server)).days + 1
+
+
+class DayOver(Exception):
+    """What a player sent was made for a day that's over."""
+
+
+def day_sent_for(
+    server: Server, sent: int | None, *, late: timedelta = timedelta()
+) -> int:
+    """The day of the game something a player sends counts for: today, if it
+    was made for today (`sent`, the day the app showed; None from app
+    versions that don't tell). On a regular server, what was made for
+    yesterday still counts for yesterday until `late` after midnight UTC.
+    Raises `DayOver` otherwise, so nothing ever counts for a day it wasn't
+    made for."""
+    now = datetime.now(UTC)
+    today = current_day(server, now)
+    if sent is None or sent == today:
+        return today
+    if (
+        sent == today - 1
+        and not server.is_test
+        and not speed.is_speed(server)
+        and now - datetime.combine(now.date(), time(), tzinfo=UTC) < late
+    ):
+        return sent
+    raise DayOver
 
 
 def date_of_day(server: Server, day: int) -> date:

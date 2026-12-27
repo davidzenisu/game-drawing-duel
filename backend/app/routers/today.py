@@ -1,9 +1,11 @@
 """The daily loop: today's prompt and challenger, and moving days on."""
 
 import uuid
+from datetime import timedelta
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import and_, or_, select
+from fastapi import APIRouter, HTTPException, Query, status
+from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -24,6 +26,7 @@ from app.auth import CurrentPlayer, Reveal
 from app.deps import Code, DbSession, running_game
 from app.drawings import save_character
 from app.models import (
+    BusyStreakDay,
     ChallengerPrompt,
     Character,
     DayEnd,
@@ -79,6 +82,33 @@ from app.schemas import (
 from app.storage import Files
 
 router = APIRouter(prefix="/servers", tags=["today"])
+
+SentDay = Annotated[
+    int | None,
+    Query(
+        alias="day",
+        description="The day of the game this was made for. Answers 412 if that "
+        "day is over, instead of counting it for today. Without it, it counts "
+        "for today.",
+    ),
+]
+
+
+def _day_sent_for(
+    server: Server,
+    sent: int | None,
+    *,
+    late: timedelta = timedelta(),
+    detail: str = "That day is over, a new day has started",
+) -> int:
+    """`days.day_sent_for`, answering 412 once that day is over: 410 is a
+    cancelled server's."""
+    try:
+        return days.day_sent_for(server, sent, late=late)
+    except days.DayOver as error:
+        raise HTTPException(
+            status.HTTP_412_PRECONDITION_FAILED, detail=detail
+        ) from error
 
 
 def _least_picked_positions(
@@ -279,7 +309,11 @@ def get_today(code: Code, player: CurrentPlayer, session: DbSession) -> TodayRes
 
 @router.post("/{code}/today/prompt", response_model=TodayResponse)
 def write_prompt(
-    code: Code, body: PromptSubmit, player: CurrentPlayer, session: DbSession
+    code: Code,
+    body: PromptSubmit,
+    player: CurrentPlayer,
+    session: DbSession,
+    sent_day: SentDay = None,
 ) -> TodayResponse:
     """Step 1: chooses the person who fits today's description best (anyone
     but yourself) and writes their challenger title; the next player draws
@@ -287,7 +321,7 @@ def write_prompt(
     the players the week picked least so far (`rules.STARS_FOR_LEAST_PICKED`,
     see `days.least_picked_seats`). Once a day."""
     server, seat = running_game(session, code, player.id)
-    day = days.current_day(server)
+    day = _day_sent_for(server, sent_day)
     if not days.prompts_on(server, day):
         raise HTTPException(
             status.HTTP_409_CONFLICT, detail="No challenger prompts today"
@@ -337,11 +371,16 @@ def draw_challenger(
     player: CurrentPlayer,
     session: DbSession,
     files: Files,
+    sent_day: SentDay = None,
 ) -> TodayResponse:
     """Step 2: draws today's prompt. The challenger joins the pool as a hero
-    and earns a pull and stars (`rules.STARS_FOR_CHALLENGER`). Once a day."""
+    and earns a pull and stars (`rules.STARS_FOR_CHALLENGER`). Once a day.
+
+    One drawn for yesterday (`day`) still counts for yesterday, its prompt
+    and its rewards, for a few minutes after midnight UTC
+    (`days.LATE_DRAWING`)."""
     server, seat = running_game(session, code, player.id)
-    day = days.current_day(server)
+    day = _day_sent_for(server, sent_day, late=days.LATE_DRAWING)
     prompt = days.prompt_to_draw(session, server, day, seat)
     if prompt is None:
         raise HTTPException(
@@ -368,6 +407,13 @@ def draw_challenger(
         # Besides a won fight, the only pull to earn each day.
         session.add(PullGrant(seat_id=seat.id, reason=f"challenger:day-{day}"))
         session.add(stars.grant(seat.id, f"challenger:day-{day}", STARS_FOR_CHALLENGER))
+        # Sent after its day: the streak may have counted that day as skipped
+        # already, so it's worked out again.
+        session.execute(
+            delete(BusyStreakDay).where(
+                BusyStreakDay.seat_id == seat.id, BusyStreakDay.day >= day
+            )
+        )
 
     save_character(
         session,
@@ -385,7 +431,10 @@ def draw_challenger(
 
 @router.post("/{code}/today/challenger/retry", response_model=TodayResponse)
 def retry_challenger(
-    code: Code, player: CurrentPlayer, session: DbSession
+    code: Code,
+    player: CurrentPlayer,
+    session: DbSession,
+    sent_day: SentDay = None,
 ) -> TodayResponse:
     """Pays the stars for drawing today's prompt again
     (`rules.CHALLENGER_RETRY_STARS`): the app throws the drawing it hasn't
@@ -396,7 +445,12 @@ def retry_challenger(
         raise HTTPException(
             status.HTTP_409_CONFLICT, detail="There are no retries in speed mode"
         )
-    day = days.current_day(server)
+    day = _day_sent_for(
+        server,
+        sent_day,
+        detail="A new day has started: you can't draw this one again, but you can "
+        "still send it for a few minutes",
+    )
     if days.prompt_to_draw(session, server, day, seat) is None:
         raise HTTPException(
             status.HTTP_409_CONFLICT, detail="There's no prompt to draw today"
@@ -456,7 +510,11 @@ def _fighters(
 
 @router.put("/{code}/today/fighters", response_model=TodayResponse)
 def pick_fighters(
-    code: Code, body: FightersSubmit, player: CurrentPlayer, session: DbSession
+    code: Code,
+    body: FightersSubmit,
+    player: CurrentPlayer,
+    session: DbSession,
+    sent_day: SentDay = None,
 ) -> TodayResponse:
     """Step 4: sends up to four of your characters against today's
     challenger, boosted yesterday, each portraying a different player, none
@@ -467,7 +525,7 @@ def pick_fighters(
     (`rules.REST_DAYS`). Outside speed mode, a win's rewards are held while
     One more is offered (`fights.hold_win`)."""
     server, seat = running_game(session, code, player.id)
-    day = days.current_day(server)
+    day = _day_sent_for(server, sent_day)
     fights.complete_boosts(session, server, day - 1)
     # Last week's fights give this week's win rates.
     fights.complete_fights(session, server, day - 1)
@@ -496,7 +554,9 @@ def pick_fighters(
 
 
 @router.post("/{code}/today/surrender", response_model=TodayResponse)
-def surrender(code: Code, player: CurrentPlayer, session: DbSession) -> TodayResponse:
+def surrender(
+    code: Code, player: CurrentPlayer, session: DbSession, sent_day: SentDay = None
+) -> TodayResponse:
     """Step 4, giving up: instead of picking fighters, gives up today's fight
     against a challenger you think can't be won. It counts as a loss, and
     the challenger's artist gets its stars as from any fight it won. Against
@@ -510,7 +570,7 @@ def surrender(code: Code, player: CurrentPlayer, session: DbSession) -> TodayRes
         raise HTTPException(
             status.HTTP_409_CONFLICT, detail="There's no giving up in speed mode"
         )
-    day = days.current_day(server)
+    day = _day_sent_for(server, sent_day)
     fights.complete_boosts(session, server, day - 1)
     fights.complete_fights(session, server, day - 1)
     challenger = fights.fight_challenger(session, server, day, seat)
@@ -536,7 +596,11 @@ def surrender(code: Code, player: CurrentPlayer, session: DbSession) -> TodayRes
 
 @router.put("/{code}/today/one-more", response_model=TodayResponse)
 def fight_one_more(
-    code: Code, body: FightersSubmit, player: CurrentPlayer, session: DbSession
+    code: Code,
+    body: FightersSubmit,
+    player: CurrentPlayer,
+    session: DbSession,
+    sent_day: SentDay = None,
 ) -> TodayResponse:
     """Step 4, double or nothing: fights the accepted One more, like
     `PUT .../today/fighters`. A win's rewards are held with the chain's; a
@@ -546,7 +610,7 @@ def fight_one_more(
         raise HTTPException(
             status.HTTP_409_CONFLICT, detail="There's no One more in speed mode"
         )
-    day = days.current_day(server)
+    day = _day_sent_for(server, sent_day)
     fights.complete_boosts(session, server, day - 1)
     fights.complete_fights(session, server, day - 1)
     challenger = fights.one_more_challenger(session, server, day, seat)
@@ -628,13 +692,17 @@ def decline_one_more(
 
 @router.put("/{code}/today/boosts", response_model=TodayResponse)
 def boost(
-    code: Code, body: BoostSubmit, player: CurrentPlayer, session: DbSession
+    code: Code,
+    body: BoostSubmit,
+    player: CurrentPlayer,
+    session: DbSession,
+    sent_day: SentDay = None,
 ) -> TodayResponse:
     """Step 3: spreads your boost stars across today's challengers to boost,
     replacing the ones you gave today. Once the day is over, chance spreads
     the stars you left."""
     server, seat = running_game(session, code, player.id)
-    day = days.current_day(server)
+    day = _day_sent_for(server, sent_day)
     # The fights of the week before give the boost stars (`app.boost_balance`).
     fights.complete_boosts(session, server, day - 1)
     fights.complete_fights(session, server, day - 1)

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'dart:async';
 
+import 'package:frontend/game/game_session.dart';
 import 'package:frontend/game/rules/models.dart';
 import 'package:frontend/game/rules/themes.dart';
 import 'package:frontend/game/screens/daily_hub_screen.dart';
@@ -318,6 +319,61 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets('a drawing refused because its day is over no longer keeps you from leaving', (
+    tester,
+  ) async {
+    _phone(tester);
+    final controller =
+        await launchedGame(
+              launchDate: firstMonday,
+              day: 2,
+              create: () => _TooLate(launchDate: firstMonday),
+            )
+            as _TooLate;
+    await _seenAll(controller);
+    await tester.pumpWidget(MaterialApp(home: DailyHubScreen(controller: controller)));
+    await tester.pumpAndSettle();
+    if (find.text("Let's go").evaluate().isNotEmpty) {
+      await tester.tap(find.text("Let's go"));
+      await tester.pumpAndSettle();
+    }
+    await tester.ensureVisible(find.widgetWithText(HubTile, 'Draw a challenger'));
+    await tester.tap(find.widgetWithText(HubTile, 'Draw a challenger'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ready'));
+    await tester.pump();
+    await tester.dragFrom(tester.getRect(find.byType(SketchPad)).center, const Offset(60, 30));
+    await tester.pump();
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    await navigator.maybePop();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(DrawingScreen), findsOneWidget, reason: 'the clock is running');
+
+    await tester.tap(find.text('Done'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(controller.sentFor, 2, reason: 'the day it was started on');
+    expect(find.textContaining('a new day has started'), findsOneWidget);
+    expect(find.byType(DrawingScreen), findsOneWidget);
+    await navigator.maybePop();
+    await tester.pumpAndSettle();
+    expect(find.byType(DrawingScreen), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+}
+
+/// A mockup whose day ends while you draw, too long ago for the drawing.
+class _TooLate extends MockGameSession {
+  _TooLate({super.launchDate});
+
+  int? sentFor;
+
+  @override
+  Future<void> submitChallenger(Sketch sketch, {int? day}) async {
+    sentFor = day;
+    throw const DayOver('That day is over, a new day has started');
+  }
 }
 
 /// A mockup whose challenger upload takes until [upload] completes, like a
@@ -328,9 +384,9 @@ class _SlowUpload extends MockGameSession {
   final upload = Completer<void>();
 
   @override
-  Future<void> submitChallenger(Sketch sketch) async {
+  Future<void> submitChallenger(Sketch sketch, {int? day}) async {
     await upload.future;
-    await super.submitChallenger(sketch);
+    await super.submitChallenger(sketch, day: day);
   }
 }
 

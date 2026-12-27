@@ -139,6 +139,9 @@ class FakeBackend {
   /// The current day by server code, from the launch on.
   final Map<String, int> days = {};
 
+  /// Whether the day changed only minutes ago.
+  bool justPastMidnight = false;
+
   /// Written prompts by server code, author's seat and day.
   final Map<(String, int, int), ({String title, int subject})> prompts = {};
 
@@ -1276,7 +1279,14 @@ class FakeBackend {
         return _json(200, _challengers(code, myId));
       }
       if (path.length >= 3 && (path[2] == 'today' || path[2] == 'days')) {
-        return _day(code, myId, request.method, path.sublist(2), body);
+        return _day(
+          code,
+          myId,
+          request.method,
+          path.sublist(2),
+          body,
+          int.tryParse(request.url.queryParameters['day'] ?? ''),
+        );
       }
       if (request.method == 'GET' && path.length == 3 && path[2] == 'gacha') {
         return _json(200, _gacha(code, myId));
@@ -1603,6 +1613,7 @@ class FakeBackend {
     String method,
     List<String> path,
     Map<String, Object?>? body,
+    int? sentDay,
   ) {
     final server = servers[code]!;
     final joined = [
@@ -1610,7 +1621,14 @@ class FakeBackend {
         if (s['player'] != null) i,
     ];
     final yours = server.seats.indexWhere((s) => s['player'] == playerId);
-    final day = days[code] ??= 1;
+    var day = days[code] ??= 1;
+    // Yesterday's drawing still counts just after midnight, nothing else.
+    if (sentDay != null && sentDay != day) {
+      if (!justPastMidnight || path.last != 'challenger' || sentDay != day - 1) {
+        return _json(412, {'detail': 'That day is over, a new day has started'});
+      }
+      day = sentDay;
+    }
     String theme(int day) => themes[(day - 1) % themes.length];
     final author = joined[(joined.indexOf(yours) - 1) % joined.length];
     int subjectOf(int seat) => (seat + 2) % server.seats.length;

@@ -18,6 +18,22 @@ Future<bool> runGameAction(BuildContext context, Future<void> Function() action)
   return result ?? false;
 }
 
+/// [runGameAction] for a step of the day, sent from a screen made for it: if
+/// that day turns out to be over, what the screen shows is too, so it closes.
+Future<bool> runDayAction(BuildContext context, Future<void> Function() action) async {
+  var over = false;
+  final done = await runGameAction(context, () async {
+    try {
+      await action();
+    } on DayOver {
+      over = true;
+      rethrow;
+    }
+  });
+  if (over && context.mounted) Navigator.of(context).pop();
+  return done;
+}
+
 /// Like [runGameAction] for actions with a result; completes with `null` if
 /// the action failed. Loading something leaves the game usable; with
 /// [sends], it's held busy like [runGameAction], and completes with `null`

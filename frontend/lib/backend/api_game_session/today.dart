@@ -264,12 +264,39 @@ mixin _Today on _ApiSessionBase {
   @override
   String? get hurryMessage => _hurryMessage;
 
+  /// Sends a step of the daily loop with the day it was made for ([day],
+  /// today unless given), so the API never counts it for another one. If
+  /// that day is over, moves on to the new day and throws [DayOver].
+  Future<Object?> _sendFor(
+    String step,
+    Future<Object?> Function(String path) send, {
+    int? day,
+  }) async {
+    try {
+      return await send('/servers/${server.code}/today/$step?day=${day ?? _day}');
+    } on ApiException catch (error) {
+      if (error.statusCode != 412) rethrow;
+      await _refreshDayQuietly();
+      throw DayOver(error.message);
+    }
+  }
+
+  /// [refreshDay], when something else already worked or failed: it tries
+  /// again the next time the day refreshes.
+  Future<void> _refreshDayQuietly() async {
+    try {
+      await refreshDay();
+    } catch (_) {
+      // Shows the old day a little longer.
+    }
+  }
+
   @override
   Future<void> submitPrompt(String title, Player subject) async {
-    final json = await _post('/servers/${server.code}/today/prompt', {
-      'title': title.trim(),
-      'subject_position': _seatPosition(subject),
-    });
+    final json = await _sendFor(
+      'prompt',
+      (path) => _post(path, {'title': title.trim(), 'subject_position': _seatPosition(subject)}),
+    );
     // The title earns stars: show them now, not with the next reward.
     final (_, gacha) = await (_setToday(server, json), _gachaOf(json)).wait;
     _setGacha(gacha);
@@ -279,10 +306,13 @@ mixin _Today on _ApiSessionBase {
   @override
   /// The challenger joins the pool and earns a pull. Today's hurries count
   /// in your Hurry Crew now: this week's player stats are asked anew.
-  Future<void> submitChallenger(Sketch sketch) async {
-    final json = await _put('/servers/${server.code}/today/challenger', {
-      'sketch': SketchJson.encode(sketch),
-    });
+  Future<void> submitChallenger(Sketch sketch, {int? day}) async {
+    final shown = _day;
+    final json = await _sendFor(
+      'challenger',
+      (path) => _put(path, {'sketch': SketchJson.encode(sketch)}),
+      day: day,
+    );
     _localCache.remove(_playerStatsKey(StatPeriod.week, server));
     // Together rather than one after another.
     final (_, challengers, gacha) = await (
@@ -293,11 +323,13 @@ mixin _Today on _ApiSessionBase {
     await _setChallengers(server, challengers);
     _setGacha(gacha);
     notifyListeners();
+    // Sent just after midnight: the answer is the new day's, load the rest.
+    if (_day != shown) await _refreshDayQuietly();
   }
 
   @override
-  Future<void> retryChallenger() async {
-    final json = await _post('/servers/${server.code}/today/challenger/retry');
+  Future<void> retryChallenger({int? day}) async {
+    final json = await _sendFor('challenger/retry', _post, day: day);
     final (_, gacha) = await (_setToday(server, json), _gachaOf(json)).wait;
     _setGacha(gacha);
     notifyListeners();
@@ -305,9 +337,12 @@ mixin _Today on _ApiSessionBase {
 
   @override
   Future<void> submitFighters(List<OwnedCard> fighters) async {
-    final json = await _put('/servers/${server.code}/today/fighters', {
-      'character_ids': [for (final owned in fighters) owned.card.id],
-    });
+    final json = await _sendFor(
+      'fighters',
+      (path) => _put(path, {
+        'character_ids': [for (final owned in fighters) owned.card.id],
+      }),
+    );
     // Together rather than one after another. A win earns a pull and stars.
     final (_, challengers, achievements, gacha) = await (
       _setToday(server, json),
@@ -323,9 +358,12 @@ mixin _Today on _ApiSessionBase {
 
   @override
   Future<void> fightOneMore(List<OwnedCard> fighters) async {
-    final json = await _put('/servers/${server.code}/today/one-more', {
-      'character_ids': [for (final owned in fighters) owned.card.id],
-    });
+    final json = await _sendFor(
+      'one-more',
+      (path) => _put(path, {
+        'character_ids': [for (final owned in fighters) owned.card.id],
+      }),
+    );
     final (_, challengers, achievements, gacha) = await (
       _setToday(server, json),
       _get('/servers/${server.code}/challengers'),
@@ -377,7 +415,7 @@ mixin _Today on _ApiSessionBase {
 
   @override
   Future<void> surrender() async {
-    final json = await _post('/servers/${server.code}/today/surrender');
+    final json = await _sendFor('surrender', _post);
     // The challenger's artist gets its stars; an unwinnable one earns a pull.
     final (_, challengers, achievements, gacha) = await (
       _setToday(server, json),
@@ -393,11 +431,15 @@ mixin _Today on _ApiSessionBase {
 
   @override
   Future<void> setBoosts(Map<String, int> stars) async {
-    final json = await _put('/servers/${server.code}/today/boosts', {
-      'boosts': [
-        for (final MapEntry(key: id, value: n) in stars.entries) {'challenger_id': id, 'stars': n},
-      ],
-    });
+    final json = await _sendFor(
+      'boosts',
+      (path) => _put(path, {
+        'boosts': [
+          for (final MapEntry(key: id, value: n) in stars.entries)
+            {'challenger_id': id, 'stars': n},
+        ],
+      }),
+    );
     final (_, challengers) = await (
       _setToday(server, json),
       _get('/servers/${server.code}/challengers'),

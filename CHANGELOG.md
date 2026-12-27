@@ -9,6 +9,16 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.115.1] - 2026-12-27
+
+### Fixed
+- **Drawing past midnight**: a challenger you started before midnight UTC and
+  finished just after now counts for the day and prompt you drew it for. You
+  have until 10 minutes past midnight to send it; before, it was saved under
+  the next day's prompt and used up that day's drawing.
+- A title, boosts or fighters sent after their day ended no longer count for
+  the new day: the game tells you a new day has started instead.
+
 ## [0.115.0] - 2026-12-26
 
 ### Added

@@ -62,6 +62,7 @@ class DrawingScreen extends StatefulWidget {
     this.timeLimit,
     this.hurries = const [],
     this.noBackingOut = false,
+    this.expired,
     this.nameplate = false,
     this.startOnReady = false,
     this.save,
@@ -100,6 +101,10 @@ class DrawingScreen extends StatefulWidget {
   /// asks before the page is closed or reloaded. If time runs out with
   /// nothing drawn, leaving is allowed again.
   final bool noBackingOut;
+
+  /// Whether the drawing can't be saved any more, however often Done tries:
+  /// then [noBackingOut] no longer holds. Asked after [save] failed.
+  final bool Function()? expired;
 
   /// Shows [subject] and the [initialTitle] in a compact blue nameplate, as
   /// the character will appear, instead of the [prompt] text.
@@ -154,7 +159,12 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
   late bool _started = !widget.startOnReady;
 
   bool get _locked =>
-      widget.noBackingOut && _limit != null && _started && !_done && !(_timeUp && _pad.isEmpty);
+      widget.noBackingOut &&
+      _limit != null &&
+      _started &&
+      !_done &&
+      !(_timeUp && _pad.isEmpty) &&
+      !(widget.expired?.call() ?? false);
 
   /// How many of the hurries hit so far, and the time they took away.
   int _hits = 0;
@@ -390,8 +400,11 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
       final saved = await save(result);
       if (!mounted) return;
       setState(() => _saving = false);
-      // Done tries again; there's still no backing out.
-      if (!saved) return;
+      // Done tries again; there's still no backing out, unless it's too late.
+      if (!saved) {
+        if (!_locked) _leaveGuard.disable();
+        return;
+      }
     }
     _done = true;
     sound.drawingSaved();

@@ -77,7 +77,7 @@ class _BoostScreenState extends State<BoostScreen> {
   Future<bool> _save() async {
     if (!_dirty) return true;
     setState(() => _saving = true);
-    final saved = await runGameAction(context, () => widget.controller.setBoosts(_draft));
+    final saved = await runDayAction(context, () => widget.controller.setBoosts(_draft));
     if (!mounted) return saved;
     setState(() => _saving = false);
     if (saved) _leaveGuard.disable();
