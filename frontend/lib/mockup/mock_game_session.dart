@@ -482,6 +482,7 @@ class MockGameSession extends GameSession {
     _owned.clear();
     _tickets = 0;
     _stars = 0;
+    _seenRecaps.clear();
     _day = 0;
     _theme = DailyTheme.forest;
     _gacha = GachaMachine(random: _random);
@@ -1895,6 +1896,23 @@ class MockGameSession extends GameSession {
   /// demo's challengers, a friend who hurried you with a few messages, and
   /// made-up season totals (you lead the Addict streak, as if you never
   /// missed a day).
+  /// The seasons whose recap you closed, for its pulls.
+  final _seenRecaps = <int>{};
+
+  @override
+  List<int> get unseenRecaps => [
+    for (final season in recapSeasons)
+      if (!_seenRecaps.contains(season)) season,
+  ];
+
+  @override
+  Future<void> seenRecap(int season) async {
+    if (!unseenRecaps.contains(season)) return;
+    _seenRecaps.add(season);
+    _tickets += Seasons.recapPulls;
+    notifyListeners();
+  }
+
   @override
   Future<SeasonRecap> seasonRecap(int season) async {
     if (!recapSeasons.contains(season)) {

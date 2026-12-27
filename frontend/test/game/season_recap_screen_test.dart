@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/daily_loop.dart';
+import 'package:frontend/game/rules/seasons.dart';
+import 'package:frontend/game/rules/themes.dart';
+import 'package:frontend/game/screens/daily_hub_screen.dart';
 import 'package:frontend/game/screens/heroes_menu_screen.dart';
 import 'package:frontend/game/screens/season_recap_screen.dart';
 import 'package:frontend/game/sound.dart';
 import 'package:frontend/game/tutorials.dart';
 import 'package:frontend/game/unavailable.dart';
 import 'package:frontend/game/widgets/hub_tile.dart';
+import 'package:frontend/game/widgets/ticket_chip.dart';
+import 'package:frontend/mockup/mock_game_session.dart';
 
 import '../helpers.dart';
 
@@ -65,12 +70,7 @@ void main() {
     await game.markTutorialSeen(Tutorial.seasonRecap.key);
     final you = (await game.seasonRecap(1)).you;
 
-    await tester.pumpWidget(MaterialApp(home: HeroesMenuScreen(controller: game)));
-    await tester.pump();
-    final tile = find.widgetWithText(HubTile, 'Season recap');
-    await tester.ensureVisible(tile);
-    await tester.pump();
-    await tester.tap(tile);
+    await _openRecap(tester, game);
     // The story's sparkles never stop: pump past its animations instead.
     Future<void> settle() async {
       await tester.pump();
@@ -124,6 +124,19 @@ void main() {
     for (final message in you.hurrier!.messages) {
       expect(find.text(message), findsOneWidget);
     }
+
+    // What the next season brings: its seven themes.
+    await next();
+    expect(find.text('Season 2'), findsOneWidget);
+    expect(find.text('Seven new worlds to draw'), findsOneWidget);
+    for (final theme in DailyTheme.seasons[1]) {
+      expect(find.text(theme.label), findsOneWidget, reason: theme.label);
+    }
+    // Thank you, and a thank-you gift for closing it.
+    await next();
+    expect(find.text('Thank you!'), findsOneWidget);
+    expect(find.text('+${Seasons.recapPulls} pulls'), findsOneWidget);
+    expect(find.textContaining("they're yours as you close the recap"), findsOneWidget);
 
     // Then the overview: all of it, and the season tables.
     await next();
@@ -181,13 +194,7 @@ void main() {
     sound.setEffects(true);
     addTearDown(() => sound.setEffects(false));
 
-    await tester.pumpWidget(MaterialApp(home: HeroesMenuScreen(controller: game)));
-    await tester.pump();
-    final tile = find.widgetWithText(HubTile, 'Season recap');
-    await tester.ensureVisible(tile);
-    await tester.pump();
-    sound.played.clear();
-    await tester.tap(tile);
+    await _openRecap(tester, game, beforeTap: sound.played.clear);
     await tester.pump();
     expect(sound.track, GameSound.recapMusicFile, reason: 'its own music');
     Future<void> settle() async {
@@ -251,9 +258,113 @@ void main() {
     final game = await launchedGame(launchDate: firstMonday, day: 2);
     await tester.pumpWidget(MaterialApp(home: HeroesMenuScreen(controller: game)));
     await tester.pump();
-    final tile = find.widgetWithText(HubTile, 'Season recap');
+    final tile = find.widgetWithText(HubTile, 'Season highlights');
     await tester.ensureVisible(tile);
     expect(tester.widget<HubTile>(tile).onTap, isNull);
     expect(tester.widget<HubTile>(tile).unavailable, contains('season 2 starts'));
   });
+
+  testWidgets('the season highlights hold every finished season, newest first', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // Season 3, so seasons 1 and 2 are over.
+    final game = await launchedGame(launchDate: firstMonday, day: 95);
+    expect(game.recapSeasons, [1, 2]);
+    await game.seenRecap(1);
+    await tester.pumpWidget(MaterialApp(home: HeroesMenuScreen(controller: game)));
+    await tester.pump();
+    final menuTile = find.widgetWithText(HubTile, 'Season highlights');
+    await tester.ensureVisible(menuTile);
+    expect(tester.widget<HubTile>(menuTile).badge, 1, reason: "season 2's isn't seen yet");
+    await tester.tap(menuTile);
+    await tester.pumpAndSettle();
+    final titles = [
+      for (final tile in tester.widgetList<HubTile>(find.byType(HubTile))) tile.title,
+    ];
+    expect(titles, ['Season 3 recap', 'Season 2 recap', 'Season 1 recap']);
+    final now = tester.widget<HubTile>(find.widgetWithText(HubTile, 'Season 3 recap'));
+    expect(now.onTap, isNull);
+    expect(now.unavailable, contains('season 4 starts'));
+    expect(tester.widget<HubTile>(find.widgetWithText(HubTile, 'Season 2 recap')).badge, 1);
+    expect(tester.widget<HubTile>(find.widgetWithText(HubTile, 'Season 1 recap')).badge, 0);
+  });
+
+  testWidgets('the hub asks you to watch the recap until you have, then its pulls are yours', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 50);
+    for (final tutorial in Tutorial.values) {
+      await game.markTutorialSeen(tutorial.key);
+    }
+    Future<void> openHub() async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(MaterialApp(home: DailyHubScreen(controller: game)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      // The demo never pulled, so the launch bonus shows first.
+      if (find.text("Let's go").evaluate().isNotEmpty) {
+        await tester.tap(find.text("Let's go"));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+    }
+
+    await openHub();
+    expect(find.text('Season 1, wrapped'), findsOneWidget);
+    expect(find.textContaining('a thank-you gift of ${Seasons.recapPulls} pulls'), findsOneWidget);
+    await tester.tap(find.text('Later'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Season 1, wrapped'), findsNothing);
+    final hubTile = find.widgetWithText(HubTile, 'Season 1 recap');
+    expect(tester.widget<HubTile>(hubTile).badge, 1, reason: 'not seen yet');
+
+    // Again the next time the hub opens.
+    await openHub();
+    expect(find.text('Season 1, wrapped'), findsOneWidget);
+    final before = game.tickets;
+    await tester.tap(find.text('Watch now'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.byType(SeasonRecapScreen), findsOneWidget);
+    expect(game.tickets, before, reason: 'not before closing it');
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    // Once the recap is gone, the hub's pulls chip celebrates them.
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(game.tickets, before + Seasons.recapPulls, reason: 'closed: the thank-you pulls');
+    expect(game.unseenRecaps, isEmpty);
+    expect(find.byType(PullsReceived), findsOneWidget, reason: 'they fly into the chip');
+    expect(tester.widget<HubTile>(hubTile).badge, 0);
+    await tester.pump(const Duration(seconds: 5));
+
+    // Seen: no more asking, and no more pulls.
+    await openHub();
+    expect(find.text('Season 1, wrapped'), findsNothing);
+    await game.seenRecap(1);
+    expect(game.tickets, before + Seasons.recapPulls, reason: 'once');
+  });
+}
+
+/// Opens season 1's recap from the heroes menu's season highlights.
+Future<void> _openRecap(
+  WidgetTester tester,
+  MockGameSession game, {
+  VoidCallback? beforeTap,
+}) async {
+  await tester.pumpWidget(MaterialApp(home: HeroesMenuScreen(controller: game)));
+  await tester.pump();
+  final menuTile = find.widgetWithText(HubTile, 'Season highlights');
+  await tester.ensureVisible(menuTile);
+  await tester.pump();
+  await tester.tap(menuTile);
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  beforeTap?.call();
+  await tester.tap(find.widgetWithText(HubTile, 'Season 1 recap'));
 }

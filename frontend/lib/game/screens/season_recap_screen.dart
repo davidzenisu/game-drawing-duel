@@ -9,6 +9,8 @@ import '../game_session.dart';
 import '../rules/daily_loop.dart';
 import '../rules/models.dart';
 import '../rules/season_recap.dart';
+import '../rules/seasons.dart';
+import '../rules/themes.dart';
 import '../sound.dart';
 import '../widgets/card_art.dart';
 import '../widgets/game_action.dart';
@@ -18,9 +20,11 @@ import 'ranking_detail_screen.dart';
 /// A finished season's recap ([SeasonRecap]), told like a "wrapped": your
 /// own season as a story of animated pages (tap the right of the screen, →
 /// or Space to go on, the left or ← to go back), then an overview with all of
-/// it and every player's season totals. Nothing to play and nothing to win.
-/// Opens on the latest finished season; earlier ones are a tap away on the
-/// overview. It has its own music, and sound effects on every page.
+/// it and every player's season totals. The story ends on what the next
+/// season brings and a thank-you: closing the recap the first time earns
+/// [Seasons.recapPulls] pulls. Opens on the latest finished season by default
+/// (the season highlights open the others). It has its own music, and sound
+/// effects on every page.
 class SeasonRecapScreen extends StatefulWidget {
   const SeasonRecapScreen({super.key, required this.controller, this.season});
 
@@ -34,9 +38,13 @@ class SeasonRecapScreen extends StatefulWidget {
 }
 
 class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
-  late int _season = widget.season ?? widget.controller.recapSeasons.last;
+  late final int _season = widget.season ?? widget.controller.recapSeasons.last;
   SeasonRecap? _recap;
   bool _loading = true;
+
+  /// Whether this is the first time you see this recap: closing it earns its
+  /// pulls ([GameSession.seenRecap]).
+  late final bool _firstTime = widget.controller.unseenRecaps.contains(_season);
 
   /// The page of the story shown; [_StoryPage.values.length] - 1 is the
   /// overview.
@@ -53,6 +61,15 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
   @override
   void dispose() {
     sound.playMusic(GameSound.musicFile);
+    // The thank-you pulls, once you've seen it: they fly into the pulls chip
+    // of the screen below. If it fails, the recap just stays unseen, and they
+    // wait for the next time.
+    // Once the tree is built again: the session tells the screens below.
+    if (_firstTime && _recap != null) {
+      final controller = widget.controller;
+      final season = _season;
+      unawaited(Future.microtask(() => controller.seenRecap(season)).catchError((Object _) {}));
+    }
     super.dispose();
   }
 
@@ -60,20 +77,11 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
     setState(() => _loading = true);
     final season = _season;
     final recap = await runGameQuery(context, () => widget.controller.seasonRecap(season));
-    if (!mounted || season != _season) return;
+    if (!mounted) return;
     setState(() {
       _recap = recap ?? _recap;
       _loading = false;
     });
-  }
-
-  void _pick(int season) {
-    setState(() {
-      _season = season;
-      _recap = null;
-      _page = 0;
-    });
-    _load();
   }
 
   static final _last = _StoryPage.values.length - 1;
@@ -107,12 +115,7 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
       );
     }
     if (_page == _last) {
-      return _Overview(
-        controller: widget.controller,
-        recap: recap,
-        onReplay: () => _turn(0),
-        onPick: _pick,
-      );
+      return _Overview(controller: widget.controller, recap: recap, onReplay: () => _turn(0));
     }
     return _Story(
       recap: recap,
@@ -120,6 +123,7 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
       onNext: () => _go(1),
       onBack: () => _go(-1),
       onSkip: () => _turn(_last),
+      firstTime: _firstTime,
     );
   }
 }
@@ -135,6 +139,8 @@ enum _StoryPage {
   bestWin,
   nemesis,
   hurrier,
+  nextSeason,
+  thanks,
   overview,
 }
 
@@ -182,10 +188,14 @@ class _Story extends StatelessWidget {
     required this.onNext,
     required this.onBack,
     required this.onSkip,
+    required this.firstTime,
   });
 
   final SeasonRecap recap;
   final _StoryPage page;
+
+  /// Whether closing the recap earns its pulls, this time.
+  final bool firstTime;
   final VoidCallback onNext;
   final VoidCallback onBack;
   final VoidCallback onSkip;
@@ -203,6 +213,8 @@ class _Story extends StatelessWidget {
     _StoryPage.bestWin: (Color(0xFFDAA520), Color(0xFF8E2DE2)),
     _StoryPage.nemesis: (Color(0xFF8E0E00), Color(0xFF1F1C18)),
     _StoryPage.hurrier: (Color(0xFFE53935), Color(0xFFFF8A3D)),
+    _StoryPage.nextSeason: (Color(0xFF0F2027), Color(0xFF2C5364)),
+    _StoryPage.thanks: (Color(0xFFFF6A88), Color(0xFFFFB86C)),
   };
 
   @override
@@ -311,7 +323,7 @@ class _Story extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),
                           child: Text(
-                            page == _StoryPage.hurrier
+                            page == _StoryPage.thanks
                                 ? 'Tap for your season at a glance'
                                 : 'Tap to continue',
                             style: TextStyle(color: Colors.white.withValues(alpha: 0.7)),
@@ -371,6 +383,12 @@ class _Story extends StatelessWidget {
           for (final (i, _) in hurrier.messages.indexed) (900 + i * 450, sound.swing),
         ],
       ],
+      _StoryPage.nextSeason => [
+        (300, sound.starDrop),
+        for (var i = 0; i < _NextSeasonPage.themesOf(recap.season + 1).length; i++)
+          (700 + i * 150, sound.recapPop),
+      ],
+      _StoryPage.thanks => [(400, sound.starDrop), (900, sound.reward)],
       _StoryPage.overview => [],
     };
   }
@@ -387,6 +405,8 @@ class _Story extends StatelessWidget {
       _StoryPage.bestWin => _FightPage(fight: you.bestWin, won: true),
       _StoryPage.nemesis => _FightPage(fight: you.nemesis, won: false),
       _StoryPage.hurrier => _HurrierPage(hurrier: you.hurrier),
+      _StoryPage.nextSeason => _NextSeasonPage(season: recap.season + 1),
+      _StoryPage.thanks => _ThanksPage(season: recap.season, firstTime: firstTime),
       _StoryPage.overview => const SizedBox.shrink(),
     };
   }
@@ -1325,20 +1345,230 @@ class _HurrierPage extends StatelessWidget {
   }
 }
 
+/// More to come: the next season's daily themes, Monday to Sunday, each a
+/// little landscape in its colours popping in; or a promise of new worlds
+/// if they aren't out yet.
+class _NextSeasonPage extends StatelessWidget {
+  const _NextSeasonPage({required this.season});
+
+  final int season;
+
+  /// [season]'s own themes, none if it has no set of its own yet.
+  static List<DailyTheme> themesOf(int season) =>
+      season <= DailyTheme.seasons.length ? DailyTheme.seasons[season - 1] : const [];
+
+  static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  @override
+  Widget build(BuildContext context) {
+    final themes = themesOf(season);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const _Caption('And there\'s more to come'),
+        _Pop(
+          delay: 150,
+          child: Text(
+            'Season $season',
+            textAlign: TextAlign.center,
+            style: _bigNumber(context)?.copyWith(fontSize: 56),
+          ),
+        ),
+        _Headline(
+          themes.isEmpty ? 'New worlds are on their way' : 'Seven new worlds to draw',
+          delay: 300,
+        ),
+        const SizedBox(height: 20),
+        if (themes.isEmpty)
+          const _Pop(
+            delay: 600,
+            child: Icon(Icons.travel_explore_rounded, size: 96, color: Colors.white),
+          )
+        else
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final (i, theme) in themes.indexed)
+                _Pop(
+                  delay: 700 + i * 150,
+                  from: const Offset(0, 0.6),
+                  child: _ThemeTile(theme: theme, weekday: _weekdays[i]),
+                ),
+            ],
+          ),
+        const SizedBox(height: 16),
+        _Caption(
+          themes.isEmpty
+              ? 'Keep your pencils sharp.'
+              : 'A new theme every day of the week, with fresh ideas to draw.',
+          delay: 700 + themes.length * 150,
+        ),
+      ],
+    );
+  }
+}
+
+/// A daily theme as a little landscape: its sky, its hills, its name and
+/// weekday.
+class _ThemeTile extends StatelessWidget {
+  const _ThemeTile({required this.theme, required this.weekday});
+
+  final DailyTheme theme;
+  final String weekday;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = theme.isDark ? Colors.white : AppPalette.ink;
+    return Container(
+      width: 104,
+      height: 92,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white, width: 2),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 10)],
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [theme.skyTop, theme.skyBottom],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(child: CustomPaint(painter: _HillsPainter(theme))),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  weekday,
+                  style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w800),
+                ),
+                Text(
+                  theme.label,
+                  maxLines: 2,
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    height: 1.1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A theme's three rows of hills, back to front, along the bottom.
+class _HillsPainter extends CustomPainter {
+  const _HillsPainter(this.theme);
+
+  final DailyTheme theme;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final (i, color) in theme.hills.indexed) {
+      final top = size.height * (0.6 + i * 0.12);
+      final path = Path()..moveTo(0, size.height);
+      for (var x = 0.0; x <= size.width; x += 4) {
+        path.lineTo(x, top + sin(x / size.width * pi * (2 + i) + i * 1.7) * size.height * 0.06);
+      }
+      path
+        ..lineTo(size.width, size.height)
+        ..close();
+      canvas.drawPath(path, Paint()..color = color);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HillsPainter old) => old.theme != theme;
+}
+
+/// Thank you for playing, and a thank-you gift: [Seasons.recapPulls] pulls,
+/// yours as you close the recap the first time.
+class _ThanksPage extends StatelessWidget {
+  const _ThanksPage({required this.season, required this.firstTime});
+
+  final int season;
+  final bool firstTime;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const _Pop(child: Icon(Icons.favorite_rounded, size: 72, color: Colors.white)),
+        _Pop(
+          delay: 150,
+          child: Text(
+            'Thank you!',
+            textAlign: TextAlign.center,
+            style: _bigNumber(context)?.copyWith(fontSize: 48),
+          ),
+        ),
+        _Headline('for playing season $season', delay: 300),
+        const SizedBox(height: 12),
+        _Caption(
+          'We hope you keep drawing with us in season ${season + 1}, and many more.',
+          delay: 500,
+        ),
+        const SizedBox(height: 24),
+        _Pop(
+          delay: 900,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(color: AppPalette.ticket.withValues(alpha: 0.6), blurRadius: 24),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.confirmation_number_rounded, size: 44, color: AppPalette.ticket),
+                  const SizedBox(width: 10),
+                  _CountUp(
+                    value: Seasons.recapPulls,
+                    prefix: '+',
+                    suffix: ' pulls',
+                    style: _bigNumber(context, color: AppPalette.ink)?.copyWith(fontSize: 40),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _Caption(
+          firstTime
+              ? 'A thank-you gift: they\'re yours as you close the recap.'
+              : 'Your thank-you gift, collected.',
+          delay: 1100,
+        ),
+      ],
+    );
+  }
+}
+
 /// The overview: your season at a glance, then every player's season
 /// totals, trophies and champions.
 class _Overview extends StatelessWidget {
-  const _Overview({
-    required this.controller,
-    required this.recap,
-    required this.onReplay,
-    required this.onPick,
-  });
+  const _Overview({required this.controller, required this.recap, required this.onReplay});
 
   final GameSession controller;
   final SeasonRecap recap;
   final VoidCallback onReplay;
-  final void Function(int season) onPick;
 
   void _open(BuildContext context, CharacterCard card, String what) => Navigator.of(context).push(
     MaterialPageRoute<void>(
@@ -1349,7 +1579,6 @@ class _Overview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final you = recap.you;
-    final seasons = controller.recapSeasons;
     final textTheme = Theme.of(context).textTheme;
     final tiles = <Widget>[
       _SummaryTile(
@@ -1405,20 +1634,6 @@ class _Overview extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (seasons.length > 1) ...[
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final s in seasons)
-                          ChoiceChip(
-                            label: Text('Season $s'),
-                            selected: s == recap.season,
-                            onSelected: (_) => onPick(s),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                  ],
                   Text('Your season', style: textTheme.titleLarge),
                   const SizedBox(height: 8),
                   // The challengers drawn across, the others two by two.

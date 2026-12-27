@@ -6,8 +6,9 @@ from app import days, finale, season_recap, speed
 from app.auth import CurrentPlayer
 from app.deps import Code, DbSession, running_game
 from app.models import Character
-from app.responses import character_response
+from app.responses import character_response, gacha_response
 from app.schemas import (
+    GachaResponse,
     RecapBoosted,
     RecapFight,
     RecapPlayer,
@@ -45,6 +46,28 @@ def get_season_recap(
     # Keeps the Addict streaks it worked out (`app.player_stats`).
     session.commit()
     return _response(recap)
+
+
+@router.post("/{code}/seasons/{season}/recap/seen", response_model=GachaResponse)
+def see_season_recap(
+    code: Code, season: int, player: CurrentPlayer, session: DbSession
+) -> GachaResponse:
+    """You closed `season`'s recap: the first time, it earns
+    `rules.SEASON_RECAP_PULLS` pulls; again, nothing. Returns your pulls and
+    stars."""
+    server, seat = running_game(session, code, player.id)
+    if speed.is_speed(server):
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, detail="Speed mode has no seasons"
+        )
+    if not season_recap.is_open(server, season, days.current_day(server)):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail=f"Season {season}'s recap opens when season {season + 1} starts",
+        )
+    season_recap.seen(session, seat, season)
+    session.commit()
+    return gacha_response(session, seat)
 
 
 def _response(recap: season_recap.Recap) -> SeasonRecapResponse:

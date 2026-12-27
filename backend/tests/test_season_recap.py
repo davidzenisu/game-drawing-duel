@@ -53,6 +53,29 @@ class SeasonRecapTests(ArenaTestCase):
         self.assertEqual(mine["players"], theirs["players"], "everyone's")
         self.assertNotEqual(mine["you"], theirs["you"], "each their own")
 
+    def test_closing_it_the_first_time_earns_pulls(self) -> None:
+        def unseen(subject: str = ADMIN, weeks: int = 1):
+            with patch.object(rules, "SEASON_WEEKS", weeks):
+                return self.get(f"/servers/{self.code}/today", subject).json()[
+                    "unseen_recaps"
+                ]
+
+        def seen(season: int, weeks: int = 1):
+            with patch.object(rules, "SEASON_WEEKS", weeks):
+                return self.post(f"seasons/{season}/recap/seen")
+
+        self.assertEqual(unseen(weeks=6), [], "season 1 isn't over")
+        self.assertEqual(seen(1, weeks=6).status_code, 409)
+        self.assertEqual(unseen(), [1])
+        before = self.get(f"/servers/{self.code}/gacha").json()["tickets"]
+        response = seen(1)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["tickets"], before + rules.SEASON_RECAP_PULLS)
+        self.assertEqual(unseen(), [], "seen")
+        self.assertEqual(unseen(PLAYERS[1]), [1], "each their own")
+        again = seen(1).json()
+        self.assertEqual(again["tickets"], before + rules.SEASON_RECAP_PULLS, "once")
+
     def test_your_drawings_and_their_boosts(self) -> None:
         you = self.recap(1).json()["you"]
         with self.session_factory() as session:

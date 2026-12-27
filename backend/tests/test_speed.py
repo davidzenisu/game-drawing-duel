@@ -115,6 +115,8 @@ class SpeedDayTests(SpeedTestCase):
     def test_no_season_recap(self) -> None:
         response = self.get(f"/servers/{self.code}/seasons/1/recap")
         self.assertEqual(response.status_code, 404, "speed mode has no seasons")
+        self.assertEqual(self.post("seasons/1/recap/seen").status_code, 404)
+        self.assertEqual(self.today()["unseen_recaps"], [])
 
     def test_days_follow_on_their_timers_until_the_session_is_over(self) -> None:
         today = self.today()

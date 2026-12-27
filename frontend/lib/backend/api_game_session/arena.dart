@@ -213,6 +213,18 @@ mixin _Arena on _ApiSessionBase {
   }
 
   @override
+  List<int> get unseenRecaps => _unseenRecaps;
+
+  @override
+  Future<void> seenRecap(int season) async {
+    if (!_unseenRecaps.contains(season)) return;
+    final server = this.server;
+    _setGacha(await _post('/servers/${server.code}/seasons/$season/recap/seen'));
+    _unseenRecaps = [..._unseenRecaps]..remove(season);
+    notifyListeners();
+  }
+
+  @override
   Future<SeasonRecap> seasonRecap(int season) async {
     final server = this.server;
     final recap = _read(

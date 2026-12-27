@@ -28,6 +28,7 @@ class SharedRulesTest(SeededTestCase):
     def test_seasons(self):
         seasons = SHARED["seasons"]
         self.assertEqual(rules.SEASON_WEEKS, seasons["weeks"])
+        self.assertEqual(rules.SEASON_RECAP_PULLS, seasons["recap_pulls"])
         for season, first, last in seasons["week_cases"]:
             with self.subTest(season=season):
                 weeks = rules.season_weeks(season)

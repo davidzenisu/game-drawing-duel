@@ -12,17 +12,18 @@ the game is in early development (0.x), versions stay below 1.0.
 ## [0.116.0] - 2026-12-27
 
 ### Added
-- **Season recap**: from the first day of season 2, a Season recap button on
-  the daily hub and in the heroes menu plays your season 1, wrapped, as an
-  animated story: all the challengers you drew, revealed as the camera zooms
-  out, the boost stars they got and your biggest fan, the player you boosted
-  most, your three most boosted (with how close they came to the most they
-  could get), the strongest challenger you defeated, your nemesis, and who
-  hurried you most, with a few of their messages. It ends on an overview of
-  your season and every player's season totals, trophies and champions. Tap
-  a drawing for its details. It has its own music and sound effects on
-  every page. Every season gets one when the next starts; speed mode has
-  none.
+- **Season recap**: from the first day of season 2, your season 1, wrapped,
+  as an animated story with its own music and sound effects: all the
+  challengers you drew, revealed as the camera zooms out, the boost stars
+  they got and your biggest fan, the player you boosted most, your three
+  most boosted (with how close they came to the most they could get), the
+  strongest challenger you defeated, your nemesis, who hurried you most
+  (with a few of their messages), and a preview of season 2's new themes.
+  It ends with a thank-you and 10 pulls, yours as you close it the first
+  time, then an overview of your season and every player's season totals,
+  trophies and champions. Tap a drawing for its details. The daily hub asks
+  you to watch it until you have; every season's recap stays in the heroes
+  menu, under Season highlights. Speed mode has none.
 
 ## [0.115.1] - 2026-12-27
 

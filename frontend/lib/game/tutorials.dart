@@ -6,6 +6,7 @@ import 'rules/trading_post.dart';
 import 'rules/daily_loop.dart';
 import 'rules/gacha.dart';
 import 'rules/models.dart';
+import 'rules/seasons.dart';
 import 'rules/upgrades.dart';
 
 /// A page of a [Tutorial].
@@ -437,8 +438,9 @@ enum Tutorial {
         text:
             'Every season is six weeks (season 1 has the launch week on top). Once the next one starts, '
             "the season's recap opens for good: your own season as a story. Your drawings, the boost "
-            'stars they got and your biggest fan, your most boosted, your best win, your nemesis and who '
-            'hurried you most. Tap the right of the screen to go on, the left to go back.',
+            'stars they got and your biggest fan, your most boosted, your best win, your nemesis, who '
+            "hurried you most and what's coming next. Tap the right of the screen to go on, the left to "
+            'go back. Closing it the first time earns ${Seasons.recapPulls} pulls, as a thank-you.',
       ),
       const TutorialPage(
         icon: Icons.emoji_events_rounded,
@@ -446,7 +448,8 @@ enum Tutorial {
         text:
             "At the end, your season at a glance, and every player's season totals of the player stats "
             '(Addict: their longest streak of the season), the trophies they won in it, and its '
-            'champions: the first places. Tap a drawing for its details. Nothing to win: just a look back.',
+            'champions: the first places. Tap a drawing for its details. Every season\'s recap stays in '
+            'the heroes menu, under Season highlights.',
       ),
     ],
   };

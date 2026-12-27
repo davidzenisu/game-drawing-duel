@@ -219,6 +219,8 @@ abstract class _ApiSessionBase extends GameSession {
 
   List<ArenaWinner> _arenaWinners = const [];
 
+  List<int> _unseenRecaps = const [];
+
   // The campaign: the state of campaign.dart.
 
   CampaignSharing _campaignSharing = CampaignSharing.none;

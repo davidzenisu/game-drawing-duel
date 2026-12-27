@@ -277,6 +277,7 @@ void main() {
   test('seasons', () {
     final seasons = rules['seasons'] as Map<String, dynamic>;
     expect(Seasons.weeks, seasons['weeks']);
+    expect(Seasons.recapPulls, seasons['recap_pulls']);
     for (final [int week, int season] in (seasons['cases'] as List).cast<List>()) {
       expect(Seasons.of(week), season, reason: 'week $week');
     }

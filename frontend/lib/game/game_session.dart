@@ -930,6 +930,15 @@ abstract class GameSession extends ChangeNotifier {
   List<int> get recapSeasons =>
       server.isSpeed ? const [] : [for (var s = 1; s < seasonOf(day); s++) s];
 
+  /// The [recapSeasons] whose recap you haven't closed yet, oldest first:
+  /// closing one earns its [Seasons.recapPulls] pulls ([seenRecap]). Loaded
+  /// with the day.
+  List<int> get unseenRecaps;
+
+  /// You closed [season]'s recap: the first time, its [Seasons.recapPulls]
+  /// pulls are yours; again, nothing changes.
+  Future<void> seenRecap(int season);
+
   bool isUnlocked(DrawingAssignment assignment) {
     final basedOn = assignment.basedOn;
     return basedOn == null || assignments.any((a) => a.id == basedOn && setupDrawing(a) != null);
