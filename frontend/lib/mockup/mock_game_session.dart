@@ -11,6 +11,7 @@ import '../game/rules/daily_loop.dart';
 import '../game/rules/gacha.dart';
 import '../game/rules/models.dart';
 import '../game/rules/progress.dart';
+import '../game/rules/season_recap.dart';
 import '../game/rules/seasons.dart';
 import '../game/rules/setup_plan.dart';
 import '../game/rules/themes.dart';
@@ -481,6 +482,7 @@ class MockGameSession extends GameSession {
     _owned.clear();
     _tickets = 0;
     _stars = 0;
+    _seenRecaps.clear();
     _day = 0;
     _theme = DailyTheme.forest;
     _gacha = GachaMachine(random: _random);
@@ -820,9 +822,13 @@ class MockGameSession extends GameSession {
   }
 
   /// The mockup has no accounts, so you can try the gift form: it lists
-  /// this server, and a gift that reaches you lands on your board.
+  /// this server, and a gift that reaches you lands on your board. Tests can
+  /// make you a regular player.
   @override
-  bool get canManageServers => true;
+  bool get canManageServers => admin;
+
+  @visibleForTesting
+  bool admin = true;
 
   @override
   Future<List<GiftServer>> giftServers() async => [
@@ -1886,6 +1892,183 @@ class MockGameSession extends GameSession {
     bool refresh = false,
     bool reveal = false,
   }) async => _playerStats(period, reveal: reveal);
+
+  /// [season]'s recap, like online once the next season started, made up
+  /// but the same for a season: your challengers of its weeks (your own
+  /// where you drew one, made-up ones on the days the demo skipped),
+  /// boosted like the demo's, your best win and your nemesis among the
+  /// demo's challengers, a friend who hurried you with a few messages, and
+  /// made-up season totals (you lead the Addict streak, as if you never
+  /// missed a day).
+  /// The seasons whose recap you closed, for its pulls.
+  final _seenRecaps = <int>{};
+
+  @override
+  List<int> get unseenRecaps => [
+    for (final season in recapSeasons)
+      if (!_seenRecaps.contains(season)) season,
+  ];
+
+  @override
+  Future<void> seenRecap(int season) async {
+    if (!unseenRecaps.contains(season)) return;
+    _seenRecaps.add(season);
+    _tickets += Seasons.recapPulls;
+    notifyListeners();
+  }
+
+  @override
+  Future<SeasonRecap> seasonRecap(int season, {bool preview = false}) async {
+    final started = season >= 1 && season <= seasonOf(day);
+    if (preview ? !started : !recapSeasons.contains(season)) {
+      throw StateError("Season $season's recap opens when season ${season + 1} starts.");
+    }
+    final first = seasonStart(season);
+    // A preview of the season going on: its numbers up to today.
+    final last = min(seasonStart(season + 1) - 1, day);
+    final friends = [
+      for (final p in server.players)
+        if (!p.isYou) p,
+    ];
+    // Drawn two days before their fights.
+    final drawings = _recapDrawings.putIfAbsent((season, last), () {
+      final artist = BotArtist(season * 7919);
+      return [
+        for (var day = max(1, first - 2); day <= last - 2; day++)
+          ?(_yourChallengers[day] ?? (day % 9 == 4 ? null : _madeUpDrawing(artist, day, friends))),
+      ];
+    });
+    // Each friend but the one fighting it boosts it: up to all their stars.
+    final possible = (server.players.length - 2) * Boost.stars;
+    // Few get close to the most.
+    int starsOf(CharacterCard c) {
+      final roll = (c.day * 7919 + season * 31) % 97;
+      return roll * roll * possible ~/ (96 * 96);
+    }
+
+    final fans = <Player, int>{};
+    for (final c in drawings) {
+      for (var i = 0; i < starsOf(c); i++) {
+        final fan = friends[(c.day + i * i) % friends.length];
+        fans[fan] = (fans[fan] ?? 0) + 1;
+      }
+    }
+    final fan = fans.entries.isEmpty
+        ? null
+        : fans.entries.reduce((a, b) => b.value > a.value ? b : a);
+    // You give all of your stars every day, the most to one friend.
+    final given = <Player, int>{};
+    for (var day = max(1, first - 1); friends.isNotEmpty && day <= last - 1; day++) {
+      for (var i = 0; i < Boost.stars; i++) {
+        final friend = friends[(day * 5 + i * (season + 1) + (i == 0 ? 0 : day)) % friends.length];
+        given[friend] = (given[friend] ?? 0) + 1;
+      }
+    }
+    final favourite = given.entries.isEmpty
+        ? null
+        : given.entries.reduce((a, b) => b.value > a.value ? b : a);
+    final top = [...drawings.where((c) => starsOf(c) > 0)]
+      ..sort((a, b) => starsOf(b).compareTo(starsOf(a)));
+    final fought = _ranked(first - 2, last - 2).where((r) => r.card.artist != you.name);
+    RecapFight? strongest(bool won) {
+      final mine = fought.where((r) => challengerWins(r.card.day) != won);
+      if (mine.isEmpty) return null;
+      final r = mine.reduce((a, b) => b.stars > a.stars ? b : a);
+      return RecapFight(
+        card: _asCrowned(r.card),
+        stars: r.stars,
+        yourStars: won ? r.stars + 1 + r.card.day % 3 : max(0, r.stars - 1 - r.card.day % 3),
+        day: r.card.day + 2,
+      );
+    }
+
+    final hurrier = friends.isEmpty ? null : friends[season % friends.length];
+    int roll(int seed, int below) => Random(seed).nextInt(max(below, 1));
+    final days = last - first + 1;
+    final values = {
+      for (final kind in PlayerStatKind.values)
+        kind: [
+          for (final (i, player) in server.players.indexed)
+            switch (kind) {
+              PlayerStatKind.busyStreak =>
+                player.isYou
+                    ? min(days, StarRewards.addictRoundWeeks * 7)
+                    : roll(season * 1009 + i * 31 + 3, min(days, 20)),
+              PlayerStatKind.mostBoosted ||
+              PlayerStatKind.mostPrompted => roll(season * 1009 + i * 31 + kind.index, days * 3),
+              _ => roll(season * 1009 + i * 31 + kind.index, days),
+            },
+        ],
+    };
+    final weeks = Seasons.lastWeek(season) - Seasons.firstWeek(season) + 1;
+    return SeasonRecap(
+      season: season,
+      players: [
+        for (final (i, player) in server.players.indexed)
+          RecapPlayer(
+            player: player,
+            stats: [
+              for (final kind in PlayerStatKind.values)
+                RecapStat(
+                  stat: kind,
+                  value: values[kind]![i],
+                  trophies: kind == PlayerStatKind.busyStreak
+                      ? (player.isYou ? weeks : 0)
+                      : roll(season * 7 + i * 13 + kind.index, 3),
+                  champion: values[kind]![i] > 0 && values[kind]![i] == values[kind]!.reduce(max),
+                ),
+            ],
+          ),
+      ],
+      you: RecapYou(
+        drawings: drawings,
+        boostStars: drawings.fold(0, (sum, c) => sum + starsOf(c)),
+        fan: fan == null ? null : RecapPlayerTotal(player: fan.key, value: fan.value),
+        boostsGiven: given.values.fold(0, (sum, n) => sum + n),
+        favourite: favourite == null
+            ? null
+            : RecapPlayerTotal(player: favourite.key, value: favourite.value),
+        top: [
+          for (final c in top.take(3)) RecapBoosted(card: c, stars: starsOf(c), possible: possible),
+        ],
+        bestWin: strongest(true),
+        nemesis: strongest(false),
+        hurrier: hurrier == null
+            ? null
+            : RecapPlayerTotal(
+                player: hurrier,
+                value: 6 + season * 3,
+                messages: const [
+                  'Tick tock, Picasso!',
+                  'Less shading, more drawing 😤',
+                  'My challenger is waiting...',
+                  'Hurry up, the Arena needs you!',
+                  'Is that a masterpiece or a doodle?',
+                ],
+              ),
+      ),
+    );
+  }
+
+  /// Your challengers of each season's recap (up to its last day, or today
+  /// for a preview), made once.
+  final Map<(int, int), List<CharacterCard>> _recapDrawings = {};
+
+  /// A challenger you could have drawn on [day], for the recap.
+  CharacterCard _madeUpDrawing(BotArtist artist, int day, List<Player> friends) {
+    final theme = themeOfDay(day + 2);
+    return CharacterCard(
+      id: 'recap-$day',
+      subject: friends.isEmpty ? you.name : friends[day % friends.length].name,
+      title: artist.title(),
+      rarity: Rarity.basic,
+      prompt: 'Challenger: ${theme.label}',
+      artist: you.name,
+      sketch: artist.doodle('challenger'),
+      day: day,
+      theme: theme,
+    );
+  }
 
   /// The first day of [day]'s Addict round, like online.
   int _addictRoundStart(int day) =>
