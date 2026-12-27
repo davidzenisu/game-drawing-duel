@@ -123,7 +123,6 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
       onNext: () => _go(1),
       onBack: () => _go(-1),
       onSkip: () => _turn(_last),
-      firstTime: _firstTime,
     );
   }
 }
@@ -188,14 +187,10 @@ class _Story extends StatelessWidget {
     required this.onNext,
     required this.onBack,
     required this.onSkip,
-    required this.firstTime,
   });
 
   final SeasonRecap recap;
   final _StoryPage page;
-
-  /// Whether closing the recap earns its pulls, this time.
-  final bool firstTime;
   final VoidCallback onNext;
   final VoidCallback onBack;
   final VoidCallback onSkip;
@@ -406,7 +401,7 @@ class _Story extends StatelessWidget {
       _StoryPage.nemesis => _FightPage(fight: you.nemesis, won: false),
       _StoryPage.hurrier => _HurrierPage(hurrier: you.hurrier),
       _StoryPage.nextSeason => _NextSeasonPage(season: recap.season + 1),
-      _StoryPage.thanks => _ThanksPage(season: recap.season, firstTime: firstTime),
+      _StoryPage.thanks => _ThanksPage(season: recap.season),
       _StoryPage.overview => const SizedBox.shrink(),
     };
   }
@@ -1492,12 +1487,11 @@ class _HillsPainter extends CustomPainter {
 }
 
 /// Thank you for playing, and a thank-you gift: [Seasons.recapPulls] pulls,
-/// yours as you close the recap the first time.
+/// yours as you close the recap the first time (`_SeasonRecapScreenState`).
 class _ThanksPage extends StatelessWidget {
-  const _ThanksPage({required this.season, required this.firstTime});
+  const _ThanksPage({required this.season});
 
   final int season;
-  final bool firstTime;
 
   @override
   Widget build(BuildContext context) {
@@ -1548,13 +1542,6 @@ class _ThanksPage extends StatelessWidget {
               ),
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        _Caption(
-          firstTime
-              ? 'A thank-you gift: they\'re yours as you close the recap.'
-              : 'Your thank-you gift, collected.',
-          delay: 1100,
         ),
       ],
     );

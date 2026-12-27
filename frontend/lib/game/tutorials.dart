@@ -6,7 +6,6 @@ import 'rules/trading_post.dart';
 import 'rules/daily_loop.dart';
 import 'rules/gacha.dart';
 import 'rules/models.dart';
-import 'rules/seasons.dart';
 import 'rules/upgrades.dart';
 
 /// A page of a [Tutorial].
@@ -38,7 +37,7 @@ enum Tutorial {
   tradingPost('trading-post', 'The Trading Post', Icons.storefront_rounded),
   trading('trading', 'Trading cards', Icons.swap_horiz_rounded),
   callsToArms('calls-to-arms', 'Calls to arms', Icons.flag_rounded),
-  seasonRecap('season-recap', 'Season recaps', Icons.auto_awesome_rounded);
+  seasonRecap('season-recap', 'Seasons', Icons.auto_awesome_rounded);
 
   const Tutorial(this.key, this.title, this.icon);
 
@@ -434,22 +433,10 @@ enum Tutorial {
     seasonRecap => [
       const TutorialPage(
         icon: Icons.auto_awesome_rounded,
-        title: 'Your season, wrapped',
+        title: 'Seasons',
         text:
-            'Every season is six weeks (season 1 has the launch week on top). Once the next one starts, '
-            "the season's recap opens for good: your own season as a story. Your drawings, the boost "
-            'stars they got and your biggest fan, your most boosted, your best win, your nemesis, who '
-            "hurried you most and what's coming next. Tap the right of the screen to go on, the left to "
-            'go back. Closing it the first time earns ${Seasons.recapPulls} pulls, as a thank-you.',
-      ),
-      const TutorialPage(
-        icon: Icons.emoji_events_rounded,
-        title: 'Season champions',
-        text:
-            "At the end, your season at a glance, and every player's season totals of the player stats "
-            '(Addict: their longest streak of the season), the trophies they won in it, and its '
-            'champions: the first places. Tap a drawing for its details. Every season\'s recap stays in '
-            'the heroes menu, under Season highlights.',
+            'Every season is six weeks (season 1 has the launch week on top). Once one is over, its '
+            'recap can be watched any time from the heroes menu, under Season highlights.',
       ),
     ],
   };

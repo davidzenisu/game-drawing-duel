@@ -558,23 +558,6 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
                                   : null,
                             ),
                           ],
-                          // From the first day of season 2 on, for good.
-                          if (_controller.recapSeasons.isNotEmpty) ...[
-                            const SizedBox(height: 12),
-                            HubTile(
-                              icon: Icons.auto_awesome_rounded,
-                              title: 'Season ${_controller.recapSeasons.last} recap',
-                              height: 112,
-                              badge:
-                                  _controller.unseenRecaps.contains(_controller.recapSeasons.last)
-                                  ? 1
-                                  : 0,
-                              onTap: () => _open(
-                                SeasonRecapScreen(controller: _controller),
-                                Tutorial.seasonRecap,
-                              ),
-                            ),
-                          ],
                         ],
                       ),
                     ),

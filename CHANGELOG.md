@@ -22,8 +22,8 @@ the game is in early development (0.x), versions stay below 1.0.
   It ends with a thank-you and 10 pulls, yours as you close it the first
   time, then an overview of your season and every player's season totals,
   trophies and champions. Tap a drawing for its details. The daily hub asks
-  you to watch it until you have; every season's recap stays in the heroes
-  menu, under Season highlights. Speed mode has none.
+  you to watch it until you have, and every season's recap stays in the
+  heroes menu, under Season highlights. Speed mode has none.
 
 ## [0.115.1] - 2026-12-27
 

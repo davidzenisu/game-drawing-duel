@@ -136,7 +136,6 @@ void main() {
     await next();
     expect(find.text('Thank you!'), findsOneWidget);
     expect(find.text('+${Seasons.recapPulls} pulls'), findsOneWidget);
-    expect(find.textContaining("they're yours as you close the recap"), findsOneWidget);
 
     // Then the overview: all of it, and the season tables.
     await next();
@@ -320,8 +319,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Season 1, wrapped'), findsNothing);
-    final hubTile = find.widgetWithText(HubTile, 'Season 1 recap');
-    expect(tester.widget<HubTile>(hubTile).badge, 1, reason: 'not seen yet');
+    expect(find.widgetWithText(HubTile, 'Season 1 recap'), findsNothing, reason: 'not on the hub');
 
     // Again the next time the hub opens.
     await openHub();
@@ -340,7 +338,6 @@ void main() {
     expect(game.tickets, before + Seasons.recapPulls, reason: 'closed: the thank-you pulls');
     expect(game.unseenRecaps, isEmpty);
     expect(find.byType(PullsReceived), findsOneWidget, reason: 'they fly into the chip');
-    expect(tester.widget<HubTile>(hubTile).badge, 0);
     await tester.pump(const Duration(seconds: 5));
 
     // Seen: no more asking, and no more pulls.

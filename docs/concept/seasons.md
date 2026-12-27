@@ -65,9 +65,9 @@ Every later season has everything open all along, and its weeks 4 to 6 add the p
 
 # The recap
 
-Every season gets a **recap** on the first day of the next season (the Monday of week 7 for season 1), open for good: a **Season recap** button on the daily hub, below the Trading Post, opens the latest one, and the heroes menu's **Season highlights**, greyed out before then ("Season 1's recap opens when season 2 starts, on Monday, 15 February."), open a submenu with a tile for each: the season going on first, greyed out until its recap opens, then every finished season's recap, newest first. A short intro shows the first time one is opened. Nothing to play: just a look back, and a thank-you.
+Every season gets a **recap** on the first day of the next season (the Monday of week 7 for season 1), open for good, in the heroes menu: its **Season highlights**, greyed out before then ("Season 1's recap opens when season 2 starts, on Monday, 15 February."), open a submenu with a tile for each: the season going on first, greyed out until its recap opens, then every finished season's recap, newest first. A short intro, **Seasons**, shows the first time one is opened: a season is six weeks (season 1 has the launch week on top), and once one is over its recap can be watched any time from Season highlights. Nothing to play: just a look back, and a thank-you.
 
-Until you've seen a recap, the daily hub asks you to each time it opens ("Season 1, wrapped": **Later** or **Watch now**), and its tiles (the hub's, Season highlights and the season's own) carry a badge. Closing a season's recap for the first time, wherever you are in it, earns **10 pulls**, once per season: they fly into the pulls chip of the screen below.
+Until you've seen a recap, the daily hub asks you to each time it opens ("Season 1, wrapped": **Later** or **Watch now**), and its tiles (Season highlights and the season's own) carry a badge. Closing a season's recap for the first time, wherever you are in it, earns **10 pulls**, once per season: they fly into the pulls chip of the screen below.
 
 It's your own season, told like a "wrapped": a story of full-screen pages, each with its own colours, sparkles floating up and its content animating in. Progress bars sit on top, with **Skip** and a close button. Tap the right of the screen (or → or Space) to go on, the left (or ←) to go back.
 
@@ -85,7 +85,7 @@ With music on, the recap plays a slow, epic chiptune loop of its own (timpani, a
 | **Your nemesis** | the strongest challenger that defeated you in a fight you sent fighters to (fights you gave up don't count), shaking in |
 | **Your hurrier** | the player whose hurries hit you most (the first to hurry you on a tie; on any other tie, the first in the roster), with an alarm clock ringing and up to 5 of their messages popping up as chat bubbles, newest first |
 | **More to come** | the next season's seven daily themes, Monday to Sunday, each a little landscape in its colours popping in one after another; while the next season has no themes of its own yet, a promise of new worlds instead |
-| **Thank you!** | a thank-you for playing the season, the hope you keep drawing in the next one, and the thank-you gift of 10 pulls, counting up: yours as you close the recap the first time ("collected" after that) |
+| **Thank you!** | a thank-you for playing the season, the hope you keep drawing in the next one, and the thank-you gift of 10 pulls, counting up: yours as you close the recap the first time |
 
 A page with nothing to show says so lightly ("Undefeated!", "Nobody hurried you"…) rather than disappearing, so the story has the same pages for everyone. With animations turned off on the device, the sparkles stay still.
 
