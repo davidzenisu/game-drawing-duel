@@ -9,6 +9,15 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.116.1] - 2026-12-27
+
+### Fixed
+- **Season recap**: your most boosted are now the three that got the
+  biggest share of the boost stars they could have got, the earliest drawn
+  first on a tie. Your nemesis can also be a fight you gave up. Your best
+  win and nemesis count the extra stars from win rates, as the fight did,
+  and show how many there were.
+
 ## [0.116.0] - 2026-12-27
 
 ### Added

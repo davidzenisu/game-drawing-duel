@@ -1967,18 +1967,32 @@ class MockGameSession extends GameSession {
     final favourite = given.entries.isEmpty
         ? null
         : given.entries.reduce((a, b) => b.value > a.value ? b : a);
+    // Every challenger here could have got as many: by share is by stars,
+    // the earliest drawn first on a tie.
     final top = [...drawings.where((c) => starsOf(c) > 0)]
-      ..sort((a, b) => starsOf(b).compareTo(starsOf(a)));
+      ..sort((a, b) {
+        final byStars = starsOf(b).compareTo(starsOf(a));
+        return byStars != 0 ? byStars : a.day.compareTo(b.day);
+      });
     final fought = _ranked(first - 2, last - 2).where((r) => r.card.artist != you.name);
     RecapFight? strongest(bool won) {
       final mine = fought.where((r) => challengerWins(r.card.day) != won);
       if (mine.isEmpty) return null;
       final r = mine.reduce((a, b) => b.stars > a.stars ? b : a);
+      // Wins drawn on odd days are won at even stars by a win rate extra
+      // star; fights drawn on even days were given up.
+      final odd = r.card.day.isOdd;
       return RecapFight(
         card: _asCrowned(r.card),
         stars: r.stars,
-        yourStars: won ? r.stars + 1 + r.card.day % 3 : max(0, r.stars - 1 - r.card.day % 3),
+        yourStars: won
+            ? r.stars + (odd ? 1 : 1 + r.card.day % 3)
+            : odd
+            ? max(0, r.stars - 1 - r.card.day % 3)
+            : 0,
         day: r.card.day + 2,
+        yourExtraStars: won && odd ? 1 : 0,
+        surrendered: !won && !odd,
       );
     }
 

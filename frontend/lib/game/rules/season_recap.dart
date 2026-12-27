@@ -76,20 +76,28 @@ class RecapBoosted {
   double get share => possible == 0 ? 0 : (stars / possible).clamp(0, 1);
 }
 
-/// A fight of yours: the challenger, its stars in the fight, your fighters'
-/// and its day.
+/// A fight of yours: the challenger, its stars in the fight and your
+/// fighters' as the fight counted them, with their win rate extra stars
+/// ([extraStars], [yourExtraStars]), its day, and whether you gave it up
+/// ([surrendered]: no fighters, 0 stars).
 class RecapFight {
   const RecapFight({
     required this.card,
     required this.stars,
     required this.yourStars,
     required this.day,
+    this.extraStars = 0,
+    this.yourExtraStars = 0,
+    this.surrendered = false,
   });
 
   final CharacterCard card;
   final int stars;
   final int yourStars;
   final int day;
+  final int extraStars;
+  final int yourExtraStars;
+  final bool surrendered;
 }
 
 /// A player and how much: your biggest fan's boost stars, the ones you gave

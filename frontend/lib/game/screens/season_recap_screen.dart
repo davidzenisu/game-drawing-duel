@@ -1231,7 +1231,13 @@ class _FightPage extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _Stars(label: 'Yours', stars: fight.yourStars, win: won),
+              _Stars(
+                label: 'Yours',
+                stars: fight.yourStars,
+                extra: fight.yourExtraStars,
+                win: won,
+                gaveUp: fight.surrendered,
+              ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
@@ -1243,7 +1249,7 @@ class _FightPage extends StatelessWidget {
                   ),
                 ),
               ),
-              _Stars(label: 'Theirs', stars: fight.stars, win: !won),
+              _Stars(label: 'Theirs', stars: fight.stars, extra: fight.extraStars, win: !won),
             ],
           ),
         ),
@@ -1254,30 +1260,66 @@ class _FightPage extends StatelessWidget {
   }
 }
 
+/// A side's stars in a fight, as the fight counted them, and how many of
+/// them were win rate [extra] stars; "You gave up" for a fight you gave up.
 class _Stars extends StatelessWidget {
-  const _Stars({required this.label, required this.stars, required this.win});
+  const _Stars({
+    required this.label,
+    required this.stars,
+    required this.win,
+    this.extra = 0,
+    this.gaveUp = false,
+  });
 
   final String label;
   final int stars;
+  final int extra;
   final bool win;
+  final bool gaveUp;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final style = textTheme.headlineMedium?.copyWith(
+      color: win ? AppPalette.star : Colors.white,
+      fontWeight: FontWeight.w900,
+    );
     return Column(
       children: [
         Text(label, style: textTheme.labelLarge?.copyWith(color: Colors.white70)),
-        _CountUp(
-          value: stars,
-          suffix: ' ★',
-          style: textTheme.headlineMedium?.copyWith(
-            color: win ? AppPalette.star : Colors.white,
-            fontWeight: FontWeight.w900,
+        if (gaveUp)
+          // Over two lines if it must, beside the challenger's stars.
+          SizedBox(
+            width: 110,
+            child: Text(
+              'You gave up',
+              textAlign: TextAlign.center,
+              style: style?.copyWith(fontSize: textTheme.titleLarge?.fontSize),
+            ),
+          )
+        else
+          _CountUp(value: stars, suffix: ' ★', style: style),
+        if (!gaveUp && extra > 0)
+          SizedBox(
+            width: 110,
+            child: Text(
+              '${stars - extra} + $extra from win rates',
+              textAlign: TextAlign.center,
+              style: textTheme.labelMedium?.copyWith(color: Colors.white70),
+            ),
           ),
-        ),
       ],
     );
   }
+}
+
+/// A fight's stars in a line: yours vs theirs, with how many were win rate
+/// extra stars, or that you gave it up.
+String _fightLine(RecapFight fight) {
+  String side(int stars, int extra) =>
+      extra > 0 ? '$stars ★ (${stars - extra} + $extra from win rates)' : '$stars ★';
+  final yours = fight.surrendered ? 'You gave up' : side(fight.yourStars, fight.yourExtraStars);
+  return '$yours vs ${side(fight.stars, fight.extraStars)}';
 }
 
 /// The player who hurried you most, their messages popping up.
@@ -1707,13 +1749,14 @@ class _Overview extends StatelessWidget {
                                 : _CardTile(
                                     card: fight.card,
                                     label: won ? 'Best win' : 'Nemesis',
-                                    detail: '${fight.yourStars} ★ vs ${fight.stars} ★',
+                                    detail: fight.surrendered
+                                        ? 'Gave up vs ${fight.stars} ★'
+                                        : '${fight.yourStars} ★ vs ${fight.stars} ★',
                                     onTap: () => _open(
                                       context,
                                       fight.card,
-                                      won
-                                          ? 'Your best win: ${fight.yourStars} ★ vs ${fight.stars} ★, on day ${fight.day}'
-                                          : 'Your nemesis: ${fight.stars} ★ vs your ${fight.yourStars} ★, on day ${fight.day}',
+                                      '${won ? 'Your best win' : 'Your nemesis'}: '
+                                      '${_fightLine(fight)}, on day ${fight.day}',
                                     ),
                                   ),
                           ),
