@@ -194,6 +194,7 @@ mixin _Today on _ApiSessionBase {
         ),
     ];
     _arena = _arenaStatusOf(today.arena);
+    _unseenRecaps = [...today.unseenRecaps];
     _arenaWinners = [
       for (final winner in today.arenaHeroes)
         ArenaWinner(

@@ -12,6 +12,7 @@ import '../game/rules/daily_loop.dart';
 import '../game/rules/gacha.dart';
 import '../game/rules/models.dart';
 import '../game/rules/progress.dart';
+import '../game/rules/season_recap.dart';
 import '../game/rules/setup_plan.dart';
 import '../game/rules/themes.dart';
 import '../game/rules/trading_post.dart';
@@ -29,6 +30,7 @@ part 'api_game_session/pool.dart';
 part 'api_game_session/arena.dart';
 part 'api_game_session/campaign.dart';
 part 'api_game_session/trading_post.dart';
+part 'api_game_session/seasons.dart';
 part 'api_game_session/progress.dart';
 part 'api_game_session/editing.dart';
 
@@ -38,7 +40,7 @@ part 'api_game_session/editing.dart';
 /// [_ApiSessionBase]: the state, the requests, sign-in and loading
 /// characters and their drawings.
 class ApiGameSession extends _ApiSessionBase
-    with _Servers, _Today, _Pool, _Arena, _Campaign, _TradingPost, _Progress, _Editing {
+    with _Servers, _Today, _Pool, _Arena, _Campaign, _TradingPost, _Seasons, _Progress, _Editing {
   ApiGameSession({
     required super.api,
     super.signInProblem,
@@ -217,6 +219,8 @@ abstract class _ApiSessionBase extends GameSession {
   TradingPostStatus? _tradingPost;
 
   List<ArenaWinner> _arenaWinners = const [];
+
+  List<int> _unseenRecaps = const [];
 
   // The campaign: the state of campaign.dart.
 
