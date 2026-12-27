@@ -31,12 +31,17 @@ class RecapBoosted(BaseModel):
 
 class RecapFight(BaseModel):
     """A fight of yours: the challenger, its stars in the fight and your
-    fighters', and its day."""
+    fighters' as the fight counted them, with their win rate extra stars
+    (`extra_stars`, `your_extra_stars`), its day, and whether you gave it up
+    (no fighters, 0 stars)."""
 
     character: CharacterResponse
     stars: int
     your_stars: int
     day: int
+    extra_stars: int = 0
+    your_extra_stars: int = 0
+    surrendered: bool = False
 
 
 class RecapPlayerTotal(BaseModel):

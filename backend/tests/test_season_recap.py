@@ -1,7 +1,9 @@
 from collections import Counter
+from fractions import Fraction
 from unittest.mock import patch
 
 from sqlalchemy import func, select
+from sqlalchemy.orm import selectinload
 
 from app import player_stats, rules, season_recap
 from app.models import (
@@ -126,10 +128,20 @@ class SeasonRecapTests(ArenaTestCase):
                 stars[str(challenger)] += given
                 fans[booster] += given
             positions = {s.id: s.position for s in seat.server.seats}
-            top = sorted(drawn, key=lambda c: (-stars[str(c.id)], c.day))[:3]
-            possible = [
-                season_recap.possible_boost_stars(session, seat.server, c) for c in top
-            ]
+            most = {
+                c.id: max(
+                    stars[str(c.id)],
+                    season_recap.possible_boost_stars(session, seat.server, c),
+                )
+                for c in drawn
+                if stars[str(c.id)] > 0
+            }
+            # By their share of the most they could have got, the earliest
+            # first on a tie.
+            top = sorted(
+                (c for c in drawn if c.id in most),
+                key=lambda c: (-Fraction(stars[str(c.id)], most[c.id]), c.day),
+            )[:3]
         self.assertTrue(drawn)
         self.assertEqual([c["id"] for c in you["drawings"]], [str(c.id) for c in drawn])
         self.assertEqual(you["boost_stars"], sum(stars.values()))
@@ -162,12 +174,13 @@ class SeasonRecapTests(ArenaTestCase):
             min(p for p, n in given.items() if n == max(given.values())),
             "the first in the roster on a tie",
         )
-        for b, most in zip(you["top"], possible, strict=True):
-            self.assertEqual(b["possible"], max(most, b["stars"]))
-            self.assertGreaterEqual(b["possible"], b["stars"])
+        self.assertEqual([b["possible"] for b in you["top"]], [most[c.id] for c in top])
+        shares = [Fraction(b["stars"], b["possible"]) for b in you["top"]]
+        self.assertEqual(shares, sorted(shares, reverse=True), "by share")
+        self.assertTrue(all(b["possible"] >= b["stars"] for b in you["top"]))
         # Every player boosting it but its artist and the one fighting it,
         # giving it all of their day's stars.
-        self.assertTrue(all(p % rules.BOOST_STARS == 0 for p in possible))
+        self.assertTrue(all(p % rules.BOOST_STARS == 0 for p in most.values()))
 
     def test_your_best_win_and_your_nemesis(self) -> None:
         you = self.recap(1).json()["you"]
@@ -175,34 +188,88 @@ class SeasonRecapTests(ArenaTestCase):
             seat = self.seat(session)
             fights = list(
                 session.scalars(
-                    select(Fight).where(
+                    select(Fight)
+                    .where(
                         Fight.owner_seat_id == seat.id,
                         Fight.day <= 14,
-                        Fight.surrendered.is_(False),
                         Fight.challenger_stars.is_not(None),
                     )
+                    .options(selectinload(Fight.fighters))
                 )
             )
+
+        def total(f: Fight) -> int:
+            return f.challenger_stars + f.challenger_extra_stars
+
         for key, won in (("best_win", True), ("nemesis", False)):
             mine = [f for f in fights if f.fighters_win is won]
             if not mine:
                 self.assertIsNone(you[key], key)
                 continue
-            strongest = max(f.challenger_stars for f in mine)
+            strongest = max(total(f) for f in mine)
             fight = you[key]
             self.assertEqual(fight["stars"], strongest, key)
             match = next(
                 f
-                for f in sorted(mine, key=lambda f: f.day)
-                if f.challenger_stars == strongest
+                for f in sorted(mine, key=lambda f: (f.day, f.one_more))
+                if total(f) == strongest
             )
             self.assertEqual(fight["character"]["id"], str(match.challenger_id), key)
+            extra = sum(f.extra_stars for f in match.fighters)
             self.assertEqual(
-                (fight["day"], fight["your_stars"]),
-                (match.day, match.fighter_stars),
+                (fight["day"], fight["your_stars"], fight["your_extra_stars"]),
+                (match.day, match.fighter_stars + extra, extra),
                 key,
             )
+            self.assertEqual(fight["surrendered"], match.surrendered, key)
         self.assertIsNotNone(you["best_win"] or you["nemesis"])
+
+    def test_a_given_up_fight_and_win_rate_extra_stars_count(self) -> None:
+        with self.session_factory() as session:
+            seat = self.seat(session)
+            fights = list(
+                session.scalars(
+                    select(Fight)
+                    .where(
+                        Fight.owner_seat_id == seat.id,
+                        Fight.day <= 14,
+                        Fight.challenger_stars.is_not(None),
+                    )
+                    .options(selectinload(Fight.fighters))
+                    .order_by(Fight.day, Fight.one_more)
+                )
+            )
+            strongest = max(
+                f.challenger_stars + f.challenger_extra_stars for f in fights
+            )
+            # A win at even stars, thanks to a fighter's win rate extra star.
+            won, given_up = fights[0], fights[1]
+            won.fighters_win, won.surrendered = True, False
+            won.challenger_stars, won.challenger_extra_stars = strongest + 1, 1
+            won.fighter_stars = strongest + 1
+            for i, fighter in enumerate(won.fighters):
+                fighter.extra_stars = 2 if i == 0 else 0
+            # Given up against the strongest challenger of all.
+            given_up.fighters_win, given_up.surrendered = False, True
+            given_up.challenger_stars, given_up.challenger_extra_stars = (
+                strongest + 5,
+                0,
+            )
+            given_up.fighter_stars = 0
+            session.commit()
+            won_id, given_up_id = won.challenger_id, given_up.challenger_id
+        you = self.recap(1).json()["you"]
+        best = you["best_win"]
+        self.assertEqual(best["character"]["id"], str(won_id))
+        self.assertEqual(
+            (best["your_stars"], best["your_extra_stars"]), (strongest + 3, 2)
+        )
+        self.assertEqual((best["stars"], best["extra_stars"]), (strongest + 2, 1))
+        self.assertFalse(best["surrendered"])
+        nemesis = you["nemesis"]
+        self.assertEqual(nemesis["character"]["id"], str(given_up_id))
+        self.assertEqual((nemesis["stars"], nemesis["your_stars"]), (strongest + 5, 0))
+        self.assertTrue(nemesis["surrendered"], "given up, it counts")
 
     def test_your_hurrier_and_their_messages(self) -> None:
         self.assertIsNone(self.recap(1).json()["you"]["hurrier"], "no hurries yet")

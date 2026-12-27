@@ -3782,7 +3782,7 @@
         "type": "object"
       },
       "RecapFight": {
-        "description": "A fight of yours: the challenger, its stars in the fight and your\nfighters', and its day.",
+        "description": "A fight of yours: the challenger, its stars in the fight and your\nfighters' as the fight counted them, with their win rate extra stars\n(`extra_stars`, `your_extra_stars`), its day, and whether you gave it up\n(no fighters, 0 stars).",
         "properties": {
           "character": {
             "$ref": "#/components/schemas/CharacterResponse"
@@ -3791,8 +3791,23 @@
             "title": "Day",
             "type": "integer"
           },
+          "extra_stars": {
+            "default": 0,
+            "title": "Extra Stars",
+            "type": "integer"
+          },
           "stars": {
             "title": "Stars",
+            "type": "integer"
+          },
+          "surrendered": {
+            "default": false,
+            "title": "Surrendered",
+            "type": "boolean"
+          },
+          "your_extra_stars": {
+            "default": 0,
+            "title": "Your Extra Stars",
             "type": "integer"
           },
           "your_stars": {
