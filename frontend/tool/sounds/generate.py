@@ -490,6 +490,94 @@ def music():
     return out
 
 
+def recap_music():
+    """The season recap's own: 16 bars at 128 bpm (F – C – Dm – Bb), brighter and
+    bouncier than the game's, four on the floor; it loops seamlessly too."""
+    beat, bars = 60 / 128, 16
+    out = buf(bars * 4 * beat)
+
+    def place(sig, at):
+        i = n_(at) % len(out)
+        end = i + len(sig)
+        if end <= len(out):
+            out[i:end] += sig
+        else:
+            cut = len(out) - i
+            out[i:] += sig[:cut]
+            out[: len(sig) - cut] += sig[cut:]
+
+    hook = [
+        ("A4", 0.5), ("C5", 0.5), ("F5", 1), ("E5", 0.5), ("F5", 0.5), ("A5", 1),
+        ("G5", 1.5), ("E5", 0.5), ("C5", 1), ("E5", 1),
+        ("F5", 0.5), ("E5", 0.5), ("D5", 1), ("A4", 1), ("D5", 1),
+        ("D5", 0.5), ("F5", 0.5), ("A#5", 1), ("A5", 0.5), ("G5", 0.5), ("F5", 1),
+        ("A5", 0.5), ("A5", 0.5), ("C6", 1), ("A5", 0.5), ("F5", 0.5), ("A5", 1),
+        ("G5", 1), ("E5", 0.5), ("G5", 0.5), ("C6", 2),
+        ("A#5", 0.5), ("A5", 0.5), ("G5", 0.5), ("F5", 0.5), ("D5", 1), ("F5", 1),
+    ]  # fmt: skip
+    melody = (
+        hook
+        + [("E5", 1), ("G5", 1), ("C5", 2)]
+        + hook
+        + [("E5", 1), ("D5", 0.5), ("E5", 0.5), ("G5", 2)]
+    )
+    pos = 0.0
+    for note, d in melody:
+        x = fat(f(note), d * beat, 0.25, vib=0.008 if d >= 1.5 else 0)
+        place(0.2 * x * env(len(x), 0.003, 0.05, 0.5, 0.03), pos)
+        # A quiet echo an eighth later, an octave up: sparkle.
+        y = pulse(f(note) * 2, d * beat, 0.125)
+        place(0.035 * y * env(len(y), 0.003, 0.05, 0.3, 0.03), pos + beat / 2)
+        pos += d * beat
+    chords = [
+        ("F", ["F", "A", "C"]),
+        ("C", ["C", "E", "G"]),
+        ("D", ["D", "F", "A"]),
+        ("A#", ["A#", "D", "F"]),
+        ("F", ["F", "A", "C"]),
+        ("C", ["C", "E", "G"]),
+        ("A#", ["A#", "D", "F"]),
+        ("C", ["C", "E", "G"]),
+    ]
+    for bar in range(bars):
+        root, tones = chords[bar % 8]
+        t0 = bar * 4 * beat
+        for e in range(8):  # an octave-bouncing bass
+            x = tri(f(root + "2") * (2 if e % 2 else 1), beat / 2)
+            place(0.45 * x * env(len(x), 0.003, 0.03, 0.8, 0.02), t0 + e * beat / 2)
+        for s in range(16):  # a rippling arpeggio, up and down
+            tn = (tones + [tones[1]])[s % 4]
+            x = pulse(f(tn + ("5" if tn in "CDE" else "4")), beat / 4, 0.125)
+            place(0.055 * x * env(len(x), 0.002, 0.03, 0.4, 0.02), t0 + s * beat / 4)
+        for b8 in range(8):
+            at = t0 + b8 * beat / 2
+            if b8 % 2 == 0:  # a kick on every beat
+                x = tri(160, 0.12, slide=45)
+                place(0.6 * x * env(len(x), 0.001, 0.1, 0.0, 0.01), at)
+            if b8 % 4 == 2:  # the snare (a clap) on 2 and 4
+                x = biquad(noise(0.14, 2), "bp", 1500, 0.8)
+                place(0.35 * x * env(len(x), 0.001, 0.12, 0.0, 0.01), at)
+            else:  # open hats in between
+                x = biquad(noise(0.06), "hp", 7000, 0.7)
+                place(0.08 * x * env(len(x), 0.001, 0.05, 0.0, 0.01), at)
+        if bar % 8 == 7:  # a snare roll into the next phrase
+            for k in range(4):
+                x = biquad(noise(0.06, 2), "bp", 1500 + 300 * k, 0.8)
+                place(
+                    0.12 * (k + 1) * x * env(len(x), 0.001, 0.05, 0.0, 0.01),
+                    t0 + (3 + k / 4) * beat,
+                )
+    return out
+
+
+def recap_pop():
+    """A card popping up in the season recap: a bubbly blip, rising."""
+    x = pulse(f("C6"), 0.07, 0.25, slide=f("G6"))
+    b = buf(0.12)
+    mix(b, x * env(len(x), 0.001, 0.03, 0.3, 0.03), 0)
+    return b
+
+
 # ---------------------------------------------------------------- output
 RARITIES = ["basic", "adventurer", "hero", "legend"]
 
@@ -545,6 +633,10 @@ save("summon_flip", flip(), 0.45)
 
 # Music
 save("music", music(), 0.5, loop=True)
+
+# The season recap
+save("recap_music", recap_music(), 0.5, loop=True)
+save("recap_pop", recap_pop(), 0.3)
 
 
 # Buttons: a mouse click, a crisp tick as it goes down and a fainter one

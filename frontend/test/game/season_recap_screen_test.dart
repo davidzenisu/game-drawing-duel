@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/daily_loop.dart';
 import 'package:frontend/game/screens/heroes_menu_screen.dart';
 import 'package:frontend/game/screens/season_recap_screen.dart';
+import 'package:frontend/game/sound.dart';
 import 'package:frontend/game/tutorials.dart';
 import 'package:frontend/game/unavailable.dart';
 import 'package:frontend/game/widgets/hub_tile.dart';
@@ -166,6 +167,81 @@ void main() {
     await tester.tap(find.text('Skip'));
     await settle();
     expect(find.text('Your season'), findsOneWidget);
+  });
+
+  testWidgets('the recap has its own music, and sound effects in step with its pages', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame(launchDate: firstMonday, day: 50);
+    await game.markTutorialSeen(Tutorial.seasonRecap.key);
+    final you = (await game.seasonRecap(1)).you;
+    sound.setEffects(true);
+    addTearDown(() => sound.setEffects(false));
+
+    await tester.pumpWidget(MaterialApp(home: HeroesMenuScreen(controller: game)));
+    await tester.pump();
+    final tile = find.widgetWithText(HubTile, 'Season recap');
+    await tester.ensureVisible(tile);
+    await tester.pump();
+    sound.played.clear();
+    await tester.tap(tile);
+    await tester.pump();
+    expect(sound.track, GameSound.recapMusicFile, reason: 'its own music');
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+    }
+
+    await settle();
+    await settle();
+    expect(sound.played, contains('summon_reveal_legend.mp3'), reason: 'the intro sparkles');
+
+    // The drawings pop up one by one, then chime.
+    sound.played.clear();
+    await tester.tapAt(const Offset(300, 400));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(sound.played.first, 'fight_swing.mp3', reason: 'the page turns with a whoosh');
+    final pops = sound.played.where((file) => file == 'recap_pop.mp3').length;
+    expect(pops, greaterThan(10), reason: 'a patter of pops');
+    expect(pops, lessThanOrEqualTo(you.drawings.length));
+    expect(sound.played.last, 'reward.mp3');
+
+    // Leaving a page early leaves its sounds unplayed.
+    sound.played.clear();
+    await tester.tapAt(const Offset(300, 400));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tapAt(const Offset(300, 400));
+    await settle();
+    expect(sound.played, isNot(contains('reward.mp3')), reason: 'the boosts page was skipped');
+
+    // The podium: third, second, first, rarer and rarer.
+    await tester.tapAt(const Offset(300, 400));
+    await tester.pump();
+    sound.played.clear();
+    await tester.tapAt(const Offset(300, 400));
+    await settle();
+    expect(sound.played, [
+      'fight_swing.mp3',
+      'summon_reveal_adventurer.mp3',
+      'summon_reveal_hero.mp3',
+      'summon_reveal_legend.mp3',
+    ]);
+
+    // The overview chimes in.
+    sound.played.clear();
+    await tester.tap(find.text('Skip'));
+    await settle();
+    expect(sound.played, ['fight_swing.mp3', 'unlock.mp3']);
+
+    // Leaving brings the game's music back.
+    await tester.pageBack();
+    await settle();
+    expect(sound.track, GameSound.musicFile);
   });
 
   testWidgets("before season 2, the heroes menu's recap says when it opens", (tester) async {

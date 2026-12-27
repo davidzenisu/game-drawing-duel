@@ -20,8 +20,9 @@ the game is in early development (0.x), versions stay below 1.0.
   could get), the strongest challenger you defeated, your nemesis, and who
   hurried you most, with a few of their messages. It ends on an overview of
   your season and every player's season totals, trophies and champions. Tap
-  a drawing for its details. Every season gets one when the next starts;
-  speed mode has none.
+  a drawing for its details. It has its own music and sound effects on
+  every page. Every season gets one when the next starts; speed mode has
+  none.
 
 ## [0.115.1] - 2026-12-27
 

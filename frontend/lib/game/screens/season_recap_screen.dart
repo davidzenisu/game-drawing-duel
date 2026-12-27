@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import '../game_session.dart';
 import '../rules/daily_loop.dart';
 import '../rules/models.dart';
 import '../rules/season_recap.dart';
+import '../sound.dart';
 import '../widgets/card_art.dart';
 import '../widgets/game_action.dart';
 import '../widgets/sketch_canvas.dart';
@@ -18,7 +20,7 @@ import 'ranking_detail_screen.dart';
 /// or Space to go on, the left or ← to go back), then an overview with all of
 /// it and every player's season totals. Nothing to play and nothing to win.
 /// Opens on the latest finished season; earlier ones are a tap away on the
-/// overview.
+/// overview. It has its own music, and sound effects on every page.
 class SeasonRecapScreen extends StatefulWidget {
   const SeasonRecapScreen({super.key, required this.controller, this.season});
 
@@ -43,8 +45,15 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
   @override
   void initState() {
     super.initState();
+    sound.playMusic(GameSound.recapMusicFile);
     // After the first frame, so errors can show in the scaffold.
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    sound.playMusic(GameSound.musicFile);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -69,7 +78,15 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
 
   static final _last = _StoryPage.values.length - 1;
 
-  void _go(int by) => setState(() => _page = (_page + by).clamp(0, _last));
+  void _go(int by) => _turn((_page + by).clamp(0, _last));
+
+  /// Turns to [page] with a whoosh, and a chime for the overview.
+  void _turn(int page) {
+    if (page == _page) return;
+    sound.swing();
+    if (page == _last) sound.unlock();
+    setState(() => _page = page);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -93,7 +110,7 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
       return _Overview(
         controller: widget.controller,
         recap: recap,
-        onReplay: () => setState(() => _page = 0),
+        onReplay: () => _turn(0),
         onPick: _pick,
       );
     }
@@ -102,7 +119,7 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
       page: _StoryPage.values[_page],
       onNext: () => _go(1),
       onBack: () => _go(-1),
-      onSkip: () => setState(() => _page = _last),
+      onSkip: () => _turn(_last),
     );
   }
 }
@@ -119,6 +136,41 @@ enum _StoryPage {
   nemesis,
   hurrier,
   overview,
+}
+
+/// Plays [cues] (a sound each, after its delay in milliseconds) once it
+/// shows, and none left once it's gone.
+class _Cues extends StatefulWidget {
+  const _Cues({super.key, required this.cues, required this.child});
+
+  final List<(int, VoidCallback)> cues;
+  final Widget child;
+
+  @override
+  State<_Cues> createState() => _CuesState();
+}
+
+class _CuesState extends State<_Cues> {
+  final _timers = <Timer>[];
+
+  @override
+  void initState() {
+    super.initState();
+    for (final (delay, play) in widget.cues) {
+      _timers.add(Timer(Duration(milliseconds: delay), play));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final timer in _timers) {
+      timer.cancel();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// A story page: a dark, colourful background with floating sparkles,
@@ -230,8 +282,9 @@ class _Story extends StatelessWidget {
                                 child: child,
                               ),
                             ),
-                            child: KeyedSubtree(
+                            child: _Cues(
                               key: ValueKey(page),
+                              cues: _cues(),
                               child: Center(
                                 child: ConstrainedBox(
                                   constraints: const BoxConstraints(maxWidth: 520),
@@ -275,6 +328,55 @@ class _Story extends StatelessWidget {
       ),
     );
   }
+
+  /// The page's sound effects, each with its delay in milliseconds, in step
+  /// with its animations (the drawings' pops come from [_DrawingsReveal]).
+  List<(int, VoidCallback)> _cues() {
+    final you = recap.you;
+    return switch (page) {
+      _StoryPage.intro => [(250, () => sound.cardRevealed(Rarity.legend))],
+      _StoryPage.drawings => [if (you.drawings.isNotEmpty) (2450, sound.reward)],
+      _StoryPage.boosts => [
+        if (you.boostStars > 0) ...[(150, sound.starDrop), (1750, sound.reward)],
+      ],
+      _StoryPage.fan => [if (you.fan != null) (300, sound.unlock)],
+      _StoryPage.favourite => [
+        if (you.favourite != null) ...[
+          (150, sound.starDrop),
+          (400, sound.starDrop),
+          (700, sound.unlock),
+        ],
+      ],
+      // Third, second, then first: rarer and rarer.
+      _StoryPage.top => [
+        for (final (i, _) in you.top.indexed)
+          (300 + (2 - i) * 350, () => sound.cardRevealed(_podiumRarities[i])),
+      ],
+      _StoryPage.bestWin => [
+        if (you.bestWin != null) ...[
+          (400, () => sound.blow(hard: true)),
+          (800, () => sound.fightResult(won: true)),
+        ],
+      ],
+      _StoryPage.nemesis => [
+        if (you.nemesis == null)
+          (400, () => sound.fightResult(won: true))
+        else ...[
+          (400, sound.knockout),
+          (800, () => sound.fightResult(won: false)),
+        ],
+      ],
+      _StoryPage.hurrier => [
+        if (you.hurrier case final hurrier?) ...[
+          (200, sound.timeUp),
+          for (final (i, _) in hurrier.messages.indexed) (900 + i * 450, sound.timerFinal),
+        ],
+      ],
+      _StoryPage.overview => [],
+    };
+  }
+
+  static const _podiumRarities = [Rarity.legend, Rarity.hero, Rarity.adventurer];
 
   Widget _pageContent() {
     final you = recap.you;
@@ -579,6 +681,35 @@ class _DrawingsRevealState extends State<_DrawingsReveal> with SingleTickerProvi
   static const _zoomFrom = 0.18;
   static const _lastCard = 0.85;
 
+  /// When card [i] of [count] pops up, as a share of the animation.
+  static double _appearsAt(int i, int count) =>
+      i == 0 ? 0.0 : _zoomFrom + (_lastCard - _zoomFrom) * i / count;
+
+  /// The cards popped up so far, and when the last pop sounded: one at a
+  /// time, at most every 60 ms, so a big mosaic patters rather than roars.
+  var _popped = 0;
+  var _poppedAt = -1.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _camera.addListener(_pop);
+  }
+
+  void _pop() {
+    final t = _camera.value;
+    final count = widget.drawings.length;
+    var shown = _popped;
+    while (shown < count && _appearsAt(shown, count) <= t) {
+      shown++;
+    }
+    if (shown == _popped) return;
+    _popped = shown;
+    if (t - _poppedAt < 60 / _camera.duration!.inMilliseconds) return;
+    _poppedAt = t;
+    sound.recapPop();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -655,9 +786,7 @@ class _DrawingsRevealState extends State<_DrawingsReveal> with SingleTickerProvi
                         width: card * close,
                         child: Builder(
                           builder: (context) {
-                            final appears = i == 0
-                                ? 0.0
-                                : _zoomFrom + (_lastCard - _zoomFrom) * i / count;
+                            final appears = _appearsAt(i, count);
                             final pop = ((t - appears) / 0.08).clamp(0.0, 1.0);
                             return Opacity(
                               opacity: pop,
