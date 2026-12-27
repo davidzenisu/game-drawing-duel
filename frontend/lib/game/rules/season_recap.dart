@@ -1,32 +1,19 @@
 import 'daily_loop.dart';
 import 'models.dart';
 
-/// A finished season's recap: what it crowned, its worlds' bosses, how every
-/// player did and its highlights. It opens on the first day of the next
+/// A finished season's recap: your own season, told like a "wrapped", and
+/// every player's season totals. It opens on the first day of the next
 /// season, for good; speed mode has none. Nothing to play and nothing to win.
 class SeasonRecap {
-  const SeasonRecap({
-    required this.season,
-    required this.weeks,
-    required this.players,
-    this.mostBoosted,
-    this.mostWins,
-  });
+  const SeasonRecap({required this.season, required this.players, required this.you});
 
   final int season;
-
-  /// Its weeks, oldest first.
-  final List<RecapWeek> weeks;
 
   /// Every player's season, in roster order.
   final List<RecapPlayer> players;
 
-  /// The challenger fought in the season with the most boost stars, and its
-  /// stars.
-  final RecapHighlight? mostBoosted;
-
-  /// The hero that won the most fights in the season, and how many.
-  final RecapHighlight? mostWins;
+  /// Your own season.
+  final RecapYou you;
 
   /// The players who share the first place of [stat], none if nobody scored.
   List<Player> championsOf(PlayerStatKind stat) => [
@@ -35,44 +22,77 @@ class SeasonRecap {
   ];
 }
 
-/// A drawing of the recap, with what got it there.
-class RecapCard {
-  const RecapCard({required this.card, this.place, this.stars, this.stage});
-
-  final CharacterCard card;
-
-  /// A crowned hero's place: in its week's ranking or its Arena.
-  final int? place;
-
-  /// A weekly hero's own and boost stars, or a boss's stars in its world.
-  final int? stars;
-
-  /// A boss: the name of the stage it's the boss of.
-  final String? stage;
-}
-
-/// A week of a season: its weekly heroes and Arena winners, and its world's
-/// bosses. A week's Arena is decided the week after and its world opens the
-/// week after that, so the last weeks fill in after the season is over.
-class RecapWeek {
-  const RecapWeek({
-    required this.week,
-    required this.day,
-    required this.heroes,
-    required this.arena,
-    required this.bosses,
-    this.world,
+/// Your own season: the pages of your story.
+class RecapYou {
+  const RecapYou({
+    required this.drawings,
+    required this.boostStars,
+    required this.top,
+    this.fan,
+    this.bestWin,
+    this.nemesis,
+    this.hurrier,
   });
 
-  /// Its number, week 0 the launch week, and its last day.
-  final int week;
-  final int day;
-  final List<RecapCard> heroes;
-  final List<RecapCard> arena;
+  /// The challengers you drew that were fought in the season's weeks, by day.
+  final List<CharacterCard> drawings;
 
-  /// Its world's name, once it's generated, and its bosses, stage by stage.
-  final String? world;
-  final List<RecapCard> bosses;
+  /// The boost stars they got, from everyone (chance's too).
+  final int boostStars;
+
+  /// The player who gave them the most boost stars.
+  final RecapPlayerTotal? fan;
+
+  /// Your three most boosted challengers, the most boosted first.
+  final List<RecapBoosted> top;
+
+  /// The strongest challenger you defeated, and the strongest that defeated
+  /// you in a fight you sent fighters to.
+  final RecapFight? bestWin;
+  final RecapFight? nemesis;
+
+  /// The player whose hurries hit you most, with a few of their messages.
+  final RecapPlayerTotal? hurrier;
+}
+
+/// One of your most boosted challengers: its boost stars, and the most it
+/// could have got (every player who could boost it giving it all of their
+/// stars of the day).
+class RecapBoosted {
+  const RecapBoosted({required this.card, required this.stars, required this.possible});
+
+  final CharacterCard card;
+  final int stars;
+  final int possible;
+
+  /// Its share of the most it could have got, from 0 to 1.
+  double get share => possible == 0 ? 0 : (stars / possible).clamp(0, 1);
+}
+
+/// A fight of yours: the challenger, its stars in the fight, your fighters'
+/// and its day.
+class RecapFight {
+  const RecapFight({
+    required this.card,
+    required this.stars,
+    required this.yourStars,
+    required this.day,
+  });
+
+  final CharacterCard card;
+  final int stars;
+  final int yourStars;
+  final int day;
+}
+
+/// A player and how much: your biggest fan's boost stars, or your hurrier's
+/// hurries and their [messages], newest first.
+class RecapPlayerTotal {
+  const RecapPlayerTotal({required this.player, required this.value, this.messages = const []});
+
+  final Player player;
+  final int value;
+  final List<String> messages;
 }
 
 /// A player's season total of a stat ([PlayerStatKind.busyStreak]: their
@@ -99,15 +119,4 @@ class RecapPlayer {
   final List<RecapStat> stats;
 
   RecapStat? statOf(PlayerStatKind stat) => stats.where((s) => s.stat == stat).firstOrNull;
-
-  int get trophies => stats.fold(0, (sum, s) => sum + s.trophies);
-}
-
-/// A highlight of the season: its card, and the boost stars it got or the
-/// fights it won.
-class RecapHighlight {
-  const RecapHighlight({required this.card, required this.value});
-
-  final RecapCard card;
-  final int value;
 }

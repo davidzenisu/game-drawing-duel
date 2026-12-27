@@ -3758,67 +3758,55 @@
         "title": "RecalculateResponse",
         "type": "object"
       },
-      "RecapCard": {
-        "description": "A drawing of a season's recap (`app.season_recap`), with what got it\nthere.",
+      "RecapBoosted": {
+        "description": "One of your most boosted challengers of the season.",
         "properties": {
           "character": {
             "$ref": "#/components/schemas/CharacterResponse"
           },
-          "place": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Place"
-          },
-          "stage": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Stage"
+          "possible": {
+            "title": "Possible",
+            "type": "integer"
           },
           "stars": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Stars"
-          }
-        },
-        "required": [
-          "character"
-        ],
-        "title": "RecapCard",
-        "type": "object"
-      },
-      "RecapHighlight": {
-        "properties": {
-          "card": {
-            "$ref": "#/components/schemas/RecapCard"
-          },
-          "value": {
-            "title": "Value",
+            "title": "Stars",
             "type": "integer"
           }
         },
         "required": [
-          "card",
-          "value"
+          "character",
+          "stars",
+          "possible"
         ],
-        "title": "RecapHighlight",
+        "title": "RecapBoosted",
+        "type": "object"
+      },
+      "RecapFight": {
+        "description": "A fight of yours: the challenger, its stars in the fight and your\nfighters', and its day.",
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "day": {
+            "title": "Day",
+            "type": "integer"
+          },
+          "stars": {
+            "title": "Stars",
+            "type": "integer"
+          },
+          "your_stars": {
+            "title": "Your Stars",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "character",
+          "stars",
+          "your_stars",
+          "day"
+        ],
+        "title": "RecapFight",
         "type": "object"
       },
       "RecapPlayer": {
@@ -3840,6 +3828,33 @@
           "stats"
         ],
         "title": "RecapPlayer",
+        "type": "object"
+      },
+      "RecapPlayerTotal": {
+        "description": "A player and how much: your biggest fan's boost stars, or your\nhurrier's hurries.",
+        "properties": {
+          "messages": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "position",
+          "value"
+        ],
+        "title": "RecapPlayerTotal",
         "type": "object"
       },
       "RecapStat": {
@@ -3870,58 +3885,74 @@
         "title": "RecapStat",
         "type": "object"
       },
-      "RecapWeek": {
-        "description": "A week of a season: what it crowned, and its world's bosses.",
+      "RecapYou": {
+        "description": "Your own season: your story's pages.",
         "properties": {
-          "arena": {
-            "items": {
-              "$ref": "#/components/schemas/RecapCard"
-            },
-            "title": "Arena",
-            "type": "array"
-          },
-          "bosses": {
-            "items": {
-              "$ref": "#/components/schemas/RecapCard"
-            },
-            "title": "Bosses",
-            "type": "array"
-          },
-          "day": {
-            "title": "Day",
-            "type": "integer"
-          },
-          "heroes": {
-            "items": {
-              "$ref": "#/components/schemas/RecapCard"
-            },
-            "title": "Heroes",
-            "type": "array"
-          },
-          "week": {
-            "title": "Week",
-            "type": "integer"
-          },
-          "world": {
+          "best_win": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RecapFight"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "World"
+            ]
+          },
+          "boost_stars": {
+            "title": "Boost Stars",
+            "type": "integer"
+          },
+          "drawings": {
+            "items": {
+              "$ref": "#/components/schemas/CharacterResponse"
+            },
+            "title": "Drawings",
+            "type": "array"
+          },
+          "fan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapPlayerTotal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hurrier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapPlayerTotal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nemesis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapFight"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "top": {
+            "items": {
+              "$ref": "#/components/schemas/RecapBoosted"
+            },
+            "title": "Top",
+            "type": "array"
           }
         },
         "required": [
-          "week",
-          "day",
-          "heroes",
-          "arena",
-          "bosses"
+          "drawings",
+          "boost_stars",
+          "top"
         ],
-        "title": "RecapWeek",
+        "title": "RecapYou",
         "type": "object"
       },
       "ReceivedHurry": {
@@ -3950,28 +3981,8 @@
         "type": "object"
       },
       "SeasonRecapResponse": {
-        "description": "A finished season's recap, open from the first day of the next\nseason: its weeks, every player's season totals, and its highlights.",
+        "description": "A finished season's recap, open from the first day of the next\nseason: your own season, and every player's season totals.",
         "properties": {
-          "most_boosted": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RecapHighlight"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "most_wins": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RecapHighlight"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "players": {
             "items": {
               "$ref": "#/components/schemas/RecapPlayer"
@@ -3983,18 +3994,14 @@
             "title": "Season",
             "type": "integer"
           },
-          "weeks": {
-            "items": {
-              "$ref": "#/components/schemas/RecapWeek"
-            },
-            "title": "Weeks",
-            "type": "array"
+          "you": {
+            "$ref": "#/components/schemas/RecapYou"
           }
         },
         "required": [
           "season",
-          "weeks",
-          "players"
+          "players",
+          "you"
         ],
         "title": "SeasonRecapResponse",
         "type": "object"
@@ -8529,7 +8536,7 @@
     },
     "/servers/{code}/seasons/{season}/recap": {
       "get": {
-        "description": "`season`'s recap, from the first day of the next season on: each of\nits weeks' weekly heroes, Arena winners and campaign bosses (its last\nweeks' as they come), every player's season totals of the week stats with\ntheir trophies and the season champions, and its highlights. Speed mode\nsessions have no seasons.",
+        "description": "`season`'s recap, from the first day of the next season on: your own\nseason (your drawings, the boost stars they got and from whom most, your\nmost boosted, your best win and your nemesis, your hurrier) and every\nplayer's season totals of the week stats with their trophies and the\nseason champions. Speed mode sessions have no seasons.",
         "operationId": "get_season_recap_servers__code__seasons__season__recap_get",
         "parameters": [
           {

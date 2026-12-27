@@ -433,21 +433,20 @@ enum Tutorial {
     seasonRecap => [
       const TutorialPage(
         icon: Icons.auto_awesome_rounded,
-        title: 'A look back at the season',
+        title: 'Your season, wrapped',
         text:
             'Every season is six weeks (season 1 has the launch week on top). Once the next one starts, '
-            "the season's recap opens for good: week by week its weekly heroes, its Arena winners and "
-            "its worlds' bosses. A season's last Arena and worlds come after it's over, so they fill in "
-            'as they come.',
+            "the season's recap opens for good: your own season as a story. Your drawings, the boost "
+            'stars they got and your biggest fan, your most boosted, your best win, your nemesis and who '
+            'hurried you most. Tap the right of the screen to go on, the left to go back.',
       ),
       const TutorialPage(
         icon: Icons.emoji_events_rounded,
         title: 'Season champions',
         text:
-            "Every player's season totals of the player stats (Addict: their longest streak of the "
-            'season), the trophies they won in it, and its champions: the first places. Plus the most '
-            'boosted challenger and the hero that won the most fights. Tap a drawing for its details. '
-            'Nothing to win: just a look back.',
+            "At the end, your season at a glance, and every player's season totals of the player stats "
+            '(Addict: their longest streak of the season), the trophies they won in it, and its '
+            'champions: the first places. Tap a drawing for its details. Nothing to win: just a look back.',
       ),
     ],
   };

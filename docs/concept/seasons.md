@@ -65,12 +65,23 @@ Every later season has everything open all along, and its weeks 4 to 6 add the p
 
 # The recap
 
-Every season gets a **recap** on the first day of the next season (the Monday of week 7 for season 1), open for good: a **Season recap** button on the daily hub, below the Trading Post, and in the heroes menu, greyed out before then ("Season 1's recap opens when season 2 starts, on Monday, 15 February."). A short intro shows the first time it's opened. Nothing to play and nothing to win: just a look back, the same for every player.
+Every season gets a **recap** on the first day of the next season (the Monday of week 7 for season 1), open for good: a **Season recap** button on the daily hub, below the Trading Post, and in the heroes menu, greyed out before then ("Season 1's recap opens when season 2 starts, on Monday, 15 February."). A short intro shows the first time it's opened. Nothing to play and nothing to win: just a look back.
 
-- **Highlights**: the season's **most boosted** challenger (the most boost stars of the challengers fought in its weeks) and the hero that **won the most fights** in it.
-- **Season champions**: every player's season totals of the week's player stats (Giant Slayer, Grand Artist, Addict, Hurry Crew, Prompt Engineer; Addict counts their longest streak within the season), the trophies of each they won over the season's weeks, and each stat's champions: its first places, ties included, if anyone scored.
-- **Week by week**: each week's weekly hero, its Arena winners (1st to 3rd) and its world's name and bosses, the boss of each stage with its stars. A week's Arena is decided the week after and its world opens the week after that, so the season's last Arena winners and bosses fill in as they come ("Its Arena winners and bosses come on Monday, 22 February.").
+It's your own season, told like a "wrapped": a story of full-screen pages, each with its own colours, sparkles floating up and its content animating in. Progress bars sit on top, with **Skip** and a close button. Tap the right of the screen (or → or Space) to go on, the left (or ←) to go back.
 
-Every drawing shows as a card; tapping one opens its details, like the album: the drawing big (tap it for full screen), what got it there, who drew it, the day and theme, and who wrote its prompt. Unlike the album, the recap shows every drawing to everyone, owned or not. Once more seasons are over, chips at the top switch between their recaps.
+| Page | What it shows |
+|---|---|
+| **Season N Wrapped** | the title, popping in |
+| **Your drawings** | how many challengers you drew that were fought in the season's weeks (as the week ranking counts them), counting up, and all of them flying in together as a mosaic of cards |
+| **Boost stars** | the boost stars they got, chance's too, counting up as stars burst out, and the average per challenger |
+| **Your biggest fan** | the player who gave them the most boost stars, with hearts floating up, and their share of all your boost stars |
+| **Your most boosted** | your top 3 on a podium (2nd, 1st, 3rd), each with a ring filling up to its share of the most boost stars it could have got: every player who had it among their boost targets giving it all of their stars of the day |
+| **Your best win** | the strongest challenger you defeated, by its stars in the fight (the earlier fight on a tie), slamming in against your fighters' stars |
+| **Your nemesis** | the strongest challenger that defeated you in a fight you sent fighters to (fights you gave up don't count), shaking in |
+| **Your hurrier** | the player whose hurries hit you most (the first to hurry you on a tie), with an alarm clock ringing and up to 5 of their messages popping up as chat bubbles, newest first |
+
+A page with nothing to show says so lightly ("Undefeated!", "Nobody hurried you"…) rather than disappearing, so the story has the same pages for everyone. With animations turned off on the device, the sparkles stay still.
+
+The story ends on an **overview**: your season at a glance (challengers drawn, boost stars, biggest fan, hurrier), your top 3, best win and nemesis, and all your drawings, each opening its details: the drawing big (tap it for full screen), what got it there, who drew it, the day and theme, and who wrote its prompt. Below them come the **season champions**: every player's season totals of the week's player stats (Giant Slayer, Grand Artist, Addict, Hurry Crew, Prompt Engineer; Addict counts their longest streak within the season), the trophies of each they won over the season's weeks, and each stat's champions, its first places, ties included, if anyone scored. **Replay** plays the story again. Once more seasons are over, chips at the top switch between their recaps.
 
 Speed mode has no weeks, so it has no seasons, and no recap, either.

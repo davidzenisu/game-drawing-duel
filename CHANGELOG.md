@@ -13,13 +13,14 @@ the game is in early development (0.x), versions stay below 1.0.
 
 ### Added
 - **Season recap**: from the first day of season 2, a Season recap button on
-  the daily hub and in the heroes menu looks back at season 1: week by week
-  its weekly heroes, Arena winners and its worlds' bosses; every player's
-  season totals of the player stats with the trophies they won, and the
-  season's champion of each; and its highlights, the most boosted challenger
-  and the hero that won the most fights. Tap a drawing for its details. The
-  last weeks' Arena winners and bosses fill in as they come. Every season
-  gets one when the next starts; speed mode has none.
+  the daily hub and in the heroes menu plays your season 1, wrapped, as an
+  animated story: how many challengers you drew, the boost stars they got and
+  your biggest fan, your three most boosted (with how close they came to the
+  most they could get), the strongest challenger you defeated, your nemesis,
+  and who hurried you most, with a few of their messages. It ends on an
+  overview of your season and every player's season totals, trophies and
+  champions. Tap a drawing for its details. Every season gets one when the
+  next starts; speed mode has none.
 
 ## [0.115.1] - 2026-12-27
 

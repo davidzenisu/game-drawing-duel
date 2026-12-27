@@ -100,11 +100,12 @@ from app.schemas.player_stats import (
 )
 from app.schemas.progress import ProgressResponse, RarityProgressResponse
 from app.schemas.season import (
-    RecapCard,
-    RecapHighlight,
+    RecapBoosted,
+    RecapFight,
     RecapPlayer,
+    RecapPlayerTotal,
     RecapStat,
-    RecapWeek,
+    RecapYou,
     SeasonRecapResponse,
 )
 from app.schemas.server import (
@@ -224,11 +225,12 @@ __all__ = [
     "RankingResponse",
     "RarityProgressResponse",
     "RecalculateResponse",
-    "RecapCard",
-    "RecapHighlight",
+    "RecapBoosted",
+    "RecapFight",
     "RecapPlayer",
+    "RecapPlayerTotal",
     "RecapStat",
-    "RecapWeek",
+    "RecapYou",
     "ReceivedHurry",
     "SeasonRecapResponse",
     "SeatResponse",

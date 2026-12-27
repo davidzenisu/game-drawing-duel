@@ -221,30 +221,20 @@ mixin _Arena on _ApiSessionBase {
       api.SeasonRecapResponse.fromJson,
       api.SeasonRecapResponse.requiredKeys,
     );
-    Future<RecapCard> card(api.RecapCard card) async => RecapCard(
-      card: await _card(server, card.character),
-      place: card.place,
-      stars: card.stars,
-      stage: card.stage,
-    );
-    Future<List<RecapCard>> cards(List<api.RecapCard> list) async => [
-      for (final c in list) await card(c),
-    ];
-    Future<RecapHighlight?> highlight(api.RecapHighlight? h) async =>
-        h == null ? null : RecapHighlight(card: await card(h.card), value: h.value);
+    Future<RecapFight?> fight(api.RecapFight? f) async => f == null
+        ? null
+        : RecapFight(
+            card: await _card(server, f.character),
+            stars: f.stars,
+            yourStars: f.yourStars,
+            day: f.day,
+          );
+    RecapPlayerTotal? total(api.RecapPlayerTotal? t) => t == null
+        ? null
+        : RecapPlayerTotal(player: _seat(server, t.position), value: t.value, messages: t.messages);
+    final you = recap.you;
     return SeasonRecap(
       season: recap.season,
-      weeks: [
-        for (final w in recap.weeks)
-          RecapWeek(
-            week: w.week,
-            day: w.day,
-            heroes: await cards(w.heroes),
-            arena: await cards(w.arena),
-            world: w.world,
-            bosses: await cards(w.bosses),
-          ),
-      ],
       players: [
         for (final p in recap.players)
           RecapPlayer(
@@ -256,8 +246,22 @@ mixin _Arena on _ApiSessionBase {
             ],
           ),
       ],
-      mostBoosted: await highlight(recap.mostBoosted),
-      mostWins: await highlight(recap.mostWins),
+      you: RecapYou(
+        drawings: [for (final c in you.drawings) await _card(server, c)],
+        boostStars: you.boostStars,
+        fan: total(you.fan),
+        top: [
+          for (final b in you.top)
+            RecapBoosted(
+              card: await _card(server, b.character),
+              stars: b.stars,
+              possible: b.possible,
+            ),
+        ],
+        bestWin: await fight(you.bestWin),
+        nemesis: await fight(you.nemesis),
+        hurrier: total(you.hurrier),
+      ),
     );
   }
 

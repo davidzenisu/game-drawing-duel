@@ -1,17 +1,18 @@
+from collections import Counter
 from unittest.mock import patch
 
 from sqlalchemy import func, select
 
-from app import campaign, campaign_worlds, player_stats, rules
+from app import player_stats, rules, season_recap
 from app.models import (
     Boost,
     Character,
     Fight,
-    Fighter,
+    Hurry,
+    Player,
     Server,
     ServerSeat,
     Trophy,
-    WeeklyHero,
 )
 from tests.test_arena import ArenaTestCase
 from tests.test_fights import ADMIN, PLAYERS
@@ -21,7 +22,7 @@ class SeasonRecapTests(ArenaTestCase):
     """A season's recap, see `app/season_recap.py`. Playing to a real season's
     end takes 50 days: these tests make seasons a week long
     (`rules.SEASON_WEEKS`) around the request instead, so season 1 is weeks
-    0 and 1 and its recap opens on day 15, the first world's day."""
+    0 and 1 and its recap opens on day 15."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -31,6 +32,14 @@ class SeasonRecapTests(ArenaTestCase):
         with patch.object(rules, "SEASON_WEEKS", weeks):
             return self.get(f"/servers/{self.code}/seasons/{season}/recap", subject)
 
+    def seat(self, session, subject: str = ADMIN) -> ServerSeat:
+        return session.scalar(
+            select(ServerSeat)
+            .join(Player, Player.id == ServerSeat.player_id)
+            .join(Server, Server.id == ServerSeat.server_id)
+            .where(Server.code == self.code, Player.auth0_id == subject)
+        )
+
     def test_it_opens_once_the_next_season_starts(self) -> None:
         refused = self.recap(1, weeks=6)
         self.assertEqual(refused.status_code, 409, "season 1 is weeks 0 to 6")
@@ -39,65 +48,133 @@ class SeasonRecapTests(ArenaTestCase):
         self.assertEqual(self.recap(0).status_code, 409, "no season 0")
         response = self.recap(1)
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["season"], 1)
-        self.assertEqual(
-            self.recap(1, PLAYERS[1]).json(), response.json(), "everyone's"
-        )
+        mine, theirs = response.json(), self.recap(1, PLAYERS[1]).json()
+        self.assertEqual(mine["season"], 1)
+        self.assertEqual(mine["players"], theirs["players"], "everyone's")
+        self.assertNotEqual(mine["you"], theirs["you"], "each their own")
 
-    def test_its_weeks_crowned_heroes_and_bosses_fill_in_as_they_come(self) -> None:
-        recap = self.recap(1).json()
-        week_0, week_1 = recap["weeks"]
-        self.assertEqual((week_0["week"], week_0["day"]), (0, 7))
-        self.assertEqual((week_1["week"], week_1["day"]), (1, 14))
-
-        def ids(cards):
-            return [c["character"]["id"] for c in cards]
-
-        # Week 0: its weekly hero, its Arena's winners and its world's bosses.
+    def test_your_drawings_and_their_boosts(self) -> None:
+        you = self.recap(1).json()["you"]
         with self.session_factory() as session:
-            server = session.scalar(select(Server).where(Server.code == self.code))
-            world = campaign_worlds.world_of(session, server, 7)
-            bosses = [
-                id
-                for id, role in campaign.roles(world.data).items()
-                if role is campaign.Role.BOSS
+            seat = self.seat(session)
+            # Fought on days 1 to 14: drawn on days -1 to 12.
+            drawn = list(
+                session.scalars(
+                    select(Character)
+                    .where(
+                        Character.artist_seat_id == seat.id,
+                        Character.assignment_id.is_(None),
+                        Character.day <= 12,
+                    )
+                    .order_by(Character.day)
+                )
+            )
+            boosts = session.execute(
+                select(Boost.booster_seat_id, Boost.challenger_id, Boost.stars).where(
+                    Boost.challenger_id.in_([c.id for c in drawn])
+                )
+            ).all()
+            stars, fans = Counter(), Counter()
+            for booster, challenger, given in boosts:
+                stars[str(challenger)] += given
+                fans[booster] += given
+            positions = {s.id: s.position for s in seat.server.seats}
+            top = sorted(drawn, key=lambda c: (-stars[str(c.id)], c.day))[:3]
+            possible = [
+                season_recap.possible_boost_stars(session, seat.server, c) for c in top
             ]
-            stage_bosses = [
-                s.fights[-1][0] for s in campaign_worlds.stages_of(world) if s.fights
-            ]
-            names = [s.name for s in campaign_worlds.stages_of(world) if s.fights]
-            self.assertEqual(week_0["world"], world.name)
-            heroes = [
-                str(h.character_id)
-                for h in session.scalars(
-                    select(WeeklyHero).where(
-                        WeeklyHero.server_id == server.id,
-                        WeeklyHero.character_id.is_not(None),
+        self.assertTrue(drawn)
+        self.assertEqual([c["id"] for c in you["drawings"]], [str(c.id) for c in drawn])
+        self.assertEqual(you["boost_stars"], sum(stars.values()))
+        self.assertGreater(you["boost_stars"], 0)
+        best = max(fans.values())
+        self.assertEqual(you["fan"]["value"], best)
+        self.assertIn(
+            you["fan"]["position"],
+            {positions[s] for s, n in fans.items() if n == best},
+        )
+        self.assertEqual(
+            [(b["character"]["id"], b["stars"]) for b in you["top"]],
+            [(str(c.id), stars[str(c.id)]) for c in top],
+        )
+        for b, most in zip(you["top"], possible, strict=True):
+            self.assertEqual(b["possible"], max(most, b["stars"]))
+            self.assertGreaterEqual(b["possible"], b["stars"])
+        # Every player boosting it but its artist and the one fighting it,
+        # giving it all of their day's stars.
+        self.assertTrue(all(p % rules.BOOST_STARS == 0 for p in possible))
+
+    def test_your_best_win_and_your_nemesis(self) -> None:
+        you = self.recap(1).json()["you"]
+        with self.session_factory() as session:
+            seat = self.seat(session)
+            fights = list(
+                session.scalars(
+                    select(Fight).where(
+                        Fight.owner_seat_id == seat.id,
+                        Fight.day <= 14,
+                        Fight.surrendered.is_(False),
+                        Fight.challenger_stars.is_not(None),
                     )
                 )
-            ]
-        self.assertEqual(ids(week_0["heroes"]), heroes, "week 1 crowned nobody")
-        self.assertEqual([h["place"] for h in week_0["heroes"]], [1])
-        arena = self.arena_ranking()
-        winners = [
-            c["character"]["id"] for c in arena["challengers"] if c["hero_rarity"]
-        ]
-        self.assertEqual(ids(week_0["arena"]), winners)
-        self.assertEqual([h["place"] for h in week_0["arena"]], [1, 2, 3])
-        self.assertEqual(ids(week_0["bosses"]), stage_bosses)
-        self.assertEqual(set(ids(week_0["bosses"])), set(bosses))
-        self.assertEqual([b["stage"] for b in week_0["bosses"]], names)
-        self.assertTrue(all(b["stars"] for b in week_0["bosses"]))
-        # Week 1 had no challengers in this game; its Arena and world are to
-        # come anyway.
+            )
+        for key, won in (("best_win", True), ("nemesis", False)):
+            mine = [f for f in fights if f.fighters_win is won]
+            if not mine:
+                self.assertIsNone(you[key], key)
+                continue
+            strongest = max(f.challenger_stars for f in mine)
+            fight = you[key]
+            self.assertEqual(fight["stars"], strongest, key)
+            match = next(
+                f
+                for f in sorted(mine, key=lambda f: f.day)
+                if f.challenger_stars == strongest
+            )
+            self.assertEqual(fight["character"]["id"], str(match.challenger_id), key)
+            self.assertEqual(
+                (fight["day"], fight["your_stars"]),
+                (match.day, match.fighter_stars),
+                key,
+            )
+        self.assertIsNotNone(you["best_win"] or you["nemesis"])
+
+    def test_your_hurrier_and_their_messages(self) -> None:
+        self.assertIsNone(self.recap(1).json()["you"]["hurrier"], "no hurries yet")
+        with self.session_factory() as session:
+            seat = self.seat(session)
+            sam, robin = (self.seat(session, s) for s in PLAYERS[1:])
+            for sender, day, message in (
+                (sam, 3, "Draw faster!"),
+                (robin, 4, None),
+                (robin, 6, "Tick tock"),
+                (robin, 8, "Tick tock"),
+                (robin, 9, "Hurry up!"),
+                (sam, 10, None),
+                # The next season's: not counted.
+                (sam, 15, "Season 2!"),
+            ):
+                session.add(
+                    Hurry(
+                        sender_seat_id=sender.id,
+                        target_seat_id=seat.id,
+                        day=day,
+                        at_fraction=0.5,
+                        message=message,
+                    )
+                )
+            session.commit()
+            robin_position = robin.position
+        hurrier = self.recap(1).json()["you"]["hurrier"]
         self.assertEqual(
-            (week_1["heroes"], week_1["arena"], week_1["world"], week_1["bosses"]),
-            ([], [], None, []),
+            hurrier,
+            {
+                "position": robin_position,
+                "value": 4,
+                # Newest first, each once.
+                "messages": ["Hurry up!", "Tick tock"],
+            },
         )
-        # Cards show who wrote their prompt, as everywhere.
-        hero = week_0["heroes"][0]["character"]
-        self.assertEqual(hero["prompt"], "challenger")
-        self.assertIn("prompt_author_position", hero)
 
     def test_every_players_season_totals_trophies_and_champions(self) -> None:
         recap = self.recap(1).json()
@@ -143,36 +220,23 @@ class SeasonRecapTests(ArenaTestCase):
         )
         self.assertTrue(any(s["trophies"] for p in players for s in p["stats"]))
 
-    def test_its_highlights(self) -> None:
-        recap = self.recap(1).json()
+    def test_a_player_with_nothing_to_show(self) -> None:
+        """A player who drew nothing in the season gets an empty story."""
         with self.session_factory() as session:
-            server = session.scalar(select(Server).where(Server.code == self.code))
-            boosts = session.execute(
-                select(Character.id, func.sum(Boost.stars))
-                .join(Boost, Boost.challenger_id == Character.id)
-                .where(Character.server_id == server.id, Character.day <= 12)
-                .group_by(Character.id)
-            ).all()
-            wins = session.execute(
-                select(Fighter.character_id, func.count())
-                .join(Fight, Fight.id == Fighter.fight_id)
-                .join(ServerSeat, ServerSeat.id == Fight.owner_seat_id)
-                .where(
-                    ServerSeat.server_id == server.id,
-                    Fight.day <= 14,
-                    Fight.fighters_win.is_(True),
+            seat = self.seat(session)
+            # As if they were the next season's.
+            for i, c in enumerate(
+                session.scalars(
+                    select(Character).where(
+                        Character.artist_seat_id == seat.id,
+                        Character.assignment_id.is_(None),
+                    )
                 )
-                .group_by(Fighter.character_id)
-            ).all()
-        boosted = recap["most_boosted"]
-        self.assertEqual(boosted["value"], max(s for _, s in boosts))
-        self.assertIn(
-            boosted["card"]["character"]["id"],
-            {str(id) for id, s in boosts if s == boosted["value"]},
-        )
-        hero = recap["most_wins"]
-        self.assertEqual(hero["value"], max(n for _, n in wins))
-        self.assertIn(
-            hero["card"]["character"]["id"],
-            {str(id) for id, n in wins if n == hero["value"]},
+            ):
+                c.day = 30 + i
+            session.commit()
+        you = self.recap(1).json()["you"]
+        self.assertEqual(
+            (you["drawings"], you["boost_stars"], you["fan"], you["top"]),
+            ([], 0, None, []),
         )

@@ -1,20 +1,24 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../theme/palette.dart';
 import '../game_session.dart';
 import '../rules/daily_loop.dart';
+import '../rules/models.dart';
 import '../rules/season_recap.dart';
-import '../rules/seasons.dart';
 import '../widgets/card_art.dart';
 import '../widgets/game_action.dart';
 import '../widgets/sketch_canvas.dart';
 import 'ranking_detail_screen.dart';
 
-/// A finished season's recap ([SeasonRecap]): its highlights, its season
-/// champions with every player's totals and trophies, and week by week what
-/// it crowned and its worlds' bosses, each drawing opening its details.
-/// Nothing to play and nothing to win. Opens on the latest finished season;
-/// earlier ones are a tap away.
+/// A finished season's recap ([SeasonRecap]), told like a "wrapped": your
+/// own season as a story of animated pages (tap the right of the screen, →
+/// or Space to go on, the left or ← to go back), then an overview with all of
+/// it and every player's season totals. Nothing to play and nothing to win.
+/// Opens on the latest finished season; earlier ones are a tap away on the
+/// overview.
 class SeasonRecapScreen extends StatefulWidget {
   const SeasonRecapScreen({super.key, required this.controller, this.season});
 
@@ -31,6 +35,10 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
   late int _season = widget.season ?? widget.controller.recapSeasons.last;
   SeasonRecap? _recap;
   bool _loading = true;
+
+  /// The page of the story shown; [_StoryPage.values.length] - 1 is the
+  /// overview.
+  int _page = 0;
 
   @override
   void initState() {
@@ -54,146 +62,943 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
     setState(() {
       _season = season;
       _recap = null;
+      _page = 0;
     });
     _load();
   }
 
-  void _open(RecapCard card, String what) => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => RecapCardScreen(card: card, what: what),
-    ),
-  );
+  static final _last = _StoryPage.values.length - 1;
+
+  void _go(int by) => setState(() => _page = (_page + by).clamp(0, _last));
 
   @override
   Widget build(BuildContext context) {
     final recap = _recap;
-    final seasons = widget.controller.recapSeasons;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Season $_season recap'),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loading ? null : _load,
-          ),
-        ],
-      ),
-      body: recap == null || recap.season != _season
-          ? Center(
-              child: _loading
-                  ? const CircularProgressIndicator()
-                  : const Text("The recap couldn't be loaded."),
-            )
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 720),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (seasons.length > 1) ...[
-                          Wrap(
-                            spacing: 8,
-                            children: [
-                              for (final s in seasons)
-                                ChoiceChip(
-                                  label: Text('Season $s'),
-                                  selected: s == _season,
-                                  onSelected: (_) => _pick(s),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                        ],
-                        _Intro(recap: recap),
-                        const SizedBox(height: 16),
-                        _Highlights(recap: recap, onOpen: _open),
-                        const SizedBox(height: 24),
-                        _Section('Season champions'),
-                        for (final stat in PlayerStatKind.values)
-                          _StatTile(recap: recap, stat: stat),
-                        const SizedBox(height: 24),
-                        _Section('Week by week'),
-                        for (final week in recap.weeks)
-                          _WeekCard(controller: widget.controller, week: week, onOpen: _open),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+    if (recap == null || recap.season != _season) {
+      return Scaffold(
+        backgroundColor: _Story.night,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          foregroundColor: Colors.white,
+          title: Text('Season $_season recap'),
+        ),
+        body: Center(
+          child: _loading
+              ? const CircularProgressIndicator(color: Colors.white)
+              : const Text("The recap couldn't be loaded.", style: TextStyle(color: Colors.white)),
+        ),
+      );
+    }
+    if (_page == _last) {
+      return _Overview(
+        controller: widget.controller,
+        recap: recap,
+        onReplay: () => setState(() => _page = 0),
+        onPick: _pick,
+      );
+    }
+    return _Story(
+      recap: recap,
+      page: _StoryPage.values[_page],
+      onNext: () => _go(1),
+      onBack: () => _go(-1),
+      onSkip: () => setState(() => _page = _last),
     );
   }
 }
 
-class _Intro extends StatelessWidget {
-  const _Intro({required this.recap});
+/// The pages of the story, the overview last.
+enum _StoryPage { intro, drawings, boosts, fan, top, bestWin, nemesis, hurrier, overview }
+
+/// A story page: a dark, colourful background with floating sparkles,
+/// progress bars on top, and its content animating in.
+class _Story extends StatelessWidget {
+  const _Story({
+    required this.recap,
+    required this.page,
+    required this.onNext,
+    required this.onBack,
+    required this.onSkip,
+  });
 
   final SeasonRecap recap;
+  final _StoryPage page;
+  final VoidCallback onNext;
+  final VoidCallback onBack;
+  final VoidCallback onSkip;
+
+  static const night = Color(0xFF120A2A);
+
+  /// Each page's two background colours.
+  static const _colors = {
+    _StoryPage.intro: (Color(0xFF6A11CB), Color(0xFF2575FC)),
+    _StoryPage.drawings: (Color(0xFFFF512F), Color(0xFFDD2476)),
+    _StoryPage.boosts: (Color(0xFFF7971E), Color(0xFFFF5E62)),
+    _StoryPage.fan: (Color(0xFFEC008C), Color(0xFF7B2FF7)),
+    _StoryPage.top: (Color(0xFF11998E), Color(0xFF2B5876)),
+    _StoryPage.bestWin: (Color(0xFFDAA520), Color(0xFF8E2DE2)),
+    _StoryPage.nemesis: (Color(0xFF8E0E00), Color(0xFF1F1C18)),
+    _StoryPage.hurrier: (Color(0xFFE53935), Color(0xFFFF8A3D)),
+  };
 
   @override
   Widget build(BuildContext context) {
-    final season = recap.season;
-    return Card(
-      child: ListTile(
-        leading: const Icon(Icons.auto_awesome_rounded, color: AppPalette.rarityLegend),
-        title: Text('Season $season is over'),
-        subtitle: Text(
-          'Weeks ${Seasons.firstWeek(season)} to ${Seasons.lastWeek(season)}: '
-          'the heroes it crowned, its bosses and who did best. '
-          'Nothing to win, just a look back.',
+    final (from, to) = _colors[page]!;
+    final count = _StoryPage.values.length - 1;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowRight): onNext,
+        const SingleActivator(LogicalKeyboardKey.space): onNext,
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): onBack,
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          backgroundColor: night,
+          body: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (details) {
+              final width = MediaQuery.sizeOf(context).width;
+              details.globalPosition.dx < width / 3 ? onBack() : onNext();
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 600),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [from, to, night],
+                  stops: const [0, 0.6, 1],
+                ),
+              ),
+              child: Stack(
+                children: [
+                  Positioned.fill(child: _Sparkles(seed: page.index)),
+                  SafeArea(
+                    child: Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
+                          child: Row(
+                            children: [
+                              for (var i = 0; i < count; i++)
+                                Expanded(
+                                  child: Container(
+                                    height: 4,
+                                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(
+                                        alpha: i <= page.index ? 0.95 : 0.3,
+                                      ),
+                                      borderRadius: BorderRadius.circular(2),
+                                    ),
+                                  ),
+                                ),
+                              TextButton(
+                                onPressed: onSkip,
+                                style: TextButton.styleFrom(foregroundColor: Colors.white),
+                                child: const Text('Skip'),
+                              ),
+                              IconButton(
+                                tooltip: 'Close',
+                                color: Colors.white,
+                                icon: const Icon(Icons.close_rounded),
+                                onPressed: () => Navigator.of(context).maybePop(),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 450),
+                            transitionBuilder: (child, animation) => FadeTransition(
+                              opacity: animation,
+                              child: ScaleTransition(
+                                scale: Tween(begin: 0.92, end: 1.0).animate(animation),
+                                child: child,
+                              ),
+                            ),
+                            child: KeyedSubtree(
+                              key: ValueKey(page),
+                              child: Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 520),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(24),
+                                    child: page == _StoryPage.drawings
+                                        ? _pageContent()
+                                        // Shrunk to fit a small screen.
+                                        : LayoutBuilder(
+                                            builder: (context, constraints) => FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: SizedBox(
+                                                width: constraints.maxWidth,
+                                                child: _pageContent(),
+                                              ),
+                                            ),
+                                          ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            page == _StoryPage.hurrier
+                                ? 'Tap for your season at a glance'
+                                : 'Tap to continue',
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.7)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
+
+  Widget _pageContent() {
+    final you = recap.you;
+    return switch (page) {
+      _StoryPage.intro => _IntroPage(season: recap.season),
+      _StoryPage.drawings => _DrawingsPage(season: recap.season, drawings: you.drawings),
+      _StoryPage.boosts => _BoostsPage(stars: you.boostStars, drawings: you.drawings.length),
+      _StoryPage.fan => _FanPage(fan: you.fan, total: you.boostStars),
+      _StoryPage.top => _TopPage(top: you.top),
+      _StoryPage.bestWin => _FightPage(fight: you.bestWin, won: true),
+      _StoryPage.nemesis => _FightPage(fight: you.nemesis, won: false),
+      _StoryPage.hurrier => _HurrierPage(hurrier: you.hurrier),
+      _StoryPage.overview => const SizedBox.shrink(),
+    };
+  }
 }
 
-class _Section extends StatelessWidget {
-  const _Section(this.title);
+/// Sparkles floating up the background, still when animations are off.
+class _Sparkles extends StatefulWidget {
+  const _Sparkles({required this.seed});
 
-  final String title;
+  final int seed;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+  State<_Sparkles> createState() => _SparklesState();
+}
+
+class _SparklesState extends State<_Sparkles> with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(vsync: this, duration: const Duration(seconds: 12));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: RepaintBoundary(child: CustomPaint(painter: _SparklePainter(_controller, widget.seed))),
   );
 }
 
-class _Highlights extends StatelessWidget {
-  const _Highlights({required this.recap, required this.onOpen});
+class _SparklePainter extends CustomPainter {
+  _SparklePainter(this.time, int seed)
+    : _dots = [
+        for (final random in [Random(seed)])
+          for (var i = 0; i < 36; i++)
+            (
+              random.nextDouble(),
+              random.nextDouble(),
+              1 + random.nextDouble() * 3,
+              random.nextDouble(),
+            ),
+      ],
+      super(repaint: time);
 
-  final SeasonRecap recap;
-  final void Function(RecapCard card, String what) onOpen;
+  final Animation<double> time;
+
+  /// Each sparkle's x, starting height, size and speed.
+  final List<(double, double, double, double)> _dots;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint();
+    for (final (x, y, radius, speed) in _dots) {
+      final t = (y + time.value * (0.5 + speed)) % 1;
+      final dx = x * size.width + sin((t + x) * 2 * pi) * 12;
+      final dy = size.height * (1 - t);
+      paint.color = Colors.white.withValues(alpha: 0.15 + 0.5 * sin(t * pi));
+      canvas.drawCircle(Offset(dx, dy), radius, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SparklePainter old) => false;
+}
+
+/// [child] coming in after [delay]: rising, growing and fading in.
+class _Pop extends StatelessWidget {
+  const _Pop({required this.child, this.delay = 0, this.from = const Offset(0, 0.3)});
+
+  final Widget child;
+
+  /// When it starts, in milliseconds after the page shows.
+  final int delay;
+
+  /// Where it comes from, in its own sizes.
+  final Offset from;
 
   @override
   Widget build(BuildContext context) {
-    final boosted = recap.mostBoosted;
-    final wins = recap.mostWins;
-    if (boosted == null && wins == null) return const SizedBox.shrink();
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    const length = 700;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: delay + length),
+      builder: (context, value, child) {
+        final t = Curves.easeOutBack.transform(
+          ((value * (delay + length) - delay) / length).clamp(0.0, 1.0),
+        );
+        return Opacity(
+          opacity: t.clamp(0.0, 1.0),
+          child: FractionalTranslation(
+            translation: from * (1 - t),
+            child: Transform.scale(scale: 0.6 + 0.4 * t, child: child),
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// A number counting up to [value].
+class _CountUp extends StatelessWidget {
+  const _CountUp({required this.value, required this.style, this.prefix = '', this.suffix = ''});
+
+  final int value;
+  final TextStyle? style;
+  final String prefix;
+  final String suffix;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: value.toDouble()),
+    duration: const Duration(milliseconds: 1600),
+    curve: Curves.easeOutCubic,
+    builder: (context, n, _) => Text('$prefix${n.round()}$suffix', style: style),
+  );
+}
+
+/// The big headline, the small line under it.
+class _Headline extends StatelessWidget {
+  const _Headline(this.text, {this.delay = 0});
+
+  final String text;
+  final int delay;
+
+  @override
+  Widget build(BuildContext context) => _Pop(
+    delay: delay,
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: Theme.of(
+        context,
+      ).textTheme.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+    ),
+  );
+}
+
+class _Caption extends StatelessWidget {
+  const _Caption(this.text, {this.delay = 0});
+
+  final String text;
+  final int delay;
+
+  @override
+  Widget build(BuildContext context) => _Pop(
+    delay: delay,
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: Theme.of(
+        context,
+      ).textTheme.titleMedium?.copyWith(color: Colors.white.withValues(alpha: 0.85)),
+    ),
+  );
+}
+
+TextStyle? _bigNumber(BuildContext context, {Color color = Colors.white}) =>
+    Theme.of(context).textTheme.displayLarge?.copyWith(
+      color: color,
+      fontWeight: FontWeight.w900,
+      shadows: [Shadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 16)],
+    );
+
+/// A drawing as a cardboard card, glowing in [glow].
+class _Card extends StatelessWidget {
+  const _Card({required this.card, required this.width, this.glow});
+
+  final CharacterCard card;
+  final double width;
+  final Color? glow;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    decoration: glow == null
+        ? null
+        : BoxDecoration(
+            borderRadius: BorderRadius.circular(6),
+            boxShadow: [BoxShadow(color: glow!, blurRadius: 28, spreadRadius: 2)],
+          ),
+    child: CardboardCard(child: SketchView(card.sketch)),
+  );
+}
+
+class _IntroPage extends StatelessWidget {
+  const _IntroPage({required this.season});
+
+  final int season;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const _Pop(child: Icon(Icons.auto_awesome_rounded, size: 96, color: AppPalette.rarityLegend)),
+      const SizedBox(height: 16),
+      _Pop(
+        delay: 250,
+        child: Text(
+          'Season $season',
+          style: _bigNumber(context)?.copyWith(fontSize: 64),
+          textAlign: TextAlign.center,
+        ),
+      ),
+      const _Headline('Wrapped', delay: 450),
+      const SizedBox(height: 24),
+      const _Caption(
+        'Your drawings, your fans, your rivals: here\'s how your season went.',
+        delay: 800,
+      ),
+    ],
+  );
+}
+
+/// Your drawings: how many, all of them flying in together.
+class _DrawingsPage extends StatelessWidget {
+  const _DrawingsPage({required this.season, required this.drawings});
+
+  final int season;
+  final List<CharacterCard> drawings;
+
+  @override
+  Widget build(BuildContext context) {
+    if (drawings.isEmpty) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const _Pop(child: Icon(Icons.brush_rounded, size: 80, color: Colors.white)),
+          _Headline('No challengers in season $season', delay: 200),
+          const SizedBox(height: 12),
+          const _Caption('A blank canvas: next season is all yours.', delay: 400),
+        ],
+      );
+    }
+    final random = Random(drawings.length);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        if (boosted != null)
-          Expanded(
-            child: _HighlightCard(
-              title: 'Most boosted',
-              detail: '+${boosted.value} ★',
-              card: boosted.card,
-              onTap: () => onOpen(boosted.card, 'Most boosted challenger: +${boosted.value} ★'),
+        const _Caption('This season you drew'),
+        _Pop(
+          delay: 150,
+          child: _CountUp(value: drawings.length, style: _bigNumber(context)),
+        ),
+        _Headline(drawings.length == 1 ? 'challenger' : 'challengers', delay: 300),
+        const SizedBox(height: 20),
+        Flexible(
+          child: SingleChildScrollView(
+            physics: const NeverScrollableScrollPhysics(),
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final (i, card) in drawings.indexed)
+                  _Pop(
+                    delay: 500 + i * 1200 ~/ drawings.length,
+                    from: Offset(random.nextDouble() * 4 - 2, random.nextDouble() * 4 - 2),
+                    child: Transform.rotate(
+                      angle: (random.nextDouble() - 0.5) * 0.25,
+                      child: _Card(card: card, width: drawings.length > 24 ? 40 : 56),
+                    ),
+                  ),
+              ],
             ),
           ),
-        if (boosted != null && wins != null) const SizedBox(width: 12),
-        if (wins != null)
-          Expanded(
-            child: _HighlightCard(
-              title: 'Most wins',
-              detail: '${wins.value} ${wins.value == 1 ? 'fight' : 'fights'} won',
-              card: wins.card,
-              onTap: () => onOpen(wins.card, 'The hero with the most wins: ${wins.value}'),
+        ),
+      ],
+    );
+  }
+}
+
+/// The boost stars your challengers got, bursting out.
+class _BoostsPage extends StatelessWidget {
+  const _BoostsPage({required this.stars, required this.drawings});
+
+  final int stars;
+  final int drawings;
+
+  @override
+  Widget build(BuildContext context) {
+    if (stars == 0) {
+      return const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _Pop(child: Icon(Icons.star_outline_rounded, size: 96, color: Colors.white)),
+          _Headline('No boosts this season', delay: 200),
+          SizedBox(height: 12),
+          _Caption('Draw a few challengers next season: the stars will follow.', delay: 400),
+        ],
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const _Caption('Your challengers got'),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 200,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              for (var i = 0; i < 12; i++)
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: Duration(milliseconds: 1400 + i * 40),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, t, child) => Transform.translate(
+                    offset: Offset.fromDirection(i * pi / 6, 90 * t),
+                    child: Opacity(opacity: (1 - t * 0.6).clamp(0.0, 1.0), child: child),
+                  ),
+                  child: const Icon(Icons.star_rounded, color: AppPalette.star, size: 26),
+                ),
+              _Pop(
+                child: _CountUp(
+                  value: stars,
+                  prefix: '+',
+                  suffix: ' ★',
+                  style: _bigNumber(context, color: AppPalette.star),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const _Headline('boost stars', delay: 300),
+        const SizedBox(height: 12),
+        if (drawings > 0)
+          _Caption('That\'s ${(stars / drawings).toStringAsFixed(1)} ★ a challenger.', delay: 700),
+      ],
+    );
+  }
+}
+
+/// The player who boosted you most, hearts floating up.
+class _FanPage extends StatelessWidget {
+  const _FanPage({required this.fan, required this.total});
+
+  final RecapPlayerTotal? fan;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final fan = this.fan;
+    if (fan == null) {
+      return const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _Pop(child: Icon(Icons.favorite_border_rounded, size: 96, color: Colors.white)),
+          _Headline('No biggest fan yet', delay: 200),
+          SizedBox(height: 12),
+          _Caption('Your fans are waiting for your next challenger.', delay: 400),
+        ],
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const _Caption('Your biggest fan'),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 160,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              for (var i = 0; i < 8; i++)
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: Duration(milliseconds: 1200 + i * 180),
+                  curve: Curves.easeOut,
+                  builder: (context, t, child) => Transform.translate(
+                    offset: Offset((i - 3.5) * 22 + sin(t * 2 * pi + i) * 8, 40 - 130 * t),
+                    child: Opacity(opacity: (1 - t).clamp(0.0, 1.0), child: child),
+                  ),
+                  child: const Icon(Icons.favorite_rounded, color: Color(0xFFFF4D8D), size: 22),
+                ),
+              _Pop(
+                child: Text(
+                  fan.player.name,
+                  textAlign: TextAlign.center,
+                  style: _bigNumber(context)?.copyWith(fontSize: 52),
+                ),
+              ),
+            ],
+          ),
+        ),
+        _Headline('gave your challengers ${fan.value}\u00a0★', delay: 300),
+        const SizedBox(height: 12),
+        if (total > 0)
+          _Caption('${(100 * fan.value / total).round()}% of all your boost stars.', delay: 600),
+      ],
+    );
+  }
+}
+
+/// Your three most boosted challengers, on a podium, each with its share of
+/// the most it could have got.
+class _TopPage extends StatelessWidget {
+  const _TopPage({required this.top});
+
+  final List<RecapBoosted> top;
+
+  @override
+  Widget build(BuildContext context) {
+    if (top.isEmpty) {
+      return const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _Pop(child: Icon(Icons.emoji_events_outlined, size: 96, color: Colors.white)),
+          _Headline('No podium this season', delay: 200),
+        ],
+      );
+    }
+    // 2nd, 1st, 3rd.
+    final order = [if (top.length > 1) 1, 0, if (top.length > 2) 2];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const _Headline('Your most boosted'),
+        const _Caption('of the most boost stars they could have got', delay: 150),
+        const SizedBox(height: 24),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (final i in order)
+              Expanded(
+                child: _Pop(
+                  delay: 300 + (2 - i) * 350,
+                  from: const Offset(0, 1),
+                  child: _Podium(place: i + 1, boosted: top[i]),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _Podium extends StatelessWidget {
+  const _Podium({required this.place, required this.boosted});
+
+  final int place;
+  final RecapBoosted boosted;
+
+  static const _medals = [AppPalette.rarityLegend, Color(0xFFC0C7D0), Color(0xFFCD7F32)];
+
+  @override
+  Widget build(BuildContext context) {
+    final medal = _medals[place - 1];
+    final textTheme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 72,
+            height: 72,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: boosted.share),
+              duration: const Duration(milliseconds: 1800),
+              curve: Curves.easeOutCubic,
+              builder: (context, share, _) => Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox.expand(
+                    child: CircularProgressIndicator(
+                      value: share,
+                      strokeWidth: 7,
+                      color: medal,
+                      backgroundColor: Colors.white24,
+                    ),
+                  ),
+                  Text(
+                    '${(share * 100).round()}%',
+                    style: textTheme.titleMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          _Card(
+            card: boosted.card,
+            width: place == 1 ? 96 : 76,
+            glow: medal.withValues(alpha: 0.7),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            boosted.card.subject,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: textTheme.labelLarge?.copyWith(color: Colors.white),
+          ),
+          Text(
+            '${boosted.stars} of ${boosted.possible} ★',
+            style: textTheme.labelMedium?.copyWith(color: Colors.white70),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            height: 24.0 + (4 - place) * 22,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: medal,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+            ),
+            child: Text(
+              '$place',
+              style: textTheme.titleLarge?.copyWith(
+                color: AppPalette.ink,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The strongest challenger you defeated ([won]), or that defeated you: it
+/// slams in against your stars.
+class _FightPage extends StatelessWidget {
+  const _FightPage({required this.fight, required this.won});
+
+  final RecapFight? fight;
+  final bool won;
+
+  @override
+  Widget build(BuildContext context) {
+    final fight = this.fight;
+    if (fight == null) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _Pop(
+            child: Icon(
+              won ? Icons.sports_mma_rounded : Icons.shield_rounded,
+              size: 96,
+              color: Colors.white,
+            ),
+          ),
+          _Headline(won ? 'No wins this season' : 'Undefeated!', delay: 200),
+          const SizedBox(height: 12),
+          _Caption(
+            won
+                ? 'Your heroes are warming up for next season.'
+                : 'No challenger beat the fighters you sent.',
+            delay: 400,
+          ),
+        ],
+      );
+    }
+    final glow = won ? AppPalette.rarityLegend : const Color(0xFFFF1744);
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _Caption(won ? 'The strongest challenger you defeated' : 'Your nemesis'),
+        const SizedBox(height: 16),
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 900),
+          builder: (context, t, child) {
+            final slam = Curves.elasticOut.transform(t);
+            // The nemesis shakes as it lands.
+            final shake = won ? 0.0 : sin(t * pi * 10) * 10 * (1 - t);
+            return Transform.translate(
+              offset: Offset(shake, 0),
+              child: Transform.scale(
+                scale: 2 - slam,
+                child: Opacity(opacity: t, child: child),
+              ),
+            );
+          },
+          child: _Card(card: fight.card, width: 160, glow: glow),
+        ),
+        const SizedBox(height: 12),
+        _Pop(
+          delay: 400,
+          child: Text(
+            fight.card.subject,
+            style: textTheme.headlineMedium?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        _Caption('"${fight.card.title}" by ${fight.card.artist}', delay: 500),
+        const SizedBox(height: 16),
+        _Pop(
+          delay: 800,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _Stars(label: 'Yours', stars: fight.yourStars, win: won),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  'VS',
+                  style: textTheme.headlineSmall?.copyWith(
+                    color: glow,
+                    fontWeight: FontWeight.w900,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ),
+              _Stars(label: 'Theirs', stars: fight.stars, win: !won),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        _Caption('on day ${fight.day}', delay: 1000),
+      ],
+    );
+  }
+}
+
+class _Stars extends StatelessWidget {
+  const _Stars({required this.label, required this.stars, required this.win});
+
+  final String label;
+  final int stars;
+  final bool win;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      children: [
+        Text(label, style: textTheme.labelLarge?.copyWith(color: Colors.white70)),
+        _CountUp(
+          value: stars,
+          suffix: ' ★',
+          style: textTheme.headlineMedium?.copyWith(
+            color: win ? AppPalette.star : Colors.white,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The player who hurried you most, their messages popping up.
+class _HurrierPage extends StatelessWidget {
+  const _HurrierPage({required this.hurrier});
+
+  final RecapPlayerTotal? hurrier;
+
+  @override
+  Widget build(BuildContext context) {
+    final hurrier = this.hurrier;
+    if (hurrier == null) {
+      return const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _Pop(child: Icon(Icons.self_improvement_rounded, size: 96, color: Colors.white)),
+          _Headline('Nobody hurried you', delay: 200),
+          SizedBox(height: 12),
+          _Caption('A whole season of drawing in peace.', delay: 400),
+        ],
+      );
+    }
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const _Caption('Always in a rush'),
+        const SizedBox(height: 8),
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 1400),
+          builder: (context, t, child) =>
+              Transform.rotate(angle: sin(t * pi * 12) * 0.25 * (1 - t), child: child),
+          child: const Icon(Icons.alarm_rounded, size: 72, color: Colors.white),
+        ),
+        _Pop(
+          delay: 200,
+          child: Text(
+            hurrier.player.name,
+            textAlign: TextAlign.center,
+            style: _bigNumber(context)?.copyWith(fontSize: 52),
+          ),
+        ),
+        _Headline(
+          'hurried you ${hurrier.value} ${hurrier.value == 1 ? 'time' : 'times'}',
+          delay: 400,
+        ),
+        const SizedBox(height: 16),
+        for (final (i, message) in hurrier.messages.indexed)
+          Align(
+            alignment: i.isEven ? Alignment.centerLeft : Alignment.centerRight,
+            child: _Pop(
+              delay: 900 + i * 450,
+              from: Offset(i.isEven ? -0.5 : 0.5, 0.4),
+              child: Container(
+                margin: const EdgeInsets.symmetric(vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.only(
+                    topLeft: const Radius.circular(16),
+                    topRight: const Radius.circular(16),
+                    bottomLeft: Radius.circular(i.isEven ? 4 : 16),
+                    bottomRight: Radius.circular(i.isEven ? 16 : 4),
+                  ),
+                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 8)],
+                ),
+                child: Text(message, style: textTheme.bodyLarge?.copyWith(color: AppPalette.ink)),
+              ),
             ),
           ),
       ],
@@ -201,17 +1006,260 @@ class _Highlights extends StatelessWidget {
   }
 }
 
-class _HighlightCard extends StatelessWidget {
-  const _HighlightCard({
-    required this.title,
-    required this.detail,
+/// The overview: your season at a glance, then every player's season
+/// totals, trophies and champions.
+class _Overview extends StatelessWidget {
+  const _Overview({
+    required this.controller,
+    required this.recap,
+    required this.onReplay,
+    required this.onPick,
+  });
+
+  final GameSession controller;
+  final SeasonRecap recap;
+  final VoidCallback onReplay;
+  final void Function(int season) onPick;
+
+  void _open(BuildContext context, CharacterCard card, String what) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => RecapCardScreen(card: card, what: what),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final you = recap.you;
+    final seasons = controller.recapSeasons;
+    final textTheme = Theme.of(context).textTheme;
+    final tiles = <Widget>[
+      _SummaryTile(
+        icon: Icons.brush_rounded,
+        color: const Color(0xFFDD2476),
+        value: '${you.drawings.length}',
+        label: you.drawings.length == 1 ? 'challenger drawn' : 'challengers drawn',
+      ),
+      _SummaryTile(
+        icon: Icons.star_rounded,
+        color: const Color(0xFFF7971E),
+        value: '+${you.boostStars} ★',
+        label: 'boost stars received',
+      ),
+      _SummaryTile(
+        icon: Icons.favorite_rounded,
+        color: const Color(0xFFEC008C),
+        value: you.fan?.player.name ?? '—',
+        label: you.fan == null ? 'no biggest fan' : 'biggest fan · ${you.fan!.value} ★',
+      ),
+      _SummaryTile(
+        icon: Icons.alarm_rounded,
+        color: const Color(0xFFE53935),
+        value: you.hurrier?.player.name ?? '—',
+        label: you.hurrier == null ? 'nobody hurried you' : 'hurried you ${you.hurrier!.value}×',
+      ),
+    ];
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Season ${recap.season} recap'),
+        actions: [
+          TextButton.icon(
+            onPressed: onReplay,
+            icon: const Icon(Icons.replay_rounded),
+            label: const Text('Replay'),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (seasons.length > 1) ...[
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final s in seasons)
+                          ChoiceChip(
+                            label: Text('Season $s'),
+                            selected: s == recap.season,
+                            onSelected: (_) => onPick(s),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  Text('Your season', style: textTheme.titleLarge),
+                  const SizedBox(height: 8),
+                  GridView.count(
+                    crossAxisCount: 2,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    childAspectRatio: 1.6,
+                    children: [
+                      for (final (i, tile) in tiles.indexed) _Pop(delay: i * 120, child: tile),
+                    ],
+                  ),
+                  if (you.top.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text('Your most boosted', style: textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        for (final (i, b) in you.top.indexed)
+                          Expanded(
+                            child: _CardTile(
+                              card: b.card,
+                              label: '#${i + 1} · ${(b.share * 100).round()}%',
+                              detail: '${b.stars} of ${b.possible} ★',
+                              onTap: () => _open(
+                                context,
+                                b.card,
+                                'Your #${i + 1} most boosted: ${b.stars} of ${b.possible} ★',
+                              ),
+                            ),
+                          ),
+                        for (var i = you.top.length; i < 3; i++) const Spacer(),
+                      ],
+                    ),
+                  ],
+                  if (you.bestWin != null || you.nemesis != null) ...[
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        for (final (fight, won) in [(you.bestWin, true), (you.nemesis, false)])
+                          Expanded(
+                            child: fight == null
+                                ? Card(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(16),
+                                      child: Text(
+                                        won ? 'No wins this season' : 'Undefeated!',
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
+                                  )
+                                : _CardTile(
+                                    card: fight.card,
+                                    label: won ? 'Best win' : 'Nemesis',
+                                    detail: '${fight.yourStars} ★ vs ${fight.stars} ★',
+                                    onTap: () => _open(
+                                      context,
+                                      fight.card,
+                                      won
+                                          ? 'Your best win: ${fight.yourStars} ★ vs ${fight.stars} ★, on day ${fight.day}'
+                                          : 'Your nemesis: ${fight.stars} ★ vs your ${fight.yourStars} ★, on day ${fight.day}',
+                                    ),
+                                  ),
+                          ),
+                      ],
+                    ),
+                  ],
+                  if (you.drawings.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text('Your drawings', style: textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final c in you.drawings)
+                          Semantics(
+                            button: true,
+                            label: 'Your drawing: ${c.title}',
+                            child: GestureDetector(
+                              onTap: () => _open(context, c, 'Drawn by you'),
+                              child: SizedBox(
+                                width: 52,
+                                child: CardboardCard(child: SketchView(c.sketch)),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  Text('Season champions', style: textTheme.titleLarge),
+                  const SizedBox(height: 8),
+                  for (final stat in PlayerStatKind.values) _StatTile(recap: recap, stat: stat),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryTile extends StatelessWidget {
+  const _SummaryTile({
+    required this.icon,
+    required this.color,
+    required this.value,
+    required this.label,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: LinearGradient(colors: [color, color.withValues(alpha: 0.6)]),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Icon(icon, color: Colors.white),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                style: textTheme.headlineSmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: textTheme.labelMedium?.copyWith(color: Colors.white),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CardTile extends StatelessWidget {
+  const _CardTile({
     required this.card,
+    required this.label,
+    required this.detail,
     required this.onTap,
   });
 
-  final String title;
+  final CharacterCard card;
+  final String label;
   final String detail;
-  final RecapCard card;
   final VoidCallback onTap;
 
   @override
@@ -222,27 +1270,20 @@ class _HighlightCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(8),
           child: Column(
             children: [
-              Text(title, style: textTheme.titleMedium),
-              const SizedBox(height: 8),
-              SizedBox(width: 140, child: CardboardCard(child: SketchView(card.card.sketch))),
-              const SizedBox(height: 8),
-              Text(
-                card.card.title,
-                style: textTheme.titleSmall,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              Text(
-                '${card.card.subject} · by ${card.card.artist}',
-                style: textTheme.bodySmall,
-                textAlign: TextAlign.center,
-              ),
+              Text(label, style: textTheme.labelLarge),
               const SizedBox(height: 4),
-              Text(detail, style: textTheme.titleSmall?.copyWith(color: AppPalette.rarityLegend)),
+              SizedBox(width: 90, child: CardboardCard(child: SketchView(card.sketch))),
+              const SizedBox(height: 4),
+              Text(
+                card.subject,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.titleSmall,
+              ),
+              Text(detail, style: textTheme.bodySmall),
             ],
           ),
         ),
@@ -296,125 +1337,19 @@ class _StatTile extends StatelessWidget {
   }
 }
 
-/// A week: its weekly heroes, its Arena's winners and its world's bosses.
-class _WeekCard extends StatelessWidget {
-  const _WeekCard({required this.controller, required this.week, required this.onOpen});
-
-  final GameSession controller;
-  final RecapWeek week;
-  final void Function(RecapCard card, String what) onOpen;
-
-  static String _place(int? place) => switch (place) {
-    1 => '1st',
-    2 => '2nd',
-    3 => '3rd',
-    final place? => '${place}th',
-    null => '',
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final tiles = [
-      for (final h in week.heroes) (h, 'Weekly hero'),
-      for (final h in week.arena) (h, 'Arena ${_place(h.place)}'),
-      for (final b in week.bosses) (b, 'Boss · ${b.stage ?? ''}'),
-    ];
-    // A week's Arena is decided and its world opens the Monday after its
-    // Arena's week of votes.
-    final comes = week.arena.isEmpty && week.world == null
-        ? 'Its Arena winners and bosses come on ${controller.dayLabel(week.day + 8)}.'
-        : null;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Week ${week.week}', style: textTheme.titleMedium),
-            if (week.world case final world?) Text(world, style: textTheme.bodySmall),
-            const SizedBox(height: 8),
-            if (tiles.isEmpty)
-              Text(comes ?? 'Nothing crowned this week.', style: textTheme.bodyMedium)
-            else
-              SizedBox(
-                height: 168,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: tiles.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, i) {
-                    final (card, what) = tiles[i];
-                    return _RecapTile(card: card, label: what, onTap: () => onOpen(card, what));
-                  },
-                ),
-              ),
-            if (comes != null && tiles.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(comes, style: textTheme.bodySmall),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _RecapTile extends StatelessWidget {
-  const _RecapTile({required this.card, required this.label, required this.onTap});
-
-  final RecapCard card;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Semantics(
-      button: true,
-      label: '$label: ${card.card.title}',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: SizedBox(
-          width: 100,
-          child: Column(
-            children: [
-              CardboardCard(child: SketchView(card.card.sketch)),
-              const SizedBox(height: 4),
-              Text(
-                label,
-                style: textTheme.labelSmall,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              Text(
-                card.card.subject,
-                style: textTheme.labelMedium,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// A drawing of the recap: big (tap it for full screen), what got it there,
 /// who drew it, when, its theme and who wrote its prompt.
 class RecapCardScreen extends StatelessWidget {
   const RecapCardScreen({super.key, required this.card, required this.what});
 
-  final RecapCard card;
+  final CharacterCard card;
 
-  /// What got it in the recap: "Weekly hero", "Arena 1st", "Boss · …".
+  /// What got it in the recap: "Your best win: …", "Drawn by you"…
   final String what;
 
   @override
   Widget build(BuildContext context) {
-    final c = card.card;
+    final c = card;
     final textTheme = Theme.of(context).textTheme;
     final author = c.promptAuthor;
     return Scaffold(
@@ -445,34 +1380,27 @@ class RecapCardScreen extends StatelessWidget {
                   Nameplate(name: c.subject, title: c.title, rarity: c.rarity),
                   const SizedBox(height: 12),
                   Text(
-                    [what, if (card.stars case final stars?) '$stars ★'].join(' · '),
+                    what,
                     style: textTheme.titleMedium?.copyWith(color: c.rarity.color),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
                   DetailLine(icon: Icons.brush_rounded, label: 'Drawn by', value: c.artist),
-                  // A challenger; the most wins hero may be a setup drawing.
-                  if (c.day > 0) ...[
-                    DetailLine(
-                      icon: Icons.calendar_today_rounded,
-                      label: 'Drawn on',
-                      value: 'Day ${c.day}',
-                    ),
-                    DetailLine(
-                      icon: Icons.landscape_rounded,
-                      label: 'Theme',
-                      value: c.scenery.label,
-                    ),
-                    DetailLine(
-                      icon: Icons.edit_note_rounded,
-                      label: 'Prompt by',
-                      value: author == null
-                          ? 'default'
-                          : c.premadePrompt
-                          ? '$author (default)'
-                          : author,
-                    ),
-                  ],
+                  DetailLine(
+                    icon: Icons.calendar_today_rounded,
+                    label: 'Drawn on',
+                    value: 'Day ${c.day}',
+                  ),
+                  DetailLine(icon: Icons.landscape_rounded, label: 'Theme', value: c.scenery.label),
+                  DetailLine(
+                    icon: Icons.edit_note_rounded,
+                    label: 'Prompt by',
+                    value: author == null
+                        ? 'default'
+                        : c.premadePrompt
+                        ? '$author (default)'
+                        : author,
+                  ),
                 ],
               ),
             ),

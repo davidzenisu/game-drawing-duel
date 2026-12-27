@@ -3,34 +3,6 @@ from pydantic import BaseModel
 from app.schemas.character import CharacterResponse
 
 
-class RecapCard(BaseModel):
-    """A drawing of a season's recap (`app.season_recap`), with what got it
-    there."""
-
-    character: CharacterResponse
-    # A crowned hero's place: in its week's ranking or its Arena.
-    place: int | None = None
-    # Its stars: a weekly hero's own and boost stars, a boss's in its world.
-    stars: int | None = None
-    # A boss: the name of the stage it's the boss of.
-    stage: str | None = None
-
-
-class RecapWeek(BaseModel):
-    """A week of a season: what it crowned, and its world's bosses."""
-
-    # Its number (week 0 is the launch week) and its last day.
-    week: int
-    day: int
-    heroes: list[RecapCard]
-    # Its Arena's winners, once it's decided (the week after).
-    arena: list[RecapCard]
-    # Its campaign world's name, once it's generated (two weeks later), and
-    # its bosses, stage by stage.
-    world: str | None = None
-    bosses: list[RecapCard]
-
-
 class RecapStat(BaseModel):
     # An `app.player_stats.STATS` key.
     stat: str
@@ -47,21 +19,60 @@ class RecapPlayer(BaseModel):
     stats: list[RecapStat]
 
 
-class RecapHighlight(BaseModel):
-    card: RecapCard
-    # The boost stars it got, or the fights it won.
+class RecapBoosted(BaseModel):
+    """One of your most boosted challengers of the season."""
+
+    character: CharacterResponse
+    # Its boost stars, and the most it could have got: every player who had
+    # it among their boost targets giving it all of their stars of the day.
+    stars: int
+    possible: int
+
+
+class RecapFight(BaseModel):
+    """A fight of yours: the challenger, its stars in the fight and your
+    fighters', and its day."""
+
+    character: CharacterResponse
+    stars: int
+    your_stars: int
+    day: int
+
+
+class RecapPlayerTotal(BaseModel):
+    """A player and how much: your biggest fan's boost stars, or your
+    hurrier's hurries."""
+
+    position: int
     value: int
+    # Your hurrier's messages, newest first, a few at most.
+    messages: list[str] = []
+
+
+class RecapYou(BaseModel):
+    """Your own season: your story's pages."""
+
+    # The challengers you drew that were fought in the season, by day.
+    drawings: list[CharacterResponse]
+    # The boost stars they got, from everyone.
+    boost_stars: int
+    # The player who gave them the most boost stars.
+    fan: RecapPlayerTotal | None = None
+    # Your three most boosted challengers, the most boosted first.
+    top: list[RecapBoosted]
+    # The strongest challenger you defeated, and the strongest that defeated
+    # you (in a fight you sent fighters to).
+    best_win: RecapFight | None = None
+    nemesis: RecapFight | None = None
+    # The player whose hurries hit you most.
+    hurrier: RecapPlayerTotal | None = None
 
 
 class SeasonRecapResponse(BaseModel):
     """A finished season's recap, open from the first day of the next
-    season: its weeks, every player's season totals, and its highlights."""
+    season: your own season, and every player's season totals."""
 
     season: int
-    weeks: list[RecapWeek]
     # In roster order.
     players: list[RecapPlayer]
-    # The challenger fought in the season with the most boost stars.
-    most_boosted: RecapHighlight | None = None
-    # The hero that won the most fights in the season.
-    most_wins: RecapHighlight | None = None
+    you: RecapYou

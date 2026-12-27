@@ -23,21 +23,26 @@ void main() {
     expect(Unavailable.seasonRecap(game), isNull);
 
     final recap = await game.seasonRecap(1);
-    expect([for (final w in recap.weeks) w.week], [0, 1, 2, 3, 4, 5, 6]);
-    expect([for (final w in recap.weeks) w.day], [7, 14, 21, 28, 35, 42, 49]);
-    // Arenas are decided and worlds open the Monday after a week of votes:
-    // week 5's today, week 6's next Monday.
-    expect([for (final w in recap.weeks) w.world != null], [...List.filled(6, true), false]);
-    expect(recap.weeks.last.arena, isEmpty);
-    expect(recap.weeks[1].heroes, isNotEmpty);
-    expect(recap.weeks[1].arena.map((c) => c.place), [1, 2, 3]);
-    expect(recap.weeks[1].bosses.every((b) => b.stage != null && b.stars != null), isTrue);
+    final you = recap.you;
+    // Fought in days 1 to 49: drawn on days -1 to 47.
+    expect(you.drawings, isNotEmpty);
+    expect(you.drawings.every((c) => c.day <= 47 && c.artist == game.you.name), isTrue);
+    expect(you.boostStars, greaterThan(0));
+    expect(you.fan, isNotNull);
+    expect(you.fan!.player.isYou, isFalse);
+    expect(you.top, hasLength(3));
+    expect(you.top.every((b) => b.stars <= b.possible && b.share <= 1), isTrue);
+    expect([
+      for (final b in you.top) b.stars,
+    ], [...you.top.map((b) => b.stars)]..sort((a, b) => b - a));
+    expect(you.bestWin!.yourStars, greaterThan(you.bestWin!.stars));
+    expect(you.nemesis!.stars, greaterThan(you.nemesis!.yourStars));
+    expect(you.hurrier!.messages, isNotEmpty);
     expect(recap.players, hasLength(game.server.players.length));
     for (final stat in PlayerStatKind.values) {
       expect(recap.championsOf(stat), isNotEmpty, reason: stat.label);
     }
-    expect(recap.mostBoosted, isNotNull);
-    expect(recap.mostWins, isNotNull);
+    expect((await game.seasonRecap(1)).you.drawings, you.drawings, reason: 'the same each time');
   });
 
   test('speed mode has no recap', () async {
@@ -46,14 +51,15 @@ void main() {
     expect(Unavailable.seasonRecap(game), 'Speed mode has no seasons.');
   });
 
-  testWidgets('the recap shows its weeks, champions and highlights, each drawing opening', (
+  testWidgets('the recap is your season as a story, then an overview with the season tables', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(360, 800);
+    tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final game = await launchedGame(launchDate: firstMonday, day: 50);
     await game.markTutorialSeen(Tutorial.seasonRecap.key);
+    final you = (await game.seasonRecap(1)).you;
 
     await tester.pumpWidget(MaterialApp(home: HeroesMenuScreen(controller: game)));
     await tester.pump();
@@ -61,42 +67,95 @@ void main() {
     await tester.ensureVisible(tile);
     await tester.pump();
     await tester.tap(tile);
-    await tester.pumpAndSettle();
+    // The story's sparkles never stop: pump past its animations instead.
+    Future<void> settle() async {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+    }
+
+    await tester.pump();
+    await settle();
+    await settle();
     expect(tester.takeException(), isNull, reason: 'fits a phone');
-    expect(find.text('Season 1 recap'), findsOneWidget);
-    final page = find.byType(Scrollable).first;
-    expect(find.text('Season 1 is over'), findsOneWidget);
-    expect(find.text('Most boosted'), findsOneWidget);
-    expect(find.text('Most wins'), findsOneWidget);
+    expect(find.text('Season 1'), findsOneWidget);
+    expect(find.text('Wrapped'), findsOneWidget);
+
+    Future<void> next() async {
+      await tester.tapAt(const Offset(300, 400));
+      await tester.pump();
+      await settle();
+      expect(tester.takeException(), isNull, reason: 'fits a phone');
+    }
+
+    await next();
+    expect(find.text('This season you drew'), findsOneWidget);
+    expect(find.text('${you.drawings.length}'), findsOneWidget, reason: 'counted up');
+    await next();
+    expect(find.text('+${you.boostStars} ★'), findsOneWidget);
+    // The left of the screen goes back.
+    await tester.tapAt(const Offset(40, 400));
+    await tester.pump();
+    await settle();
+    expect(find.text('This season you drew'), findsOneWidget);
+    await next();
+    await next();
+    expect(find.text('Your biggest fan'), findsOneWidget);
+    expect(find.text(you.fan!.player.name), findsOneWidget);
+    await next();
+    expect(find.text('Your most boosted'), findsOneWidget);
+    for (final b in you.top) {
+      expect(find.text('${(b.share * 100).round()}%'), findsWidgets);
+    }
+    await next();
+    expect(find.text('The strongest challenger you defeated'), findsOneWidget);
+    expect(find.text('${you.bestWin!.yourStars} ★'), findsOneWidget);
+    await next();
+    expect(find.text('Your nemesis'), findsOneWidget);
+    await next();
+    expect(find.text(you.hurrier!.player.name), findsOneWidget);
+    for (final message in you.hurrier!.messages) {
+      expect(find.text(message), findsOneWidget);
+    }
+
+    // Then the overview: all of it, and the season tables.
+    await next();
+    expect(find.text('Your season'), findsOneWidget);
+    expect(find.text('${you.drawings.length}'), findsOneWidget);
+    expect(find.text('+${you.boostStars} ★'), findsOneWidget);
+    expect(find.text('Season champions', skipOffstage: false), findsOneWidget);
     for (final stat in PlayerStatKind.values) {
       expect(find.text(stat.label, skipOffstage: false), findsOneWidget);
     }
-
-    // A champion's stat opens every player's total and trophies.
+    final page = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(
       find.text(PlayerStatKind.mostWins.label),
       200,
       scrollable: page,
     );
-    await tester.pumpAndSettle();
+    await settle();
     await tester.tap(find.text(PlayerStatKind.mostWins.label));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('wins'), findsWidgets);
+    await settle();
     expect(find.textContaining(' (you)'), findsOneWidget);
 
-    // Week by week, the last one still waiting for its Arena and world.
-    await tester.scrollUntilVisible(find.text('Week 6'), 300, scrollable: page);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Its Arena winners and bosses come on'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Week 0'), -300, scrollable: page);
-    await tester.pumpAndSettle();
-    final hero = find.bySemanticsLabel(RegExp('^Weekly hero: ')).first;
-    await tester.tap(hero);
-    await tester.pumpAndSettle();
+    // A drawing opens its details.
+    await tester.ensureVisible(find.text('Best win'));
+    await settle();
+    await tester.tap(find.text('Best win'));
+    await settle();
     expect(find.byType(RecapCardScreen), findsOneWidget);
-    expect(find.textContaining(RegExp(r'^Weekly hero · \d+ ★$')), findsOneWidget);
+    expect(find.textContaining('Your best win: '), findsOneWidget);
     expect(find.text('Drawn by'), findsOneWidget);
-    expect(find.text('Prompt by', skipOffstage: false), findsOneWidget, reason: 'a challenger');
+    await tester.pageBack();
+    await settle();
+
+    // Replay starts the story again.
+    await tester.tap(find.text('Replay'));
+    await settle();
+    expect(find.text('Wrapped'), findsOneWidget);
+    // Skip goes straight to the overview.
+    await tester.tap(find.text('Skip'));
+    await settle();
+    expect(find.text('Your season'), findsOneWidget);
   });
 
   testWidgets("before season 2, the heroes menu's recap says when it opens", (tester) async {

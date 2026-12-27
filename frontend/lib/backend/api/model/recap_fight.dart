@@ -7,45 +7,50 @@
 
 part of '../api.dart';
 
-class RecapCard {
-  RecapCard({required this.character, this.place, this.stage, this.stars});
+class RecapFight {
+  RecapFight({
+    required this.character,
+    required this.day,
+    required this.stars,
+    required this.yourStars,
+  });
 
   CharacterResponse character;
 
-  int? place;
+  int day;
 
-  String? stage;
+  int stars;
 
-  int? stars;
+  int yourStars;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     r'character': character,
-    r'place': place,
-    r'stage': stage,
+    r'day': day,
     r'stars': stars,
+    r'your_stars': yourStars,
   };
 
-  /// Returns a new [RecapCard] read from [value] if it's a [Map], null
+  /// Returns a new [RecapFight] read from [value] if it's a [Map], null
   /// otherwise.
   // ignore: prefer_constructors_over_static_methods
-  static RecapCard? fromJson(dynamic value) {
+  static RecapFight? fromJson(dynamic value) {
     if (value is! Map) {
       return null;
     }
     final json = value.cast<String, dynamic>();
-    return RecapCard(
+    return RecapFight(
       character: CharacterResponse.fromJson(json[r'character'])!,
-      place: mapValueOfType<int>(json, r'place'),
-      stage: mapValueOfType<String>(json, r'stage'),
-      stars: mapValueOfType<int>(json, r'stars'),
+      day: mapValueOfType<int>(json, r'day')!,
+      stars: mapValueOfType<int>(json, r'stars')!,
+      yourStars: mapValueOfType<int>(json, r'your_stars')!,
     );
   }
 
-  static List<RecapCard> listFromJson(dynamic json, {bool growable = false}) => <RecapCard>[
+  static List<RecapFight> listFromJson(dynamic json, {bool growable = false}) => <RecapFight>[
     if (json is List)
-      for (final row in json) ?RecapCard.fromJson(row),
+      for (final row in json) ?RecapFight.fromJson(row),
   ].toList(growable: growable);
 
   /// The keys a JSON object must have.
-  static const requiredKeys = <String>{'character'};
+  static const requiredKeys = <String>{'character', 'day', 'stars', 'your_stars'};
 }

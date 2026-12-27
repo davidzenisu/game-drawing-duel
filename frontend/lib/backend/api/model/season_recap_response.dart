@@ -8,30 +8,18 @@
 part of '../api.dart';
 
 class SeasonRecapResponse {
-  SeasonRecapResponse({
-    this.mostBoosted,
-    this.mostWins,
-    this.players = const [],
-    required this.season,
-    this.weeks = const [],
-  });
-
-  RecapHighlight? mostBoosted;
-
-  RecapHighlight? mostWins;
+  SeasonRecapResponse({this.players = const [], required this.season, required this.you});
 
   List<RecapPlayer> players;
 
   int season;
 
-  List<RecapWeek> weeks;
+  RecapYou you;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-    r'most_boosted': mostBoosted,
-    r'most_wins': mostWins,
     r'players': players,
     r'season': season,
-    r'weeks': weeks,
+    r'you': you,
   };
 
   /// Returns a new [SeasonRecapResponse] read from [value] if it's a [Map], null
@@ -43,11 +31,9 @@ class SeasonRecapResponse {
     }
     final json = value.cast<String, dynamic>();
     return SeasonRecapResponse(
-      mostBoosted: RecapHighlight.fromJson(json[r'most_boosted']),
-      mostWins: RecapHighlight.fromJson(json[r'most_wins']),
       players: RecapPlayer.listFromJson(json[r'players']),
       season: mapValueOfType<int>(json, r'season')!,
-      weeks: RecapWeek.listFromJson(json[r'weeks']),
+      you: RecapYou.fromJson(json[r'you'])!,
     );
   }
 
@@ -58,5 +44,5 @@ class SeasonRecapResponse {
       ].toList(growable: growable);
 
   /// The keys a JSON object must have.
-  static const requiredKeys = <String>{'players', 'season', 'weeks'};
+  static const requiredKeys = <String>{'players', 'season', 'you'};
 }

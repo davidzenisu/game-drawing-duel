@@ -1,43 +1,44 @@
-"""A season's recap (`docs/concept/seasons.md`): what a finished season
-crowned and who did best in it, to look back on once the next season
-starts, for good. Nothing to play and nothing to win; speed mode sessions
-have no seasons, and no recap.
+"""A season's recap (`docs/concept/seasons.md`): your own season, like a
+"wrapped", and every player's season totals, to look back on once the next
+season starts, for good. Nothing to play and nothing to win; speed mode
+sessions have no seasons, and no recap.
 
-- **Weeks**: each of its weeks' weekly heroes and Arena winners, and its
-  campaign world's bosses (each stage's boss fight's first challenger,
-  `campaign.roles`). A week's Arena is decided and its world generated in
-  the weeks after it, so the season's last ones fill in after it's over.
+- **You**: the challengers you drew that were fought in the season's weeks
+  (as the week ranking counts them), the boost stars they got (chance's
+  too) and from whom most, your three most boosted with the most they could
+  have got, the strongest challenger you defeated and the strongest that
+  defeated you (by its stars in the fight, the earlier on a tie; fights you
+  gave up don't count), and the player whose hurries hit you most, with a
+  few of their messages.
 - **Players**: every player's season totals of the week stats
   (`player_stats.values` over the season's days; the Addict stat its
   longest streak within the season), the trophies they won in its weeks,
   and the season champions: each stat's first places, ties included.
-- **Highlights**: its most boosted challenger (the most boost stars, of the
-  ones fought in its weeks) and the hero that won the most fights (in its
-  weeks, picked or by chance), the earlier one on a tie.
 
-Nothing is stored: it's all read from the finales, the Arenas, the worlds,
-the fights, the boosts and the trophies."""
+Nothing is stored: it's all read from the drawings, the boosts, the fights,
+the hurries and the trophies."""
 
 import uuid
-from collections import defaultdict
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import dataclass, field
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import campaign_worlds, days, player_stats, rules
+from app import boost_balance, days, fights, player_stats, rules
 from app.models import (
-    ArenaHero,
     Boost,
     BusyStreakDay,
     Character,
     Fight,
-    Fighter,
     Server,
     ServerSeat,
     Trophy,
-    WeeklyHero,
 )
+
+# Your most boosted challengers shown, and your hurrier's messages.
+TOP = 3
+MESSAGES = 5
 
 
 def first_day(server: Server, season: int) -> int:
@@ -57,36 +58,6 @@ def is_open(server: Server, season: int, today: int) -> bool:
 
 
 @dataclass(frozen=True)
-class Crowned:
-    """A crowned hero: its place in its week's ranking or its Arena."""
-
-    character: Character
-    place: int
-    stars: int | None = None
-
-
-@dataclass(frozen=True)
-class Boss:
-    """A world's boss: the stage it's the boss of."""
-
-    character: Character
-    stage: str
-    stars: int
-
-
-@dataclass(frozen=True)
-class Week:
-    # The week's number (week 0 is the launch week) and its last day.
-    week: int
-    day: int
-    heroes: list[Crowned]
-    arena: list[Crowned]
-    # Its world's name, once it's generated, and its bosses, stage by stage.
-    world: str | None
-    bosses: list[Boss]
-
-
-@dataclass(frozen=True)
 class Stat:
     stat: str
     value: int
@@ -101,120 +72,187 @@ class Player:
 
 
 @dataclass(frozen=True)
-class Highlight:
+class Boosted:
     character: Character
+    stars: int
+    # The most it could have got (`possible_boost_stars`).
+    possible: int
+
+
+@dataclass(frozen=True)
+class Fought:
+    character: Character
+    # The challenger's stars in the fight, and your fighters'.
+    stars: int
+    your_stars: int
+    day: int
+
+
+@dataclass(frozen=True)
+class PlayerTotal:
+    seat: ServerSeat
     value: int
+    messages: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class You:
+    drawings: list[Character]
+    boost_stars: int
+    fan: PlayerTotal | None
+    top: list[Boosted]
+    best_win: Fought | None
+    nemesis: Fought | None
+    hurrier: PlayerTotal | None
 
 
 @dataclass(frozen=True)
 class Recap:
     season: int
-    weeks: list[Week]
     players: list[Player]
-    most_boosted: Highlight | None
-    most_wins: Highlight | None
+    you: You
     # Who wrote each challenger's prompt, by character id
     # (`days.prompt_authors`).
     authors: dict[uuid.UUID, tuple[int | None, bool]]
 
 
-def recap(session: Session, server: Server, season: int) -> Recap:
-    """`season`'s recap as it stands, its last weeks' Arenas and worlds once
-    they're there."""
+def recap(session: Session, server: Server, season: int, seat: ServerSeat) -> Recap:
+    """`season`'s recap for `seat`."""
     first, last = first_day(server, season), last_day(server, season)
-    week_days = [
-        days.week_start(server, 1) + 7 * w + 6 for w in rules.season_weeks(season)
+    you = _you(session, server, seat, first, last)
+    challengers = [
+        *you.drawings,
+        *(f.character for f in (you.best_win, you.nemesis) if f is not None),
     ]
-    characters: dict[uuid.UUID, Character] = {}
-
-    def load(ids: set[uuid.UUID]) -> None:
-        missing = ids - characters.keys()
-        if missing:
-            for c in session.scalars(
-                select(Character)
-                .where(Character.id.in_(missing))
-                .options(
-                    selectinload(Character.artist), selectinload(Character.subject)
-                )
-            ):
-                characters[c.id] = c
-
-    heroes: dict[int, list[tuple[uuid.UUID, int, int | None]]] = defaultdict(list)
-    for day, id, place, stars in session.execute(
-        select(
-            WeeklyHero.day, WeeklyHero.character_id, WeeklyHero.place, WeeklyHero.stars
-        )
-        .where(
-            WeeklyHero.server_id == server.id,
-            WeeklyHero.day.in_(week_days),
-            WeeklyHero.character_id.is_not(None),
-        )
-        .order_by(WeeklyHero.place)
-    ):
-        heroes[day].append((id, place or 1, stars))
-    winners: dict[int, list[tuple[uuid.UUID, int]]] = defaultdict(list)
-    for week, id, place in session.execute(
-        select(ArenaHero.week, ArenaHero.character_id, ArenaHero.place)
-        .where(
-            ArenaHero.server_id == server.id,
-            ArenaHero.week.in_(week_days),
-            ArenaHero.character_id.is_not(None),
-        )
-        .order_by(ArenaHero.place)
-    ):
-        winners[week].append((id, place or 1))
-    worlds = {
-        w.week: w
-        for w in campaign_worlds.worlds(session, server)
-        if w.week in week_days
-    }
-    bosses: dict[int, list[tuple[uuid.UUID, str, int]]] = defaultdict(list)
-    for day, world in worlds.items():
-        foes = campaign_worlds.foes_of(world)
-        for stage in campaign_worlds.stages_of(world):
-            if stage.fights:
-                id = stage.fights[-1][0]
-                bosses[day].append((uuid.UUID(id), stage.name, foes[id].total))
-
-    most_boosted = _most_boosted(session, server, first, last)
-    most_wins = _most_wins(session, server, first, last)
-    load(
-        {id for crowned in heroes.values() for id, *_ in crowned}
-        | {id for crowned in winners.values() for id, _ in crowned}
-        | {id for stage in bosses.values() for id, *_ in stage}
-        | {id for id, _ in (most_boosted, most_wins) if id is not None}
-    )
-    weeks = [
-        Week(
-            week=player_stats.week_number(server, day),
-            day=day,
-            heroes=[
-                Crowned(characters[id], place, stars)
-                for id, place, stars in heroes[day]
-            ],
-            arena=[Crowned(characters[id], place) for id, place in winners[day]],
-            world=worlds[day].name if day in worlds else None,
-            bosses=[
-                Boss(characters[id], stage, stars) for id, stage, stars in bosses[day]
-            ],
-        )
-        for day in week_days
-        if day >= 1
-    ]
-
-    def highlight(found: tuple[uuid.UUID | None, int]) -> Highlight | None:
-        id, value = found
-        return Highlight(characters[id], value) if id is not None else None
-
-    challengers = [c for c in characters.values() if c.assignment_id is None]
     return Recap(
         season=season,
-        weeks=weeks,
         players=_players(session, server, first, last),
-        most_boosted=highlight(most_boosted),
-        most_wins=highlight(most_wins),
+        you=you,
         authors=days.prompt_authors(session, server, challengers),
     )
+
+
+def _you(
+    session: Session, server: Server, seat: ServerSeat, first: int, last: int
+) -> You:
+    drawn_from, drawn_to = days.drawn_for_fights(first, last)
+    drawings = list(
+        session.scalars(
+            select(Character)
+            .where(
+                Character.server_id == server.id,
+                Character.assignment_id.is_(None),
+                Character.artist_seat_id == seat.id,
+                Character.day >= drawn_from,
+                Character.day <= drawn_to,
+            )
+            .options(selectinload(Character.artist), selectinload(Character.subject))
+            .order_by(Character.day, Character.id)
+        )
+    )
+    by_id = {c.id: c for c in drawings}
+    stars: Counter[uuid.UUID] = Counter()
+    fans: Counter[uuid.UUID] = Counter()
+    if by_id:
+        for booster, challenger, given in session.execute(
+            select(Boost.booster_seat_id, Boost.challenger_id, func.sum(Boost.stars))
+            .where(Boost.challenger_id.in_(list(by_id)))
+            .group_by(Boost.booster_seat_id, Boost.challenger_id)
+        ):
+            stars[challenger] += given
+            fans[booster] += given
+    seats = {s.id: s for s in server.seats}
+    fan = max(
+        fans.items(), key=lambda item: (item[1], -seats[item[0]].position), default=None
+    )
+    top = sorted(
+        (c for c in drawings if stars[c.id] > 0),
+        key=lambda c: (-stars[c.id], c.day or 0),
+    )[:TOP]
+    return You(
+        drawings=drawings,
+        boost_stars=sum(stars.values()),
+        fan=PlayerTotal(seats[fan[0]], fan[1]) if fan else None,
+        top=[
+            Boosted(
+                c,
+                stars[c.id],
+                max(stars[c.id], possible_boost_stars(session, server, c)),
+            )
+            for c in top
+        ],
+        best_win=_strongest(session, seat, first, last, won=True),
+        nemesis=_strongest(session, seat, first, last, won=False),
+        hurrier=_hurrier(session, server, seat, first, last),
+    )
+
+
+def possible_boost_stars(
+    session: Session, server: Server, challenger: Character
+) -> int:
+    """The most boost stars `challenger` could have got: the boost stars of
+    its day (`boost_balance.stars`) from every player who had it among their
+    boost targets (`fights.boost_targets`), had they given it all of them."""
+    # Boosted the day after it was drawn, the day before its fights.
+    day = (challenger.day or 0) + days.FIGHT_AFTER_DRAWING - 1
+    boosters = sum(
+        challenger in fights.boost_targets(session, server, day, s)
+        for s in days.active_seats(server)
+    )
+    return boosters * boost_balance.stars(session, server, day)
+
+
+def _strongest(
+    session: Session, seat: ServerSeat, first: int, last: int, *, won: bool
+) -> Fought | None:
+    """The strongest challenger `seat` defeated (`won`), or that defeated
+    them in a fight they sent fighters to: the most stars in the fight, the
+    earlier fight on a tie."""
+    fight = session.scalars(
+        select(Fight)
+        .where(
+            Fight.owner_seat_id == seat.id,
+            Fight.day >= first,
+            Fight.day <= last,
+            Fight.settled(),
+            Fight.fighters_win.is_(won),
+            Fight.surrendered.is_(False),
+            Fight.challenger_stars.is_not(None),
+        )
+        .options(
+            selectinload(Fight.challenger).selectinload(Character.artist),
+            selectinload(Fight.challenger).selectinload(Character.subject),
+        )
+        .order_by(Fight.challenger_stars.desc(), Fight.day, Fight.one_more)
+        .limit(1)
+    ).first()
+    if fight is None:
+        return None
+    return Fought(
+        fight.challenger,
+        fight.challenger_stars or 0,
+        fight.fighter_stars or 0,
+        fight.day,
+    )
+
+
+def _hurrier(
+    session: Session, server: Server, seat: ServerSeat, first: int, last: int
+) -> PlayerTotal | None:
+    """The player whose hurries hit `seat` most in the season, the first to
+    hurry them on a tie, with their latest messages."""
+    hurries = player_stats.received_hurries(session, server, seat, first, last)
+    counts = Counter(h.sender_seat_id for h in hurries)
+    if not counts:
+        return None
+    # Counter keeps the order they first hurried in, so the first wins a tie.
+    sender, count = counts.most_common(1)[0]
+    messages: list[str] = []
+    for h in reversed(hurries):
+        if h.sender_seat_id == sender and h.message and h.message not in messages:
+            messages.append(h.message)
+    seats = {s.id: s for s in server.seats}
+    return PlayerTotal(seats[sender], count, messages[:MESSAGES])
 
 
 def _players(session: Session, server: Server, first: int, last: int) -> list[Player]:
@@ -266,54 +304,3 @@ def _players(session: Session, server: Server, first: int, last: int) -> list[Pl
         )
         for seat in seats
     ]
-
-
-def _most_boosted(
-    session: Session, server: Server, first: int, last: int
-) -> tuple[uuid.UUID | None, int]:
-    """The challenger fought from day `first` to day `last` with the most
-    boost stars, and its stars; the earlier fought on a tie."""
-    drawn_from, drawn_to = days.drawn_for_fights(first, last)
-    best = session.execute(
-        select(Character.id, func.sum(Boost.stars).label("stars"))
-        .join(Boost, Boost.challenger_id == Character.id)
-        .where(
-            Character.server_id == server.id,
-            Character.assignment_id.is_(None),
-            Character.day >= drawn_from,
-            Character.day <= drawn_to,
-        )
-        .group_by(Character.id, Character.day)
-        .order_by(func.sum(Boost.stars).desc(), Character.day, Character.id)
-        .limit(1)
-    ).first()
-    if best is None or not best.stars:
-        return None, 0
-    return best.id, best.stars
-
-
-def _most_wins(
-    session: Session, server: Server, first: int, last: int
-) -> tuple[uuid.UUID | None, int]:
-    """The hero that won the most fights from day `first` to day `last`,
-    picked or by chance, and how many; the one that got there first on a
-    tie."""
-    best = session.execute(
-        select(Fighter.character_id, func.count().label("wins"))
-        .join(Fight, Fight.id == Fighter.fight_id)
-        .where(
-            Fight.owner_seat_id.in_(
-                select(ServerSeat.id).where(ServerSeat.server_id == server.id)
-            ),
-            Fight.day >= first,
-            Fight.day <= last,
-            Fight.settled(),
-            Fight.fighters_win.is_(True),
-        )
-        .group_by(Fighter.character_id)
-        .order_by(func.count().desc(), func.min(Fight.day), Fighter.character_id)
-        .limit(1)
-    ).first()
-    if best is None:
-        return None, 0
-    return best.character_id, best.wins
