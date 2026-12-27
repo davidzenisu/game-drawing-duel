@@ -360,7 +360,7 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
     );
     if (confirmed != true || !mounted) return;
     final controller = widget.controller;
-    final done = await runGameAction(context, controller.surrender);
+    final done = await runDayAction(context, controller.surrender);
     final fight = controller.yourFight;
     if (!done || fight == null || !mounted) return;
     await Navigator.of(context).pushReplacement(
@@ -495,7 +495,7 @@ class _FightSetupScreenState extends State<FightSetupScreen> {
                                   onPressed: _picked.isEmpty
                                       ? null
                                       : () async {
-                                          final locked = await runGameAction(
+                                          final locked = await runDayAction(
                                             context,
                                             () => widget.oneMore
                                                 ? controller.fightOneMore(_picked)

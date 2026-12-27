@@ -1102,7 +1102,10 @@ abstract class GameSession extends ChangeNotifier {
   Future<void> submitPrompt(String title, Player subject);
 
   /// Step 2: draw the challenger for the prompt you were given.
-  Future<void> submitChallenger(Sketch sketch);
+  /// [day] is the day it was started on, today unless given: a drawing
+  /// finished just after midnight still counts for its own day and prompt.
+  /// Throws [DayOver] once it's too late for that.
+  Future<void> submitChallenger(Sketch sketch, {int? day});
 
   /// How many times you paid to draw today's challenger again
   /// ([StarRewards.challengerRetries]).
@@ -1113,8 +1116,9 @@ abstract class GameSession extends ChangeNotifier {
   int? get challengerRetryStars;
 
   /// Pays [challengerRetryStars] of your [stars] to throw away the drawing
-  /// you haven't sent yet and draw today's prompt again.
-  Future<void> retryChallenger();
+  /// you haven't sent yet and draw today's prompt again. Throws [DayOver]
+  /// if [day], the day it was started on, is over.
+  Future<void> retryChallenger({int? day});
 
   /// Step 3: gives [boostTargets]' challengers these boost stars, by
   /// challenger id, replacing the ones you gave today. Up to [boostStars]
@@ -1340,6 +1344,17 @@ String weekdayDate(DateTime date) {
 /// "back tomorrow" or "back in 3 days". Sentences give the date
 /// ([GameSession.backOn]).
 String backIn(int days) => days <= 1 ? 'back tomorrow' : 'back in $days days';
+
+/// What you sent was made for a day that's over, so it doesn't count: the
+/// session moved on to the new day.
+class DayOver implements Exception {
+  const DayOver(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
 
 /// Your answer to a trade ([GameSession.answerTrade]): accept another
 /// player's, or withdraw one you put up or renew it

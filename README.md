@@ -279,11 +279,14 @@ as `incoming_hurries`). A hurry can carry an optional short `message` (up to
 60 characters), shown to the target when it hits; `GET today` returns yours
 as `hurry_message`.
 
+The app sends the day each step was made for (`?day=`): the API answers `412`
+if that day is over, instead of counting it for the new one (`app.days.day_sent_for`).
+
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /servers/{code}/today` | Day, theme, your prompt to write and to draw, the challengers to boost with the stars you gave them, your fight, yesterday's results and the latest weekly hero |
 | `POST /servers/{code}/today/prompt` | Choose a person for today's description (`subject_position`, anyone but you) and write their challenger title, once |
-| `PUT /servers/{code}/today/challenger` | Draw today's challenger, once |
+| `PUT /servers/{code}/today/challenger` | Draw today's challenger, once. With `?day=`, yesterday's still counts for yesterday until 10 minutes after midnight UTC |
 | `PUT /servers/{code}/today/boosts` | Spread your boost stars across today's challengers to boost (`boosts`, each a `challenger_id` and its `stars`), replacing the ones you gave today |
 | `PUT /servers/{code}/today/fighters` | Send up to four fighters against today's challenger, once; the stars decide right away |
 | `POST /servers/{code}/today/hurry` | Send today's free hurry to another player (`target_position`, with an optional `message`), once |

@@ -3654,7 +3654,8 @@ class MockGameSession extends GameSession {
   /// Step 2: drawing the challenger adds it to the challengers (not the gacha
   /// pool) as a hero and earns a pull and stars.
   @override
-  Future<void> submitChallenger(Sketch sketch) async {
+  Future<void> submitChallenger(Sketch sketch, {int? day}) async {
+    _checkDay(day);
     final prompt = promptToDraw;
     if (prompt == null || challengerDrawn) return;
     _yourChallengers[_day] = CharacterCard(
@@ -3673,6 +3674,11 @@ class MockGameSession extends GameSession {
     notifyListeners();
   }
 
+  /// The mockup's days only move on by hand: nothing counts for an old one.
+  void _checkDay(int? day) {
+    if (day != null && day != _day) throw const DayOver('A new day has started.');
+  }
+
   /// The retries paid for each day's challenger drawing.
   final Map<int, int> _challengerRetries = {};
 
@@ -3686,7 +3692,8 @@ class MockGameSession extends GameSession {
   }
 
   @override
-  Future<void> retryChallenger() async {
+  Future<void> retryChallenger({int? day}) async {
+    _checkDay(day);
     final price = challengerRetryStars;
     if (price == null) throw StateError('No retry left.');
     if (price > _stars) throw StateError('Not enough stars.');

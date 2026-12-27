@@ -38,7 +38,7 @@ class _PromptScreenState extends State<PromptScreen> {
   }
 
   Future<void> _submit() async {
-    final sent = await runGameAction(
+    final sent = await runDayAction(
       context,
       () => widget.controller.submitPrompt(_title.text, _subject!),
     );

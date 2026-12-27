@@ -1240,6 +1240,57 @@ void main() {
       expect(notified, 2);
     });
 
+    test(
+      'past midnight, a drawing counts for its own day and nothing else for the new one',
+      () async {
+        await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
+        final sam = await signedUp('sam', 'Sam');
+        final preview = await sam.previewServer('123456');
+        await sam.joinServer(preview, preview.players[1]);
+        await admin.refreshServer();
+        await admin.startSetup();
+        await sam.refreshServer();
+        for (final player in [admin, sam]) {
+          await drawAll(player);
+          await player.launch();
+        }
+        await admin.refreshServer();
+        await admin.submitPrompt('Day one', admin.server.players[2]);
+        await admin.advanceDay();
+        await admin.submitPrompt('Day two', admin.server.players[3]);
+        await sam.refreshDay();
+        expect((sam.day, sam.promptToDraw!.title), (2, 'Day one'));
+
+        // Midnight passes while Sam draws.
+        backend.days['123456'] = 3;
+        backend.justPastMidnight = true;
+        await expectLater(sam.retryChallenger(day: 2), throwsA(isA<DayOver>()));
+        expect(sam.day, 3, reason: 'moved on to the new day');
+        backend.requests.clear();
+        await sam.submitChallenger(doodle, day: 2);
+        final put = backend.requests.firstWhere((r) => r.method == 'PUT');
+        expect(put.url.queryParameters, {'day': '2'});
+        final drawn = sam.challengers.single.card;
+        expect((drawn.title, drawn.day), ('Day one', 2));
+        expect((sam.day, sam.challengerDrawn), (3, false));
+        expect(sam.promptToDraw!.title, 'Day two', reason: "today's is still to draw");
+
+        // Anything else of the day before is refused, and the new day loads.
+        backend.days['123456'] = 4;
+        await expectLater(
+          sam.submitPrompt('Late', sam.server.players[2]),
+          throwsA(isA<DayOver>().having((e) => '$e', 'message', contains('new day'))),
+        );
+        expect((sam.day, sam.yourPrompt), (4, null));
+
+        // And the drawing too, once it's too late.
+        backend.days['123456'] = 5;
+        backend.justPastMidnight = false;
+        await expectLater(sam.submitChallenger(doodle, day: 4), throwsA(isA<DayOver>()));
+        expect((sam.day, sam.challengers.length), (5, 1));
+      },
+    );
+
     test('the daily loop: prompts, challengers and ending the day', () async {
       await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo'], isTest: true);
       final sam = await signedUp('sam', 'Sam');

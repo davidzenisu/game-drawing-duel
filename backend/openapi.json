@@ -5292,7 +5292,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.115.0"
+    "version": "0.115.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -9253,6 +9253,24 @@
               "title": "Code",
               "type": "string"
             }
+          },
+          {
+            "description": "The day of the game this was made for. Answers 412 if that day is over, instead of counting it for today. Without it, it counts for today.",
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The day of the game this was made for. Answers 412 if that day is over, instead of counting it for today. Without it, it counts for today.",
+              "title": "Day"
+            }
           }
         ],
         "requestBody": {
@@ -9300,7 +9318,7 @@
     },
     "/servers/{code}/today/challenger": {
       "put": {
-        "description": "Step 2: draws today's prompt. The challenger joins the pool as a hero\nand earns a pull and stars (`rules.STARS_FOR_CHALLENGER`). Once a day.",
+        "description": "Step 2: draws today's prompt. The challenger joins the pool as a hero\nand earns a pull and stars (`rules.STARS_FOR_CHALLENGER`). Once a day.\n\nOne drawn for yesterday (`day`) still counts for yesterday, its prompt\nand its rewards, for a few minutes after midnight UTC\n(`days.LATE_DRAWING`).",
         "operationId": "draw_challenger_servers__code__today_challenger_put",
         "parameters": [
           {
@@ -9311,6 +9329,24 @@
               "pattern": "^\\d{6}$",
               "title": "Code",
               "type": "string"
+            }
+          },
+          {
+            "description": "The day of the game this was made for. Answers 412 if that day is over, instead of counting it for today. Without it, it counts for today.",
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The day of the game this was made for. Answers 412 if that day is over, instead of counting it for today. Without it, it counts for today.",
+              "title": "Day"
             }
           }
         ],
@@ -9370,6 +9406,24 @@
               "pattern": "^\\d{6}$",
               "title": "Code",
               "type": "string"
+            }
+          },
+          {
+            "description": "The day of the game this was made for. Answers 412 if that day is over, instead of counting it for today. Without it, it counts for today.",
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The day of the game this was made for. Answers 412 if that day is over, instead of counting it for today. Without it, it counts for today.",
+              "title": "Day"
             }
           }
         ],
@@ -9468,6 +9522,24 @@
               "pattern": "^\\d{6}$",
               "title": "Code",
               "type": "string"
+            }
+          },
+          {
+            "description": "The day of the game this was made for. Answers 412 if that day is over, instead of counting it for today. Without it, it counts for today.",
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The day of the game this was made for. Answers 412 if that day is over, instead of counting it for today. Without it, it counts for today.",
+              "title": "Day"
             }
           }
         ],
@@ -9586,6 +9658,24 @@
               "pattern": "^\\d{6}$",
               "title": "Code",
               "type": "string"
+            }
+          },
+          {
+            "description": "The day of the game this was made for. Answers 412 if that day is over, instead of counting it for today. Without it, it counts for today.",
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The day of the game this was made for. Answers 412 if that day is over, instead of counting it for today. Without it, it counts for today.",
+              "title": "Day"
             }
           }
         ],
@@ -9793,6 +9883,24 @@
               "title": "Code",
               "type": "string"
             }
+          },
+          {
+            "description": "The day of the game this was made for. Answers 412 if that day is over, instead of counting it for today. Without it, it counts for today.",
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The day of the game this was made for. Answers 412 if that day is over, instead of counting it for today. Without it, it counts for today.",
+              "title": "Day"
+            }
           }
         ],
         "requestBody": {
@@ -9851,6 +9959,24 @@
               "pattern": "^\\d{6}$",
               "title": "Code",
               "type": "string"
+            }
+          },
+          {
+            "description": "The day of the game this was made for. Answers 412 if that day is over, instead of counting it for today. Without it, it counts for today.",
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The day of the game this was made for. Answers 412 if that day is over, instead of counting it for today. Without it, it counts for today.",
+              "title": "Day"
             }
           }
         ],

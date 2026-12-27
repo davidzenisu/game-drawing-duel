@@ -146,6 +146,10 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
     if (!mounted) return;
     final prompt = _controller.promptToDraw!;
     final christmas = _controller.isChristmas(prompt.day);
+    // Kept from the start: the day may change while drawing.
+    final day = _controller.day;
+    final hurries = _controller.incomingHurries;
+    var expired = false;
     // The drawing is uploaded before anything else shows, then its recap
     // takes its place; the pull it earns is celebrated once you're back.
     await Navigator.of(context).push<DrawingResult>(
@@ -167,16 +171,24 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
           theme: prompt.theme,
           christmas: christmas,
           timeLimit: challengerDrawTime,
-          hurries: _controller.incomingHurries,
+          hurries: hurries,
           noBackingOut: true,
+          expired: () => expired,
           nameplate: true,
           startOnReady: true,
-          save: (result) =>
-              runGameAction(context, () => _controller.submitChallenger(result.sketch)),
+          save: (result) => runGameAction(context, () async {
+            try {
+              await _controller.submitChallenger(result.sketch, day: day);
+            } on DayOver {
+              expired = true;
+              rethrow;
+            }
+          }),
           retry: DrawingRetry(
-            stars: () => _controller.challengerRetryStars,
+            // Retries end with the day.
+            stars: () => _controller.day == day ? _controller.challengerRetryStars : null,
             starsOwned: () => _controller.stars,
-            pay: () => runGameAction(context, _controller.retryChallenger),
+            pay: () => runGameAction(context, () => _controller.retryChallenger(day: day)),
           ),
           then: (result) => DrawingRecapScreen(
             subject: prompt.subject.name,
