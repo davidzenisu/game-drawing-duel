@@ -3,7 +3,7 @@
 from fastapi import APIRouter, HTTPException, status
 
 from app import days, finale, season_recap, speed
-from app.auth import CurrentPlayer
+from app.auth import CurrentPlayer, Preview
 from app.deps import Code, DbSession, running_game
 from app.models import Character
 from app.responses import character_response, gacha_response
@@ -23,26 +23,37 @@ router = APIRouter(prefix="/servers", tags=["seasons"])
 
 @router.get("/{code}/seasons/{season}/recap", response_model=SeasonRecapResponse)
 def get_season_recap(
-    code: Code, season: int, player: CurrentPlayer, session: DbSession
+    code: Code, season: int, player: CurrentPlayer, session: DbSession, preview: Preview
 ) -> SeasonRecapResponse:
     """`season`'s recap, from the first day of the next season on: your own
     season (your drawings, the boost stars they got and from whom most, your
     most boosted, your best win and your nemesis, your hurrier) and every
     player's season totals of the week stats with their trophies and the
-    season champions. Speed mode sessions have no seasons."""
+    season champions. Speed mode sessions have no seasons.
+
+    With `preview`, for server admins to test it on a live server: the
+    season going on too, with its numbers up to today."""
     server, seat = running_game(session, code, player.id)
     if speed.is_speed(server):
         raise HTTPException(
             status.HTTP_404_NOT_FOUND, detail="Speed mode has no seasons"
         )
-    if not season_recap.is_open(server, season, days.current_day(server)):
+    today = days.current_day(server)
+    if preview:
+        if season < 1 or season_recap.first_day(server, season) > today:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, detail=f"Season {season} hasn't started"
+            )
+    elif not season_recap.is_open(server, season, today):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             detail=f"Season {season}'s recap opens when season {season + 1} starts",
         )
     # Decides the season's last finale, for its trophies.
     finale.settle(session, server)
-    recap = season_recap.recap(session, server, season, seat)
+    recap = season_recap.recap(
+        session, server, season, seat, until=today if preview else None
+    )
     # Keeps the Addict streaks it worked out (`app.player_stats`).
     session.commit()
     return _response(recap)

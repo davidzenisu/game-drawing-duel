@@ -168,9 +168,18 @@ class Recap:
     authors: dict[uuid.UUID, tuple[int | None, bool]]
 
 
-def recap(session: Session, server: Server, season: int, seat: ServerSeat) -> Recap:
-    """`season`'s recap for `seat`."""
+def recap(
+    session: Session,
+    server: Server,
+    season: int,
+    seat: ServerSeat,
+    until: int | None = None,
+) -> Recap:
+    """`season`'s recap for `seat`; with `until`, only up to that day, for an
+    admin's preview of a season going on (its numbers so far)."""
     first, last = first_day(server, season), last_day(server, season)
+    if until is not None:
+        last = min(last, until)
     you = _you(session, server, seat, first, last)
     challengers = [
         *you.drawings,

@@ -26,12 +26,17 @@ import 'ranking_detail_screen.dart';
 /// (the season highlights open the others). It has its own music, and sound
 /// effects on every page.
 class SeasonRecapScreen extends StatefulWidget {
-  const SeasonRecapScreen({super.key, required this.controller, this.season});
+  const SeasonRecapScreen({super.key, required this.controller, this.season, this.preview = false});
 
   final GameSession controller;
 
   /// The season to open; the latest finished one by default.
   final int? season;
+
+  /// A server admin's preview ([GameSession.canManageServers]): the season
+  /// going on too, with its numbers so far, marked as a preview. It never
+  /// counts as seeing the recap, so it earns no pulls.
+  final bool preview;
 
   @override
   State<SeasonRecapScreen> createState() => _SeasonRecapScreenState();
@@ -44,7 +49,7 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
 
   /// Whether this is the first time you see this recap: closing it earns its
   /// pulls ([GameSession.seenRecap]).
-  late final bool _firstTime = widget.controller.unseenRecaps.contains(_season);
+  late final bool _firstTime = !widget.preview && widget.controller.unseenRecaps.contains(_season);
 
   /// The page of the story shown; [_StoryPage.values.length] - 1 is the
   /// overview.
@@ -76,7 +81,10 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
   Future<void> _load() async {
     setState(() => _loading = true);
     final season = _season;
-    final recap = await runGameQuery(context, () => widget.controller.seasonRecap(season));
+    final recap = await runGameQuery(
+      context,
+      () => widget.controller.seasonRecap(season, preview: widget.preview),
+    );
     if (!mounted) return;
     setState(() {
       _recap = recap ?? _recap;
@@ -98,6 +106,12 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final screen = _screen(context);
+    if (!widget.preview) return screen;
+    return Banner(message: 'PREVIEW', location: BannerLocation.topStart, child: screen);
+  }
+
+  Widget _screen(BuildContext context) {
     final recap = _recap;
     if (recap == null || recap.season != _season) {
       return Scaffold(

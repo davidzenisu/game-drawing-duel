@@ -11,7 +11,8 @@ import '../widgets/tutorial_dialog.dart';
 import 'season_recap_screen.dart';
 
 /// The season highlights, off the heroes menu: the season going on first,
-/// greyed out until its recap opens, then a tile per finished season opening
+/// greyed out until its recap opens (server admins can preview it, with its
+/// numbers so far), then a tile per finished season opening
 /// its recap ([SeasonRecapScreen]), newest first, marked until you've seen it.
 class SeasonHighlightsScreen extends StatelessWidget {
   const SeasonHighlightsScreen({super.key, required this.controller});
@@ -42,11 +43,24 @@ class SeasonHighlightsScreen extends StatelessWidget {
                   constraints: const BoxConstraints(maxWidth: 640),
                   child: HubGrid(
                     tiles: [
-                      HubTile(
-                        icon: Icons.hourglass_top_rounded,
-                        title: 'Season $current recap',
-                        unavailable: Unavailable.seasonRecapOf(c, current),
-                      ),
+                      // Server admins can preview it, with its numbers so far.
+                      if (c.canManageServers)
+                        HubTile(
+                          icon: Icons.preview_rounded,
+                          title: 'Season $current preview',
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  SeasonRecapScreen(controller: c, season: current, preview: true),
+                            ),
+                          ),
+                        )
+                      else
+                        HubTile(
+                          icon: Icons.hourglass_top_rounded,
+                          title: 'Season $current recap',
+                          unavailable: Unavailable.seasonRecapOf(c, current),
+                        ),
                       for (final season in c.recapSeasons.reversed)
                         HubTile(
                           icon: Icons.auto_awesome_rounded,

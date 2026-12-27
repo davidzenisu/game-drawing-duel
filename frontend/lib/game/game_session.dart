@@ -732,7 +732,10 @@ abstract class GameSession extends ChangeNotifier {
   /// Loads [season]'s recap ([SeasonRecap]), once it's open
   /// ([recapSeasons]): its last weeks' Arena winners and bosses fill in as
   /// they come, so it's loaded afresh each time.
-  Future<SeasonRecap> seasonRecap(int season);
+  ///
+  /// With [preview], for server admins ([canManageServers]) to test it on a
+  /// live server: the season going on too, with its numbers up to today.
+  Future<SeasonRecap> seasonRecap(int season, {bool preview = false});
 
   /// Whether this game has the campaign (`docs/concept/campaign.md`): never
   /// in speed mode.

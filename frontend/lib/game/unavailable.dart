@@ -69,7 +69,7 @@ abstract final class Unavailable {
   /// seasons.
   static String? seasonRecap(GameSession c) => c.server.isSpeed
       ? 'Speed mode has no seasons.'
-      : c.recapSeasons.isNotEmpty
+      : c.recapSeasons.isNotEmpty || c.canManageServers
       ? null
       : seasonRecapOf(c, c.seasonOf(c.day));
 

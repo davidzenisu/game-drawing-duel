@@ -225,11 +225,11 @@ mixin _Arena on _ApiSessionBase {
   }
 
   @override
-  Future<SeasonRecap> seasonRecap(int season) async {
+  Future<SeasonRecap> seasonRecap(int season, {bool preview = false}) async {
     final server = this.server;
     final recap = _read(
       'season recap',
-      await _get('/servers/${server.code}/seasons/$season/recap'),
+      await _get('/servers/${server.code}/seasons/$season/recap${preview ? '?preview=true' : ''}'),
       api.SeasonRecapResponse.fromJson,
       api.SeasonRecapResponse.requiredKeys,
     );

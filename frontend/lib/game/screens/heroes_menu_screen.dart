@@ -125,7 +125,8 @@ class HeroesMenuScreen extends StatelessWidget {
                               title: 'Season highlights',
                               badge: c.unseenRecaps.length,
                               unavailable: Unavailable.seasonRecap(c),
-                              onTap: c.recapSeasons.isEmpty
+                              // Server admins can preview the season going on.
+                              onTap: c.recapSeasons.isEmpty && !c.canManageServers
                                   ? null
                                   : () => open(SeasonHighlightsScreen(controller: c)),
                             ),

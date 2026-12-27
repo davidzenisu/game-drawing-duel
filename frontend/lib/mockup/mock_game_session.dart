@@ -822,9 +822,13 @@ class MockGameSession extends GameSession {
   }
 
   /// The mockup has no accounts, so you can try the gift form: it lists
-  /// this server, and a gift that reaches you lands on your board.
+  /// this server, and a gift that reaches you lands on your board. Tests can
+  /// make you a regular player.
   @override
-  bool get canManageServers => true;
+  bool get canManageServers => admin;
+
+  @visibleForTesting
+  bool admin = true;
 
   @override
   Future<List<GiftServer>> giftServers() async => [
@@ -1914,18 +1918,20 @@ class MockGameSession extends GameSession {
   }
 
   @override
-  Future<SeasonRecap> seasonRecap(int season) async {
-    if (!recapSeasons.contains(season)) {
+  Future<SeasonRecap> seasonRecap(int season, {bool preview = false}) async {
+    final started = season >= 1 && season <= seasonOf(day);
+    if (preview ? !started : !recapSeasons.contains(season)) {
       throw StateError("Season $season's recap opens when season ${season + 1} starts.");
     }
     final first = seasonStart(season);
-    final last = seasonStart(season + 1) - 1;
+    // A preview of the season going on: its numbers up to today.
+    final last = min(seasonStart(season + 1) - 1, day);
     final friends = [
       for (final p in server.players)
         if (!p.isYou) p,
     ];
     // Drawn two days before their fights.
-    final drawings = _recapDrawings.putIfAbsent(season, () {
+    final drawings = _recapDrawings.putIfAbsent((season, last), () {
       final artist = BotArtist(season * 7919);
       return [
         for (var day = max(1, first - 2); day <= last - 2; day++)
@@ -2044,8 +2050,9 @@ class MockGameSession extends GameSession {
     );
   }
 
-  /// Your challengers of each season's recap, made once.
-  final Map<int, List<CharacterCard>> _recapDrawings = {};
+  /// Your challengers of each season's recap (up to its last day, or today
+  /// for a preview), made once.
+  final Map<(int, int), List<CharacterCard>> _recapDrawings = {};
 
   /// A challenger you could have drawn on [day], for the recap.
   CharacterCard _madeUpDrawing(BotArtist artist, int day, List<Player> friends) {

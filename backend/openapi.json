@@ -8559,7 +8559,7 @@
     },
     "/servers/{code}/seasons/{season}/recap": {
       "get": {
-        "description": "`season`'s recap, from the first day of the next season on: your own\nseason (your drawings, the boost stars they got and from whom most, your\nmost boosted, your best win and your nemesis, your hurrier) and every\nplayer's season totals of the week stats with their trophies and the\nseason champions. Speed mode sessions have no seasons.",
+        "description": "`season`'s recap, from the first day of the next season on: your own\nseason (your drawings, the boost stars they got and from whom most, your\nmost boosted, your best win and your nemesis, your hurrier) and every\nplayer's season totals of the week stats with their trophies and the\nseason champions. Speed mode sessions have no seasons.\n\nWith `preview`, for server admins to test it on a live server: the\nseason going on too, with its numbers up to today.",
         "operationId": "get_season_recap_servers__code__seasons__season__recap_get",
         "parameters": [
           {
@@ -8579,6 +8579,16 @@
             "schema": {
               "title": "Season",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "preview",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Preview",
+              "type": "boolean"
             }
           }
         ],

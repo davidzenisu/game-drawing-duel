@@ -14,6 +14,7 @@ from app.models import (
     ServerSeat,
     Trophy,
 )
+from tests.helpers import bearer, make_token
 from tests.test_arena import ArenaTestCase
 from tests.test_fights import ADMIN, PLAYERS
 
@@ -75,6 +76,29 @@ class SeasonRecapTests(ArenaTestCase):
         self.assertEqual(unseen(PLAYERS[1]), [1], "each their own")
         again = seen(1).json()
         self.assertEqual(again["tickets"], before + rules.SEASON_RECAP_PULLS, "once")
+
+    def test_admins_can_preview_it_with_the_numbers_so_far(self) -> None:
+        def preview(season: int, permissions: list[str], weeks: int = 6):
+            with patch.object(rules, "SEASON_WEEKS", weeks):
+                return self.client.get(
+                    f"/servers/{self.code}/seasons/{season}/recap?preview=true",
+                    headers=bearer(make_token(ADMIN, permissions=permissions)),
+                )
+
+        admin = ["read:api", "manage:servers"]
+        self.assertEqual(preview(1, ["read:api"]).status_code, 403, "admins only")
+        response = preview(1, admin)
+        self.assertEqual(response.status_code, 200, "season 1 is going on")
+        so_far = response.json()["you"]
+        self.assertTrue(so_far["drawings"], "the drawings so far")
+        self.assertEqual(preview(2, admin).status_code, 409, "season 2 hasn't started")
+        self.assertEqual(preview(0, admin).status_code, 409)
+        # Once it's over, the preview is the recap.
+        self.assertEqual(preview(1, admin, weeks=1).json(), self.recap(1).json())
+        # A preview never counts as seeing it.
+        with patch.object(rules, "SEASON_WEEKS", 1):
+            today = self.get(f"/servers/{self.code}/today").json()
+        self.assertEqual(today["unseen_recaps"], [1])
 
     def test_your_drawings_and_their_boosts(self) -> None:
         you = self.recap(1).json()["you"]
