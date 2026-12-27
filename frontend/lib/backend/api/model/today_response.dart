@@ -26,6 +26,7 @@ class TodayResponse {
     this.results = const [],
     required this.theme,
     required this.toDraw,
+    this.unseenRecaps = const [],
     this.weeklyHeroes = const [],
   });
 
@@ -63,6 +64,8 @@ class TodayResponse {
 
   PromptToDrawResponse? toDraw;
 
+  List<int> unseenRecaps;
+
   List<WeeklyHeroResponse> weeklyHeroes;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -83,6 +86,7 @@ class TodayResponse {
     r'results': results,
     r'theme': theme,
     r'to_draw': toDraw,
+    r'unseen_recaps': unseenRecaps,
     r'weekly_heroes': weeklyHeroes,
   };
 
@@ -114,6 +118,9 @@ class TodayResponse {
       results: FightResponse.listFromJson(json[r'results']),
       theme: mapValueOfType<String>(json, r'theme')!,
       toDraw: PromptToDrawResponse.fromJson(json[r'to_draw']),
+      unseenRecaps: json[r'unseen_recaps'] is Iterable
+          ? (json[r'unseen_recaps'] as Iterable).cast<int>().toList(growable: false)
+          : const [],
       weeklyHeroes: WeeklyHeroResponse.listFromJson(json[r'weekly_heroes']),
     );
   }

@@ -7,6 +7,10 @@ import 'dart:math';
 abstract final class Seasons {
   static const weeks = 6;
 
+  /// The pulls closing a season's recap for the first time earns, once per
+  /// season.
+  static const recapPulls = 10;
+
   /// The season of [week] (week 0 is the launch week).
   static int of(int week) => max(week - 1, 0) ~/ weeks + 1;
 

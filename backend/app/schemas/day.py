@@ -290,6 +290,9 @@ class TodayResponse(BaseModel):
     # Your pulls and stars, from the actions that change them (prompt,
     # challenger, fighters); null from `GET /today`, which polls.
     gacha: GachaResponse | None = None
+    # The seasons whose recap is open and you haven't closed yet, oldest
+    # first (`app.season_recap`): closing one earns its pulls.
+    unseen_recaps: list[int] = []
 
 
 class ChallengerResponse(BaseModel):

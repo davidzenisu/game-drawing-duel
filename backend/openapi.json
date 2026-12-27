@@ -4852,6 +4852,14 @@
               }
             ]
           },
+          "unseen_recaps": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Unseen Recaps",
+            "type": "array"
+          },
           "weekly_heroes": {
             "default": [],
             "items": {
@@ -8612,6 +8620,64 @@
           }
         ],
         "summary": "Get Season Recap",
+        "tags": [
+          "seasons"
+        ]
+      }
+    },
+    "/servers/{code}/seasons/{season}/recap/seen": {
+      "post": {
+        "description": "You closed `season`'s recap: the first time, it earns\n`rules.SEASON_RECAP_PULLS` pulls; again, nothing. Returns your pulls and\nstars.",
+        "operationId": "see_season_recap_servers__code__seasons__season__recap_seen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "title": "Season",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GachaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "See Season Recap",
         "tags": [
           "seasons"
         ]
