@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/palette.dart';
 import '../game_session.dart';
+import '../rules/seasons.dart';
 import '../rules/christmas.dart';
 import '../rules/daily_loop.dart';
 import '../rules/models.dart';
@@ -31,6 +32,7 @@ import 'trading_post_screen.dart';
 import 'heroes_menu_screen.dart';
 import 'how_to_play_screen.dart';
 import 'prompt_screen.dart';
+import 'season_recap_screen.dart';
 import 'speed_finale_screen.dart';
 
 /// The daily routine: draw a challenger, pull, fight and upgrade.
@@ -109,16 +111,44 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
 
   void _openFinale() => _open(SpeedFinaleScreen(controller: _controller));
 
-  /// The welcome intro the first time, then the launch bonus.
+  /// The welcome intro the first time, then the launch bonus, or a recap
+  /// you haven't seen yet.
   Future<void> _greet() async {
     if (!mounted) return;
     await showTutorialOnce(context, _controller, Tutorial.welcome);
-    if (_controller.gachaStatus.totalPulls == 0) _showLaunchBonus();
+    if (_controller.gachaStatus.totalPulls == 0) await _showLaunchBonus();
+    if (_controller.unseenRecaps.isNotEmpty) await _promptRecap(_controller.unseenRecaps.last);
   }
 
-  void _showLaunchBonus() {
+  /// Each time the hub opens, until you've seen [season]'s recap.
+  Future<void> _promptRecap(int season) async {
     if (!mounted) return;
-    showDialog<void>(
+    final watch = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.auto_awesome_rounded),
+        title: Text('Season $season, wrapped'),
+        content: Text(
+          'Your season $season recap is here: your drawings, your fans, your rivals and '
+          "what's coming next, and a thank-you gift of ${Seasons.recapPulls} pulls.",
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Later')),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Watch now'),
+          ),
+        ],
+      ),
+    );
+    if (watch ?? false) {
+      await _open(SeasonRecapScreen(controller: _controller, season: season), Tutorial.seasonRecap);
+    }
+  }
+
+  Future<void> _showLaunchBonus() async {
+    if (!mounted) return;
+    await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         icon: const Icon(Icons.celebration_rounded),

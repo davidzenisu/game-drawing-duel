@@ -6,7 +6,7 @@ repo:
 title: seasons
 category: concept
 ---
-*A concept: only the seasons' numbering is built (the hub's header and the album, see [premise](./premise.md)). The foil week is planned in [issue #650](https://github.com/davidzenisu/game-drawing-duel/issues/650), the Hall of Giants and the Final Boss in [issue #522](https://github.com/davidzenisu/game-drawing-duel/issues/522).*
+*A concept: only the seasons' numbering (the hub's header and the album, see [premise](./premise.md)), their themes and the season recap are built. The foil week is planned in [issue #650](https://github.com/davidzenisu/game-drawing-duel/issues/650), the Hall of Giants and the Final Boss in [issue #522](https://github.com/davidzenisu/game-drawing-duel/issues/522).*
 
 The game runs on three time dimensions, each picking its best drawings in its own way:
 
@@ -34,7 +34,7 @@ A season's **finale** fills the **next season's weeks 4 to 6**, on the season's 
 | 5 | **Hall of Giants**: only the foiled cards enter; players vote for them, and the lowest-voted drop out every day until two remain |
 | 6 | **Final Boss**: the giant voted for most, one boss for the whole server to beat together |
 
-Season 1 has no finale: season 2's weeks 4 to 6 hold season 1's. The finale keeps the seasons apart: a season's drawings only ever compete with each other, and each season finishes off the one before.
+Season 1 has no other finale than its recap (see [The recap](#the-recap)): season 2's weeks 4 to 6 hold the rest of it. The finale keeps the seasons apart: a season's drawings only ever compete with each other, and each season finishes off the one before.
 
 ```
 week:      0  1  2  3  4  5  6 | 7  8  9  10    11    12   | 13 14 15  16    17    18
@@ -63,4 +63,32 @@ Every later season has everything open all along, and its weeks 4 to 6 add the p
 | 5 (week 11) | the same, plus the Hall of Giants |
 | 6 (week 12) | the same, plus the Final Boss |
 
-Speed mode has no weeks, so it has no seasons either.
+# The recap
+
+Every season gets a **recap** on the first day of the next season (the Monday of week 7 for season 1), open for good, in the heroes menu: its **Season highlights**, greyed out before then ("Season 1's recap opens when season 2 starts, on Monday, 15 February."), open a submenu with a tile for each: the season going on first, greyed out until its recap opens, then every finished season's recap, newest first. A short intro, **Seasons**, shows the first time one is opened: a season is six weeks (season 1 has the launch week on top), and once one is over its recap can be watched any time from Season highlights. Nothing to play: just a look back, and a thank-you. Server admins (`manage:servers`) can open the Season highlights early: in place of the greyed-out tile, a **Season N preview** shows the season going on as a recap with its numbers so far (up to today), marked **PREVIEW** in its corner, to test it on a live server; a preview never counts as seeing the recap, so it earns no pulls.
+
+Until you've seen a recap, the daily hub asks you to each time it opens ("Season 1, wrapped": **Later** or **Watch now**), and its tiles (Season highlights and the season's own) carry a badge. Closing a season's recap for the first time, wherever you are in it, earns **10 pulls**, once per season: they fly into the pulls chip of the screen below.
+
+It's your own season, told like a "wrapped": a story of full-screen pages, each with its own colours, sparkles floating up and its content animating in. Progress bars sit on top, with **Skip** and a close button. Tap the right of the screen (or → or Space) to go on, the left (or ←) to go back.
+
+With music on, the recap plays a slow, epic chiptune loop of its own (timpani, a march and a soaring lead, in D minor), and the game's music comes back as it closes. With sound effects on, every page turns with a whoosh and its moments are heard: a star sparkles as the title pops in; each drawing pops up with a bubbly blip, and a chime once all of them show; a star sparkles and a chime rings as the boost stars count up; a fanfare for your biggest fan; stars landing, then a fanfare, for the player you boosted most; a card flips over as each place on the podium rises; your best win lands a hard punch and a victory fanfare, your nemesis a knockout and a sad little tune (a victory fanfare if you're undefeated); for your hurrier, the buzzer goes off, then each message whooshes in; a star sparkles as the next season comes up, and each of its themes pops in with a blip; a star and a chime for the thank-you gift. The overview opens with a sparkling fanfare.
+
+| Page | What it shows |
+|---|---|
+| **Season N Wrapped** | the title, popping in |
+| **Your drawings** | how many challengers you drew that were fought in the season's weeks (as the week ranking counts them), counting up, and all of them as a grid of cards: the camera starts close on the first as it pops up, then zooms out while the others pop up one after another, until all of them show; close up, they run off the screen's edges and under the headline |
+| **Boost stars** | the boost stars they got, chance's too, counting up as stars burst out, and the average per challenger |
+| **Your biggest fan** | the player who gave them the most boost stars, with hearts floating up, and their share of all your boost stars |
+| **The player you boosted most** | the player whose challengers fought in the season got the most of the boost stars you gave (chance's too), with stars flying into their name, and their share of all the boost stars you gave |
+| **Your most boosted** | your top 3 on a podium (2nd, 1st, 3rd), each with a ring filling up to its share of the most boost stars it could have got: every player who had it among their boost targets giving it all of their stars of the day |
+| **Your best win** | the strongest challenger you defeated, by its stars in the fight (the earlier fight on a tie), slamming in against your fighters' stars |
+| **Your nemesis** | the strongest challenger that defeated you in a fight you sent fighters to (fights you gave up don't count), shaking in |
+| **Your hurrier** | the player whose hurries hit you most (the first to hurry you on a tie; on any other tie, the first in the roster), with an alarm clock ringing and up to 5 of their messages popping up as chat bubbles, newest first |
+| **More to come** | the next season's seven daily themes, Monday to Sunday, each a little landscape in its colours popping in one after another; while the next season has no themes of its own yet, a promise of new worlds instead |
+| **Thank you!** | a thank-you for playing the season, the hope you keep drawing in the next one, and the thank-you gift of 10 pulls, counting up: yours as you close the recap the first time |
+
+A page with nothing to show says so lightly ("Undefeated!", "Nobody hurried you"…) rather than disappearing, so the story has the same pages for everyone. With animations turned off on the device, the sparkles stay still.
+
+The story ends on an **overview**: your season at a glance (challengers drawn across the top, then boost stars received, biggest fan, the player you boosted most and hurrier, two by two), and your top 3, best win and nemesis, each opening its details: the drawing big (tap it for full screen), what got it there, who drew it, the day and theme, and who wrote its prompt. Below them come the **season champions**: every player's season totals of the week's player stats (Giant Slayer, Grand Artist, Addict, Hurry Crew, Prompt Engineer; Addict counts their longest streak within the season), the trophies of each they won over the season's weeks, and each stat's champions, its first places, ties included, if anyone scored. **Replay** plays the story again.
+
+Speed mode has no weeks, so it has no seasons, and no recap, either.

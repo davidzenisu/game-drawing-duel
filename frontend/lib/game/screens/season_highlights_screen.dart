@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../game_session.dart';
+import '../tutorials.dart';
 import '../unavailable.dart';
 import '../widgets/hub_tile.dart';
 import '../widgets/notification_board.dart';
 import '../widgets/session_builder.dart';
 import '../widgets/ticket_chip.dart';
+import '../widgets/tutorial_dialog.dart';
 import 'season_recap_screen.dart';
 
 /// The season highlights, off the heroes menu: the season going on first,
@@ -64,11 +66,15 @@ class SeasonHighlightsScreen extends StatelessWidget {
                           icon: Icons.auto_awesome_rounded,
                           title: 'Season $season recap',
                           badge: c.unseenRecaps.contains(season) ? 1 : 0,
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => SeasonRecapScreen(controller: c, season: season),
-                            ),
-                          ),
+                          onTap: () async {
+                            await showTutorialOnce(context, c, Tutorial.seasonRecap);
+                            if (!context.mounted) return;
+                            await Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => SeasonRecapScreen(controller: c, season: season),
+                              ),
+                            );
+                          },
                         ),
                     ],
                   ),

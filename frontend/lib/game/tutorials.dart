@@ -36,7 +36,8 @@ enum Tutorial {
   campaign('campaign', 'The campaign', Icons.map_rounded),
   tradingPost('trading-post', 'The Trading Post', Icons.storefront_rounded),
   trading('trading', 'Trading cards', Icons.swap_horiz_rounded),
-  callsToArms('calls-to-arms', 'Calls to arms', Icons.flag_rounded);
+  callsToArms('calls-to-arms', 'Calls to arms', Icons.flag_rounded),
+  seasonRecap('season-recap', 'Seasons', Icons.auto_awesome_rounded);
 
   const Tutorial(this.key, this.title, this.icon);
 
@@ -427,6 +428,15 @@ enum Tutorial {
         text:
             "Once every rule is met, send it: its cards are used up, it beats the hero in a fight, and "
             'the hero joins your roster as a new hero. You answer each call once, and there\'s no deadline.',
+      ),
+    ],
+    seasonRecap => [
+      const TutorialPage(
+        icon: Icons.auto_awesome_rounded,
+        title: 'Seasons',
+        text:
+            'Every season is six weeks (season 1 has the launch week on top). Once one is over, its '
+            'recap can be watched any time from the heroes menu, under Season highlights.',
       ),
     ],
   };

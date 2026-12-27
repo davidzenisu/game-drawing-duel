@@ -9,6 +9,22 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.116.0] - 2026-12-27
+
+### Added
+- **Season recap**: from the first day of season 2, your season 1, wrapped,
+  as an animated story with its own music and sound effects: all the
+  challengers you drew, revealed as the camera zooms out, the boost stars
+  they got and your biggest fan, the player you boosted most, your three
+  most boosted (with how close they came to the most they could get), the
+  strongest challenger you defeated, your nemesis, who hurried you most
+  (with a few of their messages), and a preview of season 2's new themes.
+  It ends with a thank-you and 10 pulls, yours as you close it the first
+  time, then an overview of your season and every player's season totals,
+  trophies and champions. Tap a drawing for its details. The daily hub asks
+  you to watch it until you have, and every season's recap stays in the
+  heroes menu, under Season highlights. Speed mode has none.
+
 ## [0.115.1] - 2026-12-27
 
 ### Fixed
