@@ -11,6 +11,7 @@ import '../game/rules/daily_loop.dart';
 import '../game/rules/gacha.dart';
 import '../game/rules/models.dart';
 import '../game/rules/progress.dart';
+import '../game/rules/season_recap.dart';
 import '../game/rules/seasons.dart';
 import '../game/rules/setup_plan.dart';
 import '../game/rules/themes.dart';
@@ -1886,6 +1887,97 @@ class MockGameSession extends GameSession {
     bool refresh = false,
     bool reveal = false,
   }) async => _playerStats(period, reveal: reveal);
+
+  /// [season]'s recap, like online once the next season started: the demo
+  /// weeks' heroes, the Arenas decided and the worlds generated so far, and
+  /// made-up season totals, the same for a season (you lead the Addict
+  /// streak, as if you never missed a day).
+  @override
+  Future<SeasonRecap> seasonRecap(int season) async {
+    if (!recapSeasons.contains(season)) {
+      throw StateError("Season $season's recap opens when season ${season + 1} starts.");
+    }
+    final launchMonday = _days.weekStart(1);
+    final weeks = [
+      for (var week = Seasons.firstWeek(season); week <= Seasons.lastWeek(season); week++)
+        if (launchMonday + 7 * week + 6 case final lastDay when lastDay >= 1) lastDay,
+    ];
+    RecapCard card(CharacterCard c, {int? place, int? stars, String? stage}) =>
+        RecapCard(card: _asCrowned(c), place: place, stars: stars, stage: stage);
+    final first = max(1, weeks.first - 6);
+    final last = weeks.last;
+    final fought = _ranked(first - 2, last - 2);
+    final boosted = fought.isEmpty
+        ? null
+        : fought.reduce((a, b) => b.boostStars > a.boostStars ? b : a);
+    final hero = pool.where((c) => c.prompt != 'challenger').firstOrNull;
+    int roll(int seed, int below) => Random(seed).nextInt(max(below, 1));
+    final days = last - first + 1;
+    final values = {
+      for (final kind in PlayerStatKind.values)
+        kind: [
+          for (final (i, player) in server.players.indexed)
+            switch (kind) {
+              PlayerStatKind.busyStreak =>
+                player.isYou
+                    ? min(days, StarRewards.addictRoundWeeks * 7)
+                    : roll(season * 1009 + i * 31 + 3, min(days, 20)),
+              PlayerStatKind.mostBoosted ||
+              PlayerStatKind.mostPrompted => roll(season * 1009 + i * 31 + kind.index, days * 3),
+              _ => roll(season * 1009 + i * 31 + kind.index, days),
+            },
+        ],
+    };
+    return SeasonRecap(
+      season: season,
+      weeks: [
+        for (final lastDay in weeks)
+          RecapWeek(
+            week: (lastDay - launchMonday) ~/ 7,
+            day: lastDay,
+            heroes: [
+              if (lastDay < _day)
+                for (final h in _week(lastDay).heroes) card(h.card, place: h.place, stars: h.stars),
+            ],
+            arena: [
+              for (final w in _worldArenas[lastDay]?.winners ?? const <ArenaRanked>[])
+                card(w.card, place: w.place),
+            ],
+            world: _campaignWorlds[lastDay]?.name,
+            bosses: [
+              for (final stage in _campaignWorlds[lastDay]?.stages ?? const <CampaignStage>[])
+                if (stage.fights.isNotEmpty)
+                  card(
+                    stage.boss.foes.first.card,
+                    stars: stage.boss.foes.first.stars,
+                    stage: stage.name,
+                  ),
+            ],
+          ),
+      ],
+      players: [
+        for (final (i, player) in server.players.indexed)
+          RecapPlayer(
+            player: player,
+            stats: [
+              for (final kind in PlayerStatKind.values)
+                RecapStat(
+                  stat: kind,
+                  value: values[kind]![i],
+                  trophies: kind == PlayerStatKind.busyStreak
+                      ? (player.isYou ? weeks.length : 0)
+                      : roll(season * 7 + i * 13 + kind.index, 3),
+                  champion: values[kind]![i] > 0 && values[kind]![i] == values[kind]!.reduce(max),
+                ),
+            ],
+          ),
+      ],
+      mostBoosted: boosted == null || boosted.boostStars == 0
+          ? null
+          : RecapHighlight(card: card(boosted.card), value: boosted.boostStars),
+      mostWins: hero == null ? null : RecapHighlight(card: card(hero), value: 4 + season * 3),
+    );
+  }
 
   /// The first day of [day]'s Addict round, like online.
   int _addictRoundStart(int day) =>

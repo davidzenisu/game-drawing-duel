@@ -46,11 +46,11 @@ Below it, a **Heroes** button opens the heroes menu with the same big buttons:
 | Hero List | Challengers |
 | Cards | Rewards |
 | Win rates | Fight replay (past days' fights) |
-| Week ranking | |
+| Week ranking | Season recap |
 
-(**Cards** shows except in speed mode, which has no Trading Post; without it, the buttons after it move up.)
+(**Cards** shows except in speed mode, which has no Trading Post, and **Season recap** except in speed mode, which has no seasons; without them, the buttons after them move up.)
 
-Except in speed mode, the hub also has a **Campaign** button below Heroes: past weeks' challengers as worlds of stages to clear (see [Campaign](./campaign.md)). A **Trading Post** button follows below it: a week's challengers become cards a week after their world, with a free pack of cards every day, waiting 5 days to be opened, and a badge counting the packs waiting, and trades of cards between players, and the calls to arms of the weeks' heroes, answered with an army of cards (see [Trading Post](./trading-post.md)).
+Except in speed mode, the hub also has a **Campaign** button below Heroes: past weeks' challengers as worlds of stages to clear (see [Campaign](./campaign.md)). A **Trading Post** button follows below it: a week's challengers become cards a week after their world, with a free pack of cards every day, waiting 5 days to be opened, and a badge counting the packs waiting, and trades of cards between players, and the calls to arms of the weeks' heroes, answered with an army of cards (see [Trading Post](./trading-post.md)). From season 2 on, a **Season recap** button follows: the last season's crowned heroes, bosses, champions and highlights (see [Seasons](./seasons.md#the-recap)).
 
 **Cards** is the card album: every Trading Post card, crowned hero and setup drawing, numbered by season, by day; yours with their drawing, the others as blanks (see [Trading Post](./trading-post.md#the-album)).
 

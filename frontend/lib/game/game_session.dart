@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 
@@ -9,6 +11,7 @@ import 'rules/daily_loop.dart';
 import 'rules/gacha.dart';
 import 'rules/models.dart';
 import 'rules/progress.dart';
+import 'rules/season_recap.dart';
 import 'rules/seasons.dart';
 import 'rules/setup_plan.dart';
 import 'rules/themes.dart';
@@ -726,6 +729,11 @@ abstract class GameSession extends ChangeNotifier {
   /// unless [refresh].
   Future<WeekWinRates?> winRates({bool refresh = false});
 
+  /// Loads [season]'s recap ([SeasonRecap]), once it's open
+  /// ([recapSeasons]): its last weeks' Arena winners and bosses fill in as
+  /// they come, so it's loaded afresh each time.
+  Future<SeasonRecap> seasonRecap(int season);
+
   /// Whether this game has the campaign (`docs/concept/campaign.md`): never
   /// in speed mode.
   bool get hasCampaign => false;
@@ -908,6 +916,19 @@ abstract class GameSession extends ChangeNotifier {
 
   /// The season [day] falls in ([Seasons]): season 1 is weeks 0 to 6.
   int seasonOf(int day) => Seasons.of(weekOf(day));
+
+  /// The first day of [season]: the Monday of its first week, day 1 for
+  /// season 1.
+  int seasonStart(int season) {
+    // This week's Monday, back to the launch week's.
+    final launchWeekStart = day - theme.weekday - weekOf(day) * 7;
+    return max(1, launchWeekStart + Seasons.firstWeek(season) * 7);
+  }
+
+  /// The seasons whose recap is open ([SeasonRecap]), oldest first: every
+  /// season before today's. None in speed mode, which has no seasons.
+  List<int> get recapSeasons =>
+      server.isSpeed ? const [] : [for (var s = 1; s < seasonOf(day); s++) s];
 
   bool isUnlocked(DrawingAssignment assignment) {
     final basedOn = assignment.basedOn;

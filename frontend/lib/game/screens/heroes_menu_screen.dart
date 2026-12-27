@@ -15,6 +15,7 @@ import 'fight_history_screen.dart';
 import 'gacha_screen.dart';
 import 'ranking_screen.dart';
 import 'rewards_screen.dart';
+import 'season_recap_screen.dart';
 import 'win_rates_screen.dart';
 
 /// Everything around your heroes, off the daily hub: summoning, your
@@ -117,6 +118,19 @@ class HeroesMenuScreen extends StatelessWidget {
                                 ? null
                                 : () => open(RankingScreen(controller: c), Tutorial.finale),
                           ),
+                          // Not in speed mode, which has no seasons.
+                          if (!c.server.isSpeed)
+                            HubTile(
+                              icon: Icons.auto_awesome_rounded,
+                              title: 'Season recap',
+                              unavailable: Unavailable.seasonRecap(c),
+                              onTap: c.recapSeasons.isEmpty
+                                  ? null
+                                  : () => open(
+                                      SeasonRecapScreen(controller: c),
+                                      Tutorial.seasonRecap,
+                                    ),
+                            ),
                         ],
                       ),
                     ],

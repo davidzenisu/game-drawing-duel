@@ -6,7 +6,7 @@ repo:
 title: seasons
 category: concept
 ---
-*A concept: only the seasons' numbering is built (the hub's header and the album, see [premise](./premise.md)). The foil week is planned in [issue #650](https://github.com/davidzenisu/game-drawing-duel/issues/650), the Hall of Giants and the Final Boss in [issue #522](https://github.com/davidzenisu/game-drawing-duel/issues/522).*
+*A concept: only the seasons' numbering (the hub's header and the album, see [premise](./premise.md)), their themes and the season recap are built. The foil week is planned in [issue #650](https://github.com/davidzenisu/game-drawing-duel/issues/650), the Hall of Giants and the Final Boss in [issue #522](https://github.com/davidzenisu/game-drawing-duel/issues/522).*
 
 The game runs on three time dimensions, each picking its best drawings in its own way:
 
@@ -34,7 +34,7 @@ A season's **finale** fills the **next season's weeks 4 to 6**, on the season's 
 | 5 | **Hall of Giants**: only the foiled cards enter; players vote for them, and the lowest-voted drop out every day until two remain |
 | 6 | **Final Boss**: the giant voted for most, one boss for the whole server to beat together |
 
-Season 1 has no finale: season 2's weeks 4 to 6 hold season 1's. The finale keeps the seasons apart: a season's drawings only ever compete with each other, and each season finishes off the one before.
+Season 1 has no other finale than its recap (see [The recap](#the-recap)): season 2's weeks 4 to 6 hold the rest of it. The finale keeps the seasons apart: a season's drawings only ever compete with each other, and each season finishes off the one before.
 
 ```
 week:      0  1  2  3  4  5  6 | 7  8  9  10    11    12   | 13 14 15  16    17    18
@@ -63,4 +63,14 @@ Every later season has everything open all along, and its weeks 4 to 6 add the p
 | 5 (week 11) | the same, plus the Hall of Giants |
 | 6 (week 12) | the same, plus the Final Boss |
 
-Speed mode has no weeks, so it has no seasons either.
+# The recap
+
+Every season gets a **recap** on the first day of the next season (the Monday of week 7 for season 1), open for good: a **Season recap** button on the daily hub, below the Trading Post, and in the heroes menu, greyed out before then ("Season 1's recap opens when season 2 starts, on Monday, 15 February."). A short intro shows the first time it's opened. Nothing to play and nothing to win: just a look back, the same for every player.
+
+- **Highlights**: the season's **most boosted** challenger (the most boost stars of the challengers fought in its weeks) and the hero that **won the most fights** in it.
+- **Season champions**: every player's season totals of the week's player stats (Giant Slayer, Grand Artist, Addict, Hurry Crew, Prompt Engineer; Addict counts their longest streak within the season), the trophies of each they won over the season's weeks, and each stat's champions: its first places, ties included, if anyone scored.
+- **Week by week**: each week's weekly hero, its Arena winners (1st to 3rd) and its world's name and bosses, the boss of each stage with its stars. A week's Arena is decided the week after and its world opens the week after that, so the season's last Arena winners and bosses fill in as they come ("Its Arena winners and bosses come on Monday, 22 February.").
+
+Every drawing shows as a card; tapping one opens its details, like the album: the drawing big (tap it for full screen), what got it there, who drew it, the day and theme, and who wrote its prompt. Unlike the album, the recap shows every drawing to everyone, owned or not. Once more seasons are over, chips at the top switch between their recaps.
+
+Speed mode has no weeks, so it has no seasons, and no recap, either.

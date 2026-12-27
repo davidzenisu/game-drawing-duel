@@ -65,6 +65,15 @@ abstract final class Unavailable {
       ? 'Speed mode has no win rates.'
       : 'Win rates open once the first week is over, on ${c.dayLabel(c.nextWeekStart)}.';
 
+  /// A season's recap opens when the next season starts; speed mode has no
+  /// seasons.
+  static String? seasonRecap(GameSession c) => c.server.isSpeed
+      ? 'Speed mode has no seasons.'
+      : c.recapSeasons.isNotEmpty
+      ? null
+      : "Season ${c.seasonOf(c.day)}'s recap opens when season ${c.seasonOf(c.day) + 1} starts, "
+            'on ${c.dayLabel(c.seasonStart(c.seasonOf(c.day) + 1))}.';
+
   /// Replays are of the days before today, from the first fights on.
   static String? fightReplay(GameSession c) => c.day > LoopStep.fight
       ? null

@@ -31,6 +31,7 @@ import 'trading_post_screen.dart';
 import 'heroes_menu_screen.dart';
 import 'how_to_play_screen.dart';
 import 'prompt_screen.dart';
+import 'season_recap_screen.dart';
 import 'speed_finale_screen.dart';
 
 /// The daily routine: draw a challenger, pull, fight and upgrade.
@@ -526,6 +527,19 @@ class _DailyHubScreenState extends State<DailyHubScreen> {
                                       Tutorial.tradingPost,
                                     )
                                   : null,
+                            ),
+                          ],
+                          // From the first day of season 2 on, for good.
+                          if (_controller.recapSeasons.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            HubTile(
+                              icon: Icons.auto_awesome_rounded,
+                              title: 'Season ${_controller.recapSeasons.last} recap',
+                              height: 112,
+                              onTap: () => _open(
+                                SeasonRecapScreen(controller: _controller),
+                                Tutorial.seasonRecap,
+                              ),
                             ),
                           ],
                         ],

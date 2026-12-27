@@ -9,6 +9,18 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.116.0] - 2026-12-27
+
+### Added
+- **Season recap**: from the first day of season 2, a Season recap button on
+  the daily hub and in the heroes menu looks back at season 1: week by week
+  its weekly heroes, Arena winners and its worlds' bosses; every player's
+  season totals of the player stats with the trophies they won, and the
+  season's champion of each; and its highlights, the most boosted challenger
+  and the hero that won the most fights. Tap a drawing for its details. The
+  last weeks' Arena winners and bosses fill in as they come. Every season
+  gets one when the next starts; speed mode has none.
+
 ## [0.115.1] - 2026-12-27
 
 ### Fixed

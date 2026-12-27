@@ -99,6 +99,14 @@ from app.schemas.player_stats import (
     StreakResponse,
 )
 from app.schemas.progress import ProgressResponse, RarityProgressResponse
+from app.schemas.season import (
+    RecapCard,
+    RecapHighlight,
+    RecapPlayer,
+    RecapStat,
+    RecapWeek,
+    SeasonRecapResponse,
+)
 from app.schemas.server import (
     AssignmentResponse,
     CleanupResponse,
@@ -216,7 +224,13 @@ __all__ = [
     "RankingResponse",
     "RarityProgressResponse",
     "RecalculateResponse",
+    "RecapCard",
+    "RecapHighlight",
+    "RecapPlayer",
+    "RecapStat",
+    "RecapWeek",
     "ReceivedHurry",
+    "SeasonRecapResponse",
     "SeatResponse",
     "SeenTradesRequest",
     "ServerCreate",

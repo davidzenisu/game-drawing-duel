@@ -36,7 +36,8 @@ enum Tutorial {
   campaign('campaign', 'The campaign', Icons.map_rounded),
   tradingPost('trading-post', 'The Trading Post', Icons.storefront_rounded),
   trading('trading', 'Trading cards', Icons.swap_horiz_rounded),
-  callsToArms('calls-to-arms', 'Calls to arms', Icons.flag_rounded);
+  callsToArms('calls-to-arms', 'Calls to arms', Icons.flag_rounded),
+  seasonRecap('season-recap', 'Season recaps', Icons.auto_awesome_rounded);
 
   const Tutorial(this.key, this.title, this.icon);
 
@@ -427,6 +428,26 @@ enum Tutorial {
         text:
             "Once every rule is met, send it: its cards are used up, it beats the hero in a fight, and "
             'the hero joins your roster as a new hero. You answer each call once, and there\'s no deadline.',
+      ),
+    ],
+    seasonRecap => [
+      const TutorialPage(
+        icon: Icons.auto_awesome_rounded,
+        title: 'A look back at the season',
+        text:
+            'Every season is six weeks (season 1 has the launch week on top). Once the next one starts, '
+            "the season's recap opens for good: week by week its weekly heroes, its Arena winners and "
+            "its worlds' bosses. A season's last Arena and worlds come after it's over, so they fill in "
+            'as they come.',
+      ),
+      const TutorialPage(
+        icon: Icons.emoji_events_rounded,
+        title: 'Season champions',
+        text:
+            "Every player's season totals of the player stats (Addict: their longest streak of the "
+            'season), the trophies they won in it, and its champions: the first places. Plus the most '
+            'boosted challenger and the hero that won the most fights. Tap a drawing for its details. '
+            'Nothing to win: just a look back.',
       ),
     ],
   };

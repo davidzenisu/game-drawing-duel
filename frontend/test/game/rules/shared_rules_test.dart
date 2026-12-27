@@ -280,6 +280,13 @@ void main() {
     for (final [int week, int season] in (seasons['cases'] as List).cast<List>()) {
       expect(Seasons.of(week), season, reason: 'week $week');
     }
+    for (final [int season, int first, int last] in (seasons['week_cases'] as List).cast<List>()) {
+      expect(
+        (Seasons.firstWeek(season), Seasons.lastWeek(season)),
+        (first, last),
+        reason: '$season',
+      );
+    }
   });
 
   test('stars', () {

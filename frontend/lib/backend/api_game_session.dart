@@ -12,6 +12,7 @@ import '../game/rules/daily_loop.dart';
 import '../game/rules/gacha.dart';
 import '../game/rules/models.dart';
 import '../game/rules/progress.dart';
+import '../game/rules/season_recap.dart';
 import '../game/rules/setup_plan.dart';
 import '../game/rules/themes.dart';
 import '../game/rules/trading_post.dart';

@@ -3758,6 +3758,172 @@
         "title": "RecalculateResponse",
         "type": "object"
       },
+      "RecapCard": {
+        "description": "A drawing of a season's recap (`app.season_recap`), with what got it\nthere.",
+        "properties": {
+          "character": {
+            "$ref": "#/components/schemas/CharacterResponse"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "stars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stars"
+          }
+        },
+        "required": [
+          "character"
+        ],
+        "title": "RecapCard",
+        "type": "object"
+      },
+      "RecapHighlight": {
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/RecapCard"
+          },
+          "value": {
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "card",
+          "value"
+        ],
+        "title": "RecapHighlight",
+        "type": "object"
+      },
+      "RecapPlayer": {
+        "properties": {
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "stats": {
+            "items": {
+              "$ref": "#/components/schemas/RecapStat"
+            },
+            "title": "Stats",
+            "type": "array"
+          }
+        },
+        "required": [
+          "position",
+          "stats"
+        ],
+        "title": "RecapPlayer",
+        "type": "object"
+      },
+      "RecapStat": {
+        "properties": {
+          "champion": {
+            "title": "Champion",
+            "type": "boolean"
+          },
+          "stat": {
+            "title": "Stat",
+            "type": "string"
+          },
+          "trophies": {
+            "title": "Trophies",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stat",
+          "value",
+          "trophies",
+          "champion"
+        ],
+        "title": "RecapStat",
+        "type": "object"
+      },
+      "RecapWeek": {
+        "description": "A week of a season: what it crowned, and its world's bosses.",
+        "properties": {
+          "arena": {
+            "items": {
+              "$ref": "#/components/schemas/RecapCard"
+            },
+            "title": "Arena",
+            "type": "array"
+          },
+          "bosses": {
+            "items": {
+              "$ref": "#/components/schemas/RecapCard"
+            },
+            "title": "Bosses",
+            "type": "array"
+          },
+          "day": {
+            "title": "Day",
+            "type": "integer"
+          },
+          "heroes": {
+            "items": {
+              "$ref": "#/components/schemas/RecapCard"
+            },
+            "title": "Heroes",
+            "type": "array"
+          },
+          "week": {
+            "title": "Week",
+            "type": "integer"
+          },
+          "world": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "World"
+          }
+        },
+        "required": [
+          "week",
+          "day",
+          "heroes",
+          "arena",
+          "bosses"
+        ],
+        "title": "RecapWeek",
+        "type": "object"
+      },
       "ReceivedHurry": {
         "description": "A hurry that hit a player: who sent it, never its message.",
         "properties": {
@@ -3781,6 +3947,56 @@
           "sender_position"
         ],
         "title": "ReceivedHurry",
+        "type": "object"
+      },
+      "SeasonRecapResponse": {
+        "description": "A finished season's recap, open from the first day of the next\nseason: its weeks, every player's season totals, and its highlights.",
+        "properties": {
+          "most_boosted": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapHighlight"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "most_wins": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecapHighlight"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/RecapPlayer"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "season": {
+            "title": "Season",
+            "type": "integer"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/RecapWeek"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "season",
+          "weeks",
+          "players"
+        ],
+        "title": "SeasonRecapResponse",
         "type": "object"
       },
       "SeatResponse": {
@@ -5292,7 +5508,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.115.1"
+    "version": "0.116.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -8308,6 +8524,64 @@
         "summary": "Get Ranking",
         "tags": [
           "today"
+        ]
+      }
+    },
+    "/servers/{code}/seasons/{season}/recap": {
+      "get": {
+        "description": "`season`'s recap, from the first day of the next season on: each of\nits weeks' weekly heroes, Arena winners and campaign bosses (its last\nweeks' as they come), every player's season totals of the week stats with\ntheir trophies and the season champions, and its highlights. Speed mode\nsessions have no seasons.",
+        "operationId": "get_season_recap_servers__code__seasons__season__recap_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "season",
+            "required": true,
+            "schema": {
+              "title": "Season",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonRecapResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Season Recap",
+        "tags": [
+          "seasons"
         ]
       }
     },

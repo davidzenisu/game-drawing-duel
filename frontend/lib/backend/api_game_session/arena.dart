@@ -212,6 +212,55 @@ mixin _Arena on _ApiSessionBase {
     );
   }
 
+  @override
+  Future<SeasonRecap> seasonRecap(int season) async {
+    final server = this.server;
+    final recap = _read(
+      'season recap',
+      await _get('/servers/${server.code}/seasons/$season/recap'),
+      api.SeasonRecapResponse.fromJson,
+      api.SeasonRecapResponse.requiredKeys,
+    );
+    Future<RecapCard> card(api.RecapCard card) async => RecapCard(
+      card: await _card(server, card.character),
+      place: card.place,
+      stars: card.stars,
+      stage: card.stage,
+    );
+    Future<List<RecapCard>> cards(List<api.RecapCard> list) async => [
+      for (final c in list) await card(c),
+    ];
+    Future<RecapHighlight?> highlight(api.RecapHighlight? h) async =>
+        h == null ? null : RecapHighlight(card: await card(h.card), value: h.value);
+    return SeasonRecap(
+      season: recap.season,
+      weeks: [
+        for (final w in recap.weeks)
+          RecapWeek(
+            week: w.week,
+            day: w.day,
+            heroes: await cards(w.heroes),
+            arena: await cards(w.arena),
+            world: w.world,
+            bosses: await cards(w.bosses),
+          ),
+      ],
+      players: [
+        for (final p in recap.players)
+          RecapPlayer(
+            player: _seat(server, p.position),
+            stats: [
+              for (final s in p.stats)
+                if (PlayerStatKind.byKey(s.stat) case final stat?)
+                  RecapStat(stat: stat, value: s.value, trophies: s.trophies, champion: s.champion),
+            ],
+          ),
+      ],
+      mostBoosted: await highlight(recap.mostBoosted),
+      mostWins: await highlight(recap.mostWins),
+    );
+  }
+
   WeekWinRates _winRatesOf(ServerSession server, Object? json) {
     final rates = _read(
       'win rates',
