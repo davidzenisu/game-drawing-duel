@@ -26,12 +26,6 @@ def cached[T](session: Session, key: Hashable, compute: Callable[[], T]) -> T:
     return values[key]
 
 
-def preload(session: Session, key: Hashable, value: object) -> None:
-    """Keeps `value` for `key`, loaded together with others in one query,
-    unless it's already kept."""
-    session.info.setdefault(_KEY, {}).setdefault(key, value)
-
-
 def clear(session: Session) -> None:
     session.info.pop(_KEY, None)
 

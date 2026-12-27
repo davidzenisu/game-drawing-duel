@@ -1939,7 +1939,8 @@ class MockGameSession extends GameSession {
       ];
     });
     // Each friend but the one fighting it boosts it: up to all their stars.
-    final possible = (server.players.length - 2) * Boost.stars;
+    // Its three boosters, each giving it all of their day's stars.
+    final possible = Boost.challengers * Boost.stars;
     // Few get close to the most.
     int starsOf(CharacterCard c) {
       final roll = (c.day * 7919 + season * 31) % 97;

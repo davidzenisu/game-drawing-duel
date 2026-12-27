@@ -5,7 +5,7 @@ from unittest.mock import patch
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
-from app import player_stats, rules, season_recap
+from app import boost_balance, days, player_stats, rules, season_recap
 from app.models import (
     Boost,
     Character,
@@ -178,9 +178,15 @@ class SeasonRecapTests(ArenaTestCase):
         shares = [Fraction(b["stars"], b["possible"]) for b in you["top"]]
         self.assertEqual(shares, sorted(shares, reverse=True), "by share")
         self.assertTrue(all(b["possible"] >= b["stars"] for b in you["top"]))
-        # Every player boosting it but its artist and the one fighting it,
-        # giving it all of their day's stars.
-        self.assertTrue(all(p % rules.BOOST_STARS == 0 for p in most.values()))
+        # Its three boosters, each giving it all of their day's stars.
+        with self.session_factory() as session:
+            server = self.seat(session).server
+            for c in top:
+                day = c.day + days.FIGHT_AFTER_DRAWING - 1
+                self.assertEqual(
+                    season_recap.possible_boost_stars(session, server, c),
+                    rules.BOOST_CHALLENGERS * boost_balance.stars(session, server, day),
+                )
 
     def test_your_best_win_and_your_nemesis(self) -> None:
         you = self.recap(1).json()["you"]

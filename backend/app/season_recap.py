@@ -30,7 +30,7 @@ from fractions import Fraction
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import boost_balance, days, fights, player_stats, rules
+from app import boost_balance, days, player_stats, rules
 from app.models import (
     Boost,
     BusyStreakDay,
@@ -41,7 +41,6 @@ from app.models import (
     ServerSeat,
     Trophy,
 )
-from app.request_cache import preload
 
 # Your most boosted challengers shown, and your hurrier's messages.
 TOP = 3
@@ -259,7 +258,6 @@ def _you(
     )
     # Your most boosted by their share of the most they could have got, the
     # earliest drawn first on a tie.
-    _load_drawings(session, server, [c.day or 0 for c in drawings if stars[c.id] > 0])
     boosted = [
         Boosted(
             c, stars[c.id], max(stars[c.id], possible_boost_stars(session, server, c))
@@ -284,52 +282,17 @@ def _you(
     )
 
 
-def _load_drawings(session: Session, server: Server, drawn_days: list[int]) -> None:
-    """Loads the challengers drawn on every day `possible_boost_stars` looks
-    at for drawings of `drawn_days` in one query, into the request cache
-    the boost targets read them from (`fights._drawn`,
-    `days.drawn_challenger`), instead of a few queries a day."""
-    if not drawn_days:
-        return
-    # Each drawing's boost day looks at the day before (the drawings to
-    # boost, who drew one) and the day before that (whose fight is next).
-    first = min(drawn_days) - 1
-    last = max(drawn_days) + days.FIGHT_AFTER_DRAWING
-    by_day: dict[int, list[Character]] = {d: [] for d in range(first, last + 1)}
-    for c in session.scalars(
-        select(Character).where(
-            Character.server_id == server.id,
-            Character.day >= first,
-            Character.day <= last,
-        )
-    ):
-        by_day[c.day].append(c)
-    for day, drawn in by_day.items():
-        own = [c for c in drawn if c.assignment_id is None]
-        preload(session, ("drawn", server.id, day), {c.artist_seat_id: c for c in own})
-        for seat in server.seats:
-            mine = [c for c in drawn if c.artist_seat_id == seat.id]
-            if len(mine) <= 1:
-                preload(
-                    session,
-                    ("drawn_challenger", seat.id, day),
-                    mine[0] if mine else None,
-                )
-
-
 def possible_boost_stars(
     session: Session, server: Server, challenger: Character
 ) -> int:
-    """The most boost stars `challenger` could have got: the boost stars of
-    its day (`boost_balance.stars`) from every player who had it among their
-    boost targets (`fights.boost_targets`), had they given it all of them."""
+    """The most boost stars `challenger` could have got: every player spreads
+    their boost stars of the day (`boost_balance.stars`) across
+    `rules.BOOST_CHALLENGERS` challengers, by hand or by chance, so every
+    challenger has that many boosters, each of whom could have given it all
+    of theirs."""
     # Boosted the day after it was drawn, the day before its fights.
     day = (challenger.day or 0) + days.FIGHT_AFTER_DRAWING - 1
-    boosters = sum(
-        challenger in fights.boost_targets(session, server, day, s)
-        for s in days.active_seats(server)
-    )
-    return boosters * boost_balance.stars(session, server, day)
+    return rules.BOOST_CHALLENGERS * boost_balance.stars(session, server, day)
 
 
 def _strongest(
