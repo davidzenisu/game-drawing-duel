@@ -197,7 +197,7 @@ void main() {
 
     await settle();
     await settle();
-    expect(sound.played, contains('summon_reveal_legend.mp3'), reason: 'the intro sparkles');
+    expect(sound.played, contains('star_drop.mp3'), reason: 'the intro sparkles');
 
     // The drawings pop up one by one, then chime.
     sound.played.clear();
@@ -219,7 +219,7 @@ void main() {
     await settle();
     expect(sound.played, isNot(contains('reward.mp3')), reason: 'the boosts page was skipped');
 
-    // The podium: third, second, first, rarer and rarer.
+    // The podium: a card flipping over for each place.
     await tester.tapAt(const Offset(300, 400));
     await tester.pump();
     sound.played.clear();
@@ -227,9 +227,9 @@ void main() {
     await settle();
     expect(sound.played, [
       'fight_swing.mp3',
-      'summon_reveal_adventurer.mp3',
-      'summon_reveal_hero.mp3',
-      'summon_reveal_legend.mp3',
+      'summon_flip.mp3',
+      'summon_flip.mp3',
+      'summon_flip.mp3',
     ]);
 
     // The overview chimes in.

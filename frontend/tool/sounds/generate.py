@@ -491,9 +491,11 @@ def music():
 
 
 def recap_music():
-    """The season recap's own: 16 bars at 128 bpm (F – C – Dm – Bb), brighter and
-    bouncier than the game's, four on the floor; it loops seamlessly too."""
-    beat, bars = 60 / 128, 16
+    """The season recap's own: 16 bars at 84 bpm in D minor (Dm – Bb – F – C), slow
+    and epic: a soaring lead over brass-like chords, timpani and a march; the
+    second half climbs an octave and ends on A major, leading back round.
+    It loops seamlessly too."""
+    beat, bars = 60 / 84, 16
     out = buf(bars * 4 * beat)
 
     def place(sig, at):
@@ -506,66 +508,71 @@ def recap_music():
             out[i:] += sig[:cut]
             out[: len(sig) - cut] += sig[cut:]
 
-    hook = [
-        ("A4", 0.5), ("C5", 0.5), ("F5", 1), ("E5", 0.5), ("F5", 0.5), ("A5", 1),
-        ("G5", 1.5), ("E5", 0.5), ("C5", 1), ("E5", 1),
-        ("F5", 0.5), ("E5", 0.5), ("D5", 1), ("A4", 1), ("D5", 1),
-        ("D5", 0.5), ("F5", 0.5), ("A#5", 1), ("A5", 0.5), ("G5", 0.5), ("F5", 1),
-        ("A5", 0.5), ("A5", 0.5), ("C6", 1), ("A5", 0.5), ("F5", 0.5), ("A5", 1),
-        ("G5", 1), ("E5", 0.5), ("G5", 0.5), ("C6", 2),
-        ("A#5", 0.5), ("A5", 0.5), ("G5", 0.5), ("F5", 0.5), ("D5", 1), ("F5", 1),
+    melody = [
+        ("D5", 2), ("E5", 1), ("F5", 1), ("D5", 3), ("A4", 1),
+        ("C5", 2), ("D5", 1), ("E5", 1), ("C5", 3), ("G4", 1),
+        ("D5", 2), ("E5", 1), ("F5", 1), ("G5", 2), ("F5", 1), ("D5", 1),
+        ("A5", 2), ("G5", 1), ("F5", 1), ("E5", 4),
+        ("A5", 2), ("G5", 1), ("F5", 1), ("F5", 3), ("D5", 1),
+        ("C6", 2), ("A#5", 1), ("A5", 1), ("G5", 3), ("E5", 1),
+        ("A5", 2), ("A#5", 1), ("A5", 1), ("F5", 2), ("D5", 2),
+        ("C5", 2), ("E5", 1), ("G5", 1), ("A5", 4),
     ]  # fmt: skip
-    melody = (
-        hook
-        + [("E5", 1), ("G5", 1), ("C5", 2)]
-        + hook
-        + [("E5", 1), ("D5", 0.5), ("E5", 0.5), ("G5", 2)]
-    )
     pos = 0.0
     for note, d in melody:
-        x = fat(f(note), d * beat, 0.25, vib=0.008 if d >= 1.5 else 0)
-        place(0.2 * x * env(len(x), 0.003, 0.05, 0.5, 0.03), pos)
-        # A quiet echo an eighth later, an octave up: sparkle.
-        y = pulse(f(note) * 2, d * beat, 0.125)
-        place(0.035 * y * env(len(y), 0.003, 0.05, 0.3, 0.03), pos + beat / 2)
+        big = pos >= 8 * 4 * beat  # the second half: doubled an octave down
+        x = fat(f(note), d * beat, 0.25, vib=0.01 if d >= 2 else 0.003, vib_rate=5)
+        lead = x * env(len(x), 0.02, 0.15, 0.6, 0.08)
+        place(echo(0.18 * lead, delay=beat * 0.75, fb=0.3, taps=3), pos)
+        if big:
+            y = pulse(f(note) / 2, d * beat, 0.5)
+            place(0.08 * y * env(len(y), 0.02, 0.15, 0.6, 0.08), pos)
         pos += d * beat
     chords = [
-        ("F", ["F", "A", "C"]),
-        ("C", ["C", "E", "G"]),
         ("D", ["D", "F", "A"]),
         ("A#", ["A#", "D", "F"]),
         ("F", ["F", "A", "C"]),
         ("C", ["C", "E", "G"]),
-        ("A#", ["A#", "D", "F"]),
-        ("C", ["C", "E", "G"]),
     ]
     for bar in range(bars):
-        root, tones = chords[bar % 8]
+        root, tones = chords[bar % 4]
+        if bar == bars - 1:
+            root, tones = "A", ["A", "C#", "E"]
         t0 = bar * 4 * beat
-        for e in range(8):  # an octave-bouncing bass
-            x = tri(f(root + "2") * (2 if e % 2 else 1), beat / 2)
-            place(0.45 * x * env(len(x), 0.003, 0.03, 0.8, 0.02), t0 + e * beat / 2)
-        for s in range(16):  # a rippling arpeggio, up and down
-            tn = (tones + [tones[1]])[s % 4]
-            x = pulse(f(tn + ("5" if tn in "CDE" else "4")), beat / 4, 0.125)
-            place(0.055 * x * env(len(x), 0.002, 0.03, 0.4, 0.02), t0 + s * beat / 4)
-        for b8 in range(8):
-            at = t0 + b8 * beat / 2
-            if b8 % 2 == 0:  # a kick on every beat
-                x = tri(160, 0.12, slide=45)
-                place(0.6 * x * env(len(x), 0.001, 0.1, 0.0, 0.01), at)
-            if b8 % 4 == 2:  # the snare (a clap) on 2 and 4
-                x = biquad(noise(0.14, 2), "bp", 1500, 0.8)
-                place(0.35 * x * env(len(x), 0.001, 0.12, 0.0, 0.01), at)
-            else:  # open hats in between
-                x = biquad(noise(0.06), "hp", 7000, 0.7)
-                place(0.08 * x * env(len(x), 0.001, 0.05, 0.0, 0.01), at)
-        if bar % 8 == 7:  # a snare roll into the next phrase
-            for k in range(4):
-                x = biquad(noise(0.06, 2), "bp", 1500 + 300 * k, 0.8)
+        big = bar >= 8
+        # Brass-like chords, swelling in over the bar.
+        for tn in tones:
+            x = pulse(f(tn + "4"), 4 * beat, 0.5)
+            place(0.045 * x * env(len(x), 0.5, 0.3, 0.8, 0.3), t0)
+        # A low, steady bass: the root, then its octave on beat 3.
+        for k, mult in [(0, 1), (2, 2)]:
+            x = tri(f(root + "2") * mult, 2 * beat)
+            place(0.45 * x * env(len(x), 0.01, 0.3, 0.6, 0.1), t0 + k * beat)
+        # A slow arpeggio in eighths, in sixteenths in the second half.
+        steps = 16 if big else 8
+        for s_ in range(steps):
+            tn = (tones + [tones[1]])[s_ % 4]
+            x = pulse(f(tn + "5"), 4 * beat / steps, 0.125)
+            place(
+                0.04 * x * env(len(x), 0.002, 0.05, 0.4, 0.02),
+                t0 + s_ * 4 * beat / steps,
+            )
+        # Timpani on 1 and 3, a march snare on 2 and 4 (and their offbeats later).
+        for k in (0, 2):
+            x = tri(f(root + "2") * 0.75, 0.6, slide=f(root + "2") * 0.6)
+            place(0.7 * x * expdecay(len(x), 0.22), t0 + k * beat)
+        for k in [1, 3] + ([1.5, 3.5] if big else []):
+            x = biquad(noise(0.25, 2), "bp", 1200, 0.7)
+            g = 0.3 if k in (1, 3) else 0.12
+            place(g * x * env(len(x), 0.001, 0.2, 0.0, 0.02), t0 + k * beat)
+        if bar % 8 == 0:  # a cymbal swell opens each half
+            x = crash(2.5, 0.9, 5000)
+            place(0.2 * x, t0)
+        if bar % 4 == 3:  # a timpani roll into the next phrase
+            for k in range(8):
+                x = tri(f(root + "2") * 0.75, 0.12, slide=f(root + "2") * 0.6)
                 place(
-                    0.12 * (k + 1) * x * env(len(x), 0.001, 0.05, 0.0, 0.01),
-                    t0 + (3 + k / 4) * beat,
+                    0.08 * (k + 2) * x * expdecay(len(x), 0.06), t0 + (3 + k / 8) * beat
                 )
     return out
 

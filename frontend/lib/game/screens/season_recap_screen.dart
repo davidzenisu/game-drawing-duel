@@ -334,7 +334,7 @@ class _Story extends StatelessWidget {
   List<(int, VoidCallback)> _cues() {
     final you = recap.you;
     return switch (page) {
-      _StoryPage.intro => [(250, () => sound.cardRevealed(Rarity.legend))],
+      _StoryPage.intro => [(250, sound.starDrop)],
       _StoryPage.drawings => [if (you.drawings.isNotEmpty) (2450, sound.reward)],
       _StoryPage.boosts => [
         if (you.boostStars > 0) ...[(150, sound.starDrop), (1750, sound.reward)],
@@ -347,10 +347,9 @@ class _Story extends StatelessWidget {
           (700, sound.unlock),
         ],
       ],
-      // Third, second, then first: rarer and rarer.
+      // A card flipping over for each place, as it rises.
       _StoryPage.top => [
-        for (final (i, _) in you.top.indexed)
-          (300 + (2 - i) * 350, () => sound.cardRevealed(_podiumRarities[i])),
+        for (final (i, _) in you.top.indexed) (300 + (2 - i) * 350, sound.cardFlips),
       ],
       _StoryPage.bestWin => [
         if (you.bestWin != null) ...[
@@ -369,14 +368,12 @@ class _Story extends StatelessWidget {
       _StoryPage.hurrier => [
         if (you.hurrier case final hurrier?) ...[
           (200, sound.timeUp),
-          for (final (i, _) in hurrier.messages.indexed) (900 + i * 450, sound.timerFinal),
+          for (final (i, _) in hurrier.messages.indexed) (900 + i * 450, sound.swing),
         ],
       ],
       _StoryPage.overview => [],
     };
   }
-
-  static const _podiumRarities = [Rarity.legend, Rarity.hero, Rarity.adventurer];
 
   Widget _pageContent() {
     final you = recap.you;
