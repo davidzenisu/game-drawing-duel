@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../platform/back_guard.dart';
-import '../platform/page_reload.dart';
 import '../theme/app_theme.dart';
 import 'game_session.dart';
 import 'sound.dart';
@@ -33,7 +32,7 @@ class GameApp extends StatefulWidget {
     required this.session,
     this.splash = true,
     this.backGuard,
-    this.canReload = canReloadPage,
+    this.reload,
   });
 
   final GameSession session;
@@ -44,8 +43,9 @@ class GameApp extends StatefulWidget {
   /// Catches the browser's back button, a [BackGuard] unless given.
   final BackGuard? backGuard;
 
-  /// Whether the app can be reloaded on a new day ([ReloadOnNewDay]).
-  final bool canReload;
+  /// Reloads the app on a new day ([ReloadOnNewDay]); without it, nothing
+  /// asks to.
+  final VoidCallback? reload;
 
   @override
   State<GameApp> createState() => _GameAppState();
@@ -107,7 +107,7 @@ class _GameAppState extends State<GameApp> {
       builder: (context, child) => UprightOnPhones(
         child: ReloadOnNewDay(
           key: _newDay,
-          available: widget.canReload,
+          reload: widget.reload,
           child: GameBusyBarrier(
             child: EscapeGoesBack(navigator: _navigator, child: child!),
           ),

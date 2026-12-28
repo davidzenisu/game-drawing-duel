@@ -591,7 +591,9 @@ abstract class _ApiSessionBase extends GameSession {
   @override
   Future<void> signIn() async {
     if (_api == null) throw StateError(_signInProblem!);
-    await _auth.signIn();
+    if (!await _auth.signIn()) return;
+    _signInProblem = null;
+    await retryLoading();
   }
 
   @override

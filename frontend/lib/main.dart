@@ -1,11 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'backend/api_client.dart';
 import 'backend/api_game_session.dart';
-import 'backend/auth0_auth_client.dart';
+import 'backend/auth0_android_auth_client.dart';
+import 'backend/auth0_web_auth_client.dart';
 import 'feature_flags.dart';
-import 'game/game_app.dart';
+import 'game/game_host.dart';
 import 'game/game_session.dart';
 import 'mockup/mock_game_session.dart';
 
@@ -18,7 +20,7 @@ void main() {
   // The game handles the browser's back button itself (`BackGuard`), so
   // Flutter's own browser history must stay out of it.
   setUrlStrategy(null);
-  runApp(GameApp(session: FeatureFlags.mockupGameplay ? MockGameSession() : _backendSession()));
+  runApp(GameHost(newSession: FeatureFlags.mockupGameplay ? MockGameSession.new : _backendSession));
 }
 
 GameSession _backendSession() {
@@ -36,11 +38,17 @@ GameSession _backendSession() {
       : ApiGameSession(
           api: ApiClient(
             baseUrl: _apiUrl,
-            auth: Auth0AuthClient(
-              domain: _auth0Domain,
-              clientId: _auth0ClientId,
-              audience: _auth0Audience,
-            ),
+            auth: kIsWeb
+                ? Auth0WebAuthClient(
+                    domain: _auth0Domain,
+                    clientId: _auth0ClientId,
+                    audience: _auth0Audience,
+                  )
+                : Auth0AndroidAuthClient(
+                    domain: _auth0Domain,
+                    clientId: _auth0ClientId,
+                    audience: _auth0Audience,
+                  ),
           ),
         );
   session.start();

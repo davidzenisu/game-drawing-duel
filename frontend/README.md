@@ -110,21 +110,29 @@ under a bar with an Exit button; nothing of it is kept once they leave
 
 ## Android
 
-`android/` is the Android app, `com.luvdav.drawing`. So far, only the mockup
-runs on it: signing in (#686), sound and storage on the device (#687) and
-sharing drawings (#688) are still to come.
+`android/` is the Android app, `com.luvdav.drawing`. Sound and storage on the
+device (#687) and sharing drawings (#688) are still to come.
 
-The **Android test APK** workflow builds an APK of the mockup, by hand only:
-**Actions** → **Android test APK** → **Run workflow**, then download it from the
-run's artifacts (a zip with the APK in it, kept for 30 days). On the phone, open
-the APK and allow installing from that source.
+The **Android test APK** workflow builds an APK, by hand only: **Actions** →
+**Android test APK** → **Run workflow**, then download it from the run's
+artifacts (a zip with the APK in it, kept for 30 days). On the phone, open the
+APK and allow installing from that source. It's the real game, against the real
+backend; with **mockup**, it's the offline one. Both are the same app to
+Android: one installs over the other.
 
 On `main`, it signs with one test key, so a new APK installs over an older one.
 Terraform creates the key (`android = true` for the app in the infrastructure
 repository, `iac-tf`) and keeps it in the app's Key Vault as
 `android-test-keystore`. It isn't for the Play Store. On other branches, Azure
-doesn't let the workflow in, and the APK gets a one-time key: then the app has
-to be uninstalled before another APK is installed.
+doesn't let the workflow in: only the mockup can be built, and it gets a one-time
+key. Then the app has to be uninstalled before another APK is installed.
+
+Signing in (`lib/backend/auth0_android_auth_client.dart`) opens Auth0's login in
+a browser tab and comes back through `https://<AUTH0_DOMAIN>/android/com.luvdav.drawing/callback`.
+Android only hands that link to an app signed with a key whose fingerprint Auth0
+knows (`sha256_cert_fingerprints` in `iac-tf`), so signing in doesn't work in an
+APK signed with another key, e.g. your debug key. The app has its own Auth0
+client; its id is in the Key Vault as `auth0-android-client-id`.
 
 To build it locally (needs the Android SDK and Java 17 or later):
 

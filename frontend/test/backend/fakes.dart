@@ -27,6 +27,10 @@ class FakeAuthClient implements AuthClient {
   FakeAuthClient({this.profile, this.token = 'test-token', this.restoreError, this.tokenError});
 
   AuthProfile? profile;
+
+  /// Who signs in with [signIn] without leaving the app, as on Android;
+  /// `null` if it's cancelled, or leaves the app, as on the web.
+  AuthProfile? signInProfile;
   final String token;
   final Object? restoreError;
   Object? tokenError;
@@ -40,7 +44,12 @@ class FakeAuthClient implements AuthClient {
   }
 
   @override
-  Future<void> signIn() async => signIns++;
+  Future<bool> signIn() async {
+    signIns++;
+    if (signInProfile == null) return false;
+    profile = signInProfile;
+    return true;
+  }
 
   @override
   Future<void> signOut() async => signOuts++;

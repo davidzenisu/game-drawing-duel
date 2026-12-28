@@ -1021,7 +1021,8 @@ abstract class GameSession extends ChangeNotifier {
 
   // Actions ------------------------------------------------------------------
 
-  /// Starts signing in, e.g. by redirecting to the login page.
+  /// Signs in and loads the player. On the web, this leaves for the login page.
+  /// Cancelled, nothing changes.
   Future<void> signIn();
 
   /// Signs out of the account. Not available in the mockup, see [isMockup].

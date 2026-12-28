@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- No backups: the sign-in is encrypted with a key that never leaves the phone. -->
     <application
+        android:allowBackup="false"
         android:label="Drawing Duel"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

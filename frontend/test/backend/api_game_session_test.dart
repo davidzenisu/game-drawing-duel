@@ -21,6 +21,7 @@ import 'package:frontend/game/rules/setup_plan.dart';
 import 'package:frontend/game/rules/themes.dart';
 import 'package:frontend/game/rules/trading_post.dart';
 import 'package:frontend/game/rules/upgrades.dart';
+import 'package:http/http.dart' as http;
 
 import 'fakes.dart';
 
@@ -40,8 +41,48 @@ void main() {
     expect(session.signInProblem, isNull);
     expect(backend.requests, isEmpty);
 
+    // Cancelled, or on the web the page is being left.
     await session.signIn();
     expect(auth.signIns, 1);
+    expect(session.phase, GamePhase.signIn);
+    expect(session.signInProblem, isNull);
+  });
+
+  test('a sign-in that returns to the app loads the player', () async {
+    final auth = FakeAuthClient(
+      profile: const AuthProfile(),
+      tokenError: Exception('login_required'),
+    );
+    final backend = FakeBackend()
+      ..players['test-token'] = {'id': 'player-uuid-3', 'first_name': 'Sam'};
+    final session = sessionWith(auth, backend);
+    await session.start();
+    expect(session.phase, GamePhase.signIn);
+    expect(session.signInProblem, isNotNull);
+
+    auth
+      ..tokenError = null
+      ..signInProfile = const AuthProfile(givenName: 'Sam');
+    await session.signIn();
+    expect(session.phase, GamePhase.server);
+    expect(session.you.name, 'Sam');
+    expect(session.signInProblem, isNull);
+  });
+
+  test('no connection to renew the token keeps the sign-in and offers to try again', () async {
+    final auth = FakeAuthClient(
+      profile: const AuthProfile(),
+      tokenError: http.ClientException('No connection'),
+    );
+    final backend = FakeBackend()
+      ..players['test-token'] = {'id': 'player-uuid-3', 'first_name': 'Sam'};
+    final session = sessionWith(auth, backend);
+    await session.start();
+    expect(session.phase, GamePhase.loadFailed);
+
+    auth.tokenError = null;
+    await session.retryLoading();
+    expect(session.phase, GamePhase.server);
   });
 
   test('a new account goes to signup, prefilled from the social login', () async {

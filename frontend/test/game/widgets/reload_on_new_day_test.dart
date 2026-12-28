@@ -29,8 +29,7 @@ void main() {
       navigatorKey: navigator,
       builder: (_, child) => ReloadOnNewDay(
         now: () => now,
-        available: available,
-        reload: () => reloads++,
+        reload: available ? () => reloads++ : null,
         child: GameBusyBarrier(child: child!),
       ),
       home: const Scaffold(body: Text('Hub')),
@@ -100,7 +99,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ReloadOnNewDay(
-          available: true,
+          reload: () => reloads++,
           now: () => opened.add(clock.now().difference(start)),
           child: const Text('Hub'),
         ),
@@ -168,7 +167,12 @@ void main() {
   ) async {
     final guard = FakeBackGuard();
     await tester.pumpWidget(
-      GameApp(session: MockGameSession(seed: 1), splash: false, backGuard: guard, canReload: true),
+      GameApp(
+        session: MockGameSession(seed: 1),
+        splash: false,
+        backGuard: guard,
+        reload: () => reloads++,
+      ),
     );
     await tester.pumpAndSettle();
     tester

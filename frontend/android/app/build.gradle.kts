@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -7,6 +9,16 @@ plugins {
 // The key the test APKs are signed with, set by the "Android test APK" workflow: always the same,
 // so a new APK installs over an older one. Without it, this machine's debug key signs them.
 val testKeystore: String? = System.getenv("ANDROID_TEST_KEYSTORE")?.takeIf { it.isNotEmpty() }
+
+// The Auth0 domain the app is built with (--dart-define=AUTH0_DOMAIN=...): the login returns to a
+// link on it. The mockup has no sign-in, but auth0_flutter doesn't build without a domain.
+val auth0Domain: String = (findProperty("dart-defines") as String?).orEmpty()
+    .split(",")
+    .map { String(Base64.getDecoder().decode(it)) }
+    .firstOrNull { it.startsWith("AUTH0_DOMAIN=") }
+    ?.substringAfter("=")
+    ?.takeIf { it.isNotEmpty() }
+    ?: "auth0.invalid"
 
 android {
     namespace = "com.luvdav.drawing"
@@ -25,9 +37,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        // auth0_flutter doesn't build without them. Not a real domain: only the mockup, which
-        // has no sign-in, is built for Android so far (#686).
-        manifestPlaceholders["auth0Domain"] = "auth0.invalid"
+        manifestPlaceholders["auth0Domain"] = auth0Domain
         manifestPlaceholders["auth0Scheme"] = "https"
     }
 
