@@ -41,6 +41,7 @@ from app.schemas import (
     CharacterResponse,
     SeenTradesRequest,
     SleeveResponse,
+    TradeNeedsResponse,
     TradeRequest,
     TradeResponse,
     TradesResponse,
@@ -416,6 +417,19 @@ def see_trades(
     trades.see(session, seat, body.trade_ids, utc_now())
     session.commit()
     return trading_post_status(session, server, seat, days.current_day(server))
+
+
+@router.get("/{code}/trading-post/needs/{wanted_id}", response_model=TradeNeedsResponse)
+def get_trade_needs(
+    code: Code, wanted_id: uuid.UUID, player: CurrentPlayer, session: DbSession
+) -> TradeNeedsResponse:
+    """For a trade you're putting up for card `wanted_id`: how many other
+    players could give it, and how many of those don't have each of your
+    cards, so you can offer one they need. Only how many, never who."""
+    # Changes nothing, so there's nothing to settle (`_game`).
+    server, seat = running_game(session, code, player.id)
+    holders, needs = trades.needs(session, server, seat, wanted_id, utc_now())
+    return TradeNeedsResponse(holders=holders, needs=needs)
 
 
 def _answer(code: str, trade_id: uuid.UUID, player_id, session: Session, answer):

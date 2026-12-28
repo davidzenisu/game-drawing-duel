@@ -138,6 +138,7 @@ part 'model/suggestion_status_change.dart';
 part 'model/suggestion_submit.dart';
 part 'model/themed_hint_draft.dart';
 part 'model/today_response.dart';
+part 'model/trade_needs_response.dart';
 part 'model/trade_request.dart';
 part 'model/trade_response.dart';
 part 'model/trades_response.dart';

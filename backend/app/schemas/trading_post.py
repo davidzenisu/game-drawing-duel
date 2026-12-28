@@ -277,6 +277,18 @@ class TradeRequest(BaseModel):
     wanted_id: uuid.UUID
 
 
+class TradeNeedsResponse(BaseModel):
+    """Which of your cards the players who have a card you want could use
+    (`app.trades.needs`): only how many, never who."""
+
+    # How many other players could give the wanted card in a trade now, as
+    # its album entry's `holders`.
+    holders: int
+    # How many of those don't have each of your cards, by its challenger's
+    # id.
+    needs: dict[uuid.UUID, int]
+
+
 class SeenTradesRequest(BaseModel):
     """The trades of yours you saw were accepted, by id."""
 

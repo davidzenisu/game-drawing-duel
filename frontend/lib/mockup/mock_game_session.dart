@@ -3237,6 +3237,24 @@ class MockGameSession extends GameSession {
   }
 
   @override
+  Future<TradeNeeds> tradeNeeds(AlbumEntry wanted) async {
+    _openFriendPacks();
+    _expireTrades();
+    final givers = [
+      for (final friend in _friends)
+        if (_copyToGive(friend, wanted.id) != null)
+          {for (final card in _friendCards[friend.id]!) card.card.id},
+    ];
+    return TradeNeeds(
+      holders: givers.length,
+      missing: {
+        for (final id in {for (final card in _tradingCards) card.card.id})
+          id: givers.where((cards) => !cards.contains(id)).length,
+      },
+    );
+  }
+
+  @override
   Future<TradeBoard> offerTrade(TradingCard offered, AlbumEntry wanted) async {
     _tradeOffers;
     if (wanted.kind != AlbumKind.card) throw StateError('No such card at the Trading Post.');

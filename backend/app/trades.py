@@ -18,7 +18,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.orm import Session, aliased
 
 from app import pulls, rules, stars, trading_post
@@ -116,30 +116,67 @@ def copy_to_give(
     )
 
 
-def holders(
-    session: Session, server: Server, seat: ServerSeat, now: datetime
-) -> Counter[uuid.UUID]:
-    """How many other players of `server` could give a card of each
-    challenger to accept a trade, as `copy_to_give` picks it: one they
-    have, haven't used up or sleeved and haven't put up in an open trade."""
+def _givable(server: Server, seat: ServerSeat, now: datetime) -> ColumnElement[bool]:
+    """The cards other players of `server` could give to accept a trade, as
+    `copy_to_give` picks them: those they have, haven't used up or sleeved
+    and haven't put up in an open trade. For a query of `Card` joined to its
+    owner's `ServerSeat`."""
     up = select(Trade.card_id).where(
         Trade.server_id == server.id,
         Trade.status == TradeStatus.OPEN.value,
         Trade.expires_at > now,
     )
+    return and_(
+        ServerSeat.server_id == server.id,
+        Card.owner_id != seat.id,
+        Card.recruit_id.is_(None),
+        Card.sleeve_id.is_(None),
+        Card.id.not_in(up),
+    )
+
+
+def holders(
+    session: Session, server: Server, seat: ServerSeat, now: datetime
+) -> Counter[uuid.UUID]:
+    """How many other players of `server` could give a card of each
+    challenger to accept a trade (`_givable`)."""
     rows = session.execute(
         select(Card.character_id, func.count(Card.owner_id.distinct()))
         .join(ServerSeat, ServerSeat.id == Card.owner_id)
-        .where(
-            ServerSeat.server_id == server.id,
-            Card.owner_id != seat.id,
-            Card.recruit_id.is_(None),
-            Card.sleeve_id.is_(None),
-            Card.id.not_in(up),
-        )
+        .where(_givable(server, seat, now))
         .group_by(Card.character_id)
     )
     return Counter({id: n for id, n in rows})
+
+
+def needs(
+    session: Session,
+    server: Server,
+    seat: ServerSeat,
+    wanted_id: uuid.UUID,
+    now: datetime,
+) -> tuple[int, dict[uuid.UUID, int]]:
+    """How many other players could give a card of challenger `wanted_id`
+    (as `holders` counts them) and, for each challenger `seat` has a card
+    of, how many of those don't have one. A sleeved card or one up in a
+    trade is still theirs; one used up in an army isn't."""
+    givers = set(
+        session.scalars(
+            select(Card.owner_id)
+            .join(ServerSeat, ServerSeat.id == Card.owner_id)
+            .where(Card.character_id == wanted_id, _givable(server, seat, now))
+        )
+    )
+    having: dict[uuid.UUID, set[uuid.UUID]] = {}
+    for character_id, owner_id in session.execute(
+        select(Card.character_id, Card.owner_id)
+        .where(Card.owner_id.in_({*givers, seat.id}), Card.recruit_id.is_(None))
+        .distinct()
+    ):
+        having.setdefault(character_id, set()).add(owner_id)
+    return len(givers), {
+        id: len(givers - owners) for id, owners in having.items() if seat.id in owners
+    }
 
 
 def offer(

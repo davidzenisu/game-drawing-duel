@@ -812,6 +812,11 @@ abstract class GameSession extends ChangeNotifier {
   /// Loads the trades of your server, and your cards.
   Future<TradeBoard> trades() => Future.error(UnsupportedError(_noTradingPost));
 
+  /// Loads how many of the players who could give [wanted] don't have each
+  /// of your cards, to put up one they need.
+  Future<TradeNeeds> tradeNeeds(AlbumEntry wanted) =>
+      Future.error(UnsupportedError(_noTradingPost));
+
   /// Puts up your card [offered] for a copy of [wanted], a card of the
   /// album; completes with the trades.
   Future<TradeBoard> offerTrade(TradingCard offered, AlbumEntry wanted) =>

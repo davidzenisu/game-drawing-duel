@@ -224,6 +224,10 @@ class FakeBackend {
   /// them, like the API.
   final Map<String, api.TradesResponse> trades = {};
 
+  /// Which of your cards others need for a trade, by server code; tests set
+  /// it up.
+  final Map<String, api.TradeNeedsResponse> tradeNeeds = {};
+
   /// The card album by server code; tests set it up.
   final Map<String, api.AlbumResponse> albums = {};
 
@@ -920,6 +924,9 @@ class FakeBackend {
           );
         }
         if (path.length >= 4 && path[3] == 'trades') return _json(200, trades[code]!);
+        if (request.method == 'GET' && path.length == 5 && path[3] == 'needs') {
+          return _json(200, tradeNeeds[code]!);
+        }
         if (request.method == 'GET' && path.last == 'status') {
           // Closed until the first week's cards come, unless a test opens it.
           return _json(
