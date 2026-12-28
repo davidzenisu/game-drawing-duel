@@ -29,7 +29,7 @@ class SignInRequired implements Exception {
 /// JSON calls to the backend, authenticated with the signed-in account.
 ///
 /// Throws [SignInRequired] when the sign-in is the problem, [ApiException] for
-/// other rejected requests.
+/// other rejected requests and [http.ClientException] without a connection.
 class ApiClient {
   ApiClient({required String baseUrl, required this.auth, http.Client? httpClient})
     : _baseUrl = baseUrl.trim().replaceFirst(RegExp(r'/+$'), ''),
@@ -53,6 +53,8 @@ class ApiClient {
     final String token;
     try {
       token = await auth.accessToken();
+    } on http.ClientException {
+      rethrow;
     } catch (error) {
       throw SignInRequired('Your sign-in expired ($error).');
     }

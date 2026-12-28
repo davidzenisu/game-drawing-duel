@@ -20,14 +20,18 @@ abstract class AuthClient {
   /// Restores a previous sign-in, or returns `null` if there is none.
   Future<AuthProfile?> restore();
 
-  /// Starts the sign-in, which may leave the app (redirect). Reuses the
-  /// identity provider's session if there is one: after [signOut], it asks
-  /// for the login again.
-  Future<void> signIn();
+  /// Starts the sign-in. Reuses the identity provider's session if there is
+  /// one: after [signOut], it asks for the login again.
+  ///
+  /// Whether you're signed in now, ready for [restore]: not if you cancelled
+  /// it, or if it leaves the app (redirect), which then starts again.
+  Future<bool> signIn();
 
   /// Ends the sign-in, which may leave the app (redirect).
   Future<void> signOut();
 
-  /// A valid access token for the backend.
+  /// A valid access token for the backend. Throws a `ClientException` if
+  /// only the connection is missing, anything else if the sign-in can't be
+  /// used any more.
   Future<String> accessToken();
 }

@@ -19,23 +19,15 @@ import 'game_action.dart';
 /// It sits above the app's navigator, e.g. in `MaterialApp.builder`: the
 /// popup is no route, so nothing can close it or open on top of it.
 ///
-/// Only where there's a page to reload ([canReloadPage]): elsewhere, OK
-/// could do nothing, and the popup would stay for good.
+/// Without [reload], nothing asks: OK could do nothing, and the popup would
+/// stay for good.
 class ReloadOnNewDay extends StatefulWidget {
-  const ReloadOnNewDay({
-    super.key,
-    required this.child,
-    this.available = canReloadPage,
-    this.reload = reloadPage,
-    this.now,
-  });
+  const ReloadOnNewDay({super.key, required this.child, required this.reload, this.now});
 
   final Widget child;
 
-  /// Whether reloading works here, and how: [canReloadPage] and [reloadPage]
-  /// unless a test says otherwise.
-  final bool available;
-  final VoidCallback reload;
+  /// Starts the app over, which takes this widget with it.
+  final VoidCallback? reload;
 
   /// The time now, from `clock` unless given.
   final DateTime Function()? now;
@@ -63,7 +55,7 @@ class ReloadOnNewDayState extends State<ReloadOnNewDay> {
   @override
   void initState() {
     super.initState();
-    if (!widget.available) return;
+    if (widget.reload == null) return;
     _loadedOn;
     _lifecycle = AppLifecycleListener(onShow: _check, onResume: _check);
     GameBusy.sending.addListener(_heldBackChanged);
@@ -130,7 +122,10 @@ class ReloadOnNewDayState extends State<ReloadOnNewDay> {
             child: AlertDialog(
               title: const Text('A new day has started'),
               content: const Text(
-                'The app has changed since you last opened it and will be reloaded.',
+                // Only the page's reload also brings the app's current version.
+                canReloadPage
+                    ? 'The app has changed since you last opened it and will be reloaded.'
+                    : 'The game will be loaded again.',
               ),
               actions: [
                 FilledButton(autofocus: true, onPressed: widget.reload, child: const Text('OK')),

@@ -3,8 +3,8 @@ import 'package:auth0_flutter/auth0_flutter_web.dart';
 import 'auth_client.dart';
 
 /// [AuthClient] for the web, backed by Auth0 Universal Login.
-class Auth0AuthClient implements AuthClient {
-  Auth0AuthClient({required String domain, required String clientId, required this.audience})
+class Auth0WebAuthClient implements AuthClient {
+  Auth0WebAuthClient({required String domain, required String clientId, required this.audience})
     : _auth0 = Auth0Web(domain, clientId);
 
   /// Identifier of the Auth0 API the access tokens are for.
@@ -22,8 +22,15 @@ class Auth0AuthClient implements AuthClient {
   }
 
   @override
-  Future<void> signIn() =>
-      _auth0.loginWithRedirect(audience: audience, redirectUrl: Uri.base.origin, scopes: _scopes);
+  Future<bool> signIn() async {
+    await _auth0.loginWithRedirect(
+      audience: audience,
+      redirectUrl: Uri.base.origin,
+      scopes: _scopes,
+    );
+    // The page is being left: the sign-in is restored once it's back.
+    return false;
+  }
 
   @override
   Future<void> signOut() => _auth0.logout(returnToUrl: Uri.base.origin);
