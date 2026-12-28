@@ -34,6 +34,14 @@ Future<MockGameSession> _tradingGame({
   return game;
 }
 
+/// A game whose trades' needs a test sets; null fails to load them.
+class _NeedsGame extends MockGameSession {
+  TradeNeeds? needs;
+
+  @override
+  Future<TradeNeeds> tradeNeeds(AlbumEntry wanted) async => needs ?? (throw StateError('offline'));
+}
+
 void main() {
   test('in the mockup, your friends put up trades and accept yours', () async {
     final game = await _tradingGame();
@@ -251,7 +259,7 @@ void main() {
     tester.view.physicalSize = const Size(400, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final game = await _tradingGame();
+    final game = await _tradingGame(create: _NeedsGame.new);
     final board = await game.trades();
     final album = await game.cardAlbum();
     final mine = album.firstWhere((e) => e.kind == AlbumKind.card && e.owned);
@@ -337,6 +345,83 @@ void main() {
         expect(text == null ? null : tester.widget<Text>(note).data, text);
         if (text == null) expect(note, findsNothing);
         expect(tester.takeException(), isNull, reason: '$text at $size');
+      }
+    }
+  });
+
+  test('in the mockup, how many friends with a card need yours', () async {
+    final game = await _tradingGame();
+    final mine = {for (final c in (await game.trades()).cards) c.card.id};
+    final cards = (await game.cardAlbum()).where((e) => e.kind == AlbumKind.card);
+    for (final wanted in cards) {
+      final needs = await game.tradeNeeds(wanted);
+      expect(needs.holders, wanted.holders);
+      expect(needs.missing.keys.toSet(), mine);
+      for (final n in needs.missing.values) {
+        expect(n, inInclusiveRange(0, needs.holders));
+      }
+      if (mine.contains(wanted.id)) {
+        expect(needs.missing[wanted.id], 0, reason: 'who has it has it');
+      }
+    }
+  });
+
+  testWidgets('each of your cards shows how many with the card you want need it', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await _tradingGame(create: _NeedsGame.new) as _NeedsGame;
+    final board = await game.trades();
+    final mine = {for (final c in board.cards) c.card.id}.toList();
+    final wanted = (await game.cardAlbum()).firstWhere((e) => e.kind == AlbumKind.card && !e.owned);
+    final badge = find.byKey(const ValueKey('tile-need'));
+    final note = find.byKey(const ValueKey('given-need'));
+    Finder tile(String id) => find.byKey(ValueKey('yours-$id'));
+    for (final size in const [Size(400, 1600), Size(1000, 900)]) {
+      tester.view.physicalSize = size;
+      Future<void> show(TradeNeeds? needs) async {
+        game.needs = needs;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: TradeOfferScreen(
+              key: UniqueKey(),
+              controller: game,
+              board: board,
+              wanted: wanted,
+            ),
+          ),
+        );
+        await tester.pump();
+      }
+
+      await show(
+        TradeNeeds(holders: 2, missing: {for (final (i, id) in mine.indexed) id: i == 0 ? 1 : 0}),
+      );
+      expect(badge, findsNWidgets(mine.length));
+      Finder on(String id, String text) => find.descendant(of: tile(id), matching: find.text(text));
+      expect(on(mine[0], '1/2'), findsOneWidget);
+      expect(on(mine[1], '0/2'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp("1/2 don't have this card")), findsOneWidget);
+      expect(find.text('2 players have it'), findsOneWidget, reason: 'the same players');
+      expect(note, findsNothing, reason: 'none picked yet');
+      for (final (id, text) in [(mine[0], '1/2'), (mine[1], '0/2')]) {
+        await tester.tap(tile(id));
+        await tester.pump();
+        expect(tester.widget<Text>(note).data, "$text don't have this card");
+      }
+      expect(tester.takeException(), isNull, reason: 'at $size');
+
+      // Nobody could give it, or it can't be loaded: the cards still work.
+      for (final needs in [
+        TradeNeeds(holders: 0, missing: {for (final id in mine) id: 0}),
+        null,
+      ]) {
+        await show(needs);
+        await tester.tap(tile(mine[0]));
+        await tester.pump();
+        expect(find.text('Pick a card below'), findsNothing);
+        expect(badge, findsNothing);
+        expect(note, findsNothing);
+        expect(tester.takeException(), isNull);
       }
     }
   });

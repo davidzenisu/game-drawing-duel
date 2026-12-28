@@ -2197,6 +2197,11 @@ void main() {
           '/servers/123456/trading-post/calls/${called.id}/missing',
         );
         expect((missing.id, missing.holders), (blank.id, 2));
+        backend.tradeNeeds['123456'] = api.TradeNeedsResponse(holders: 2, needs: {a.id: 1});
+        final needs = await admin.tradeNeeds(blank);
+        expect(backend.requests.last.url.path, '/servers/123456/trading-post/needs/${blank.id}');
+        expect(needs.holders, 2);
+        expect(needs.missing, {a.id: 1});
         expect(blank.subject, admin.server.players[a.subjectPosition].name);
         expect(blank.artist, admin.server.players[a.artistPosition].name, reason: 'even a blank');
         expect(starter.own, isTrue);

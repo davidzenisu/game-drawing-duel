@@ -307,6 +307,84 @@ class TradeApiTests(TradeTestCase):
             self.assertEqual(free[uuid.UUID(wanted)], 1, "the trade expired")
         self.assertEqual(holders(), 0, "one used up, one up for trade")
 
+    def test_how_many_of_those_need_your_cards(self) -> None:
+        wanted, a, b, other = self.pool[:4]
+
+        def needs(subject: str = ADMIN) -> dict:
+            response = self.client.get(
+                f"/servers/{self.code}/trading-post/needs/{wanted}",
+                headers=player(subject),
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            return response.json()
+
+        self.assertEqual(needs(), {"holders": 0, "needs": {}})
+        self.give(ADMIN, [a, b, b])
+        self.assertEqual(needs(), {"holders": 0, "needs": {a: 0, b: 0}})
+        robins = self.give(ROBIN, [wanted, wanted, a, other])
+        self.assertEqual(
+            needs(),
+            {"holders": 1, "needs": {a: 0, b: 1}},
+            "only your cards, each player once",
+        )
+        with self.session_factory() as session:
+            known = {self.seat_id(ADMIN), self.seat_id(ROBIN)}
+            third = self.first(
+                (s.id for s in self.server(session).seats if s.id not in known),
+                "third player",
+            )
+
+        def give_third(ids: list[str], first_day: int) -> None:
+            with self.session_factory() as session:
+                session.add_all(
+                    Card(
+                        seat_id=third,
+                        owner_id=third,
+                        character_id=uuid.UUID(id),
+                        week=7,
+                        day=first_day + i,
+                        slot=0,
+                    )
+                    for i, id in enumerate(ids)
+                )
+                session.commit()
+
+        give_third([b, other], 200)
+        self.assertEqual(
+            needs(),
+            {"holders": 1, "needs": {a: 0, b: 1}},
+            "someone who can't give the wanted card doesn't count",
+        )
+        give_third([wanted], 300)
+        self.assertEqual(needs(), {"holders": 2, "needs": {a: 1, b: 1}})
+
+        self.trade(robins[2], other, ROBIN)
+        self.assertEqual(needs()["needs"][a], 1, "up for trade, still Robin's")
+        with self.session_factory() as session:
+            call = session.scalars(select(CallToArms)).first()
+            recruit = Recruit(
+                seat_id=self.seat_id(ROBIN),
+                call_id=call.id,
+                character_id=call.character_id,
+                cards=[a],
+                day=22,
+            )
+            session.add(recruit)
+            session.flush()
+            session.get(Card, uuid.UUID(robins[2])).recruit_id = recruit.id
+            session.commit()
+        self.assertEqual(needs()["needs"][a], 2, "used up in an army")
+        for card in robins[:2]:
+            self.trade(card, other, ROBIN)
+        self.assertEqual(
+            needs(), {"holders": 1, "needs": {a: 1, b: 0}}, "Robin can't give it"
+        )
+        stranger = self.client.get(
+            f"/servers/{self.code}/trading-post/needs/{wanted}",
+            headers=player("auth0|stranger"),
+        )
+        self.assertIn(stranger.status_code, (403, 404))
+
     def test_the_cards_you_miss_for_a_call(self) -> None:
         call = self.trading_post()["calls"][0]
         self.give(ADMIN, self.pool[:2])

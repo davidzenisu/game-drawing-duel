@@ -170,6 +170,17 @@ mixin _TradingPost on _ApiSessionBase {
       _tradeBoard(server, await _get('/servers/${server.code}/trading-post/trades'));
 
   @override
+  Future<TradeNeeds> tradeNeeds(AlbumEntry wanted) async {
+    final response = _read(
+      'trade needs',
+      await _get('/servers/${server.code}/trading-post/needs/${wanted.id}'),
+      api.TradeNeedsResponse.fromJson,
+      api.TradeNeedsResponse.requiredKeys,
+    );
+    return TradeNeeds(holders: response.holders, missing: response.needs);
+  }
+
+  @override
   Future<TradeBoard> offerTrade(TradingCard offered, AlbumEntry wanted) async => _tradeBoard(
     server,
     await _post(

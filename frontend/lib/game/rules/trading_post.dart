@@ -402,6 +402,32 @@ class AcceptedTrade {
   int get hashCode => id.hashCode;
 }
 
+/// Which of your cards the players who have a card you want could use
+/// ([GameSession.tradeNeeds]): only how many, never who.
+class TradeNeeds {
+  const TradeNeeds({required this.holders, required this.missing});
+
+  /// How many other players could give the wanted card in a trade now, as
+  /// [AlbumEntry.holders].
+  final int holders;
+
+  /// How many of those don't have each of your cards, by its challenger.
+  final Map<String, int> missing;
+
+  /// "1/2", of your card of the challenger [id]; null when nobody has the
+  /// wanted card, or it's unknown.
+  String? shortOf(String id) => switch (missing[id]) {
+    final n? when holders > 0 => '$n/$holders',
+    _ => null,
+  };
+
+  /// "1/2 don't have this card", null like [shortOf].
+  String? textOf(String id) => switch (shortOf(id)) {
+    final short? => "$short don't have this card",
+    null => null,
+  };
+}
+
 /// The trades of your server ([GameSession.trades]).
 class TradeBoard {
   const TradeBoard({required this.tradesLeft, required this.trades, required this.cards});
@@ -890,7 +916,12 @@ class AlbumEntry {
   /// "2 players have it", as far as they could trade it now; null when
   /// unknown.
   String? get holdersText => switch (holders) {
+    final n? => textOfHolders(n),
     null => null,
+  };
+
+  /// [holdersText] for [holders] players.
+  static String textOfHolders(int holders) => switch (holders) {
     0 => 'Nobody has it to trade',
     1 => '1 player has it',
     final n => '$n players have it',

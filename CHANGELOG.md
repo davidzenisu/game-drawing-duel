@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.118.0] - 2026-12-28
+
+### Added
+- **Trades**: when you pick the card you give, each of your cards shows how
+  many of the players who have the card you want don't have yours yet
+  ("1/2"), so you can offer one they need.
+
 ## [0.117.0] - 2026-12-28
 
 ### Added

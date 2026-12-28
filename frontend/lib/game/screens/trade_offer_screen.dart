@@ -7,8 +7,9 @@ import '../widgets/trading_card_tile.dart';
 import 'cards_screen.dart';
 
 /// Putting up a trade: the card you want ([wanted], picked in the album),
-/// and one of your cards to give for it, one for one. Pops with the trades
-/// once it's up.
+/// and one of your cards to give for it, one for one. Each of yours shows how
+/// many of the players who have the wanted one don't have it yet. Pops with
+/// the trades once it's up.
 class TradeOfferScreen extends StatefulWidget {
   const TradeOfferScreen({
     super.key,
@@ -35,6 +36,24 @@ class TradeOfferScreen extends StatefulWidget {
 
 class _TradeOfferScreenState extends State<TradeOfferScreen> {
   TradingCard? _given;
+
+  /// Who needs your cards; null until it's loaded.
+  TradeNeeds? _needs;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNeeds();
+  }
+
+  Future<void> _loadNeeds() async {
+    try {
+      final needs = await widget.controller.tradeNeeds(widget.wanted);
+      if (mounted) setState(() => _needs = needs);
+    } catch (_) {
+      // Only a hint: without it, your cards can still be put up.
+    }
+  }
 
   Future<void> _send(TradingCard given) async {
     TradeBoard? sent;
@@ -66,6 +85,9 @@ class _TradeOfferScreenState extends State<TradeOfferScreen> {
             : a.first.number - b.first.number,
       );
     final given = _given;
+    final needs = _needs;
+    // As the needs count them, so the two agree.
+    final holders = needs?.holders ?? wanted.holders;
     return Scaffold(
       appBar: AppBar(title: const Text('Give a card for it')),
       body: LayoutBuilder(
@@ -77,9 +99,10 @@ class _TradeOfferScreenState extends State<TradeOfferScreen> {
             copies: given == null ? null : board.copiesOf(given.card.id),
             // Nobody else may have it, but one up in an open trade.
             availability: switch (board.giving(wanted.id)) {
-              final trade? when wanted.holders == 0 => trade.givesText,
-              _ => wanted.holdersText,
+              final trade? when holders == 0 => trade.givesText,
+              _ => holders == null ? null : AlbumEntry.textOfHolders(holders),
             },
+            need: given == null ? null : needs?.textOf(given.card.id),
             weekOf: c.weekOf,
             vertical: wide,
           );
@@ -120,6 +143,7 @@ class _TradeOfferScreenState extends State<TradeOfferScreen> {
                         upCount > 0 ? 'Up for trade' : 'Sleeved',
                     ].join(' · ');
                     final picked = given?.id == card.id;
+                    final need = needs?.shortOf(card.card.id);
                     return Opacity(
                       key: ValueKey('yours-${card.card.id}'),
                       opacity: free.isEmpty ? 0.4 : 1,
@@ -156,27 +180,21 @@ class _TradeOfferScreenState extends State<TradeOfferScreen> {
                                     semanticLabel: 'Picked',
                                   ),
                                 ),
-                              if (tag.isNotEmpty)
+                              if (tag.isNotEmpty || need != null)
                                 Positioned(
                                   left: 0,
                                   right: 0,
                                   // Over the drawing, clear of the number and stars.
                                   bottom: 48,
-                                  child: Center(
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: scheme.surfaceContainerHighest,
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        tag,
-                                        style: Theme.of(context).textTheme.labelSmall,
-                                      ),
-                                    ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    spacing: 4,
+                                    children: [
+                                      if (tag.isNotEmpty)
+                                        _Tag(child: Text(tag, style: text.labelSmall)),
+                                      if (need != null)
+                                        _Need(need, label: needs!.textOf(card.card.id)!),
+                                    ],
                                   ),
                                 ),
                             ],
@@ -233,6 +251,49 @@ class _TradeOfferScreenState extends State<TradeOfferScreen> {
   }
 }
 
+/// A note over the drawing of one of your cards.
+class _Tag extends StatelessWidget {
+  const _Tag({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: child,
+  );
+}
+
+/// How many of the players who have the wanted card need yours, in short
+/// ("1/2"); [label] says it in full to screen readers.
+class _Need extends StatelessWidget {
+  const _Need(this.text, {required this.label});
+
+  final String text;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: label,
+    excludeSemantics: true,
+    child: _Tag(
+      key: const ValueKey('tile-need'),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.person_add_alt_1_rounded, size: 14),
+          const SizedBox(width: 4),
+          Text(text, style: Theme.of(context).textTheme.labelMedium),
+        ],
+      ),
+    ),
+  );
+}
+
 /// The trade so far: the card you give for the card you want.
 class _Summary extends StatelessWidget {
   const _Summary({
@@ -240,6 +301,7 @@ class _Summary extends StatelessWidget {
     required this.given,
     required this.copies,
     required this.availability,
+    required this.need,
     required this.weekOf,
     required this.vertical,
   });
@@ -252,6 +314,9 @@ class _Summary extends StatelessWidget {
 
   /// How many players have [wanted] to trade, when known.
   final String? availability;
+
+  /// How many of those don't have [given], when known.
+  final String? need;
   final int Function(int day) weekOf;
 
   /// Stacked, in a side panel, rather than side by side.
@@ -263,7 +328,7 @@ class _Summary extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
-    Widget side(String label, Widget card, {String? note}) => Column(
+    Widget side(String label, Widget card, {String? note, String noteKey = ''}) => Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(label, style: text.labelLarge),
@@ -275,7 +340,7 @@ class _Summary extends StatelessWidget {
             width: 130,
             child: Text(
               note,
-              key: const ValueKey('wanted-availability'),
+              key: ValueKey(noteKey),
               style: text.bodySmall,
               textAlign: TextAlign.center,
             ),
@@ -289,20 +354,25 @@ class _Summary extends StatelessWidget {
       color: scheme.primary,
     );
     final children = [
-      side('You give', switch (given) {
-        final card? => Center(
-          child: TradingCardTile(card: card, week: weekOf(card.week), copies: copies),
-        ),
-        null => DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: scheme.outline, width: 1.5),
+      side(
+        'You give',
+        switch (given) {
+          final card? => Center(
+            child: TradingCardTile(card: card, week: weekOf(card.week), copies: copies),
           ),
-          child: Center(
-            child: Text('Pick a card below', style: text.bodySmall, textAlign: TextAlign.center),
+          null => DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: scheme.outline, width: 1.5),
+            ),
+            child: Center(
+              child: Text('Pick a card below', style: text.bodySmall, textAlign: TextAlign.center),
+            ),
           ),
-        ),
-      }),
+        },
+        note: need,
+        noteKey: 'given-need',
+      ),
       Padding(
         padding: const EdgeInsets.all(12),
         // Beside the cards, whatever's below them.
@@ -312,6 +382,7 @@ class _Summary extends StatelessWidget {
         'You want',
         AlbumTile(entry: wanted, week: weekOf(wanted.week)),
         note: availability,
+        noteKey: 'wanted-availability',
       ),
     ];
     return Padding(

@@ -4900,6 +4900,31 @@
         "title": "TodayResponse",
         "type": "object"
       },
+      "TradeNeedsResponse": {
+        "description": "Which of your cards the players who have a card you want could use\n(`app.trades.needs`): only how many, never who.",
+        "properties": {
+          "holders": {
+            "title": "Holders",
+            "type": "integer"
+          },
+          "needs": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Needs",
+            "type": "object"
+          }
+        },
+        "required": [
+          "holders",
+          "needs"
+        ],
+        "title": "TradeNeedsResponse",
+        "type": "object"
+      },
       "TradeRequest": {
         "description": "A trade to put up: your card, for a copy of the card you want (its\nalbum entry's id).",
         "properties": {
@@ -5553,7 +5578,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.117.0"
+    "version": "0.118.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -10621,6 +10646,65 @@
           }
         ],
         "summary": "Get Missing Cards",
+        "tags": [
+          "trading-post"
+        ]
+      }
+    },
+    "/servers/{code}/trading-post/needs/{wanted_id}": {
+      "get": {
+        "description": "For a trade you're putting up for card `wanted_id`: how many other\nplayers could give it, and how many of those don't have each of your\ncards, so you can offer one they need. Only how many, never who.",
+        "operationId": "get_trade_needs_servers__code__trading_post_needs__wanted_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "wanted_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Wanted Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeNeedsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Trade Needs",
         "tags": [
           "trading-post"
         ]
