@@ -24,11 +24,12 @@ void main() {
     reloads = 0;
   });
 
-  Future<void> open(WidgetTester tester) => tester.pumpWidget(
+  Future<void> open(WidgetTester tester, {bool available = true}) => tester.pumpWidget(
     MaterialApp(
       navigatorKey: navigator,
       builder: (_, child) => ReloadOnNewDay(
         now: () => now,
+        available: available,
         reload: () => reloads++,
         child: GameBusyBarrier(child: child!),
       ),
@@ -75,6 +76,16 @@ void main() {
     expect(reloads, 1);
   });
 
+  testWidgets('where the app can\'t be reloaded, no popup, which nothing could close', (
+    tester,
+  ) async {
+    await open(tester, available: false);
+    now = DateTime.utc(2026, 12, 29, 0, 0, 1);
+    await reopen(tester);
+    await tester.pump(const Duration(days: 1));
+    expect(popup, findsNothing);
+  });
+
   testWidgets('Enter presses OK', (tester) async {
     await open(tester);
     now = DateTime.utc(2026, 12, 29, 9);
@@ -89,6 +100,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ReloadOnNewDay(
+          available: true,
           now: () => opened.add(clock.now().difference(start)),
           child: const Text('Hub'),
         ),
@@ -156,7 +168,7 @@ void main() {
   ) async {
     final guard = FakeBackGuard();
     await tester.pumpWidget(
-      GameApp(session: MockGameSession(seed: 1), splash: false, backGuard: guard),
+      GameApp(session: MockGameSession(seed: 1), splash: false, backGuard: guard, canReload: true),
     );
     await tester.pumpAndSettle();
     tester

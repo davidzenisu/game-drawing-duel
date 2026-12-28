@@ -107,3 +107,27 @@ under a bar with an Exit button; nothing of it is kept once they leave
   rest of the game follows step by step and reports that it isn't available
   yet.
 - `lib/theme/palette.dart`: the shared colour palette.
+
+## Android
+
+`android/` is the Android app, `com.luvdav.drawing`. So far, only the mockup
+runs on it: signing in (#686), sound and storage on the device (#687) and
+sharing drawings (#688) are still to come.
+
+The **Android test APK** workflow builds an APK of the mockup, by hand only:
+**Actions** → **Android test APK** → **Run workflow**, then download it from the
+run's artifacts (a zip with the APK in it, kept for 30 days). On the phone, open
+the APK and allow installing from that source.
+
+On `main`, it signs with one test key, so a new APK installs over an older one.
+Terraform creates the key (`android = true` for the app in the infrastructure
+repository, `iac-tf`) and keeps it in the app's Key Vault as
+`android-test-keystore`. It isn't for the Play Store. On other branches, Azure
+doesn't let the workflow in, and the APK gets a one-time key: then the app has
+to be uninstalled before another APK is installed.
+
+To build it locally (needs the Android SDK and Java 17 or later):
+
+```sh
+flutter build apk --release --dart-define=MOCKUP_GAMEPLAY=true
+```

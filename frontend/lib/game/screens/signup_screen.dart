@@ -69,7 +69,7 @@ class _SignupScreenState extends State<SignupScreen> {
                       if (widget.controller.isMockup) ...[
                         const SizedBox(height: 4),
                         Text(
-                          'Mockup mode: everything stays in this browser tab, the other players are simulated.',
+                          'Mockup mode: nothing is saved, the other players are simulated.',
                           style: textTheme.bodySmall,
                           textAlign: TextAlign.center,
                         ),
