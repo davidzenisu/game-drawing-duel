@@ -1,6 +1,7 @@
 name: Android test APK
 
 permissions:
+  id-token: write
   contents: read
 
 # Builds an APK to try the installation on a phone, by hand only: Actions >
@@ -38,24 +39,34 @@ jobs:
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
-      # Always the same key, so a new APK installs over an older one. How to
-      # create it: "Android" in frontend/README.md.
+      - name: Azure login
+        if: github.ref == 'refs/heads/main'
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # Always the same key, so a new APK installs over an older one. Terraform
+      # (iac-tf) creates it. Azure only lets workflows on main in.
       - name: Get the signing key
+        if: github.ref == 'refs/heads/main'
         env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_TEST_KEYSTORE_BASE64 }}
+          AZURE_KEY_VAULT_NAME: ${{ secrets.AZURE_KEY_VAULT_NAME }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::warning::The secret ANDROID_TEST_KEYSTORE_BASE64 isn't set, so this APK is signed with a one-time key: uninstall the app before installing another APK."
-            exit 0
-          fi
-          base64 --decode <<< "$KEYSTORE_BASE64" > "$RUNNER_TEMP/test.keystore"
+          set -o pipefail
+          az keyvault secret show --vault-name "$AZURE_KEY_VAULT_NAME" \
+            --name android-test-keystore --query value -o tsv \
+            | base64 --decode > "$RUNNER_TEMP/test.keystore"
           echo "ANDROID_TEST_KEYSTORE=$RUNNER_TEMP/test.keystore" >> "$GITHUB_ENV"
+
+      - name: Warn about the signing key
+        if: github.ref != 'refs/heads/main'
+        run: echo "::warning::Not on main, so this APK is signed with a one-time key. It doesn't install over another one, nor another one over it; uninstall the app first."
 
       # The run number as build number: Android only installs an APK over one
       # with the same or a lower number.
       - name: Build
-        env:
-          ANDROID_TEST_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_TEST_KEYSTORE_PASSWORD }}
         run: |
           flutter build apk --release \
             --build-number="$GITHUB_RUN_NUMBER" \

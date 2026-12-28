@@ -119,20 +119,12 @@ The **Android test APK** workflow builds an APK of the mockup, by hand only:
 run's artifacts (a zip with the APK in it, kept for 30 days). On the phone, open
 the APK and allow installing from that source.
 
-It signs with one test key, so a new APK installs over an older one. The key
-isn't for the Play Store. Create it once, with a password of your own (at least
-6 characters), and keep the file and the password somewhere safe:
-
-```sh
-keytool -genkeypair -keystore test.keystore -storetype PKCS12 -alias test \
-  -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Drawing Duel test"
-```
-
-Then set two repository secrets: `ANDROID_TEST_KEYSTORE_BASE64`, the output of
-`base64 -w0 test.keystore` (on a Mac `base64 -i test.keystore`), and
-`ANDROID_TEST_KEYSTORE_PASSWORD`. Without them the workflow still builds, but
-with a new key every time: then the app has to be uninstalled before the next
-APK.
+On `main`, it signs with one test key, so a new APK installs over an older one.
+Terraform creates the key (`android = true` for the app in the infrastructure
+repository, `iac-tf`) and keeps it in the app's Key Vault as
+`android-test-keystore`. It isn't for the Play Store. On other branches, Azure
+doesn't let the workflow in, and the APK gets a one-time key: then the app has
+to be uninstalled before another APK is installed.
 
 To build it locally (needs the Android SDK and Java 17 or later):
 

@@ -35,10 +35,10 @@ android {
         if (testKeystore != null) {
             create("test") {
                 storeFile = file(testKeystore)
-                storePassword = System.getenv("ANDROID_TEST_KEYSTORE_PASSWORD")
+                // Not a secret: the Key Vault the keystore is kept in is what protects it.
+                storePassword = "android"
                 keyAlias = "test"
-                // The same as the keystore's: PKCS12 keystores have only one.
-                keyPassword = System.getenv("ANDROID_TEST_KEYSTORE_PASSWORD")
+                keyPassword = "android"
             }
         }
     }
