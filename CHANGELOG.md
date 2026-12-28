@@ -9,6 +9,15 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.117.0] - 2026-12-28
+
+### Added
+- **A new day**: when you come back to the app on another day (UTC), or
+  leave it open past midnight UTC, it tells you that it has changed and
+  reloads once you press OK, so you never play on with yesterday's screens.
+  It waits until you've closed the drawing you're working on and everything
+  is sent.
+
 ## [0.116.1] - 2026-12-27
 
 ### Fixed

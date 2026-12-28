@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../../theme/palette.dart';
@@ -131,6 +132,10 @@ class DrawingScreen extends StatefulWidget {
   /// sends the drawing. Without it, there's no retry.
   final DrawingRetry? retry;
 
+  /// How many drawing screens are open: a reload would lose the drawing.
+  static ValueListenable<int> get open => _open;
+  static final _open = ValueNotifier(0);
+
   @override
   State<DrawingScreen> createState() => _DrawingScreenState();
 }
@@ -205,6 +210,7 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
   @override
   void initState() {
     super.initState();
+    DrawingScreen._open.value++;
     // Created up front: creating it lazily in dispose() would fail.
     _shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
     _shownPadState = _padState();
@@ -292,6 +298,7 @@ class _DrawingScreenState extends State<DrawingScreen> with SingleTickerProvider
 
   @override
   void dispose() {
+    DrawingScreen._open.value--;
     sound.unduck();
     _leaveGuard.disable();
     _ticker?.cancel();
