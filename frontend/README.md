@@ -107,3 +107,35 @@ under a bar with an Exit button; nothing of it is kept once they leave
   rest of the game follows step by step and reports that it isn't available
   yet.
 - `lib/theme/palette.dart`: the shared colour palette.
+
+## Android
+
+`android/` is the Android app, `com.luvdav.drawing`. So far, only the mockup
+runs on it: signing in (#686), sound and storage on the device (#687) and
+sharing drawings (#688) are still to come.
+
+The **Android test APK** workflow builds an APK of the mockup, by hand only:
+**Actions** → **Android test APK** → **Run workflow**, then download it from the
+run's artifacts (a zip with the APK in it, kept for 30 days). On the phone, open
+the APK and allow installing from that source.
+
+It signs with one test key, so a new APK installs over an older one. The key
+isn't for the Play Store. Create it once, with a password of your own (at least
+6 characters), and keep the file and the password somewhere safe:
+
+```sh
+keytool -genkeypair -keystore test.keystore -storetype PKCS12 -alias test \
+  -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Drawing Duel test"
+```
+
+Then set two repository secrets: `ANDROID_TEST_KEYSTORE_BASE64`, the output of
+`base64 -w0 test.keystore` (on a Mac `base64 -i test.keystore`), and
+`ANDROID_TEST_KEYSTORE_PASSWORD`. Without them the workflow still builds, but
+with a new key every time: then the app has to be uninstalled before the next
+APK.
+
+To build it locally (needs the Android SDK and Java 17 or later):
+
+```sh
+flutter build apk --release --dart-define=MOCKUP_GAMEPLAY=true
+```

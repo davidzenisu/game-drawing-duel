@@ -26,4 +26,14 @@ void main() {
     expect(manifest, contains('"theme_color": "$dark"'));
     expect(manifest, contains('"background_color": "$dark"'));
   });
+
+  test('the Android app starts on the themes\' backgrounds', () {
+    String colors(String values) =>
+        File('android/app/src/main/res/$values/colors.xml').readAsStringSync();
+    expect(colors('values'), contains('<color name="surface">${_hex(AppPalette.surfaceLight)}<'));
+    expect(
+      colors('values-night'),
+      contains('<color name="surface">${_hex(AppPalette.surfaceDark)}<'),
+    );
+  });
 }

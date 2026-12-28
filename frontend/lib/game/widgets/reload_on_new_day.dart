@@ -18,10 +18,23 @@ import 'game_action.dart';
 ///
 /// It sits above the app's navigator, e.g. in `MaterialApp.builder`: the
 /// popup is no route, so nothing can close it or open on top of it.
+///
+/// Only where there's a page to reload ([canReloadPage]): elsewhere, OK
+/// could do nothing, and the popup would stay for good.
 class ReloadOnNewDay extends StatefulWidget {
-  const ReloadOnNewDay({super.key, required this.child, this.reload = reloadPage, this.now});
+  const ReloadOnNewDay({
+    super.key,
+    required this.child,
+    this.available = canReloadPage,
+    this.reload = reloadPage,
+    this.now,
+  });
 
   final Widget child;
+
+  /// Whether reloading works here, and how: [canReloadPage] and [reloadPage]
+  /// unless a test says otherwise.
+  final bool available;
   final VoidCallback reload;
 
   /// The time now, from `clock` unless given.
@@ -33,7 +46,7 @@ class ReloadOnNewDay extends StatefulWidget {
 
 class ReloadOnNewDayState extends State<ReloadOnNewDay> {
   late final DateTime _loadedOn = _today;
-  late final AppLifecycleListener _lifecycle;
+  AppLifecycleListener? _lifecycle;
   Timer? _midnight;
 
   /// Whether the date changed since the app was loaded.
@@ -50,6 +63,7 @@ class ReloadOnNewDayState extends State<ReloadOnNewDay> {
   @override
   void initState() {
     super.initState();
+    if (!widget.available) return;
     _loadedOn;
     _lifecycle = AppLifecycleListener(onShow: _check, onResume: _check);
     GameBusy.sending.addListener(_heldBackChanged);
@@ -60,7 +74,7 @@ class ReloadOnNewDayState extends State<ReloadOnNewDay> {
   @override
   void dispose() {
     _midnight?.cancel();
-    _lifecycle.dispose();
+    _lifecycle?.dispose();
     GameBusy.sending.removeListener(_heldBackChanged);
     DrawingScreen.open.removeListener(_heldBackChanged);
     super.dispose();
