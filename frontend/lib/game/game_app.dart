@@ -13,6 +13,7 @@ import 'screens/sign_in_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/signup_screen.dart';
 import 'widgets/game_action.dart';
+import 'widgets/reload_on_new_day.dart';
 import 'widgets/session_builder.dart';
 import 'widgets/upright_on_phones.dart';
 import 'widgets/key_controls.dart';
@@ -22,7 +23,9 @@ import 'widgets/key_controls.dart';
 /// goes back one screen like the app's own, and on the first screen asks
 /// "Leave the game?" ([BackGuard]). On a computer, Esc goes back the same
 /// way, without leaving the game ([EscapeGoesBack]). On a phone held
-/// sideways, it asks to turn the phone upright ([UprightOnPhones]).
+/// sideways, it asks to turn the phone upright ([UprightOnPhones]). Once
+/// the date has changed since it was loaded, it asks to reload
+/// ([ReloadOnNewDay]).
 class GameApp extends StatefulWidget {
   const GameApp({super.key, required this.session, this.splash = true, this.backGuard});
 
@@ -40,6 +43,7 @@ class GameApp extends StatefulWidget {
 
 class _GameAppState extends State<GameApp> {
   final _navigator = GlobalKey<NavigatorState>();
+  final _newDay = GlobalKey<ReloadOnNewDayState>();
   late final _backGuard = widget.backGuard ?? BackGuard();
   bool _asking = false;
 
@@ -54,8 +58,10 @@ class _GameAppState extends State<GameApp> {
 
   Future<void> _onBack() async {
     final navigator = _navigator.currentState;
-    // While something is sent, its screen waits ([GameBusy]).
+    // While something is sent, its screen waits ([GameBusy]), and nothing
+    // closes the popup of a new day ([ReloadOnNewDay]).
     if (navigator == null ||
+        (_newDay.currentState?.asking ?? false) ||
         GameBusy.isBusy ||
         await navigator.maybePop() ||
         _asking ||
@@ -89,8 +95,11 @@ class _GameAppState extends State<GameApp> {
       darkTheme: AppTheme.dark(),
       navigatorKey: _navigator,
       builder: (context, child) => UprightOnPhones(
-        child: GameBusyBarrier(
-          child: EscapeGoesBack(navigator: _navigator, child: child!),
+        child: ReloadOnNewDay(
+          key: _newDay,
+          child: GameBusyBarrier(
+            child: EscapeGoesBack(navigator: _navigator, child: child!),
+          ),
         ),
       ),
       home: GameRoot(session: widget.session, splash: widget.splash),
