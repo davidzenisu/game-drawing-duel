@@ -29,7 +29,9 @@ flutter:
   assets:
     - assets/logo.png
     - assets/sounds/
-    - ../CHANGELOG.md
+    # A link to the one at the root: an APK leaves out files from outside
+    # this folder.
+    - assets/CHANGELOG.md
   fonts:
     # A serif for the collectible cards' text (SIL Open Font License,
     # assets/fonts/OFL-CrimsonText.txt).
