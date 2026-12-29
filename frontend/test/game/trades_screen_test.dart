@@ -36,6 +36,9 @@ Future<MockGameSession> _tradingGame({
 
 /// A game whose trades' needs a test sets; null fails to load them.
 class _NeedsGame extends MockGameSession {
+  // Fixed like the other games here: the days depend on the weekday.
+  _NeedsGame() : super(seed: 1, launchDate: firstMonday);
+
   TradeNeeds? needs;
 
   @override
