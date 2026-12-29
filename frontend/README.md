@@ -110,14 +110,15 @@ under a bar with an Exit button; nothing of it is kept once they leave
 
 ## Android
 
-`android/` is the Android app, `com.luvdav.drawing`. Sharing drawings (#688) is
-still to come.
+`android/` is the Android app, `com.luvdav.drawing`.
 
 What the browser does on the web, `lib/platform/` does itself there: sound plays
 through [SoLoud](https://pub.dev/packages/flutter_soloud) (`soloud_engine.dart`),
 and the settings, drawings and small answers of the API are files in the app's
 storage (`device_files.dart`). `prepareDevice()` sets both up before the app
-runs. Tests don't call it, so there nothing plays and nothing is kept.
+runs. Tests don't call it, so there nothing plays and nothing is kept. Drawings
+go to the phone's share sheet instead of the browser's downloads
+(`download_device.dart`).
 
 The **Android test APK** workflow builds an APK, by hand only: **Actions** →
 **Android test APK** → **Run workflow**, then download it from the run's

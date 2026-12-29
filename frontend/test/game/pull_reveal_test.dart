@@ -94,9 +94,15 @@ Future<void> _swipe(WidgetTester tester, {double by = 360}) async {
   await tester.pump();
 }
 
-/// The haptic feedback asked of the phone.
+/// The haptic feedback and the buzzes, with their length, asked of the phone.
 List<String> _buzzes(WidgetTester tester) {
   final buzzes = <String>[];
+  const buzzer = MethodChannel('com.luvdav.drawing/buzz');
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(buzzer, (call) async {
+    buzzes.add('${call.method} ${call.arguments}');
+    return null;
+  });
+  addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(buzzer, null));
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (
     call,
   ) async {
@@ -238,7 +244,7 @@ void main() {
       // Then it opens with one heavy buzz, and the card comes out.
       await _wait(tester, const Duration(milliseconds: 1200));
       expect(_theBox(tester).open, greaterThan(0));
-      expect(buzzes.skip(cutBuzzes), ['HapticFeedback.vibrate HapticFeedbackType.heavyImpact']);
+      expect(buzzes.skip(cutBuzzes), ['buzz 800']);
       expect(find.byType(CardBack), findsOneWidget);
       expect(find.text('Sam'), findsNothing);
       await _wait(tester, const Duration(seconds: 3));

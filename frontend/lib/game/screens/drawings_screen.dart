@@ -15,22 +15,22 @@ import 'fight_history_screen.dart';
 
 /// Admin screen to look at any drawing of any server, picked by server, day
 /// (or the initial setup) and drawing: shown as drawn, without upgrade
-/// effects, with a download button. A server's drawings also download all
-/// at once, as a zip with their details ([drawingsZip]). For players who
+/// effects, with a button to download it, or in the app to share it
+/// ([sharesFiles]). A server's drawings also come all at once, as a zip with their details ([drawingsZip]). For players who
 /// manage servers.
 class DrawingsScreen extends StatefulWidget {
   const DrawingsScreen({
     super.key,
     required this.controller,
-    this.available = canDownload,
-    this.save = downloadFile,
+    this.shares = sharesFiles,
+    this.save = handOverFile,
   });
 
   final GameSession controller;
 
-  /// Whether downloads work here, and how they're saved: [canDownload] and
-  /// [downloadFile] unless a test says otherwise.
-  final bool available;
+  /// Whether files are shared or downloaded, and how: [sharesFiles] and
+  /// [handOverFile] unless a test says otherwise.
+  final bool shares;
   final Future<void> Function(Uint8List bytes, {required String name, required String mimeType})
   save;
 
@@ -154,9 +154,9 @@ class _DrawingsScreenState extends State<DrawingsScreen> {
       await widget.save(zip, name: 'Drawing Duel $code drawings.zip', mimeType: 'application/zip');
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text("Couldn't download the drawings.")));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Couldn't ${widget.shares ? 'share' : 'download'} the drawings.")),
+        );
       }
     } finally {
       if (mounted) setState(() => _zipping = null);
@@ -204,7 +204,7 @@ class _DrawingsScreenState extends State<DrawingsScreen> {
               subject: drawing.subject,
               title: drawing.title,
               details: () => _details(code, drawing),
-              available: widget.available,
+              shares: widget.shares,
               save: widget.save,
             ),
         ],
@@ -248,7 +248,7 @@ class _DrawingsScreenState extends State<DrawingsScreen> {
                     ],
                     onChanged: _zipping == null ? _pickServer : null,
                   ),
-                  if (widget.available && drawings != null && drawings.isNotEmpty) ...[
+                  if (drawings != null && drawings.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     if (_zipping case (:final done, :final total))
                       Column(
@@ -263,7 +263,9 @@ class _DrawingsScreenState extends State<DrawingsScreen> {
                       OutlinedButton.icon(
                         onPressed: _downloadAll,
                         icon: const Icon(Icons.folder_zip_outlined),
-                        label: Text('Download all ${drawings.length} drawings'),
+                        label: Text(
+                          '${widget.shares ? 'Share' : 'Download'} all ${drawings.length} drawings',
+                        ),
                       ),
                   ],
                   const SizedBox(height: 12),

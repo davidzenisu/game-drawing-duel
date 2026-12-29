@@ -6,23 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/drawing_details.dart';
 import 'package:frontend/game/png_text.dart';
-import 'package:frontend/game/rules/models.dart';
 import 'package:frontend/game/widgets/download_drawing_button.dart';
 import 'package:frontend/game/widgets/sketch_canvas.dart';
 import 'package:frontend/theme/palette.dart';
 
 import '../helpers.dart';
-
-CharacterCard _card({String subject = 'Kim', String title = 'Baron of the Brunch Table'}) =>
-    CharacterCard(
-      id: 'c1',
-      subject: subject,
-      title: title,
-      rarity: Rarity.basic,
-      prompt: 'Basic',
-      artist: 'Robin',
-      sketch: doodle,
-    );
 
 void main() {
   testWidgets('the drawing renders as a PNG on its cardboard card, like in the app', (
@@ -61,16 +49,35 @@ void main() {
     expect(drawingFileName('Kim', 'AC/DC: "Live"?'), 'Kim - ACDC Live.png');
   });
 
-  testWidgets('the button only shows where the browser can download', (tester) async {
-    Widget app(bool available) => MaterialApp(
-      home: Scaffold(
-        appBar: AppBar(actions: [DownloadDrawingButton.card(_card(), available: available)]),
+  testWidgets('in the browser the button downloads, in the app it shares', (tester) async {
+    Future<void> show({required bool shares}) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(
+            actions: [
+              DownloadDrawingButton(
+                sketch: doodle,
+                subject: 'Kim',
+                title: 'Baron',
+                details: () => throw StateError('offline'),
+                shares: shares,
+              ),
+            ],
+          ),
+        ),
       ),
     );
-    await tester.pumpWidget(app(false));
-    expect(find.byTooltip('Download drawing'), findsNothing, reason: 'not on the test VM');
-    await tester.pumpWidget(app(true));
-    expect(find.byTooltip('Download drawing'), findsOneWidget);
+    await show(shares: false);
+    await tester.tap(find.byTooltip('Download drawing'));
+    await tester.pump();
+    expect(find.text("Couldn't download the drawing."), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await show(shares: true);
+    expect(find.byTooltip('Download drawing'), findsNothing);
+    await tester.tap(find.byTooltip('Share drawing'));
+    await tester.pump();
+    expect(find.text("Couldn't share the drawing."), findsOneWidget);
   });
 
   testWidgets("a character's download carries its details", (tester) async {
@@ -85,7 +92,7 @@ void main() {
                 subject: 'Kim',
                 title: 'Baron of the Brunch Table',
                 details: () => {'Author': 'Robin', 'Prompt author': 'Sam'},
-                available: true,
+                shares: false,
                 save: (bytes, {required name, required mimeType}) async =>
                     saved.complete((bytes, name)),
               ),
