@@ -1938,6 +1938,15 @@ class MockGameSession extends GameSession {
           ?(_yourChallengers[day] ?? (day % 9 == 4 ? null : _madeUpDrawing(artist, day, friends))),
       ];
     });
+    // The friends' too, who skip a day now and then.
+    final others = _recapOthers.putIfAbsent((season, last), () {
+      final artist = BotArtist(season * 104729);
+      return [
+        for (var day = max(1, first - 2); day <= last - 2; day++)
+          for (var i = 0; i < friends.length; i++)
+            if ((day * 7 + i) % 11 != 4) Future.value(artist.doodle('challenger')),
+      ];
+    });
     // Each friend but the one fighting it boosts it: up to all their stars.
     // Its three boosters, each giving it all of their day's stars.
     final possible = Boost.challengers * Boost.stars;
@@ -2062,8 +2071,13 @@ class MockGameSession extends GameSession {
                 ],
               ),
       ),
+      others: others,
     );
   }
+
+  /// The friends' challengers of each season's recap, like yours
+  /// ([_recapDrawings]).
+  final Map<(int, int), List<Future<Sketch?>>> _recapOthers = {};
 
   /// Your challengers of each season's recap (up to its last day, or today
   /// for a preview), made once.

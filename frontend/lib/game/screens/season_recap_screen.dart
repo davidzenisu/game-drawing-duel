@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -55,6 +56,13 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
   /// overview.
   int _page = 0;
 
+  /// Counts the page turns that fade from one page to the next: all but the
+  /// one from your drawings on to the server's, which carries them on.
+  int _scene = 0;
+
+  /// Everyone's challengers, drawn small for the server's grid.
+  _SmallCards? _others;
+
   @override
   void initState() {
     super.initState();
@@ -65,6 +73,7 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
 
   @override
   void dispose() {
+    _others?.dispose();
     sound.playMusic(GameSound.musicFile);
     // The thank-you pulls, once you've seen it: they fly into the pulls chip
     // of the screen below. If it fails, the recap just stays unseen, and they
@@ -87,6 +96,10 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
     );
     if (!mounted) return;
     setState(() {
+      if (recap != null) {
+        _others?.dispose();
+        _others = _SmallCards(recap);
+      }
       _recap = recap ?? _recap;
       _loading = false;
     });
@@ -101,7 +114,14 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
     if (page == _page) return;
     sound.swing();
     if (page == _last) sound.unlock();
-    setState(() => _page = page);
+    final carriesOn =
+        _page == _StoryPage.drawings.index &&
+        page == _StoryPage.server.index &&
+        _recap!.you.drawings.isNotEmpty;
+    setState(() {
+      _page = page;
+      if (!carriesOn) _scene++;
+    });
   }
 
   @override
@@ -133,7 +153,9 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
     }
     return _Story(
       recap: recap,
+      others: _others!,
       page: _StoryPage.values[_page],
+      scene: _scene,
       onNext: () => _go(1),
       onBack: () => _go(-1),
       onSkip: () => _turn(_last),
@@ -145,6 +167,7 @@ class _SeasonRecapScreenState extends State<SeasonRecapScreen> {
 enum _StoryPage {
   intro,
   drawings,
+  server,
   boosts,
   fan,
   favourite,
@@ -160,8 +183,10 @@ enum _StoryPage {
 /// Plays [cues] (a sound each, after its delay in milliseconds) once it
 /// shows, and none left once it's gone.
 class _Cues extends StatefulWidget {
-  const _Cues({super.key, required this.cues, required this.child});
+  const _Cues({super.key, required this.page, required this.cues, required this.child});
 
+  /// The page they belong to: they start over when it changes.
+  final _StoryPage page;
   final List<(int, VoidCallback)> cues;
   final Widget child;
 
@@ -175,17 +200,34 @@ class _CuesState extends State<_Cues> {
   @override
   void initState() {
     super.initState();
+    _start();
+  }
+
+  @override
+  void didUpdateWidget(_Cues old) {
+    super.didUpdateWidget(old);
+    if (old.page == widget.page) return;
+    _stop();
+    _start();
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  void _start() {
     for (final (delay, play) in widget.cues) {
       _timers.add(Timer(Duration(milliseconds: delay), play));
     }
   }
 
-  @override
-  void dispose() {
+  void _stop() {
     for (final timer in _timers) {
       timer.cancel();
     }
-    super.dispose();
+    _timers.clear();
   }
 
   @override
@@ -197,14 +239,20 @@ class _CuesState extends State<_Cues> {
 class _Story extends StatelessWidget {
   const _Story({
     required this.recap,
+    required this.others,
     required this.page,
+    required this.scene,
     required this.onNext,
     required this.onBack,
     required this.onSkip,
   });
 
   final SeasonRecap recap;
+  final _SmallCards others;
   final _StoryPage page;
+
+  /// Pages of the same scene follow each other without a fade.
+  final int scene;
   final VoidCallback onNext;
   final VoidCallback onBack;
   final VoidCallback onSkip;
@@ -215,6 +263,7 @@ class _Story extends StatelessWidget {
   static const _colors = {
     _StoryPage.intro: (Color(0xFF6A11CB), Color(0xFF2575FC)),
     _StoryPage.drawings: (Color(0xFFFF512F), Color(0xFFDD2476)),
+    _StoryPage.server: (Color(0xFFDD2476), Color(0xFF6A11CB)),
     _StoryPage.boosts: (Color(0xFFF7971E), Color(0xFFFF5E62)),
     _StoryPage.fan: (Color(0xFFEC008C), Color(0xFF7B2FF7)),
     _StoryPage.favourite: (Color(0xFF4568DC), Color(0xFFB06AB3)),
@@ -304,14 +353,15 @@ class _Story extends StatelessWidget {
                               ),
                             ),
                             child: _Cues(
-                              key: ValueKey(page),
+                              key: ValueKey(scene),
+                              page: page,
                               cues: _cues(),
                               child: Center(
                                 child: ConstrainedBox(
                                   constraints: const BoxConstraints(maxWidth: 520),
                                   child: Padding(
                                     padding: const EdgeInsets.all(24),
-                                    child: page == _StoryPage.drawings
+                                    child: page == _StoryPage.drawings || page == _StoryPage.server
                                         ? _pageContent()
                                         // Shrunk to fit a small screen.
                                         : LayoutBuilder(
@@ -351,12 +401,14 @@ class _Story extends StatelessWidget {
   }
 
   /// The page's sound effects, each with its delay in milliseconds, in step
-  /// with its animations (the drawings' pops come from [_DrawingsReveal]).
+  /// with its animations (the drawings' pops come from [_DrawingsReveal] and
+  /// [_ServerReveal]).
   List<(int, VoidCallback)> _cues() {
     final you = recap.you;
     return switch (page) {
       _StoryPage.intro => [(250, sound.starDrop)],
       _StoryPage.drawings => [if (you.drawings.isNotEmpty) (2450, sound.reward)],
+      _StoryPage.server => [if (recap.serverDrawings > 0) (3000, sound.reward)],
       _StoryPage.boosts => [
         if (you.boostStars > 0) ...[(150, sound.starDrop), (1750, sound.reward)],
       ],
@@ -407,6 +459,7 @@ class _Story extends StatelessWidget {
     return switch (page) {
       _StoryPage.intro => _IntroPage(season: recap.season),
       _StoryPage.drawings => _DrawingsPage(season: recap.season, drawings: you.drawings),
+      _StoryPage.server => _ServerPage(recap: recap, others: others),
       _StoryPage.boosts => _BoostsPage(stars: you.boostStars, drawings: you.drawings.length),
       _StoryPage.fan => _FanPage(fan: you.fan, total: you.boostStars),
       _StoryPage.favourite => _FavouritePage(favourite: you.favourite, total: you.boostsGiven),
@@ -526,18 +579,25 @@ class _Pop extends StatelessWidget {
   }
 }
 
-/// A number counting up to [value].
+/// A number counting up to [value], [from] 0 by default.
 class _CountUp extends StatelessWidget {
-  const _CountUp({required this.value, required this.style, this.prefix = '', this.suffix = ''});
+  const _CountUp({
+    required this.value,
+    required this.style,
+    this.from = 0,
+    this.prefix = '',
+    this.suffix = '',
+  });
 
   final int value;
+  final int from;
   final TextStyle? style;
   final String prefix;
   final String suffix;
 
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: value.toDouble()),
+    tween: Tween(begin: from.toDouble(), end: value.toDouble()),
     duration: const Duration(milliseconds: 1600),
     curve: Curves.easeOutCubic,
     builder: (context, n, _) => Text('$prefix${n.round()}$suffix', style: style),
@@ -666,22 +726,148 @@ class _DrawingsPage extends StatelessWidget {
         ],
       );
     }
+    return _GridPage(
+      caption: 'This season you drew',
+      count: drawings.length,
+      grid: _DrawingsReveal(drawings: drawings),
+    );
+  }
+}
+
+/// The entire server's drawings: on from your own ([_DrawingsPage]), all
+/// zoomed out, the camera zooms out further until everyone's show.
+class _ServerPage extends StatelessWidget {
+  const _ServerPage({required this.recap, required this.others});
+
+  final SeasonRecap recap;
+  final _SmallCards others;
+
+  @override
+  Widget build(BuildContext context) {
+    final yours = recap.you.drawings;
+    final count = recap.serverDrawings;
+    if (count == 0) {
+      return const Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _Pop(child: Icon(Icons.groups_rounded, size: 80, color: Colors.white)),
+          _Headline('The entire server is still sharpening its pencils', delay: 200),
+        ],
+      );
+    }
+    return _GridPage(
+      caption: yours.isEmpty ? 'The entire server drew' : 'While the entire server drew',
+      count: count,
+      from: yours.length,
+      grid: _ServerReveal(drawings: yours, others: others),
+    );
+  }
+}
+
+/// A page with a [grid] of cards under how many there are ([count]).
+class _GridPage extends StatelessWidget {
+  const _GridPage({required this.caption, required this.count, required this.grid, this.from = 0});
+
+  final String caption;
+  final int count;
+
+  /// Where the count starts.
+  final int from;
+  final Widget grid;
+
+  @override
+  Widget build(BuildContext context) {
     // Laid out from the bottom up, so the cards are painted first: close up,
     // they run under the headline rather than over it.
     return Column(
+      // Its texts come in again on the next page of the same scene.
+      key: ValueKey(caption),
       mainAxisSize: MainAxisSize.min,
       verticalDirection: VerticalDirection.up,
       children: [
-        Flexible(child: _DrawingsReveal(drawings: drawings)),
+        Flexible(child: grid),
         const SizedBox(height: 20),
-        _Headline(drawings.length == 1 ? 'challenger' : 'challengers', delay: 300),
+        _Headline(count == 1 ? 'challenger' : 'challengers', delay: 300),
         _Pop(
           delay: 150,
-          child: _CountUp(value: drawings.length, style: _bigNumber(context)),
+          child: _CountUp(value: count, from: from, style: _bigNumber(context)),
         ),
-        const _Caption('This season you drew'),
+        _Caption(caption),
       ],
     );
+  }
+}
+
+/// How your drawings are laid out as a grid of cards: the biggest that fit
+/// them all.
+class _Grid {
+  factory _Grid(int count, BoxConstraints constraints) {
+    final (width, height) = viewOf(constraints);
+    var card = 80.0;
+    var columns = 1;
+    while (true) {
+      columns = max(1, ((width + gap) / (card + gap)).floor());
+      final rows = (count / columns).ceil();
+      if (card <= 16 || rows * (card / cardAspectRatio + gap) - gap <= height) break;
+      card -= 2;
+    }
+    return _Grid._(count, card, min(count, columns), (count / columns).ceil());
+  }
+
+  _Grid._(this.count, this.card, this.columns, this.rows);
+
+  static const gap = 6.0;
+
+  /// The space there is for a grid.
+  static (double, double) viewOf(BoxConstraints constraints) => (
+    constraints.maxWidth.isFinite ? constraints.maxWidth : 400.0,
+    constraints.maxHeight.isFinite ? constraints.maxHeight : 400.0,
+  );
+
+  final int count;
+
+  /// A card's width.
+  final double card;
+  final int columns;
+  final int rows;
+
+  double get cardHeight => card / cardAspectRatio;
+
+  /// From one card to the next, across and down.
+  Offset get step => Offset(card + gap, cardHeight + gap);
+  Size get size => Size(columns * step.dx - gap, rows * step.dy - gap);
+
+  /// How much bigger the first card is close up: enough to fill most of the
+  /// view.
+  double get close => max(1.0, min(size.width * 0.7 / card, size.height * 0.7 / cardHeight));
+
+  /// Each card's tilt, the same every time.
+  late final List<double> tilts = _tilts(count);
+
+  static List<double> _tilts(int count) {
+    final random = Random(count);
+    return [for (var i = 0; i < count; i++) (random.nextDouble() - 0.5) * 0.25];
+  }
+}
+
+/// The cards popping up in a reveal sound one at a time, at most every
+/// 60 ms, so a big mosaic patters rather than roars.
+class _Patter {
+  var _popped = 0;
+  var _poppedAt = -1.0;
+
+  /// At [t] of a reveal [length] long, whose cards pop up at [appears], in
+  /// order.
+  void at(double t, Duration length, List<double> appears) {
+    var shown = _popped;
+    while (shown < appears.length && appears[shown] <= t) {
+      shown++;
+    }
+    if (shown == _popped) return;
+    _popped = shown;
+    if (t - _poppedAt < 60 / length.inMilliseconds) return;
+    _poppedAt = t;
+    sound.recapPop();
   }
 }
 
@@ -707,33 +893,17 @@ class _DrawingsRevealState extends State<_DrawingsReveal> with SingleTickerProvi
   static const _zoomFrom = 0.18;
   static const _lastCard = 0.85;
 
-  /// When card [i] of [count] pops up, as a share of the animation.
-  static double _appearsAt(int i, int count) =>
-      i == 0 ? 0.0 : _zoomFrom + (_lastCard - _zoomFrom) * i / count;
-
-  /// The cards popped up so far, and when the last pop sounded: one at a
-  /// time, at most every 60 ms, so a big mosaic patters rather than roars.
-  var _popped = 0;
-  var _poppedAt = -1.0;
+  /// When each card pops up, as a share of the animation.
+  late final _appears = [
+    for (var i = 0; i < widget.drawings.length; i++)
+      i == 0 ? 0.0 : _zoomFrom + (_lastCard - _zoomFrom) * i / widget.drawings.length,
+  ];
+  final _patter = _Patter();
 
   @override
   void initState() {
     super.initState();
-    _camera.addListener(_pop);
-  }
-
-  void _pop() {
-    final t = _camera.value;
-    final count = widget.drawings.length;
-    var shown = _popped;
-    while (shown < count && _appearsAt(shown, count) <= t) {
-      shown++;
-    }
-    if (shown == _popped) return;
-    _popped = shown;
-    if (t - _poppedAt < 60 / _camera.duration!.inMilliseconds) return;
-    _poppedAt = t;
-    sound.recapPop();
+    _camera.addListener(() => _patter.at(_camera.value, _camera.duration!, _appears));
   }
 
   @override
@@ -757,35 +927,15 @@ class _DrawingsRevealState extends State<_DrawingsReveal> with SingleTickerProvi
   @override
   Widget build(BuildContext context) {
     final drawings = widget.drawings;
-    final count = drawings.length;
     return LayoutBuilder(
       builder: (context, constraints) {
-        const gap = 6.0;
-        final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 400.0;
-        final height = constraints.maxHeight.isFinite ? constraints.maxHeight : 400.0;
-        // The biggest cards that fit them all.
-        var card = 80.0;
-        var columns = 1;
-        while (true) {
-          columns = max(1, ((width + gap) / (card + gap)).floor());
-          final rows = (count / columns).ceil();
-          if (card <= 16 || rows * (card / cardAspectRatio + gap) - gap <= height) break;
-          card -= 2;
-        }
-        final cardHeight = card / cardAspectRatio;
-        final rows = (count / columns).ceil();
-        final gridWidth = min(count, columns) * (card + gap) - gap;
-        final gridHeight = rows * (cardHeight + gap) - gap;
-        final first = Offset(card / 2, cardHeight / 2);
-        final center = Offset(gridWidth / 2, gridHeight / 2);
-        // Close enough on the first that it fills most of the view.
-        final close = max(1.0, min(gridWidth * 0.7 / card, gridHeight * 0.7 / cardHeight));
-        final random = Random(count);
-        final tilts = [for (var i = 0; i < count; i++) (random.nextDouble() - 0.5) * 0.25];
+        final grid = _Grid(drawings.length, constraints);
+        final close = grid.close;
+        final first = Offset(grid.card / 2, grid.cardHeight / 2);
+        final center = grid.size.center(Offset.zero);
         // Not clipped: close up, the cards run off to the screen's edges.
-        return SizedBox(
-          width: gridWidth,
-          height: gridHeight,
+        return SizedBox.fromSize(
+          size: grid.size,
           child: AnimatedBuilder(
             animation: _camera,
             builder: (context, _) {
@@ -797,37 +947,12 @@ class _DrawingsRevealState extends State<_DrawingsReveal> with SingleTickerProvi
               // sharp there, and shrink as the camera zooms out.
               final scale = (close + (1 - close) * zoom) / close;
               final focus = Offset.lerp(first, center, zoom)! * close;
-              final camera = Matrix4.translationValues(center.dx, center.dy, 0)
-                  .multiplied(Matrix4.diagonal3Values(scale, scale, 1))
-                  .multiplied(Matrix4.translationValues(-focus.dx, -focus.dy, 0));
               return Transform(
-                transform: camera,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    for (final (i, drawing) in drawings.indexed)
-                      Positioned(
-                        left: (i % columns) * (card + gap) * close,
-                        top: (i ~/ columns) * (cardHeight + gap) * close,
-                        width: card * close,
-                        child: Builder(
-                          builder: (context) {
-                            final appears = _appearsAt(i, count);
-                            final pop = ((t - appears) / 0.08).clamp(0.0, 1.0);
-                            return Opacity(
-                              opacity: pop,
-                              child: Transform.scale(
-                                scale: 0.4 + 0.6 * Curves.easeOutBack.transform(pop),
-                                child: Transform.rotate(
-                                  angle: tilts[i],
-                                  child: _Card(card: drawing, width: card * close),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                  ],
+                transform: _cameraOn(focus, scale, center),
+                child: _CardGrid(
+                  grid: grid,
+                  drawings: drawings,
+                  popOf: (i) => ((t - _appears[i]) / 0.08).clamp(0.0, 1.0),
                 ),
               );
             },
@@ -835,6 +960,471 @@ class _DrawingsRevealState extends State<_DrawingsReveal> with SingleTickerProvi
         );
       },
     );
+  }
+}
+
+/// A camera that shows [focus] at [center], at [scale].
+Matrix4 _cameraOn(Offset focus, double scale, Offset center) =>
+    Matrix4.translationValues(center.dx, center.dy, 0)
+        .multiplied(Matrix4.diagonal3Values(scale, scale, 1))
+        .multiplied(Matrix4.translationValues(-focus.dx, -focus.dy, 0));
+
+/// Your drawings on their [grid], laid out as big as close up
+/// ([_Grid.close]).
+class _CardGrid extends StatelessWidget {
+  const _CardGrid({required this.grid, required this.drawings, this.popOf});
+
+  final _Grid grid;
+  final List<CharacterCard> drawings;
+
+  /// How far each card has popped up, from 0 to 1; all of them by default.
+  final double Function(int i)? popOf;
+
+  @override
+  Widget build(BuildContext context) {
+    final close = grid.close;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        for (final (i, drawing) in drawings.indexed)
+          Positioned(
+            left: (i % grid.columns) * grid.step.dx * close,
+            top: (i ~/ grid.columns) * grid.step.dy * close,
+            width: grid.card * close,
+            child: Builder(
+              builder: (context) {
+                final pop = popOf?.call(i) ?? 1.0;
+                return Opacity(
+                  opacity: pop,
+                  child: Transform.scale(
+                    scale: _popScale(pop),
+                    child: Transform.rotate(
+                      angle: grid.tilts[i],
+                      child: _Card(card: drawing, width: grid.card * close),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// How big a card is as it pops up, [pop] from 0 to 1.
+double _popScale(double pop) => 0.4 + 0.6 * Curves.easeOutBack.transform(pop);
+
+/// Everyone's drawings as one grid: it starts as [_DrawingsReveal] ends, on
+/// all of yours, then the camera zooms out further while the other players'
+/// pop up around them in waves, as they come into view. Yours stay in the
+/// middle. Without any of yours, it starts close on the server's
+/// first instead.
+class _ServerReveal extends StatefulWidget {
+  const _ServerReveal({required this.drawings, required this.others});
+
+  final List<CharacterCard> drawings;
+  final _SmallCards others;
+
+  @override
+  State<_ServerReveal> createState() => _ServerRevealState();
+}
+
+class _ServerRevealState extends State<_ServerReveal> with SingleTickerProviderStateMixin {
+  late final _camera = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 3400),
+  );
+  final _patter = _Patter();
+
+  /// The layout for [_laidOutFor], worked out once.
+  _ServerGrid? _layout;
+  (double, double)? _laidOutFor;
+
+  @override
+  void initState() {
+    super.initState();
+    _camera.addListener(() {
+      if (_layout case final layout?) {
+        _patter.at(_camera.value, _camera.duration!, layout.pops);
+      }
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_camera.isDismissed) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _camera.value = 1;
+      } else {
+        _camera.forward();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _camera.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final drawings = widget.drawings;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final view = _Grid.viewOf(constraints);
+        if (_laidOutFor != view) {
+          _laidOutFor = view;
+          _layout = _ServerGrid(drawings.length, widget.others.length, constraints);
+        }
+        final layout = _layout!;
+        final grid = layout.yours;
+        // Built once: only the camera moves over them.
+        final yours = drawings.isEmpty
+            ? null
+            : Transform.scale(
+                scale: 1 / grid.close,
+                alignment: Alignment.topLeft,
+                child: _CardGrid(grid: grid, drawings: drawings),
+              );
+        return AnimatedBuilder(
+          animation: _camera,
+          builder: (context, yours) {
+            final zoom = _ServerGrid.zoomAt(_camera.value);
+            // The grid takes the space it needs, so the headline makes room.
+            final size = Size.lerp(layout.startSize, layout.endSize, zoom)!;
+            return SizedBox.fromSize(
+              size: size,
+              child: Transform(
+                transform: _cameraOn(
+                  Offset.lerp(layout.startFocus, layout.endFocus, zoom)!,
+                  layout.scaleAt(zoom),
+                  size.center(Offset.zero),
+                ),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: CustomPaint(painter: _ServerPainter(layout, widget.others, _camera)),
+                    ),
+                    if (yours != null)
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        width: grid.size.width,
+                        height: grid.size.height,
+                        // Gone once the small ones cover them.
+                        child: Opacity(opacity: layout.smallAt(zoom) == 1 ? 0 : 1, child: yours),
+                      ),
+                    if (yours != null)
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: _ServerPainter(layout, widget.others, _camera, yours: true),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+          child: yours,
+        );
+      },
+    );
+  }
+}
+
+/// Where everyone's cards go around yours: the cells of your grid
+/// ([_Grid]), carried on in every direction, as many as fit the view best.
+/// Positions are from your first card's corner, at your grid's size.
+class _ServerGrid {
+  factory _ServerGrid(int yours, int others, BoxConstraints constraints) {
+    // Without any of yours, the server's first stands in for them.
+    final middle = max(1, yours);
+    final grid = _Grid(middle, constraints);
+    final (width, height) = _Grid.viewOf(constraints);
+    final step = grid.step;
+    final count = yours + others;
+    double scaleOf(int columns, int rows) =>
+        min(1, min(width / (columns * step.dx - _Grid.gap), height / (rows * step.dy - _Grid.gap)));
+    int rowsOf(int columns) => max(grid.rows, (count / columns).ceil());
+    // The number of columns that shows them biggest, the most on a tie.
+    var columns = grid.columns;
+    for (var c = columns + 1; c <= max(count, grid.columns); c++) {
+      if (scaleOf(c, rowsOf(c)) >= scaleOf(columns, rowsOf(columns))) columns = c;
+    }
+    final rows = rowsOf(columns);
+    final left = -((columns - grid.columns) ~/ 2);
+    final top = -((rows - grid.rows) ~/ 2);
+    bool taken(int x, int y) =>
+        x >= 0 && x < grid.columns && y >= 0 && y * grid.columns + x < middle;
+    final cells = [
+      if (yours == 0 && others > 0) (0, 0),
+      for (var y = top; y < top + rows; y++)
+        for (var x = left; x < left + columns; x++)
+          if (!taken(x, y)) (x, y),
+    ].take(others).toList();
+    final bounds = Rect.fromLTWH(
+      left * step.dx,
+      top * step.dy,
+      columns * step.dx - _Grid.gap,
+      rows * step.dy - _Grid.gap,
+    );
+    final closeUp = yours > 0
+        ? 1.0
+        : max(1.0, min(width * 0.7 / grid.card, height * 0.7 / grid.cardHeight));
+    return _ServerGrid._(
+      yours: grid,
+      yourCount: yours,
+      cells: cells,
+      view: Size(width, height),
+      bounds: bounds,
+      startScale: closeUp,
+      endScale: scaleOf(columns, rows),
+    );
+  }
+
+  _ServerGrid._({
+    required this.yours,
+    required this.yourCount,
+    required this.cells,
+    required this.view,
+    required this.bounds,
+    required this.startScale,
+    required this.endScale,
+  });
+
+  final _Grid yours;
+
+  /// How many of the grid's cards are yours.
+  final int yourCount;
+
+  /// The other players' cells, from your first card's.
+  final List<(int, int)> cells;
+  final Size view;
+
+  /// Around all the cells.
+  final Rect bounds;
+
+  /// The camera's scale on your cards alone, and on everyone's.
+  final double startScale;
+  final double endScale;
+
+  Size get startSize => yours.size * startScale;
+  Size get endSize => bounds.size * endScale;
+  Offset get startFocus => yours.size.center(Offset.zero);
+  Offset get endFocus => bounds.center;
+
+  /// When the camera starts zooming out, as a share of the animation.
+  static const _zoomFrom = 0.08;
+
+  /// When the last card pops up.
+  static const _lastCard = 0.88;
+
+  /// How far the camera has zoomed out at [t] of the animation.
+  static double zoomAt(double t) =>
+      Curves.easeInOutCubic.transform(((t - _zoomFrom) / (1 - _zoomFrom)).clamp(0.0, 1.0));
+
+  /// The camera's scale at [zoom]: shrinking by the same share all along.
+  double scaleAt(double zoom) => startScale * pow(endScale / startScale, zoom);
+
+  /// How much of your cards' small images shows at [zoom], in place of the
+  /// ones shown close up.
+  double smallAt(double zoom) => ((0.65 - scaleAt(zoom)) / 0.15).clamp(0.0, 1.0);
+
+  Offset centerOf((int, int) cell) => Offset(
+    cell.$1 * yours.step.dx + yours.card / 2,
+    cell.$2 * yours.step.dy + yours.cardHeight / 2,
+  );
+
+  /// When each of [cells] pops up, as a share of the animation: as the
+  /// camera zooms out far enough to show it, ring by ring.
+  late final List<double> appears = () {
+    // When the camera shows this far from its middle, step by step.
+    const steps = 200;
+    final reach = [for (var i = 0; i <= steps; i++) 1 / scaleAt(zoomAt(i / steps))];
+    return [
+      for (final (i, cell) in cells.indexed)
+        if (yourCount == 0 && i == 0)
+          0.0
+        else
+          () {
+            final from = centerOf(cell) - startFocus;
+            final distance = max(from.dx.abs() / view.width, from.dy.abs() / view.height) * 2;
+            var at = 0;
+            while (at < steps && reach[at] < distance) {
+              at++;
+            }
+            // Those in view from the start come from the middle out too.
+            return min(_lastCard, max(at / steps, _zoomFrom + 0.2 * min(1.0, distance)) + 0.02);
+          }(),
+    ];
+  }();
+
+  /// [appears] in order.
+  late final List<double> pops = [...appears]..sort();
+
+  late final List<double> tilts = _Grid._tilts(cells.length);
+}
+
+/// Paints the other players' cards of [layout] as they pop up, or yours
+/// ([yours]). One painter for hundreds of cards, so they stay smooth.
+class _ServerPainter extends CustomPainter {
+  _ServerPainter(this.layout, this.others, this.camera, {this.yours = false})
+    : super(repaint: Listenable.merge([camera, others]));
+
+  final _ServerGrid layout;
+  final _SmallCards others;
+  final Animation<double> camera;
+
+  /// Paints your cards, small, over the ones shown close up: shrunk that
+  /// far, those would lose their lines.
+  final bool yours;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = camera.value;
+    final grid = layout.yours;
+    final card = Size(grid.card, grid.cardHeight);
+    void paintCard(ui.Image image, Offset center, double tilt, Size size, double opacity) {
+      canvas
+        ..save()
+        ..translate(center.dx, center.dy)
+        ..rotate(tilt)
+        ..drawImageRect(
+          image,
+          Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+          Rect.fromCenter(center: Offset.zero, width: size.width, height: size.height),
+          Paint()
+            ..filterQuality = FilterQuality.medium
+            ..color = Color.fromRGBO(0, 0, 0, opacity),
+        )
+        ..restore();
+    }
+
+    if (yours) {
+      final opacity = layout.smallAt(_ServerGrid.zoomAt(t));
+      if (opacity == 0) return;
+      for (var i = 0; i < layout.yourCount; i++) {
+        final center = layout.centerOf((i % grid.columns, i ~/ grid.columns));
+        paintCard(others.yourImageOf(i), center, grid.tilts[i], card, opacity);
+      }
+      return;
+    }
+    for (final (i, cell) in layout.cells.indexed) {
+      final pop = ((t - layout.appears[i]) / 0.1).clamp(0.0, 1.0);
+      if (pop == 0 && t < 1 && layout.appears[i] > 0) continue;
+      final shown = layout.appears[i] == 0 ? 1.0 : pop;
+      paintCard(
+        others.imageOf(i),
+        layout.centerOf(cell),
+        layout.tilts[i],
+        card * _popScale(shown),
+        shown,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ServerPainter old) => old.layout != layout || old.others != others;
+}
+
+/// Everyone's challengers as small images of their cards, for a grid of
+/// hundreds: the other players' are drawn a few at a time as their sketches
+/// load, blank cards until then. Tells its listeners when more are ready.
+class _SmallCards extends ChangeNotifier {
+  _SmallCards(SeasonRecap recap)
+    : length = recap.others.length,
+      _yours = [for (final card in recap.you.drawings) card.sketch],
+      // About as many pixels in all, however many cards.
+      _width = sqrt(_pixels / max(1, recap.serverDrawings) * cardAspectRatio).clamp(48, 240) {
+    for (final (i, sketch) in recap.others.indexed) {
+      sketch.then((sketch) {
+        if (_disposed || sketch == null) return;
+        _waiting.add((i, sketch));
+        _drawing ??= Timer(Duration.zero, _drawSome);
+      });
+    }
+  }
+
+  static const _pixels = 3000000;
+
+  /// How long drawing them may take at a time, to keep animations smooth.
+  static const _budget = Duration(milliseconds: 4);
+
+  /// How many the other players drew.
+  final int length;
+  final List<Sketch> _yours;
+
+  /// An image's width in pixels.
+  final double _width;
+  final _images = <int, ui.Image>{};
+  final _waiting = <(int, Sketch)>[];
+  Timer? _drawing;
+  var _disposed = false;
+
+  late final ui.Image _blank = _draw(null, _width);
+
+  /// Your challenger [i]'s card, drawn the first time it's needed.
+  ui.Image yourImageOf(int i) => _yourImages[i] ??= _draw(_yours[i], _width);
+  final _yourImages = <int, ui.Image>{};
+
+  /// The other players' challenger [i]'s card, blank while its sketch isn't there.
+  ui.Image imageOf(int i) => _images[i] ?? _blank;
+
+  void _drawSome() {
+    _drawing = null;
+    final watch = Stopwatch()..start();
+    while (_waiting.isNotEmpty && watch.elapsed < _budget) {
+      final (i, sketch) = _waiting.removeLast();
+      // Without any of yours, the first is seen close up.
+      _images[i] = _draw(sketch, i == 0 && _yours.isEmpty ? 480 : _width);
+    }
+    // The next few on the next frame.
+    if (_waiting.isNotEmpty) _drawing = Timer(const Duration(milliseconds: 16), _drawSome);
+    notifyListeners();
+  }
+
+  /// A card with [sketch], like [CardboardCard] small.
+  ui.Image _draw(Sketch? sketch, double width) {
+    final size = Size(width, width / cardAspectRatio);
+    // As thin as on a card of 80.
+    final unit = width / 80;
+    return _image(size, (canvas) {
+      final card = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(3 * unit));
+      canvas
+        ..drawRRect(card, Paint()..color = AppPalette.cardboardEdge)
+        ..drawRRect(card.deflate(unit), Paint()..color = AppPalette.cardboard);
+      if (sketch == null) return;
+      final padding = 2 * unit;
+      canvas.translate(padding, padding);
+      SketchPainter(
+        sketch.marks,
+      ).paint(canvas, Size(size.width - 2 * padding, size.height - 2 * padding));
+    });
+  }
+
+  static ui.Image _image(Size size, void Function(Canvas canvas) paint) {
+    final recorder = ui.PictureRecorder();
+    paint(Canvas(recorder));
+    final picture = recorder.endRecording();
+    try {
+      return picture.toImageSync(size.width.ceil(), size.height.ceil());
+    } finally {
+      picture.dispose();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _drawing?.cancel();
+    for (final image in [..._images.values, ..._yourImages.values]) {
+      image.dispose();
+    }
+    super.dispose();
   }
 }
 

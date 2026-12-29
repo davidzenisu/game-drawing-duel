@@ -8,7 +8,14 @@
 part of '../api.dart';
 
 class SeasonRecapResponse {
-  SeasonRecapResponse({this.players = const [], required this.season, required this.you});
+  SeasonRecapResponse({
+    this.others = const [],
+    this.players = const [],
+    required this.season,
+    required this.you,
+  });
+
+  List<String> others;
 
   List<RecapPlayer> players;
 
@@ -17,6 +24,7 @@ class SeasonRecapResponse {
   RecapYou you;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
+    r'others': others,
     r'players': players,
     r'season': season,
     r'you': you,
@@ -31,6 +39,9 @@ class SeasonRecapResponse {
     }
     final json = value.cast<String, dynamic>();
     return SeasonRecapResponse(
+      others: json[r'others'] is Iterable
+          ? (json[r'others'] as Iterable).cast<String>().toList(growable: false)
+          : const [],
       players: RecapPlayer.listFromJson(json[r'players']),
       season: mapValueOfType<int>(json, r'season')!,
       you: RecapYou.fromJson(json[r'you'])!,

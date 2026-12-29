@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/daily_loop.dart';
+import 'package:frontend/game/rules/models.dart';
+import 'package:frontend/game/rules/season_recap.dart';
 import 'package:frontend/game/rules/seasons.dart';
 import 'package:frontend/game/rules/themes.dart';
 import 'package:frontend/game/screens/daily_hub_screen.dart';
@@ -9,8 +11,10 @@ import 'package:frontend/game/screens/season_recap_screen.dart';
 import 'package:frontend/game/sound.dart';
 import 'package:frontend/game/tutorials.dart';
 import 'package:frontend/game/unavailable.dart';
+import 'package:frontend/game/widgets/card_art.dart';
 import 'package:frontend/game/widgets/hub_tile.dart';
 import 'package:frontend/game/widgets/ticket_chip.dart';
+import 'package:frontend/mockup/bot_artist.dart';
 import 'package:frontend/mockup/mock_game_session.dart';
 
 import '../helpers.dart';
@@ -31,6 +35,9 @@ void main() {
 
     final recap = await game.seasonRecap(1);
     final you = recap.you;
+    // The entire server's: yours and the friends'.
+    expect(recap.others.length, greaterThan(you.drawings.length));
+    expect(recap.serverDrawings, you.drawings.length + recap.others.length);
     // Fought in days 1 to 49: drawn on days -1 to 47.
     expect(you.drawings, isNotEmpty);
     expect(you.drawings.every((c) => c.day <= 47 && c.artist == game.you.name), isTrue);
@@ -74,7 +81,8 @@ void main() {
     addTearDown(tester.view.reset);
     final game = await launchedGame(launchDate: firstMonday, day: 50);
     await game.markTutorialSeen(Tutorial.seasonRecap.key);
-    final you = (await game.seasonRecap(1)).you;
+    final recap = await game.seasonRecap(1);
+    final you = recap.you;
 
     await _openRecap(tester, game);
     // The story's sparkles never stop: pump past its animations instead.
@@ -100,13 +108,41 @@ void main() {
     await next();
     expect(find.text('This season you drew'), findsOneWidget);
     expect(find.text('${you.drawings.length}'), findsOneWidget, reason: 'counted up');
+
+    // The server's page carries on from there: no fade, your cards where they
+    // were, and the count goes on from yours.
+    List<Rect> yourCards() => [
+      for (final card in find.byType(CardboardCard).evaluate())
+        tester.getRect(find.byElementPredicate((e) => e == card)),
+    ];
+    final before = yourCards();
+    expect(before, hasLength(you.drawings.length));
+    await tester.tapAt(const Offset(300, 400));
+    await tester.pump();
+    expect(find.text('This season you drew'), findsNothing, reason: 'no fade');
+    expect(find.text('While the entire server drew'), findsOneWidget);
+    expect(find.text('${you.drawings.length}'), findsOneWidget);
+    final after = yourCards();
+    for (final (i, rect) in before.indexed) {
+      expect(after[i].center, offsetMoreOrLessEquals(rect.center, epsilon: 0.5));
+      expect(after[i].width, moreOrLessEquals(rect.width, epsilon: 0.5));
+    }
+    await settle();
+    await settle();
+    expect(tester.takeException(), isNull, reason: 'fits a phone');
+    expect(find.text('${recap.serverDrawings}'), findsOneWidget, reason: 'counted up');
+    final zoomedOut = yourCards();
+    expect(zoomedOut.first.width, lessThan(before.first.width * 0.6), reason: 'zoomed out');
+    final middle = zoomedOut.reduce((a, b) => a.expandToInclude(b)).center;
+    expect(middle.dx, moreOrLessEquals(180, epsilon: 25), reason: 'yours in the middle');
+
     await next();
     expect(find.text('+${you.boostStars} ★'), findsOneWidget);
     // The left of the screen goes back.
     await tester.tapAt(const Offset(40, 400));
     await tester.pump();
     await settle();
-    expect(find.text('This season you drew'), findsOneWidget);
+    expect(find.text('While the entire server drew'), findsOneWidget);
     await next();
     await next();
     expect(find.text('Your biggest fan'), findsOneWidget);
@@ -239,6 +275,17 @@ void main() {
     expect(pops, lessThanOrEqualTo(you.drawings.length));
     expect(sound.played.last, 'reward.mp3');
 
+    // Everyone's pop up in waves, then chime.
+    sound.played.clear();
+    await tester.tapAt(const Offset(300, 400));
+    for (var i = 0; i < 35; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(sound.played.first, 'fight_swing.mp3');
+    final waves = sound.played.where((file) => file == 'recap_pop.mp3').length;
+    expect(waves, inInclusiveRange(4, 35), reason: 'a sound a wave, not a card');
+    expect(sound.played, contains('reward.mp3'));
+
     // Leaving a page early leaves its sounds unplayed.
     sound.played.clear();
     await tester.tapAt(const Offset(300, 400));
@@ -271,6 +318,37 @@ void main() {
     await settle();
     expect(sound.track, GameSound.musicFile);
   });
+
+  // Hundreds of cards, a few, none of yours, or none at all.
+  for (final (yours, others) in [(48, 440), (2, 3), (1, 0), (0, 30), (0, 1), (0, 0)]) {
+    testWidgets('the server page with $yours challengers of yours and $others others', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final game = _RecapGame(yours, others);
+      await tester.pumpWidget(MaterialApp(home: SeasonRecapScreen(controller: game, season: 1)));
+      await tester.pump();
+      for (var page = 0; page < 2; page++) {
+        await tester.pump(const Duration(seconds: 1));
+        await tester.tapAt(const Offset(300, 400));
+        await tester.pump();
+      }
+      for (var i = 0; i < 40; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.takeException(), isNull);
+      }
+      if (yours + others == 0) {
+        expect(find.textContaining('sharpening its pencils'), findsOneWidget);
+        return;
+      }
+      expect(find.text('${yours + others}'), findsOneWidget);
+      expect(find.text('While the entire server drew'), yours > 0 ? findsOneWidget : findsNothing);
+      expect(find.text('The entire server drew'), yours > 0 ? findsNothing : findsOneWidget);
+      expect(find.byType(CardboardCard), findsNWidgets(yours));
+    });
+  }
 
   testWidgets("before season 2, the heroes menu's recap says when it opens", (tester) async {
     tester.view.physicalSize = const Size(360, 800);
@@ -413,6 +491,48 @@ void main() {
     await game.seenRecap(1);
     expect(game.tickets, before + Seasons.recapPulls, reason: 'once');
   });
+}
+
+/// A game whose season 1 recap has as many challengers as asked for, every
+/// seventh of the others' drawings failing to load.
+class _RecapGame extends MockGameSession {
+  _RecapGame(this.yours, this.others);
+
+  final int yours;
+  final int others;
+
+  @override
+  List<int> get unseenRecaps => const [];
+
+  @override
+  Future<SeasonRecap> seasonRecap(int season, {bool preview = false}) async {
+    final artist = BotArtist(1);
+    return SeasonRecap(
+      season: season,
+      players: const [],
+      you: RecapYou(
+        drawings: [
+          for (var i = 0; i < yours; i++)
+            CharacterCard(
+              id: '$i',
+              subject: 'Sam',
+              title: 'Challenger $i',
+              rarity: Rarity.basic,
+              prompt: 'Challenger',
+              artist: 'You',
+              sketch: artist.doodle('challenger'),
+              day: i + 1,
+            ),
+        ],
+        boostStars: 0,
+        top: const [],
+      ),
+      others: [
+        for (var i = 0; i < others; i++)
+          Future.value(i % 7 == 6 ? null : artist.doodle('challenger')),
+      ],
+    );
+  }
 }
 
 /// Opens season 1's recap from the heroes menu's season highlights.
