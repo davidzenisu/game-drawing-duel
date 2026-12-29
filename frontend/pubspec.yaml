@@ -12,9 +12,11 @@ dependencies:
   clock: ^1.1.2
   flutter:
     sdk: flutter
+  flutter_soloud: ^4.1.7
   flutter_web_plugins:
     sdk: flutter
   http: ^1.6.0
+  path_provider: ^2.1.6
   web: ^1.1.1
 
 dev_dependencies:

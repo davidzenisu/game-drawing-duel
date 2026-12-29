@@ -10,13 +10,15 @@ import 'feature_flags.dart';
 import 'game/game_host.dart';
 import 'game/game_session.dart';
 import 'mockup/mock_game_session.dart';
+import 'platform/device.dart';
 
 const _auth0Domain = String.fromEnvironment('AUTH0_DOMAIN');
 const _auth0ClientId = String.fromEnvironment('AUTH0_CLIENT_ID');
 const _auth0Audience = String.fromEnvironment('AUTH0_AUDIENCE');
 const _apiUrl = String.fromEnvironment('API_URL');
 
-void main() {
+Future<void> main() async {
+  await prepareDevice();
   // The game handles the browser's back button itself (`BackGuard`), so
   // Flutter's own browser history must stay out of it.
   setUrlStrategy(null);
