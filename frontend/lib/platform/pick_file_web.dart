@@ -3,17 +3,13 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
 
-/// Whether [pickTextFile] works here: on the web, it does.
-const canPickFile = true;
-
-/// Opens the browser's file picker for the file types in [accept] (e.g.
-/// `.csv,text/csv`) and reads the picked file as UTF-8 text; null if none
-/// was picked.
-Future<String?> pickTextFile({required String accept}) {
+/// Opens the browser's file picker for CSV files and reads the picked one as
+/// UTF-8 text; null if none was picked.
+Future<String?> pickCsvFile() {
   final picked = Completer<String?>();
   final input = web.HTMLInputElement()
     ..type = 'file'
-    ..accept = accept
+    ..accept = '.csv,text/csv'
     ..style.display = 'none';
   void done(String? text) {
     if (!picked.isCompleted) picked.complete(text);

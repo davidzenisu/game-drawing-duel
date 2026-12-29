@@ -1,6 +1,5 @@
-/// Lets the player pick a text file, e.g. a CSV file of prompts, through
-/// the browser's file picker on the web; not available elsewhere
-/// ([canPickFile]).
+/// Lets the player pick a CSV file, e.g. of prompts, through the browser's
+/// file picker on the web, through the phone's elsewhere.
 library;
 
-export 'pick_file_stub.dart' if (dart.library.js_interop) 'pick_file_web.dart';
+export 'pick_file_device.dart' if (dart.library.js_interop) 'pick_file_web.dart';

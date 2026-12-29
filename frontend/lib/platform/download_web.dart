@@ -3,11 +3,11 @@ import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
-/// Whether [downloadFile] works here: on the web, it does.
-const canDownload = true;
+/// Whether [handOverFile] shares the file rather than downloading it.
+const sharesFiles = false;
 
 /// Hands [bytes] to the browser as a download named [name].
-Future<void> downloadFile(Uint8List bytes, {required String name, required String mimeType}) async {
+Future<void> handOverFile(Uint8List bytes, {required String name, required String mimeType}) async {
   final blob = web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: mimeType));
   final url = web.URL.createObjectURL(blob);
   final link = web.HTMLAnchorElement()

@@ -9,10 +9,10 @@ import '../png_text.dart';
 import '../rules/models.dart';
 import 'sketch_canvas.dart';
 
-/// App bar action saving a drawing as a PNG on its cardboard card, named
-/// after the character ([subject] and [title], [drawingFileName]), with its [details] as text
-/// fields of the PNG ([PngText]). Only where the browser can download
-/// ([canDownload]); hidden elsewhere.
+/// App bar action downloading a drawing, or in the app sharing it
+/// ([sharesFiles]), as a PNG on its cardboard card, named after the character
+/// ([subject] and [title], [drawingFileName]), with its [details] as text
+/// fields of the PNG ([PngText]).
 class DownloadDrawingButton extends StatefulWidget {
   const DownloadDrawingButton({
     super.key,
@@ -20,32 +20,31 @@ class DownloadDrawingButton extends StatefulWidget {
     required this.subject,
     required this.title,
     this.details,
-    this.available = canDownload,
-    this.save = downloadFile,
+    this.shares = sharesFiles,
+    this.save = handOverFile,
   });
 
   /// For a character of the pool, with what the game shows of it
   /// ([DrawingDetails.ofCard]).
-  DownloadDrawingButton.card(CharacterCard card, {Key? key, bool available = canDownload})
+  DownloadDrawingButton.card(CharacterCard card, {Key? key})
     : this(
         key: key,
         sketch: card.sketch,
         subject: card.subject,
         title: card.title,
         details: () => DrawingDetails.ofCard(card),
-        available: available,
       );
 
   final Sketch sketch;
   final String subject;
   final String title;
 
-  /// The details to write into the PNG, worked out when downloading.
+  /// The details to write into the PNG, worked out when it's tapped.
   final FutureOr<Map<String, String>> Function()? details;
 
-  /// Whether downloads work here, and how they're saved: [canDownload] and
-  /// [downloadFile] unless a test says otherwise.
-  final bool available;
+  /// Whether the file is shared or downloaded, and how: [sharesFiles] and
+  /// [handOverFile] unless a test says otherwise.
+  final bool shares;
   final Future<void> Function(Uint8List bytes, {required String name, required String mimeType})
   save;
 
@@ -69,9 +68,9 @@ class _DownloadDrawingButtonState extends State<DownloadDrawingButton> {
       );
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text("Couldn't download the drawing.")));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("Couldn't ${widget.shares ? 'share' : 'download'} the drawing.")),
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -80,13 +79,12 @@ class _DownloadDrawingButtonState extends State<DownloadDrawingButton> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.available) return const SizedBox.shrink();
     return IconButton(
       onPressed: _saving ? null : _download,
-      tooltip: 'Download drawing',
+      tooltip: widget.shares ? 'Share drawing' : 'Download drawing',
       icon: _saving
           ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
-          : const Icon(Icons.download_rounded),
+          : Icon(widget.shares ? Icons.share_rounded : Icons.download_rounded),
     );
   }
 }

@@ -20,13 +20,13 @@ import '../widgets/game_action.dart';
 /// Both can also be added many at once from a CSV file (see [ContentCsv]):
 /// a file with any wrong row adds nothing.
 class ContentScreen extends StatefulWidget {
-  const ContentScreen({super.key, required this.controller, this.pickCsv});
+  const ContentScreen({super.key, required this.controller, this.pickCsv = pickCsvFile});
 
   final GameSession controller;
 
-  /// Picks a CSV file and reads it, null if none was picked: the browser's
-  /// file picker unless given, e.g. by tests. No upload where there's none.
-  final Future<String?> Function()? pickCsv;
+  /// Picks a CSV file and reads it, null if none was picked: [pickCsvFile]
+  /// unless a test says otherwise.
+  final Future<String?> Function() pickCsv;
 
   @override
   State<ContentScreen> createState() => _ContentScreenState();
@@ -65,13 +65,10 @@ class _ContentScreenState extends State<ContentScreen> {
     super.dispose();
   }
 
-  Future<String?> Function()? get _pickCsv =>
-      widget.pickCsv ?? (canPickFile ? () => pickTextFile(accept: '.csv,text/csv') : null);
-
   /// The text of a CSV file the editor picks, null if none.
   Future<String?> _readCsv() async {
     try {
-      return await _pickCsv!();
+      return await widget.pickCsv();
     } catch (_) {
       if (mounted) _say("Couldn't read the file. Is it a text file in UTF-8?");
       return null;
@@ -416,12 +413,10 @@ class _ContentScreenState extends State<ContentScreen> {
                     child: const Text('Add'),
                   ),
                 ),
-                if (_pickCsv != null) ...[
-                  const SizedBox(height: 8),
-                  _upload(context, ContentCsv.hintsHeader, [
-                    for (final p in HintPool.values) p.name,
-                  ], _uploadHints),
-                ],
+                const SizedBox(height: 8),
+                _upload(context, ContentCsv.hintsHeader, [
+                  for (final p in HintPool.values) p.name,
+                ], _uploadHints),
                 const SizedBox(height: 16),
                 if (entries == null)
                   const Center(
@@ -494,12 +489,10 @@ class _ContentScreenState extends State<ContentScreen> {
           child: const Text('Add'),
         ),
       ),
-      if (_pickCsv != null) ...[
-        const SizedBox(height: 8),
-        _upload(context, ContentCsv.setupHeader, [
-          for (final p in SetupPrompt.values) p.name,
-        ], _uploadSetup),
-      ],
+      const SizedBox(height: 8),
+      _upload(context, ContentCsv.setupHeader, [
+        for (final p in SetupPrompt.values) p.name,
+      ], _uploadSetup),
       const SizedBox(height: 16),
       if (entries == null)
         const Center(

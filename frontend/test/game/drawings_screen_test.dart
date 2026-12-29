@@ -79,7 +79,7 @@ void main() {
       MaterialApp(
         home: DrawingsScreen(
           controller: game,
-          available: true,
+          shares: false,
           save: (bytes, {required name, required mimeType}) async {
             saved[name] = bytes;
             next.complete();
