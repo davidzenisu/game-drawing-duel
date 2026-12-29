@@ -27,9 +27,9 @@ def get_season_recap(
 ) -> SeasonRecapResponse:
     """`season`'s recap, from the first day of the next season on: your own
     season (your drawings, the boost stars they got and from whom most, your
-    most boosted, your best win and your nemesis, your hurrier) and every
-    player's season totals of the week stats with their trophies and the
-    season champions. Speed mode sessions have no seasons.
+    most boosted, your best win and your nemesis, your hurrier), the other
+    players' challengers, and every player's season totals of the week stats
+    with their trophies and the season champions. Speed mode sessions have no seasons.
 
     With `preview`, for server admins to test it on a live server: the
     season going on too, with its numbers up to today."""
@@ -123,6 +123,7 @@ def _response(recap: season_recap.Recap) -> SeasonRecapResponse:
             )
             for p in recap.players
         ],
+        others=recap.others,
         you=RecapYou(
             drawings=[character(c) for c in you.drawings],
             boost_stars=you.boost_stars,

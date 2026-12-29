@@ -4011,8 +4011,17 @@
         "type": "object"
       },
       "SeasonRecapResponse": {
-        "description": "A finished season's recap, open from the first day of the next\nseason: your own season, and every player's season totals.",
+        "description": "A finished season's recap, open from the first day of the next\nseason: your own season, every player's season totals and the\nentire server's challengers.",
         "properties": {
+          "others": {
+            "default": [],
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Others",
+            "type": "array"
+          },
           "players": {
             "items": {
               "$ref": "#/components/schemas/RecapPlayer"
@@ -5578,7 +5587,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.118.0"
+    "version": "0.119.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -8599,7 +8608,7 @@
     },
     "/servers/{code}/seasons/{season}/recap": {
       "get": {
-        "description": "`season`'s recap, from the first day of the next season on: your own\nseason (your drawings, the boost stars they got and from whom most, your\nmost boosted, your best win and your nemesis, your hurrier) and every\nplayer's season totals of the week stats with their trophies and the\nseason champions. Speed mode sessions have no seasons.\n\nWith `preview`, for server admins to test it on a live server: the\nseason going on too, with its numbers up to today.",
+        "description": "`season`'s recap, from the first day of the next season on: your own\nseason (your drawings, the boost stars they got and from whom most, your\nmost boosted, your best win and your nemesis, your hurrier), the other\nplayers' challengers, and every player's season totals of the week stats\nwith their trophies and the season champions. Speed mode sessions have no seasons.\n\nWith `preview`, for server admins to test it on a live server: the\nseason going on too, with its numbers up to today.",
         "operationId": "get_season_recap_servers__code__seasons__season__recap_get",
         "parameters": [
           {

@@ -69,6 +69,11 @@ mixin _Seasons on _ApiSessionBase {
         nemesis: await fight(you.nemesis),
         hurrier: total(you.hurrier),
       ),
+      // Last, so they load after the drawings the recap waits for.
+      others: [
+        for (final id in recap.others)
+          _characterSketch(id).then<Sketch?>((sketch) => sketch, onError: (Object _) => null),
+      ],
     );
   }
 }

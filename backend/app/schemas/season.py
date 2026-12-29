@@ -1,3 +1,5 @@
+import uuid
+
 from pydantic import BaseModel
 
 from app.schemas.character import CharacterResponse
@@ -79,9 +81,14 @@ class RecapYou(BaseModel):
 
 class SeasonRecapResponse(BaseModel):
     """A finished season's recap, open from the first day of the next
-    season: your own season, and every player's season totals."""
+    season: your own season, every player's season totals and the
+    entire server's challengers."""
 
     season: int
     # In roster order.
     players: list[RecapPlayer]
     you: RecapYou
+    # The challengers the other players drew that were fought in the season,
+    # by day: only their ids, as there can be hundreds, for their drawings
+    # (`POST /characters/sketches`).
+    others: list[uuid.UUID] = []

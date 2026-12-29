@@ -12,6 +12,8 @@ sessions have no seasons, and no recap.
   defeated you, given up or not (by its stars in the fight with its win
   rate extra stars, the earlier on a tie), and the player whose hurries hit
   you most, with a few of their messages.
+- **The entire server**: the other players' challengers fought in the
+  season's weeks, by the same rule as yours, for the grid of them all.
 - **Players**: every player's season totals of the week stats
   (`player_stats.values` over the season's days; the Addict stat its
   longest streak within the season), the trophies they won in its weeks,
@@ -171,6 +173,8 @@ class Recap:
     season: int
     players: list[Player]
     you: You
+    # The other players' challengers fought in the season, by day.
+    others: list[uuid.UUID]
     # Who wrote each challenger's prompt, by character id
     # (`days.prompt_authors`).
     authors: dict[uuid.UUID, tuple[int | None, bool]]
@@ -197,6 +201,7 @@ def recap(
         season=season,
         players=_players(session, server, first, last),
         you=you,
+        others=_others(session, server, seat, first, last),
         authors=days.prompt_authors(session, server, challengers),
     )
 
@@ -279,6 +284,27 @@ def _you(
         best_win=_strongest(session, seat, first, last, won=True),
         nemesis=_strongest(session, seat, first, last, won=False),
         hurrier=_hurrier(session, server, seat, first, last),
+    )
+
+
+def _others(
+    session: Session, server: Server, seat: ServerSeat, first: int, last: int
+) -> list[uuid.UUID]:
+    """The challengers the other players drew that were fought from day
+    `first` to day `last`, by day, like `seat`'s own (`_you`)."""
+    drawn_from, drawn_to = days.drawn_for_fights(first, last)
+    return list(
+        session.scalars(
+            select(Character.id)
+            .where(
+                Character.server_id == server.id,
+                Character.assignment_id.is_(None),
+                Character.artist_seat_id != seat.id,
+                Character.day >= drawn_from,
+                Character.day <= drawn_to,
+            )
+            .order_by(Character.day, Character.id)
+        )
     )
 
 

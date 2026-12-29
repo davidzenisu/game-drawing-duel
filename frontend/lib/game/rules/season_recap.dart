@@ -5,7 +5,12 @@ import 'models.dart';
 /// every player's season totals. It opens on the first day of the next
 /// season, for good; speed mode has none. Nothing to play and nothing to win.
 class SeasonRecap {
-  const SeasonRecap({required this.season, required this.players, required this.you});
+  const SeasonRecap({
+    required this.season,
+    required this.players,
+    required this.you,
+    this.others = const [],
+  });
 
   final int season;
 
@@ -14,6 +19,14 @@ class SeasonRecap {
 
   /// Your own season.
   final RecapYou you;
+
+  /// The drawings of the challengers the other players drew that were fought
+  /// in the season's weeks, by day: hundreds, so they load in the background,
+  /// each null if it couldn't be loaded.
+  final List<Future<Sketch?>> others;
+
+  /// How many challengers the entire server drew, yours included.
+  int get serverDrawings => you.drawings.length + others.length;
 
   /// The players who share the first place of [stat], none if nobody scored.
   List<Player> championsOf(PlayerStatKind stat) => [

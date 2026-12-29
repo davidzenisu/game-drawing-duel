@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.119.0] - 2026-12-29
+
+### Added
+- **Season recap**: after all the challengers you drew, the camera now zooms
+  out even further, to every challenger the entire server drew that season,
+  with yours glowing in the middle.
+
 ## [0.118.0] - 2026-12-28
 
 ### Added

@@ -188,6 +188,40 @@ class SeasonRecapTests(ArenaTestCase):
                     rules.BOOST_CHALLENGERS * boost_balance.stars(session, server, day),
                 )
 
+    def test_the_entire_servers_challengers(self) -> None:
+        with self.session_factory() as session:
+            seats = {s: self.seat(session, s).id for s in PLAYERS}
+            # As if it were the next season's: not counted.
+            session.scalars(
+                select(Character)
+                .where(
+                    Character.artist_seat_id == seats[PLAYERS[1]],
+                    Character.assignment_id.is_(None),
+                )
+                .limit(1)
+            ).one().day = 13
+            session.commit()
+            # Fought on days 1 to 14: drawn on days -1 to 12.
+            drawn = session.execute(
+                select(Character.id, Character.artist_seat_id, Character.day).where(
+                    Character.assignment_id.is_(None), Character.day <= 12
+                )
+            ).all()
+        day_of = {str(id): day for id, _, day in drawn}
+        for subject in PLAYERS:
+            recap = self.recap(1, subject).json()
+            others = recap["others"]
+            self.assertTrue(others)
+            self.assertEqual(
+                Counter(others),
+                Counter(str(id) for id, artist, _ in drawn if artist != seats[subject]),
+            )
+            self.assertEqual(
+                [day_of[id] for id in others], sorted(day_of[id] for id in others)
+            )
+            mine = [c["id"] for c in recap["you"]["drawings"]]
+            self.assertEqual({*mine, *others}, set(day_of), "everyone's together")
+
     def test_your_best_win_and_your_nemesis(self) -> None:
         you = self.recap(1).json()["you"]
         with self.session_factory() as session:
