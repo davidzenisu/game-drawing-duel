@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/game/rules/daily_loop.dart';
@@ -319,6 +321,57 @@ void main() {
     expect(sound.track, GameSound.musicFile);
   });
 
+  testWidgets("the server page waits for everyone's drawings before it zooms out", (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<void> openServerPage(Future<void> loaded) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SeasonRecapScreen(controller: _RecapGame(12, 60, loaded: loaded), season: 1),
+        ),
+      );
+      await tester.pump();
+      for (var page = 0; page < 2; page++) {
+        await tester.pump(const Duration(seconds: 3));
+        await tester.tapAt(const Offset(300, 400));
+        await tester.pump();
+      }
+    }
+
+    double cardWidth() => tester.getRect(find.byType(CardboardCard).first).width;
+    Future<void> pumpFor(int seconds) async {
+      for (var i = 0; i < seconds * 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    // Still loading: a spinner for the count, and the camera stays on yours.
+    final loaded = Completer<void>();
+    await openServerPage(loaded.future);
+    final width = cardWidth();
+    await pumpFor(5);
+    expect(find.text('While the entire server drew'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(cardWidth(), width);
+    // All there: off it goes.
+    loaded.complete();
+    await pumpFor(5);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('72'), findsOneWidget);
+    expect(cardWidth(), lessThan(width));
+
+    // They never come: it doesn't wait forever.
+    await openServerPage(Completer<void>().future);
+    await pumpFor(9);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await pumpFor(6);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('72'), findsOneWidget);
+    expect(cardWidth(), lessThan(width));
+  });
+
   // Hundreds of cards, a few, none of yours, or none at all.
   for (final (yours, others) in [(48, 440), (2, 3), (1, 0), (0, 30), (0, 1), (0, 0)]) {
     testWidgets('the server page with $yours challengers of yours and $others others', (
@@ -496,10 +549,13 @@ void main() {
 /// A game whose season 1 recap has as many challengers as asked for, every
 /// seventh of the others' drawings failing to load.
 class _RecapGame extends MockGameSession {
-  _RecapGame(this.yours, this.others);
+  _RecapGame(this.yours, this.others, {this.loaded});
 
   final int yours;
   final int others;
+
+  /// When the others' drawings are loaded; right away by default.
+  final Future<void>? loaded;
 
   @override
   List<int> get unseenRecaps => const [];
@@ -529,7 +585,9 @@ class _RecapGame extends MockGameSession {
       ),
       others: [
         for (var i = 0; i < others; i++)
-          Future.value(i % 7 == 6 ? null : artist.doodle('challenger')),
+          (loaded ?? Future<void>.value()).then(
+            (_) => i % 7 == 6 ? null : artist.doodle('challenger'),
+          ),
       ],
     );
   }

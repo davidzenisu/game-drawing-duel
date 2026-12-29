@@ -408,7 +408,8 @@ class _Story extends StatelessWidget {
     return switch (page) {
       _StoryPage.intro => [(250, sound.starDrop)],
       _StoryPage.drawings => [if (you.drawings.isNotEmpty) (2450, sound.reward)],
-      _StoryPage.server => [if (recap.serverDrawings > 0) (3000, sound.reward)],
+      // Its chime comes from [_ServerReveal]: it may wait for the drawings.
+      _StoryPage.server => [],
       _StoryPage.boosts => [
         if (you.boostStars > 0) ...[(150, sound.starDrop), (1750, sound.reward)],
       ],
@@ -736,16 +737,63 @@ class _DrawingsPage extends StatelessWidget {
 
 /// The entire server's drawings: on from your own ([_DrawingsPage]), all
 /// zoomed out, the camera zooms out further until everyone's show.
-class _ServerPage extends StatelessWidget {
+///
+/// It waits for all of their cards to be ready ([_SmallCards.isReady]), so
+/// none shows up blank and fills in later: usually they are by now.
+class _ServerPage extends StatefulWidget {
   const _ServerPage({required this.recap, required this.others});
 
   final SeasonRecap recap;
   final _SmallCards others;
 
   @override
+  State<_ServerPage> createState() => _ServerPageState();
+}
+
+class _ServerPageState extends State<_ServerPage> {
+  /// How long it waits for the cards at most: on a very slow connection the
+  /// missing ones fill in as they come.
+  static const _longest = Duration(seconds: 10);
+
+  late bool _waiting = !widget.others.isReady;
+  Timer? _patience;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_waiting) return;
+    widget.others
+      ..hurry = true
+      ..addListener(_check);
+    _patience = Timer(_longest, _start);
+  }
+
+  void _check() {
+    if (widget.others.isReady) _start();
+  }
+
+  void _start() {
+    _stopWaiting();
+    setState(() => _waiting = false);
+  }
+
+  void _stopWaiting() {
+    _patience?.cancel();
+    widget.others
+      ..hurry = false
+      ..removeListener(_check);
+  }
+
+  @override
+  void dispose() {
+    if (_waiting) _stopWaiting();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final yours = recap.you.drawings;
-    final count = recap.serverDrawings;
+    final yours = widget.recap.you.drawings;
+    final count = widget.recap.serverDrawings;
     if (count == 0) {
       return const Column(
         mainAxisSize: MainAxisSize.min,
@@ -759,20 +807,31 @@ class _ServerPage extends StatelessWidget {
       caption: yours.isEmpty ? 'The entire server drew' : 'While the entire server drew',
       count: count,
       from: yours.length,
-      grid: _ServerReveal(drawings: yours, others: others),
+      waiting: _waiting,
+      grid: _ServerReveal(drawings: yours, others: widget.others, waiting: _waiting),
     );
   }
 }
 
 /// A page with a [grid] of cards under how many there are ([count]).
 class _GridPage extends StatelessWidget {
-  const _GridPage({required this.caption, required this.count, required this.grid, this.from = 0});
+  const _GridPage({
+    required this.caption,
+    required this.count,
+    required this.grid,
+    this.from = 0,
+    this.waiting = false,
+  });
 
   final String caption;
   final int count;
 
   /// Where the count starts.
   final int from;
+
+  /// Whether the cards are still on their way: a spinner stands in for the
+  /// count until they're there.
+  final bool waiting;
   final Widget grid;
 
   @override
@@ -790,7 +849,18 @@ class _GridPage extends StatelessWidget {
         _Headline(count == 1 ? 'challenger' : 'challengers', delay: 300),
         _Pop(
           delay: 150,
-          child: _CountUp(value: count, from: from, style: _bigNumber(context)),
+          child: waiting
+              ? Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // As tall as the count, so nothing moves once it shows.
+                    ExcludeSemantics(
+                      child: Opacity(opacity: 0, child: Text('0', style: _bigNumber(context))),
+                    ),
+                    const CircularProgressIndicator(color: Colors.white),
+                  ],
+                )
+              : _CountUp(value: count, from: from, style: _bigNumber(context)),
         ),
         _Caption(caption),
       ],
@@ -1021,10 +1091,13 @@ double _popScale(double pop) => 0.4 + 0.6 * Curves.easeOutBack.transform(pop);
 /// middle. Without any of yours, it starts close on the server's
 /// first instead.
 class _ServerReveal extends StatefulWidget {
-  const _ServerReveal({required this.drawings, required this.others});
+  const _ServerReveal({required this.drawings, required this.others, required this.waiting});
 
   final List<CharacterCard> drawings;
   final _SmallCards others;
+
+  /// Holds the camera where it starts.
+  final bool waiting;
 
   @override
   State<_ServerReveal> createState() => _ServerRevealState();
@@ -1036,6 +1109,7 @@ class _ServerRevealState extends State<_ServerReveal> with SingleTickerProviderS
     duration: const Duration(milliseconds: 3400),
   );
   final _patter = _Patter();
+  var _chimed = false;
 
   /// The layout for [_laidOutFor], worked out once.
   _ServerGrid? _layout;
@@ -1048,13 +1122,26 @@ class _ServerRevealState extends State<_ServerReveal> with SingleTickerProviderS
       if (_layout case final layout?) {
         _patter.at(_camera.value, _camera.duration!, layout.pops);
       }
+      if (_chimed || _camera.value < _ServerGrid._lastCard) return;
+      _chimed = true;
+      sound.reward();
     });
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_camera.isDismissed) {
+    _start();
+  }
+
+  @override
+  void didUpdateWidget(_ServerReveal old) {
+    super.didUpdateWidget(old);
+    _start();
+  }
+
+  void _start() {
+    if (_camera.isDismissed && !widget.waiting) {
       if (MediaQuery.disableAnimationsOf(context)) {
         _camera.value = 1;
       } else {
@@ -1287,142 +1374,240 @@ class _ServerPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final t = camera.value;
     final grid = layout.yours;
-    final card = Size(grid.card, grid.cardHeight);
-    void paintCard(ui.Image image, Offset center, double tilt, Size size, double opacity) {
-      canvas
-        ..save()
-        ..translate(center.dx, center.dy)
-        ..rotate(tilt)
-        ..drawImageRect(
-          image,
-          Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
-          Rect.fromCenter(center: Offset.zero, width: size.width, height: size.height),
-          Paint()
-            ..filterQuality = FilterQuality.medium
-            ..color = Color.fromRGBO(0, 0, 0, opacity),
-        )
-        ..restore();
-    }
-
+    final sprites = _Sprites(others, grid.card);
     if (yours) {
       final opacity = layout.smallAt(_ServerGrid.zoomAt(t));
       if (opacity == 0) return;
       for (var i = 0; i < layout.yourCount; i++) {
         final center = layout.centerOf((i % grid.columns, i ~/ grid.columns));
-        paintCard(others.yourImageOf(i), center, grid.tilts[i], card, opacity);
+        sprites.add(i, center, grid.tilts[i], 1, opacity);
       }
-      return;
+    } else {
+      for (final (i, cell) in layout.cells.indexed) {
+        final appears = layout.appears[i];
+        final pop = appears == 0 ? 1.0 : ((t - appears) / 0.1).clamp(0.0, 1.0);
+        if (pop == 0) continue;
+        sprites.add(
+          layout.yourCount + i,
+          layout.centerOf(cell),
+          layout.tilts[i],
+          _popScale(pop),
+          pop,
+        );
+      }
     }
-    for (final (i, cell) in layout.cells.indexed) {
-      final pop = ((t - layout.appears[i]) / 0.1).clamp(0.0, 1.0);
-      if (pop == 0 && t < 1 && layout.appears[i] > 0) continue;
-      final shown = layout.appears[i] == 0 ? 1.0 : pop;
-      paintCard(
-        others.imageOf(i),
-        layout.centerOf(cell),
-        layout.tilts[i],
-        card * _popScale(shown),
-        shown,
-      );
-    }
+    sprites.paint(canvas);
   }
 
   @override
   bool shouldRepaint(_ServerPainter old) => old.layout != layout || old.others != others;
 }
 
+/// The cards one frame shows, painted sheet by sheet ([_SmallCards]).
+class _Sprites {
+  _Sprites(this.cards, this.width);
+
+  final _SmallCards cards;
+
+  /// A card's width at scale 1.
+  final double width;
+  final _bySheet = <int, (List<RSTransform>, List<Rect>, List<Color>)>{};
+
+  void add(int card, Offset center, double tilt, double scale, double opacity) {
+    final source = cards.slotOf(card);
+    final (transforms, sources, colors) = _bySheet[card ~/ _SmallCards.perSheet] ??= ([], [], []);
+    transforms.add(
+      RSTransform.fromComponents(
+        rotation: tilt,
+        scale: scale * width / source.width,
+        anchorX: source.width / 2,
+        anchorY: source.height / 2,
+        translateX: center.dx,
+        translateY: center.dy,
+      ),
+    );
+    sources.add(source);
+    colors.add(Color.fromRGBO(255, 255, 255, opacity));
+  }
+
+  void paint(Canvas canvas) {
+    for (final MapEntry(key: sheet, value: (transforms, sources, colors)) in _bySheet.entries) {
+      canvas.drawAtlas(
+        cards.sheet(sheet),
+        transforms,
+        sources,
+        colors,
+        BlendMode.modulate,
+        null,
+        Paint()..filterQuality = FilterQuality.medium,
+      );
+    }
+  }
+}
+
 /// Everyone's challengers as small images of their cards, for a grid of
-/// hundreds: the other players' are drawn a few at a time as their sketches
-/// load, blank cards until then. Tells its listeners when more are ready.
+/// hundreds: yours first, then the other players'. They share sheets of
+/// [perSheet], drawn one after another as their sketches load, which is a
+/// lot faster than an image each. Tells its listeners when more are ready.
 class _SmallCards extends ChangeNotifier {
   _SmallCards(SeasonRecap recap)
     : length = recap.others.length,
-      _yours = [for (final card in recap.you.drawings) card.sketch],
-      // About as many pixels in all, however many cards.
-      _width = sqrt(_pixels / max(1, recap.serverDrawings) * cardAspectRatio).clamp(48, 240) {
-    for (final (i, sketch) in recap.others.indexed) {
-      sketch.then((sketch) {
-        if (_disposed || sketch == null) return;
-        _waiting.add((i, sketch));
-        _drawing ??= Timer(Duration.zero, _drawSome);
-      });
+      _sketches = [
+        for (final card in recap.you.drawings) card.sketch,
+        for (final _ in recap.others) null,
+      ],
+      // About as many pixels in all, however many cards; without any of
+      // yours, the first is seen close up.
+      _width = sqrt(
+        _pixels / max(1, recap.serverDrawings) * cardAspectRatio,
+      ).clamp(recap.you.drawings.isEmpty ? 96 : 48, 240).ceilToDouble() {
+    final yours = recap.you.drawings.length;
+    for (var n = 0; n * perSheet < _sketches.length; n++) {
+      final cards = _cardsOf(n);
+      final others = [
+        for (final i in cards)
+          if (i >= yours) i,
+      ];
+      _loading[n] = others.length;
+      for (final i in others) {
+        recap.others[i - yours].then((sketch) {
+          if (_disposed) return;
+          _sketches[i] = sketch;
+          _loading[n] = _loading[n]! - 1;
+          _drawNext();
+        });
+      }
     }
+    _drawNext();
   }
 
   static const _pixels = 3000000;
 
-  /// How long drawing them may take at a time, to keep animations smooth.
-  static const _budget = Duration(milliseconds: 4);
+  /// How many cards share a sheet, and how many of them side by side.
+  static const perSheet = 8;
+  static const _across = 4;
+
+  /// Between the cards of a sheet, so none shows at another's edge.
+  static const _gap = 4.0;
 
   /// How many the other players drew.
   final int length;
-  final List<Sketch> _yours;
 
-  /// An image's width in pixels.
+  /// Everyone's; null while one is loading, or if it couldn't be loaded.
+  final List<Sketch?> _sketches;
+
+  /// How many sketches each sheet still waits for, until it's drawn.
+  final _loading = <int, int>{};
+  final _sheets = <int, ui.Image>{};
+
+  /// A card's width on its sheet, in pixels.
   final double _width;
-  final _images = <int, ui.Image>{};
-  final _waiting = <(int, Sketch)>[];
+  double get _height => (_width / cardAspectRatio).ceilToDouble();
+
   Timer? _drawing;
   var _disposed = false;
 
-  late final ui.Image _blank = _draw(null, _width);
+  /// Whether every card is drawn; one whose sketch couldn't be loaded stays
+  /// blank.
+  bool get isReady => _loading.isEmpty;
 
-  /// Your challenger [i]'s card, drawn the first time it's needed.
-  ui.Image yourImageOf(int i) => _yourImages[i] ??= _draw(_yours[i], _width);
-  final _yourImages = <int, ui.Image>{};
+  /// Draws the sheets without a pause, while a page waits for them.
+  bool hurry = false;
 
-  /// The other players' challenger [i]'s card, blank while its sketch isn't there.
-  ui.Image imageOf(int i) => _images[i] ?? _blank;
+  Iterable<int> _cardsOf(int sheet) => [
+    for (var i = sheet * perSheet; i < min((sheet + 1) * perSheet, _sketches.length); i++) i,
+  ];
 
-  void _drawSome() {
-    _drawing = null;
-    final watch = Stopwatch()..start();
-    while (_waiting.isNotEmpty && watch.elapsed < _budget) {
-      final (i, sketch) = _waiting.removeLast();
-      // Without any of yours, the first is seen close up.
-      _images[i] = _draw(sketch, i == 0 && _yours.isEmpty ? 480 : _width);
-    }
-    // The next few on the next frame.
-    if (_waiting.isNotEmpty) _drawing = Timer(const Duration(milliseconds: 16), _drawSome);
-    notifyListeners();
-  }
+  /// Where card [i] is on its sheet.
+  Rect slotOf(int i) => Rect.fromLTWH(
+    (i % _across) * (_width + _gap),
+    (i % perSheet ~/ _across) * (_height + _gap),
+    _width,
+    _height,
+  );
 
-  /// A card with [sketch], like [CardboardCard] small.
-  ui.Image _draw(Sketch? sketch, double width) {
-    final size = Size(width, width / cardAspectRatio);
-    // As thin as on a card of 80.
-    final unit = width / 80;
-    return _image(size, (canvas) {
-      final card = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(3 * unit));
-      canvas
-        ..drawRRect(card, Paint()..color = AppPalette.cardboardEdge)
-        ..drawRRect(card.deflate(unit), Paint()..color = AppPalette.cardboard);
-      if (sketch == null) return;
-      final padding = 2 * unit;
-      canvas.translate(padding, padding);
-      SketchPainter(
-        sketch.marks,
-      ).paint(canvas, Size(size.width - 2 * padding, size.height - 2 * padding));
+  /// Sheet [n], blank cards until it's drawn.
+  ui.Image sheet(int n) => _sheets[n] ?? _blank;
+  late final ui.Image _blank = _sheet(List.filled(perSheet, null));
+
+  /// Draws the next sheet whose sketches are all there, in a moment: one at a
+  /// time, to leave room for the animations.
+  void _drawNext() {
+    if (_drawing != null || !_loading.containsValue(0)) return;
+    _drawing = Timer(Duration(milliseconds: hurry ? 1 : 40), () {
+      _drawing = null;
+      final n = _loading.entries.firstWhere((sheet) => sheet.value == 0).key;
+      _loading.remove(n);
+      _sheets[n] = _sheet([for (final i in _cardsOf(n)) _sketches[i]]);
+      _drawNext();
+      notifyListeners();
     });
   }
 
-  static ui.Image _image(Size size, void Function(Canvas canvas) paint) {
+  ui.Image _sheet(List<Sketch?> sketches) {
     final recorder = ui.PictureRecorder();
-    paint(Canvas(recorder));
+    final canvas = Canvas(recorder);
+    for (final (i, sketch) in sketches.indexed) {
+      final slot = slotOf(i);
+      canvas
+        ..save()
+        ..translate(slot.left, slot.top);
+      _paintCard(canvas, sketch);
+      canvas.restore();
+    }
     final picture = recorder.endRecording();
+    final size = slotOf(perSheet - 1).bottomRight;
     try {
-      return picture.toImageSync(size.width.ceil(), size.height.ceil());
+      return picture.toImageSync(size.dx.ceil(), size.dy.ceil());
     } finally {
       picture.dispose();
     }
+  }
+
+  /// A card with [sketch], like [CardboardCard] small.
+  void _paintCard(Canvas canvas, Sketch? sketch) {
+    final size = Size(_width, _height);
+    // As thin as on a card of 80.
+    final unit = _width / 80;
+    final card = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(3 * unit));
+    canvas
+      ..drawRRect(card, Paint()..color = AppPalette.cardboardEdge)
+      ..drawRRect(card.deflate(unit), Paint()..color = AppPalette.cardboard);
+    if (sketch == null) return;
+    final padding = 2 * unit;
+    canvas.translate(padding, padding);
+    SketchPainter([
+      for (final mark in sketch.marks) _coarse(mark),
+    ]).paint(canvas, Size(size.width - 2 * padding, size.height - 2 * padding));
+  }
+
+  /// [mark] without the points too close together to tell apart this small.
+  SketchMark _coarse(SketchMark mark) => switch (mark) {
+    Stroke() => Stroke(color: mark.color, width: mark.width, points: _apart(mark.points)),
+    Fill() => Fill(
+      color: mark.color,
+      contours: [
+        for (final contour in mark.contours)
+          if (_apart(contour) case final points) points.length < 3 ? contour : points,
+      ],
+    ),
+  };
+
+  List<Offset> _apart(List<Offset> points) {
+    if (points.length < 3) return points;
+    final apart = [points.first];
+    for (final point in points.skip(1).take(points.length - 2)) {
+      if ((point - apart.last).distance * _width >= 1.2) apart.add(point);
+    }
+    return apart..add(points.last);
   }
 
   @override
   void dispose() {
     _disposed = true;
     _drawing?.cancel();
-    for (final image in [..._images.values, ..._yourImages.values]) {
-      image.dispose();
+    for (final sheet in _sheets.values) {
+      sheet.dispose();
     }
     super.dispose();
   }
