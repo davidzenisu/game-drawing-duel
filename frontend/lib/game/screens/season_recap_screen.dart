@@ -1018,7 +1018,7 @@ double _popScale(double pop) => 0.4 + 0.6 * Curves.easeOutBack.transform(pop);
 /// Everyone's drawings as one grid: it starts as [_DrawingsReveal] ends, on
 /// all of yours, then the camera zooms out further while the other players'
 /// pop up around them in waves, as they come into view. Yours stay in the
-/// middle, glowing. Without any of yours, it starts close on the server's
+/// middle. Without any of yours, it starts close on the server's
 /// first instead.
 class _ServerReveal extends StatefulWidget {
   const _ServerReveal({required this.drawings, required this.others});
@@ -1177,7 +1177,7 @@ class _ServerGrid {
         : max(1.0, min(width * 0.7 / grid.card, height * 0.7 / grid.cardHeight));
     return _ServerGrid._(
       yours: grid,
-      glowing: yours,
+      yourCount: yours,
       cells: cells,
       view: Size(width, height),
       bounds: bounds,
@@ -1188,7 +1188,7 @@ class _ServerGrid {
 
   _ServerGrid._({
     required this.yours,
-    required this.glowing,
+    required this.yourCount,
     required this.cells,
     required this.view,
     required this.bounds,
@@ -1198,8 +1198,8 @@ class _ServerGrid {
 
   final _Grid yours;
 
-  /// How many of the grid's cards are yours, to glow.
-  final int glowing;
+  /// How many of the grid's cards are yours.
+  final int yourCount;
 
   /// The other players' cells, from your first card's.
   final List<(int, int)> cells;
@@ -1247,7 +1247,7 @@ class _ServerGrid {
     final reach = [for (var i = 0; i <= steps; i++) 1 / scaleAt(zoomAt(i / steps))];
     return [
       for (final (i, cell) in cells.indexed)
-        if (glowing == 0 && i == 0)
+        if (yourCount == 0 && i == 0)
           0.0
         else
           () {
@@ -1269,8 +1269,8 @@ class _ServerGrid {
   late final List<double> tilts = _Grid._tilts(cells.length);
 }
 
-/// Paints the other players' cards of [layout] as they pop up, and the glow
-/// behind yours. One painter for hundreds of cards, so they stay smooth.
+/// Paints the other players' cards of [layout] as they pop up, or yours
+/// ([yours]). One painter for hundreds of cards, so they stay smooth.
 class _ServerPainter extends CustomPainter {
   _ServerPainter(this.layout, this.others, this.camera, {this.yours = false})
     : super(repaint: Listenable.merge([camera, others]));
@@ -1304,16 +1304,15 @@ class _ServerPainter extends CustomPainter {
         ..restore();
     }
 
-    void paintYours(ui.Image Function(int i) image, Size size, double opacity) {
+    if (yours) {
+      final opacity = layout.smallAt(_ServerGrid.zoomAt(t));
       if (opacity == 0) return;
-      for (var i = 0; i < layout.glowing; i++) {
+      for (var i = 0; i < layout.yourCount; i++) {
         final center = layout.centerOf((i % grid.columns, i ~/ grid.columns));
-        paintCard(image(i), center, grid.tilts[i], size, opacity);
+        paintCard(others.yourImageOf(i), center, grid.tilts[i], card, opacity);
       }
+      return;
     }
-
-    final zoom = _ServerGrid.zoomAt(t);
-    if (yours) return paintYours(others.yourImageOf, card, layout.smallAt(zoom));
     for (final (i, cell) in layout.cells.indexed) {
       final pop = ((t - layout.appears[i]) / 0.1).clamp(0.0, 1.0);
       if (pop == 0 && t < 1 && layout.appears[i] > 0) continue;
@@ -1326,7 +1325,6 @@ class _ServerPainter extends CustomPainter {
         shown,
       );
     }
-    paintYours((_) => others.glow, card * _SmallCards.glowSize, zoom);
   }
 
   @override
@@ -1334,8 +1332,8 @@ class _ServerPainter extends CustomPainter {
 }
 
 /// Everyone's challengers as small images of their cards, for a grid of
-/// hundreds: the other players' are drawn a few at a time as their sketches load, blank cards
-/// until then. Tells its listeners when more are ready.
+/// hundreds: the other players' are drawn a few at a time as their sketches
+/// load, blank cards until then. Tells its listeners when more are ready.
 class _SmallCards extends ChangeNotifier {
   _SmallCards(SeasonRecap recap)
     : length = recap.others.length,
@@ -1375,33 +1373,6 @@ class _SmallCards extends ChangeNotifier {
 
   /// The other players' challenger [i]'s card, blank while its sketch isn't there.
   ui.Image imageOf(int i) => _images[i] ?? _blank;
-
-  /// How much bigger than its card the image of a [glow] is.
-  static const glowSize = 1.8;
-
-  /// A golden glow to go behind a card.
-  late final ui.Image glow = () {
-    const width = 96.0;
-    const size = Size(width, width / cardAspectRatio);
-    return _image(size * glowSize, (canvas) {
-      final card = Rect.fromCenter(
-        center: (size * glowSize).center(Offset.zero),
-        width: size.width,
-        height: size.height,
-      );
-      canvas
-        ..drawRRect(
-          RRect.fromRectAndRadius(card.inflate(10), const Radius.circular(14)),
-          Paint()
-            ..color = const Color(0xFFFFD54F)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 11),
-        )
-        ..drawRRect(
-          RRect.fromRectAndRadius(card.inflate(7), const Radius.circular(10)),
-          Paint()..color = const Color(0xFFFFE082),
-        );
-    });
-  }();
 
   void _drawSome() {
     _drawing = null;

@@ -14,7 +14,7 @@ the game is in early development (0.x), versions stay below 1.0.
 ### Added
 - **Season recap**: after all the challengers you drew, the camera now zooms
   out even further, to every challenger the entire server drew that season,
-  with yours glowing in the middle.
+  with yours in the middle.
 
 ## [0.118.0] - 2026-12-28
 
