@@ -14,7 +14,7 @@ class Release {
 }
 
 /// Where the app bundles the release notes: the repository's own file.
-const releaseNotesAsset = '../CHANGELOG.md';
+const releaseNotesAsset = 'assets/CHANGELOG.md';
 
 List<Release>? _loaded;
 

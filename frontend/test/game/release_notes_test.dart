@@ -53,6 +53,8 @@ Intro text, skipped.
   });
 
   test("the repository's notes are bundled, newest first, and match the app's version", () async {
+    // Android's build silently leaves out files from outside the app's folder.
+    expect(releaseNotesAsset, startsWith('assets/'));
     final releases = await loadReleaseNotes(rootBundle);
     expect(releases, isNotEmpty);
     for (var i = 1; i < releases.length; i++) {
