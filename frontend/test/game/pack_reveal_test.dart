@@ -99,7 +99,7 @@ Future<void> _swipe(WidgetTester tester, {double by = 360}) async {
   await tester.pump();
 }
 
-/// The haptic feedback and the buzzes, with their length, asked of the phone.
+/// The buzzes asked of the phone, with their length.
 List<String> _buzzes(WidgetTester tester) {
   final buzzes = <String>[];
   const buzzer = MethodChannel('com.luvdav.drawing/buzz');
@@ -108,20 +108,6 @@ List<String> _buzzes(WidgetTester tester) {
     return null;
   });
   addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(buzzer, null));
-  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (
-    call,
-  ) async {
-    if (call.method.startsWith('HapticFeedback')) {
-      buzzes.add('${call.method} ${call.arguments ?? ''}'.trim());
-    }
-    return null;
-  });
-  addTearDown(
-    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      null,
-    ),
-  );
   return buzzes;
 }
 
@@ -229,7 +215,7 @@ void main() {
         (Colors.white, pack.rip),
         reason: "the boss's red only comes at the end",
       );
-      expect(buzzes.first, 'HapticFeedback.vibrate HapticFeedbackType.heavyImpact');
+      expect(buzzes.first, 'buzz 100');
 
       // Through: the boss's red shines out, the strip flies off and it shakes.
       await _swipe(tester);

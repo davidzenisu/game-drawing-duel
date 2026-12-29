@@ -94,7 +94,7 @@ Future<void> _swipe(WidgetTester tester, {double by = 360}) async {
   await tester.pump();
 }
 
-/// The haptic feedback and the buzzes, with their length, asked of the phone.
+/// The buzzes asked of the phone, with their length.
 List<String> _buzzes(WidgetTester tester) {
   final buzzes = <String>[];
   const buzzer = MethodChannel('com.luvdav.drawing/buzz');
@@ -103,20 +103,6 @@ List<String> _buzzes(WidgetTester tester) {
     return null;
   });
   addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(buzzer, null));
-  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (
-    call,
-  ) async {
-    if (call.method.startsWith('HapticFeedback')) {
-      buzzes.add('${call.method} ${call.arguments ?? ''}'.trim());
-    }
-    return null;
-  });
-  addTearDown(
-    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      null,
-    ),
-  );
   return buzzes;
 }
 
@@ -224,12 +210,8 @@ void main() {
         reason: "the legend's colour only comes at the end",
       );
       expect(box.leak, box.cut, reason: 'the further the cut, the brighter');
-      expect(buzzes.first, 'HapticFeedback.vibrate HapticFeedbackType.heavyImpact');
-      expect(
-        buzzes.where((b) => b == 'HapticFeedback.vibrate'),
-        isNotEmpty,
-        reason: 'buzzing as it cuts',
-      );
+      expect(buzzes.first, 'buzz 100');
+      expect(buzzes.where((b) => b == 'buzz 80'), isNotEmpty, reason: 'buzzing as it cuts');
 
       // Through: the legend's colour shines out; it shakes, shut, leaking
       // light through its seams.

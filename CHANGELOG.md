@@ -9,6 +9,12 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.120.0] - 2026-12-29
+
+### Changed
+- **Opening boxes and packs**: the phone buzzes more strongly while you cut
+  the tape or rip the pack open.
+
 ## [0.119.1] - 2026-12-29
 
 ### Fixed

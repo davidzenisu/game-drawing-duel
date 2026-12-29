@@ -1,8 +1,8 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../../platform/buzz.dart';
 import '../rules/models.dart';
 import '../sound.dart';
 
@@ -13,6 +13,11 @@ import '../sound.dart';
 /// pull inside, the longer and so the heavier.
 Duration openingBuzzFor(Rarity rarity) =>
     Duration(milliseconds: const [150, 300, 500, 800][rarity.index]);
+
+/// How long the phone buzzes as a cut starts, and at each eighth of it: long
+/// enough to feel strong, and at a quick swipe to run into one another.
+const cutStartBuzz = Duration(milliseconds: 100);
+const cuttingBuzz = Duration(milliseconds: 80);
 
 /// How long a box or pack takes to drop in and land, before it can be
 /// torn open.
@@ -75,9 +80,9 @@ class TapeCut {
     progress = min(1, progress + dx / length);
     if (progress >= through) progress = 1;
     if (before == 0) {
-      HapticFeedback.heavyImpact();
+      buzz(cutStartBuzz);
     } else if ((progress * 8).floor() > (before * 8).floor()) {
-      HapticFeedback.vibrate();
+      buzz(cuttingBuzz);
     }
     // A full swipe across in about half a second tears at full volume.
     (_tearing ??= sound.tapeTearing())?.volume = (dx / length / 0.03).clamp(0.3, 1.0);
