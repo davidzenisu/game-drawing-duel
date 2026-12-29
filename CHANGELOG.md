@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.119.1] - 2026-12-29
+
+### Fixed
+- **Season recap**: the entire server's drawings are all there as the camera
+  zooms out, instead of filling in one by one the first time, and the zoom
+  runs more smoothly.
+
 ## [0.119.0] - 2026-12-29
 
 ### Added
