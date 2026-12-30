@@ -9,6 +9,11 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.121.0] - 2026-12-30
+
+### Removed
+- **Title screen**: the sponsor banner below **Tap to start** is gone.
+
 ## [0.120.0] - 2026-12-29
 
 ### Changed
