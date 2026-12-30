@@ -47,7 +47,7 @@ jobs:
     env:
       ACTION: ${{ inputs.action }}
       BUILDS: ${{ inputs.action == 'build only' || inputs.action == 'internal testing' }}
-      KEY_VAULT: ${{ vars.AZURE_RELEASE_KEY_VAULT_NAME }}
+      KEY_VAULT: ${{ secrets.AZURE_KEY_VAULT_NAME }}
     steps:
       - name: Check the branch
         if: github.ref != 'refs/heads/main'
@@ -59,7 +59,8 @@ jobs:
         with:
           lfs: true
 
-      # Without a subscription: this identity only reads the Key Vault.
+      # Without a subscription: this identity only reads the secrets it needs
+      # (key_vault_access.tf in iac-tf).
       - name: Azure login
         uses: azure/login@v3
         with:
