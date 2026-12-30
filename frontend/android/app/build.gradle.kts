@@ -10,6 +10,10 @@ plugins {
 // so a new APK installs over an older one. Without it, this machine's debug key signs them.
 val testKeystore: String? = System.getenv("ANDROID_TEST_KEYSTORE")?.takeIf { it.isNotEmpty() }
 
+// The key the bundles for Google Play are signed with, set by the "Android release" workflow. Google
+// signs what players install with its own key.
+val uploadKeystore: String? = System.getenv("ANDROID_UPLOAD_KEYSTORE")?.takeIf { it.isNotEmpty() }
+
 // The Auth0 domain the app is built with (--dart-define=AUTH0_DOMAIN=...): the login returns to a
 // link on it. The mockup has no sign-in, but auth0_flutter doesn't build without a domain.
 val auth0Domain: String = (findProperty("dart-defines") as String?).orEmpty()
@@ -42,20 +46,29 @@ android {
     }
 
     signingConfigs {
-        if (testKeystore != null) {
-            create("test") {
-                storeFile = file(testKeystore)
-                // Not a secret: the Key Vault the keystore is kept in is what protects it.
-                storePassword = "android"
-                keyAlias = "test"
-                keyPassword = "android"
+        for ((alias, keystore) in mapOf("test" to testKeystore, "upload" to uploadKeystore)) {
+            if (keystore != null) {
+                create(alias) {
+                    storeFile = file(keystore)
+                    // Not a secret: the Key Vault the keystore is kept in is what protects it.
+                    storePassword = "android"
+                    keyAlias = alias
+                    keyPassword = "android"
+                }
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName(if (testKeystore != null) "test" else "debug")
+            signingConfig =
+                signingConfigs.getByName(
+                    when {
+                        uploadKeystore != null -> "upload"
+                        testKeystore != null -> "test"
+                        else -> "debug"
+                    },
+                )
         }
     }
 }

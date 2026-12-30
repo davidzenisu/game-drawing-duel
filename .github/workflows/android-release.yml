@@ -1,0 +1,187 @@
+name: Android release
+
+permissions:
+  id-token: write
+  contents: read
+
+# Publishes the Android app on Google Play, by hand only: Actions > Android
+# release > Run workflow. What each choice does, and what has to be set up
+# first, is in docs/android-release.md.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        default: internal testing
+        options:
+          - build only
+          - internal testing
+          - promote to closed testing
+          - promote to production
+          - change production rollout
+          - store listing
+          - check access
+      rollout:
+        description: 'Production: share of the players who get it (0.1 is 10%, 1 is everyone)'
+        type: string
+        default: '0.2'
+      draft:
+        description: 'Testing: only prepare a draft in the Play Console (needed until the app is first published)'
+        type: boolean
+        default: false
+
+# One at a time: Google Play throws away an edit when another one is saved.
+concurrency:
+  group: android-release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    name: ${{ inputs.action }}
+    timeout-minutes: 45
+    # Waits for an approval, and is what Azure and Google let in: only this
+    # environment gets the upload key and the access to Google Play.
+    environment: release
+    env:
+      ACTION: ${{ inputs.action }}
+      BUILDS: ${{ inputs.action == 'build only' || inputs.action == 'internal testing' }}
+      KEY_VAULT: ${{ vars.AZURE_RELEASE_KEY_VAULT_NAME }}
+    steps:
+      - name: Check the branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Releases are only made from main."
+          exit 1
+
+      - uses: actions/checkout@v6
+        with:
+          lfs: true
+
+      # Without a subscription: this identity only reads the Key Vault.
+      - name: Azure login
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_RELEASE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+
+      - name: Set up Java
+        if: env.BUILDS == 'true'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        if: env.BUILDS == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.2'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        if: env.BUILDS == 'true'
+        working-directory: frontend
+        run: flutter pub get --enforce-lockfile
+
+      - name: Get the upload key and the build config
+        if: env.BUILDS == 'true'
+        run: |
+          set -euo pipefail
+          secret() {
+            az keyvault secret show --vault-name "$KEY_VAULT" --name "$1" --query value -o tsv
+          }
+          secret android-upload-keystore | base64 --decode > "$RUNNER_TEMP/upload.keystore"
+          domain=$(secret auth0-domain)
+          client_id=$(secret auth0-android-client-id)
+          audience=$(secret auth0-api-audience)
+          api_url=$(secret api-custom-domain)
+          jq -n --arg domain "$domain" --arg client_id "$client_id" \
+            --arg audience "$audience" --arg api_url "$api_url" \
+            '{AUTH0_DOMAIN: $domain, AUTH0_CLIENT_ID: $client_id, AUTH0_AUDIENCE: $audience, API_URL: $api_url}' \
+            > "$RUNNER_TEMP/defines.json"
+
+      # Google Play takes each build number once, and only higher ones than
+      # before. Renaming or replacing this file would start over at 1.
+      - name: Build the bundle
+        if: env.BUILDS == 'true'
+        working-directory: frontend
+        env:
+          ANDROID_UPLOAD_KEYSTORE: ${{ runner.temp }}/upload.keystore
+        run: |
+          flutter build appbundle --release \
+            --build-number="$GITHUB_RUN_NUMBER" \
+            --dart-define-from-file="$RUNNER_TEMP/defines.json"
+          rm "$ANDROID_UPLOAD_KEYSTORE"
+          dart run tool/play/release_notes.dart ../CHANGELOG.md "$RUNNER_TEMP/notes.txt"
+
+      - name: Name the bundle
+        if: env.BUILDS == 'true'
+        id: bundle
+        run: |
+          version=$(sed -nE 's/^version: ([^+]+).*/\1/p' frontend/pubspec.yaml)
+          name="drawing-duel-$version-$GITHUB_RUN_NUMBER"
+          mv frontend/build/app/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/$name.aab"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "path=$RUNNER_TEMP/$name.aab" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the bundle
+        if: env.BUILDS == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.bundle.outputs.name }}
+          path: ${{ steps.bundle.outputs.path }}
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Get the Google Play access
+        if: inputs.action != 'build only'
+        id: play
+        run: |
+          set -euo pipefail
+          secret() {
+            az keyvault secret show --vault-name "$KEY_VAULT" --name "$1" --query value -o tsv
+          }
+          provider=$(secret google-workload-identity-provider)
+          account=$(secret google-service-account)
+          echo "provider=$provider" >> "$GITHUB_OUTPUT"
+          echo "account=$account" >> "$GITHUB_OUTPUT"
+
+      # Writes the credentials file fastlane reads (GOOGLE_APPLICATION_CREDENTIALS).
+      - name: Google login
+        if: inputs.action != 'build only'
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ steps.play.outputs.provider }}
+          service_account: ${{ steps.play.outputs.account }}
+
+      - name: Set up fastlane
+        if: inputs.action != 'build only'
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+          working-directory: frontend/android
+
+      - name: Publish
+        if: inputs.action != 'build only'
+        working-directory: frontend/android
+        env:
+          AAB: ${{ steps.bundle.outputs.path }}
+          DRAFT: ${{ inputs.draft }}
+          ROLLOUT: ${{ inputs.rollout }}
+          FASTLANE_SKIP_UPDATE_CHECK: 'true'
+          FASTLANE_OPT_OUT_USAGE: 'true'
+        run: |
+          case "$ACTION" in
+            'internal testing')
+              bundle exec fastlane internal aab:"$AAB" notes:"$RUNNER_TEMP/notes.txt" \
+                version_code:"$GITHUB_RUN_NUMBER" draft:"$DRAFT" ;;
+            'promote to closed testing') bundle exec fastlane closed draft:"$DRAFT" ;;
+            'promote to production') bundle exec fastlane production rollout:"$ROLLOUT" ;;
+            'change production rollout') bundle exec fastlane rollout rollout:"$ROLLOUT" ;;
+            'store listing') bundle exec fastlane listing ;;
+            'check access') bundle exec fastlane check ;;
+          esac

@@ -130,7 +130,9 @@ Android: one installs over the other.
 On `main`, it signs with one test key, so a new APK installs over an older one.
 Terraform creates the key (`android = true` for the app in the infrastructure
 repository, `iac-tf`) and keeps it in the app's Key Vault as
-`android-test-keystore`. It isn't for the Play Store. On other branches, Azure
+`android-test-keystore`. It isn't for the Play Store: the **Android release**
+workflow builds and publishes those versions, with another key (see
+[docs/android-release.md](../docs/android-release.md)). On other branches, Azure
 doesn't let the workflow in: only the mockup can be built, and it gets a one-time
 key. Then the app has to be uninstalled before another APK is installed.
 

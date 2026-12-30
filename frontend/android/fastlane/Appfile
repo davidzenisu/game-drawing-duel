@@ -1,0 +1,5 @@
+package_name("com.luvdav.drawing")
+
+# The credentials google-github-actions/auth writes in the "Android release"
+# workflow: they sign in as the workflow, there's no key to keep.
+json_key_file(ENV["GOOGLE_APPLICATION_CREDENTIALS"]) if ENV["GOOGLE_APPLICATION_CREDENTIALS"]
