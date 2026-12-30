@@ -6,7 +6,8 @@ permissions:
 
 # Publishes the Android app on Google Play, by hand only: Actions > Android
 # release > Run workflow. What each choice does, and what has to be set up
-# first, is in docs/android-release.md.
+# first, is in the release guide:
+# https://github.com/davidzenisu/iac-tf/blob/main/docs/android-release.md
 on:
   workflow_dispatch:
     inputs:

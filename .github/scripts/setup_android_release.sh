@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Sets up the GitHub environment `release` for the "Android release" workflow:
 # only main may use it, each run waits for your approval, and it knows where
-# the upload key is. Can be run again. See docs/android-release.md.
+# the upload key is. Can be run again. See the release
+# guide: https://github.com/davidzenisu/iac-tf/blob/main/docs/android-release.md
 #
 # Needs the Azure CLI and the GitHub CLI, both signed in, after Terraform
 # (iac-tf) has created the release Key Vault.

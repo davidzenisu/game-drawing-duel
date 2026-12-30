@@ -1,6 +1,6 @@
 # Publishes the app on Google Play. Run by the "Android release" workflow; what
 # each lane is for and what has to be done by hand first is in
-# docs/android-release.md.
+# the release guide: https://github.com/davidzenisu/iac-tf/blob/main/docs/android-release.md
 
 default_platform(:android)
 
