@@ -16,8 +16,6 @@ To settle first:
 - [ ] How long backups and server logs are kept (Supabase, Azure, Auth0).
 - [ ] Data processing agreements accepted: Microsoft Azure, Supabase, Auth0
       (Okta).
-- [ ] The minimum age. Without a parent's consent, it's 14 in Austria and up to 16
-      in other EU countries.
 - [ ] Deleting accounts (#55): the section below promises it, so it has to work,
       even if by hand at first.
 
@@ -108,7 +106,7 @@ the Österreichische Datenschutzbehörde (https://www.dsb.gv.at).
 
 ## Age
 
-Drawing Duel isn't meant for children under [age].
+You have to be at least 16 years old to play Drawing Duel.
 
 ## Changes
 
