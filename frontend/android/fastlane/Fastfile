@@ -1,0 +1,96 @@
+# Publishes the app on Google Play. Run by the "Android release" workflow; what
+# each lane is for and what has to be done by hand first is in
+# the release guide: https://github.com/davidzenisu/iac-tf/blob/main/docs/android-release.md
+
+default_platform(:android)
+
+platform :android do
+  # For the lanes that only publish a build: the store listing stays as it is.
+  build_only = {
+    skip_upload_apk: true,
+    skip_upload_metadata: true,
+    skip_upload_images: true,
+    skip_upload_screenshots: true
+  }
+
+  desc "Uploads a bundle to the internal testing track (aab:, notes:, version_code:, draft:)"
+  lane :internal do |options|
+    # Where supply looks for a release's notes.
+    Dir.mktmpdir do |metadata|
+      changelogs = File.join(metadata, "en-US", "changelogs")
+      FileUtils.mkdir_p(changelogs)
+      FileUtils.cp(options.fetch(:notes), File.join(changelogs, "#{options.fetch(:version_code)}.txt"))
+
+      upload_to_play_store(
+        **build_only,
+        aab: options.fetch(:aab),
+        track: "internal",
+        release_status: options[:draft] ? "draft" : "completed",
+        metadata_path: metadata,
+        skip_upload_changelogs: false
+      )
+    end
+  end
+
+  desc "Moves the build on the internal testing track to closed testing (draft:)"
+  lane :closed do |options|
+    status = options[:draft] ? "draft" : "completed"
+    promote(from: "internal", source_status: status, to: "alpha", status: status)
+  end
+
+  desc "Moves the build in closed testing to production, for a share of the players (rollout: 0.2)"
+  lane :production do |options|
+    rollout = Float(options.fetch(:rollout, "1"))
+    UI.user_error!("rollout has to be above 0 and at most 1") unless rollout.positive? && rollout <= 1
+
+    promote(
+      from: "alpha",
+      source_status: "completed",
+      to: "production",
+      status: rollout < 1 ? "inProgress" : "completed",
+      rollout: rollout.to_s
+    )
+  end
+
+  desc "Changes the share of the players who get the production release (rollout: 1 for all)"
+  lane :rollout do |options|
+    upload_to_play_store(
+      **build_only,
+      skip_upload_aab: true,
+      skip_upload_changelogs: true,
+      track: "production",
+      rollout: options.fetch(:rollout).to_s
+    )
+  end
+
+  desc "Uploads the store listing: texts and images"
+  lane :listing do
+    upload_to_play_store(
+      # Supply wants a track with a release, even for the listing alone, and
+      # production has none before the first launch.
+      track: "internal",
+      skip_upload_aab: true,
+      skip_upload_apk: true,
+      skip_upload_changelogs: true,
+      sync_image_upload: true
+    )
+  end
+
+  desc "Checks that Google Play lets us in"
+  lane :check do
+    google_play_track_version_codes(track: "internal")
+  end
+
+  private_lane :promote do |options|
+    upload_to_play_store(
+      **build_only,
+      skip_upload_aab: true,
+      skip_upload_changelogs: true,
+      track: options.fetch(:from),
+      release_status: options.fetch(:source_status),
+      track_promote_to: options.fetch(:to),
+      track_promote_release_status: options.fetch(:status),
+      rollout: options[:rollout]
+    )
+  end
+end
