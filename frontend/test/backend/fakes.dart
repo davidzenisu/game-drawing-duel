@@ -776,6 +776,8 @@ class FakeBackend {
               for (final (server, by, blocked) in blocks)
                 if (server == code && by == yours) blocked,
             ],
+            canReview: false,
+            openReports: 0,
           ),
         );
       }

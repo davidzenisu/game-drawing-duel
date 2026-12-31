@@ -537,6 +537,15 @@ The same permission lets admins look at any drawing:
 drawings first, without a day, then each day's challengers with the day and
 its date), and `GET /manage/characters/{id}/sketch` returns the strokes of any
 character, like the players' own `GET /characters/{id}/sketch`.
+Players report drawings, messages, suggestions, comments and players with
+`POST /servers/{code}/reports` (`app/moderation.py`). The server's admin
+decides about them (`GET /servers/{code}/reports`, `PUT
+/servers/{code}/reports/{id}/decision`), except about their own things;
+`GET /manage/reports` lists the reports of every server, with their
+decisions, and `PUT /manage/reports/{id}/decision` decides about any. A
+removed drawing's file is overwritten with a placeholder, so it can't be
+brought back.
+
 `GET /manage/servers/{code}/drawings/export` returns the same drawings with
 every detail the game has on them so far (when and by whom each was drawn,
 who wrote its prompt, its theme and hint, its boosts, weekly hero and Arena

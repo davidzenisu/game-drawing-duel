@@ -22,6 +22,7 @@ from app.models import (
     Hurry,
     Pull,
     PullGrant,
+    Report,
     Server,
     SetupAssignment,
     Upgrade,
@@ -37,6 +38,7 @@ def delete_game_data(session: Session, server: Server) -> list[uuid.UUID]:
     )
     fight_ids = select(Fight.id).where(Fight.owner_seat_id.in_(seat_ids))
     for statement in (
+        delete(Report).where(Report.server_id == server.id),
         delete(Boost).where(Boost.booster_seat_id.in_(seat_ids)),
         delete(Fighter).where(Fighter.fight_id.in_(fight_ids)),
         delete(Fight).where(Fight.owner_seat_id.in_(seat_ids)),
