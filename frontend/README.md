@@ -145,11 +145,12 @@ flutter test test/tool/store_images_test.dart --dart-define=SAVE_STORE_IMAGES=tr
 ```
 
 Signing in (`lib/backend/auth0_android_auth_client.dart`) opens Auth0's login in
-a browser tab and comes back through `https://<AUTH0_DOMAIN>/android/com.luvdav.drawing/callback`.
-Android only hands that link to an app signed with a key whose fingerprint Auth0
-knows (`sha256_cert_fingerprints` in `iac-tf`), so signing in doesn't work in an
-APK signed with another key, e.g. your debug key. The app has its own Auth0
-client; its id is in the Key Vault as `auth0-android-client-id`.
+a browser tab and comes back through
+`com.luvdav.drawing://<AUTH0_DOMAIN>/android/com.luvdav.drawing/callback`, which
+Auth0 has to allow (`iac-tf`). It isn't an `https` link, as a phone has to verify
+those first: that failed on a real phone, and Auth0 warns it can fail for Google's
+reviewers. The app has its own Auth0 client; its id is in the Key Vault as
+`auth0-android-client-id`.
 
 To build it locally (needs the Android SDK and Java 17 or later):
 

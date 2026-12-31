@@ -9,6 +9,12 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.128.1] - 2026-12-31
+
+### Fixed
+- **Android app**: signing in returns to the app on every phone, instead of
+  ending on a "Not found" page on some.
+
 ## [0.128.0] - 2026-12-31
 
 ### Added

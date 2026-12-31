@@ -42,7 +42,9 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         manifestPlaceholders["auth0Domain"] = auth0Domain
-        manifestPlaceholders["auth0Scheme"] = "https"
+        // The app's own scheme, as in Auth0AndroidAuthClient: phones don't have to verify it first,
+        // as they do for https links, which can fail.
+        manifestPlaceholders["auth0Scheme"] = "com.luvdav.drawing"
     }
 
     signingConfigs {

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/backend/auth0_android_auth_client.dart';
@@ -53,12 +55,17 @@ void main() {
 
   setUp(() => sdk = _FakeSdk());
 
-  test('signs in through an https link, with a refresh token, and keeps the tokens', () async {
+  test('signs in through its own link, with a refresh token, and keeps the tokens', () async {
     sdk.answers['webAuth#login'] = _credentials;
     sdk.answers['credentialsManager#saveCredentials'] = true;
     expect(await client.signIn(), isTrue);
     final login = sdk.argumentsOf('webAuth#login');
-    expect(login['scheme'], 'https');
+    expect(login['scheme'], 'com.luvdav.drawing');
+    // Android only opens the app for the scheme it's built with.
+    expect(
+      File('android/app/build.gradle.kts').readAsStringSync(),
+      contains('manifestPlaceholders["auth0Scheme"] = "${login['scheme']}"'),
+    );
     expect(login['audience'], 'https://api.example');
     expect(login['scopes'], contains('offline_access'));
     expect(sdk.methods, contains('credentialsManager#saveCredentials'));

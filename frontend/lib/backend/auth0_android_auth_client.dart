@@ -6,8 +6,8 @@ import 'auth_client.dart';
 /// [AuthClient] for the Android app, backed by Auth0 Universal Login.
 ///
 /// The login opens in a browser tab over the app and returns to it through
-/// an `https` link only this app may open (Android App Links). Auth0's SDK
-/// keeps the tokens encrypted on the device and renews them.
+/// a link with the app's own scheme. Auth0's SDK keeps the tokens encrypted on
+/// the device and renews them.
 class Auth0AndroidAuthClient implements AuthClient {
   Auth0AndroidAuthClient({required String domain, required String clientId, required this.audience})
     : _auth0 = Auth0(domain, clientId);
@@ -24,7 +24,13 @@ class Auth0AndroidAuthClient implements AuthClient {
   /// on its way to the backend.
   static const _minTtl = 60;
 
-  WebAuthentication get _login => _auth0.webAuthentication(scheme: 'https');
+  /// The scheme of the link back to the app, as in `android/app/build.gradle.kts`.
+  ///
+  /// Not `https`: the phone has to verify such a link first (Android App
+  /// Links). Where that fails, the login ends on a "Not found" page.
+  static const _scheme = 'com.luvdav.drawing';
+
+  WebAuthentication get _login => _auth0.webAuthentication(scheme: _scheme);
 
   @override
   Future<AuthProfile?> restore() async {
