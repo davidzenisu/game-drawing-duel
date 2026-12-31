@@ -31,8 +31,9 @@ class BotArtist {
 
   String title() => titles[_random.nextInt(titles.length)];
 
-  /// A stick figure with an accessory that hints at [prompt].
-  Sketch doodle(String prompt) {
+  /// A stick figure with an accessory that hints at [prompt]; the same for
+  /// any [title].
+  Sketch doodle(String prompt, {String? title}) {
     final strokes = <Stroke>[];
     final ink = AppPalette.ink;
     final accent = AppPalette.brushes[1 + _random.nextInt(AppPalette.brushes.length - 1)];

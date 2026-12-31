@@ -95,14 +95,15 @@ class DemoDays {
       _cards.putIfAbsent('demo-challenger-$day-$slot', () {
         final artist = friends[(day + slot) % friends.length];
         final prompt = slot == 0 ? yourPrompt : null;
+        final title = prompt?.title ?? titles[(day * slots + slot) % titles.length];
         return CharacterCard(
           id: 'demo-challenger-$day-$slot',
           subject: prompt?.subject.name ?? _subjectFor(artist, day + slot).name,
-          title: prompt?.title ?? titles[(day * slots + slot) % titles.length],
+          title: title,
           rarity: Rarity.hero,
           prompt: 'Challenger: ${themeOf(day + 2).label}',
           artist: artist.name,
-          sketch: bots.doodle('challenger'),
+          sketch: bots.doodle('challenger', title: title),
           day: day,
           theme: themeOf(day + 2),
         );
@@ -113,14 +114,15 @@ class DemoDays {
   /// to leave any of them out, as one on a server with more players does.
   CharacterCard dud(int day) => _cards.putIfAbsent('demo-dud-$day', () {
     final artist = friends[(day + slots) % friends.length];
+    final title = titles[(day * slots + slots) % titles.length];
     return CharacterCard(
       id: 'demo-dud-$day',
       subject: _subjectFor(artist, day + slots).name,
-      title: titles[(day * slots + slots) % titles.length],
+      title: title,
       rarity: Rarity.hero,
       prompt: 'Challenger: ${themeOf(day + 2).label}',
       artist: artist.name,
-      sketch: bots.doodle('challenger'),
+      sketch: bots.doodle('challenger', title: title),
       day: day,
       theme: themeOf(day + 2),
     );
