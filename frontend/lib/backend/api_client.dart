@@ -11,6 +11,9 @@ class ApiException implements Exception {
   final int statusCode;
   final String message;
 
+  /// Whether the installed app is too old for the backend.
+  bool get updateNeeded => statusCode == 426;
+
   @override
   String toString() => message;
 }
@@ -31,13 +34,27 @@ class SignInRequired implements Exception {
 /// Throws [SignInRequired] when the sign-in is the problem, [ApiException] for
 /// other rejected requests and [http.ClientException] without a connection.
 class ApiClient {
-  ApiClient({required String baseUrl, required this.auth, http.Client? httpClient})
+  ApiClient({required String baseUrl, required this.auth, this.appVersion, http.Client? httpClient})
     : _baseUrl = baseUrl.trim().replaceFirst(RegExp(r'/+$'), ''),
       _http = httpClient ?? http.Client();
 
   final String _baseUrl;
   final AuthClient auth;
   final http.Client _http;
+
+  /// The version of an installed app, sent along so the backend can refuse
+  /// one that's too old for it ([ApiException.updateNeeded]). None for the
+  /// web app, which always is the latest.
+  final Future<String> Function()? appVersion;
+
+  Future<String?> _readAppVersion() async {
+    try {
+      return await appVersion?.call();
+    } catch (_) {
+      // Not worth stopping the game for.
+      return null;
+    }
+  }
 
   static const _timeout = Duration(seconds: 20);
 
@@ -58,9 +75,11 @@ class ApiClient {
     } catch (error) {
       throw SignInRequired('Your sign-in expired ($error).');
     }
+    final version = await _readAppVersion();
     final request = http.Request(method, Uri.parse('$_baseUrl$path'))
       ..headers['Authorization'] = 'Bearer $token'
       ..headers['Accept'] = 'application/json';
+    if (version != null) request.headers['X-App-Version'] = version;
     if (body != null) {
       request
         ..headers['Content-Type'] = 'application/json'

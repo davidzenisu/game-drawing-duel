@@ -15,5 +15,8 @@ Future<List<Release>> loadReleaseNotes([AssetBundle? bundle]) async {
   return _loaded ??= await _load(rootBundle);
 }
 
+/// The version of the installed app: the latest one in its release notes.
+Future<String> installedVersion() async => (await loadReleaseNotes()).first.version;
+
 Future<List<Release>> _load(AssetBundle bundle) async =>
     parseReleaseNotes(await bundle.loadString(releaseNotesAsset));

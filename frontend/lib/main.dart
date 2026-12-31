@@ -9,6 +9,7 @@ import 'backend/auth0_web_auth_client.dart';
 import 'feature_flags.dart';
 import 'game/game_host.dart';
 import 'game/game_session.dart';
+import 'game/release_notes.dart';
 import 'mockup/mock_game_session.dart';
 import 'platform/device.dart';
 
@@ -40,6 +41,7 @@ GameSession _backendSession() {
       : ApiGameSession(
           api: ApiClient(
             baseUrl: _apiUrl,
+            appVersion: kIsWeb ? null : installedVersion,
             auth: kIsWeb
                 ? Auth0WebAuthClient(
                     domain: _auth0Domain,
