@@ -9,6 +9,12 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.128.0] - 2026-12-31
+
+### Added
+- **Privacy policy**: what the game stores about you, why, who sees it and how
+  long it's kept. Read it in the account menu, or when signing up.
+
 ## [0.127.0] - 2026-12-31
 
 ### Added
