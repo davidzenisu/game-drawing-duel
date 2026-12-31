@@ -10,6 +10,7 @@ import 'rules/achievements.dart';
 import 'rules/daily_loop.dart';
 import 'rules/gacha.dart';
 import 'rules/models.dart';
+import 'rules/moderation.dart';
 import 'rules/progress.dart';
 import 'rules/season_recap.dart';
 import 'rules/seasons.dart';
@@ -1252,6 +1253,16 @@ abstract class GameSession extends ChangeNotifier {
   /// it's done, and you get a pull as a gift to accept. Completes with it
   /// updated.
   Future<Suggestion> confirmFixed(Suggestion suggestion);
+
+  /// Blocking on the server you're on, as last loaded by
+  /// [refreshModeration].
+  Moderation get moderation;
+
+  Future<void> refreshModeration();
+
+  /// Hides what [player] writes from you, on every server you share, or
+  /// shows it again. The game itself goes on as before.
+  Future<void> setBlocked(Player player, {required bool blocked});
 
   /// The servers a gift can go to, see [canManageServers].
   Future<List<GiftServer>> giftServers() =>

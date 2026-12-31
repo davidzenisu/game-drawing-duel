@@ -16,6 +16,7 @@ from app import (
     days,
     fights,
     finale,
+    moderation,
     pulls,
     randomness,
     season_recap,
@@ -263,12 +264,13 @@ def _incoming_hurries(
         .where(Hurry.target_seat_id == seat.id, Hurry.day == day)
         .order_by(Hurry.sent_at, Hurry.id)
     ).all()
+    blocked = moderation.blocked_seats(session, server, seat.player_id)
     hits = hurry_hits([hurry.at_fraction for hurry in hurries])
     return [
         IncomingHurry(
             by_position=positions[hurry.sender_seat_id],
             left_seconds=left,
-            message=hurry.message,
+            message=None if hurry.sender_seat_id in blocked else hurry.message,
         )
         for hurry, left in zip(hurries, hits, strict=True)
     ]

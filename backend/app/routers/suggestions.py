@@ -8,7 +8,9 @@ fixed: it's done, and they get a pull as a gift (`app.gifts`).
 
 Players comment on suggestions to add to them, while they're open, in
 progress or in review: a flat list, oldest first. Comments aren't edited;
-their authors remove their own, and server admins any."""
+their authors remove their own, and server admins any.
+
+What players you blocked wrote is left out (`app.moderation`)."""
 
 import uuid
 
@@ -16,7 +18,7 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, selectinload
 
-from app import gifts
+from app import gifts, moderation
 from app.auth import ADMIN_PERMISSION, CurrentPlayer, TokenClaims
 from app.deps import Code, DbSession, load_server, your_seat
 from app.models import (
@@ -49,7 +51,11 @@ def fixed_message(title: str) -> str:
 
 
 def _response(
-    suggestion: Suggestion, server: Server, seat: ServerSeat, claims: TokenClaims
+    suggestion: Suggestion,
+    server: Server,
+    seat: ServerSeat,
+    claims: TokenClaims,
+    blocked: set[uuid.UUID],
 ) -> SuggestionResponse:
     names = {s.id: s.name for s in server.seats}
     return SuggestionResponse(
@@ -61,7 +67,7 @@ def _response(
         author=names.get(suggestion.author_seat_id, "?"),
         created_at=suggestion.created_at,
         votes=len(suggestion.votes),
-        comments=len(suggestion.comments),
+        comments=sum(c.author_seat_id not in blocked for c in suggestion.comments),
         voted=any(v.seat_id == seat.id for v in suggestion.votes),
         yours=suggestion.author_seat_id == seat.id,
         removable=_can_remove(suggestion, seat, claims),
@@ -108,6 +114,19 @@ def _suggestion(
     return suggestion
 
 
+def _reloaded(
+    session: Session,
+    server: Server,
+    seat: ServerSeat,
+    claims: TokenClaims,
+    suggestion_id: uuid.UUID,
+) -> SuggestionResponse:
+    """The suggestion as you see it, after a change."""
+    blocked = moderation.blocked_seats(session, server, seat.player_id)
+    suggestion = _suggestion(session, server, suggestion_id)
+    return _response(suggestion, server, seat, claims, blocked)
+
+
 @router.get("/{code}/suggestions", response_model=list[SuggestionResponse])
 def get_suggestions(
     code: Code, player: CurrentPlayer, claims: TokenClaims, session: DbSession
@@ -122,7 +141,12 @@ def get_suggestions(
     ranked = sorted(
         suggestions, key=lambda s: (len(s.votes), s.created_at), reverse=True
     )
-    return [_response(s, server, seat, claims) for s in ranked]
+    blocked = moderation.blocked_seats(session, server, player.id)
+    return [
+        _response(s, server, seat, claims, blocked)
+        for s in ranked
+        if s.author_seat_id not in blocked
+    ]
 
 
 @router.post(
@@ -148,7 +172,7 @@ def post_suggestion(
     )
     session.add(suggestion)
     session.commit()
-    return _response(_suggestion(session, server, suggestion.id), server, seat, claims)
+    return _reloaded(session, server, seat, claims, suggestion.id)
 
 
 @router.put(
@@ -173,7 +197,7 @@ def upvote(
     if not any(v.seat_id == seat.id for v in suggestion.votes):
         suggestion.votes.append(SuggestionVote(seat_id=seat.id))
         session.commit()
-    return _response(_suggestion(session, server, suggestion_id), server, seat, claims)
+    return _reloaded(session, server, seat, claims, suggestion_id)
 
 
 @router.delete(
@@ -192,7 +216,7 @@ def take_back_vote(
     for vote in [v for v in suggestion.votes if v.seat_id == seat.id]:
         suggestion.votes.remove(vote)
     session.commit()
-    return _response(_suggestion(session, server, suggestion_id), server, seat, claims)
+    return _reloaded(session, server, seat, claims, suggestion_id)
 
 
 @router.delete(
@@ -244,7 +268,7 @@ def set_status(
         )
     suggestion.status = body.status
     session.commit()
-    return _response(_suggestion(session, server, suggestion_id), server, seat, claims)
+    return _reloaded(session, server, seat, claims, suggestion_id)
 
 
 @router.post(
@@ -287,7 +311,7 @@ def confirm_fixed(
         positions=[seat.position],
     )
     session.expire_all()
-    return _response(_suggestion(session, server, suggestion_id), server, seat, claims)
+    return _reloaded(session, server, seat, claims, suggestion_id)
 
 
 @router.get(
@@ -304,7 +328,12 @@ def get_comments(
     """A suggestion's comments, oldest first."""
     server, seat = _board(code, player, session)
     suggestion = _suggestion(session, server, suggestion_id)
-    return [_comment_response(c, server, seat, claims) for c in suggestion.comments]
+    blocked = moderation.blocked_seats(session, server, player.id)
+    return [
+        _comment_response(c, server, seat, claims)
+        for c in suggestion.comments
+        if c.author_seat_id not in blocked
+    ]
 
 
 @router.post(

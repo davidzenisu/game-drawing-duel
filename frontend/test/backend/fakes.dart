@@ -434,6 +434,9 @@ class FakeBackend {
   int sketchesDownloaded = 0;
   int sketchesStartedLate = 0;
 
+  /// Who blocked whom, by server code and seats: the blocker first.
+  final Set<(String, int, int)> blocks = {};
+
   /// Characters whose drawing is missing from storage.
   final Set<String> missingSketches = {};
 
@@ -762,6 +765,24 @@ class FakeBackend {
         drawings.removeWhere((key, _) => key.$1 == code);
         pulls.removeWhere((key, _) => key.$1 == code);
         fights.remove(code);
+        return http.Response('', 204);
+      }
+      if (path.length == 3 && path[2] == 'moderation') {
+        final yours = servers[code]!.seats.indexWhere((s) => s['player'] == myId);
+        return _json(
+          200,
+          api.ModerationResponse(
+            blockedPositions: [
+              for (final (server, by, blocked) in blocks)
+                if (server == code && by == yours) blocked,
+            ],
+          ),
+        );
+      }
+      if (path.length == 5 && path[4] == 'block') {
+        final yours = servers[code]!.seats.indexWhere((s) => s['player'] == myId);
+        final block = (code, yours, int.parse(path[3]));
+        request.method == 'PUT' ? blocks.add(block) : blocks.remove(block);
         return http.Response('', 204);
       }
       if (request.method == 'POST' && path.length == 5 && path[4] == 'claim') {

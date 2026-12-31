@@ -84,6 +84,7 @@ part 'model/hint_pool.dart';
 part 'model/hurry_submit.dart';
 part 'model/incoming_hurry.dart';
 part 'model/me_response.dart';
+part 'model/moderation_response.dart';
 part 'model/outcome_response.dart';
 part 'model/owned_character_response.dart';
 part 'model/period.dart';

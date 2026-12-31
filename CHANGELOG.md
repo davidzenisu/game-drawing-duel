@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.124.0] - 2026-12-31
+
+### Added
+- **Block players** in the account menu: you no longer see a blocked player's
+  messages, ideas and comments. They aren't told, and the game goes on as
+  before.
+
 ## [0.123.0] - 2026-12-31
 
 ### Added
