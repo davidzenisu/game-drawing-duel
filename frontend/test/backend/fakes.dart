@@ -437,6 +437,45 @@ class FakeBackend {
   /// Who blocked whom, by server code and seats: the blocker first.
   final Set<(String, int, int)> blocks = {};
 
+  /// The messages of hurries, by server code: to and by which seats.
+  final Map<String, List<({String id, int to, int by, int day, String text})>> messages = {};
+
+  /// Everything reported, oldest first, with the author's seat.
+  final List<({String code, int author, api.ReportedContent content})> reported = [];
+
+  /// The characters whose drawing an admin removed.
+  final Set<String> removedDrawings = {};
+
+  /// What a removed drawing looks like.
+  static const placeholder = {
+    'strokes': [
+      {
+        'color': 0xFF8A8A8A,
+        'width': 0.02,
+        'points': [0.2, 0.8, 0.8, 0.2],
+      },
+    ],
+  };
+
+  bool _waitsForAdmin(String code, ({String code, int author, api.ReportedContent content}) r) =>
+      r.code == code &&
+      r.content.decision == null &&
+      servers[code]!.seats[r.author]['player'] != servers[code]!.admin;
+
+  http.Response _decide(String id, bool remove) {
+    final found = reported.where((r) => r.content.id == id).firstOrNull;
+    if (found == null) return _json(404, {'detail': 'This report was decided already'});
+    found.content.decision = remove ? 'removed' : 'kept';
+    if (remove && found.content.kind == 'drawing') {
+      removedDrawings.add(found.content.contentId);
+      final MapEntry(:key, :value) = drawings.entries.firstWhere(
+        (d) => d.value.character.id == found.content.contentId,
+      );
+      drawings[key] = (character: value.character..title = 'Removed drawing', sketch: placeholder);
+    }
+    return http.Response('', 204);
+  }
+
   /// Characters whose drawing is missing from storage.
   final Set<String> missingSketches = {};
 
@@ -597,6 +636,12 @@ class FakeBackend {
     if (request.url.pathSegments.firstOrNull == 'manage') {
       if (!serverManagers.contains(token)) {
         return _json(403, {'detail': 'Missing permission manage:servers'});
+      }
+      if (request.url.path == '/manage/reports') {
+        return _json(200, [for (final r in reported.reversed) r.content]);
+      }
+      if (request.url.path.startsWith('/manage/reports/')) {
+        return _decide(request.url.pathSegments[2], body!['remove'] as bool);
       }
       if (request.method == 'GET' && request.url.path == '/manage/servers') {
         return _json(200, [
@@ -769,6 +814,7 @@ class FakeBackend {
       }
       if (path.length == 3 && path[2] == 'moderation') {
         final yours = servers[code]!.seats.indexWhere((s) => s['player'] == myId);
+        final reviews = servers[code]!.admin == myId;
         return _json(
           200,
           api.ModerationResponse(
@@ -776,8 +822,18 @@ class FakeBackend {
               for (final (server, by, blocked) in blocks)
                 if (server == code && by == yours) blocked,
             ],
-            canReview: false,
-            openReports: 0,
+            messages: [
+              for (final m in messages[code] ?? const [])
+                if (m.to == yours && !blocks.contains((code, yours, m.by)))
+                  api.ReceivedMessage(id: m.id, byPosition: m.by, day: m.day, text: m.text),
+            ],
+            removedDrawings: [
+              for (final MapEntry(:key, :value) in drawings.entries)
+                if (key.$1 == code && removedDrawings.contains(value.character.id))
+                  value.character.id,
+            ],
+            canReview: reviews,
+            openReports: reviews ? reported.where((r) => _waitsForAdmin(code, r)).length : 0,
           ),
         );
       }
@@ -785,6 +841,41 @@ class FakeBackend {
         final yours = servers[code]!.seats.indexWhere((s) => s['player'] == myId);
         final block = (code, yours, int.parse(path[3]));
         request.method == 'PUT' ? blocks.add(block) : blocks.remove(block);
+        return http.Response('', 204);
+      }
+      if (path.length >= 3 && path[2] == 'reports') {
+        if (request.method == 'GET') {
+          return _json(200, [
+            for (final r in reported.reversed)
+              if (_waitsForAdmin(code, r)) r.content,
+          ]);
+        }
+        if (request.method == 'PUT') return _decide(path[3], body!['remove'] as bool);
+        final kind = body!['kind'] as String;
+        final id = body['content_id'] as String?;
+        final drawing = drawings.values.where((d) => d.character.id == id).firstOrNull;
+        final author =
+            drawing?.character.artistPosition ??
+            messages[code]?.where((m) => m.id == id).firstOrNull?.by ??
+            suggestions[code]?.where((s) => s.id == id).firstOrNull?.author ??
+            body['position'] as int;
+        final reason = body['reason'] as String;
+        reported.add((
+          code: code,
+          author: author,
+          content: api.ReportedContent(
+            id: 'report-${reported.length + 1}',
+            serverCode: code,
+            kind: kind,
+            contentId: id ?? 'seat-$author',
+            author: servers[code]!.seats[author]['name'] as String,
+            text: drawing?.character.title ?? '$kind text',
+            reports: 1,
+            reasons: [if (reason.isNotEmpty) reason],
+            reportedAt: DateTime.utc(2026, 11, 9, 10),
+            decision: null,
+          ),
+        ));
         return http.Response('', 204);
       }
       if (request.method == 'POST' && path.length == 5 && path[4] == 'claim') {
