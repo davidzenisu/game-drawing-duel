@@ -28,9 +28,10 @@ import 'demo_days.dart';
 class MockGameSession extends GameSession {
   /// [launchDate] fixes the calendar day of day 1, which sets the themes;
   /// by default it's the day the game launches.
-  MockGameSession({int? seed, this.launchDate})
+  /// [bots] draws the friends' characters.
+  MockGameSession({int? seed, this.launchDate, BotArtist? bots})
     : _random = Random(seed),
-      _bots = BotArtist(seed ?? DateTime.now().microsecondsSinceEpoch),
+      _bots = bots ?? BotArtist(seed ?? DateTime.now().microsecondsSinceEpoch),
       _gacha = GachaMachine(random: Random(seed));
 
   final DateTime? launchDate;

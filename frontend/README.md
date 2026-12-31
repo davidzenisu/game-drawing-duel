@@ -136,6 +136,14 @@ the [release guide](https://github.com/davidzenisu/iac-tf/blob/main/docs/android
 doesn't let the workflow in: only the mockup can be built, and it gets a one-time
 key. Then the app has to be uninstalled before another APK is installed.
 
+Google Play's pictures of the game, in `android/fastlane/metadata/`, are taken
+from the mockup with drawings made for them (`test/tool/store_artist.dart`).
+After a change that shows on them, take them again on a Linux computer:
+
+```bash
+flutter test test/tool/store_images_test.dart --dart-define=SAVE_STORE_IMAGES=true
+```
+
 Signing in (`lib/backend/auth0_android_auth_client.dart`) opens Auth0's login in
 a browser tab and comes back through `https://<AUTH0_DOMAIN>/android/com.luvdav.drawing/callback`.
 Android only hands that link to an app signed with a key whose fingerprint Auth0
