@@ -9,10 +9,11 @@ from sqlalchemy.orm import Session
 from app.account_deletion import delete_account
 from app.auth import ADMIN_PERMISSION, CONTENT_PERMISSION, Auth0Subject, TokenClaims
 from app.auth0_management import AccountsUnavailable, Auth0Users
-from app.database import get_db
+from app.database import get_db, utc_now
 from app.models import Player, TutorialSeen
 from app.schemas import MeResponse, PlayerUpdate
 from app.storage import Files, delete_many_quietly
+from app.terms import TERMS_VERSION
 
 logger = logging.getLogger("app")
 
@@ -30,6 +31,7 @@ def _me(session: Session, player: Player, claims: dict) -> MeResponse:
         created_at=player.created_at,
         can_edit_content=CONTENT_PERMISSION in claims["permissions"],
         can_manage_servers=ADMIN_PERMISSION in claims["permissions"],
+        terms_accepted=player.terms_version == TERMS_VERSION,
         tutorials_seen=list(
             session.scalars(
                 select(TutorialSeen.key)
@@ -60,6 +62,13 @@ def get_me(
     return _me(session, _signed_up(session, subject), claims)
 
 
+def _update(player: Player, update: PlayerUpdate) -> None:
+    player.first_name = update.first_name
+    if update.accept_terms and player.terms_version != TERMS_VERSION:
+        player.terms_version = TERMS_VERSION
+        player.terms_accepted_at = utc_now()
+
+
 @router.put("", response_model=MeResponse)
 def put_me(
     update: PlayerUpdate,
@@ -67,13 +76,15 @@ def put_me(
     claims: TokenClaims,
     session: Annotated[Session, Depends(get_db)],
 ) -> MeResponse:
-    """Finishes signing up by picking a first name, or changes it later.
+    """Finishes signing up by picking a first name, or changes it later, and
+    accepts the terms of use.
 
     The first call creates the player and links it to the Auth0 account.
     """
     player = _find(session, subject)
     if player is None:
-        player = Player(auth0_id=subject, first_name=update.first_name)
+        player = Player(auth0_id=subject)
+        _update(player, update)
         session.add(player)
         try:
             session.commit()
@@ -83,10 +94,10 @@ def put_me(
             player = _find(session, subject)
             if player is None:
                 raise
-            player.first_name = update.first_name
+            _update(player, update)
             session.commit()
     else:
-        player.first_name = update.first_name
+        _update(player, update)
         session.commit()
     session.refresh(player)
     return _me(session, player, claims)

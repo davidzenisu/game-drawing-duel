@@ -13,6 +13,7 @@ import 'cancel_server.dart';
 import 'delete_account.dart';
 import 'server_picker.dart';
 import 'game_action.dart';
+import 'terms.dart';
 
 enum _AccountAction {
   switchServer,
@@ -20,6 +21,7 @@ enum _AccountAction {
   music,
   effects,
   whatsNew,
+  terms,
   suggestions,
   moderation,
   signOut,
@@ -30,7 +32,7 @@ enum _AccountAction {
 /// App bar menu for your account: who you're signed in as, switching to
 /// another of your servers or creating or joining another one while on a
 /// server ([ServerPicker]), with a dot while another server waits on you,
-/// changing your name, turning music and sound effects on or off ([GameSound]), what's new in the game (its release notes) and signing out or deleting your account
+/// changing your name, turning music and sound effects on or off ([GameSound]), what's new in the game (its release notes), the terms of use, and signing out or deleting your account
 /// ([DeleteAccount]; neither in the mockup, which has no account). On a server, also its feedback board ([suggestions]),
 /// reporting and blocking ([ModerationScreen], with a dot for its admin
 /// while reports wait), and
@@ -125,6 +127,7 @@ class AccountMenu extends StatelessWidget {
         _AccountAction.whatsNew => Navigator.of(
           context,
         ).push(MaterialPageRoute<void>(builder: (_) => const ReleaseNotesScreen())),
+        _AccountAction.terms => openTerms(context),
         _AccountAction.suggestions => Navigator.of(
           context,
         ).push(MaterialPageRoute<void>(builder: (_) => SuggestionsScreen(session: session))),
@@ -196,6 +199,14 @@ class AccountMenu extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.info_outline_rounded),
             title: Text("What's new"),
+          ),
+        ),
+        const PopupMenuItem(
+          value: _AccountAction.terms,
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.gavel_rounded),
+            title: Text('Terms of use'),
           ),
         ),
         if (suggestions)

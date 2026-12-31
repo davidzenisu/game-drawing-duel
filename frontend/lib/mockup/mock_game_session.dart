@@ -273,6 +273,10 @@ class MockGameSession extends GameSession {
 
   // Signup ------------------------------------------------------------------
 
+  /// Never asked: the mockup has no account.
+  @override
+  Future<void> acceptTerms() async {}
+
   @override
   Future<void> signUp(String firstName) async {
     _accountName = firstName.trim();

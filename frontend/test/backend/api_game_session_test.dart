@@ -118,7 +118,7 @@ void main() {
     expect(session.you.isYou, isTrue);
 
     final put = backend.requests.firstWhere((r) => r.method == 'PUT');
-    expect(put.body, '{"first_name":"Patricia"}');
+    expect(put.body, '{"first_name":"Patricia","accept_terms":true}');
     expect(put.headers['Content-Type'], startsWith('application/json'));
   });
 

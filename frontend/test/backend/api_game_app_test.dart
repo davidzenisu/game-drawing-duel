@@ -34,6 +34,8 @@ void main() {
     expect(find.text('Sign up with social login'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'Patricia');
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
     await tester.tap(find.text('Finish account'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();

@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from sqlalchemy import select
 
 from app.models import Player
@@ -21,6 +23,7 @@ class SignupTests(ApiTestCase):
                 "created_at",
                 "can_edit_content",
                 "can_manage_servers",
+                "terms_accepted",
                 "tutorials_seen",
             },
         )
@@ -102,3 +105,18 @@ class TutorialTests(ApiTestCase):
         for key in ("Draw", "x" * 41, "draw_step", "draw%20it"):
             self.assertEqual(self.see(key).status_code, 422, key)
         self.assertEqual(self.see("first-day").status_code, 200)
+
+    def test_accepting_the_terms_of_use(self) -> None:
+        def put(**body) -> dict:
+            response = self.client.put(
+                "/me", json={"first_name": "Alex"} | body, headers=bearer(make_token())
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            return response.json()
+
+        self.assertFalse(put()["terms_accepted"], "an app from before the terms")
+        self.assertTrue(put(accept_terms=True)["terms_accepted"])
+        self.assertTrue(put()["terms_accepted"], "renaming keeps it")
+        with patch("app.routers.me.TERMS_VERSION", 2):
+            self.assertFalse(put()["terms_accepted"], "new terms are asked again")
+            self.assertTrue(put(accept_terms=True)["terms_accepted"])

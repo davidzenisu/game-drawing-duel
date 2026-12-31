@@ -8,11 +8,16 @@
 part of '../api.dart';
 
 class PlayerUpdate {
-  PlayerUpdate({required this.firstName});
+  PlayerUpdate({this.acceptTerms = false, required this.firstName});
+
+  bool acceptTerms;
 
   String firstName;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{r'first_name': firstName};
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'accept_terms': acceptTerms,
+    r'first_name': firstName,
+  };
 
   /// Returns a new [PlayerUpdate] read from [value] if it's a [Map], null
   /// otherwise.
@@ -22,7 +27,10 @@ class PlayerUpdate {
       return null;
     }
     final json = value.cast<String, dynamic>();
-    return PlayerUpdate(firstName: mapValueOfType<String>(json, r'first_name')!);
+    return PlayerUpdate(
+      acceptTerms: mapValueOfType<bool>(json, r'accept_terms') ?? false,
+      firstName: mapValueOfType<String>(json, r'first_name')!,
+    );
   }
 
   static List<PlayerUpdate> listFromJson(dynamic json, {bool growable = false}) => <PlayerUpdate>[

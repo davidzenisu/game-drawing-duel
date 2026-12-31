@@ -388,16 +388,18 @@ abstract class _ApiSessionBase extends GameSession {
       // Signed in, but the account isn't finished yet.
       return _setPhase(GamePhase.signup);
     }
-    _setAccount(me);
-    await _loadServer();
+    if (_setAccount(me)) return await _loadServer();
+    _setPhase(GamePhase.terms);
   }
 
-  void _setAccount(Object? json) {
+  /// Whether they accepted the current terms of use.
+  bool _setAccount(Object? json) {
     final me = _read('player', json, api.MeResponse.fromJson, api.MeResponse.requiredKeys);
     _account = Player(id: 'player-${me.id}', name: me.firstName, isYou: true);
     _canEditContent = me.canEditContent;
     _canManageServers = me.canManageServers;
     _tutorialsSeen = {...me.tutorialsSeen};
+    return me.termsAccepted;
   }
 
   @override
@@ -669,9 +671,12 @@ abstract class _ApiSessionBase extends GameSession {
 
   @override
   Future<void> signUp(String firstName) async {
-    _setAccount(await _put('/me', {'first_name': firstName.trim()}));
+    _setAccount(await _put('/me', {'first_name': firstName.trim(), 'accept_terms': true}));
     await _loadServer();
   }
+
+  @override
+  Future<void> acceptTerms() => signUp(accountName);
 
   @override
   String get accountName => (_account ?? (throw StateError('Not signed up yet.'))).name;

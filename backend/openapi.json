@@ -3016,6 +3016,11 @@
             "title": "Id",
             "type": "string"
           },
+          "terms_accepted": {
+            "default": true,
+            "title": "Terms Accepted",
+            "type": "boolean"
+          },
           "tutorials_seen": {
             "items": {
               "type": "string"
@@ -3307,6 +3312,11 @@
       },
       "PlayerUpdate": {
         "properties": {
+          "accept_terms": {
+            "default": false,
+            "title": "Accept Terms",
+            "type": "boolean"
+          },
           "first_name": {
             "maxLength": 50,
             "minLength": 1,
@@ -5797,7 +5807,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.126.0"
+    "version": "0.127.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -6731,7 +6741,7 @@
         ]
       },
       "put": {
-        "description": "Finishes signing up by picking a first name, or changes it later.\n\nThe first call creates the player and links it to the Auth0 account.",
+        "description": "Finishes signing up by picking a first name, or changes it later, and\naccepts the terms of use.\n\nThe first call creates the player and links it to the Auth0 account.",
         "operationId": "put_me_me_put",
         "requestBody": {
           "content": {

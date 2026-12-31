@@ -11,6 +11,9 @@ FirstName = Annotated[
 
 class PlayerUpdate(BaseModel):
     first_name: FirstName
+    # Whether they accept the current terms of use, and are 16 or older.
+    # Leaving it out keeps what they accepted before.
+    accept_terms: bool = False
 
 
 class PlayerResponse(BaseModel):
@@ -30,5 +33,7 @@ class MeResponse(PlayerResponse):
     # Whether they may manage servers (`auth.ADMIN_PERMISSION`), which also
     # opens the offline mockup in the app.
     can_manage_servers: bool = False
+    # Whether they accepted the current terms of use: the app asks them first.
+    terms_accepted: bool = True
     # The tutorials they saw, by key, oldest first; see `PUT /me/tutorials`.
     tutorials_seen: list[str]

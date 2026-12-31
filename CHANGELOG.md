@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.127.0] - 2026-12-31
+
+### Added
+- **Terms of use**: you accept them when signing up, and once if you already
+  have an account. They say what's allowed in the game, and that players are 16
+  or older. Read them any time in the account menu.
+
 ## [0.126.0] - 2026-12-31
 
 ### Added
