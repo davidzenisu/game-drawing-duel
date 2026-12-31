@@ -22,6 +22,7 @@ enum _AccountAction {
   effects,
   whatsNew,
   terms,
+  privacy,
   suggestions,
   moderation,
   signOut,
@@ -32,7 +33,7 @@ enum _AccountAction {
 /// App bar menu for your account: who you're signed in as, switching to
 /// another of your servers or creating or joining another one while on a
 /// server ([ServerPicker]), with a dot while another server waits on you,
-/// changing your name, turning music and sound effects on or off ([GameSound]), what's new in the game (its release notes), the terms of use, and signing out or deleting your account
+/// changing your name, turning music and sound effects on or off ([GameSound]), what's new in the game (its release notes), the terms of use, the privacy policy, and signing out or deleting your account
 /// ([DeleteAccount]; neither in the mockup, which has no account). On a server, also its feedback board ([suggestions]),
 /// reporting and blocking ([ModerationScreen], with a dot for its admin
 /// while reports wait), and
@@ -127,7 +128,8 @@ class AccountMenu extends StatelessWidget {
         _AccountAction.whatsNew => Navigator.of(
           context,
         ).push(MaterialPageRoute<void>(builder: (_) => const ReleaseNotesScreen())),
-        _AccountAction.terms => openTerms(context),
+        _AccountAction.terms => openLegalPage(context, LegalPage.terms),
+        _AccountAction.privacy => openLegalPage(context, LegalPage.privacy),
         _AccountAction.suggestions => Navigator.of(
           context,
         ).push(MaterialPageRoute<void>(builder: (_) => SuggestionsScreen(session: session))),
@@ -207,6 +209,14 @@ class AccountMenu extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.gavel_rounded),
             title: Text('Terms of use'),
+          ),
+        ),
+        const PopupMenuItem(
+          value: _AccountAction.privacy,
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.privacy_tip_outlined),
+            title: Text('Privacy policy'),
           ),
         ),
         if (suggestions)
