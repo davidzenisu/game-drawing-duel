@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.125.0] - 2026-12-31
+
+### Added
+- **Reports**, for the player who created a server: under **Block players** in
+  the account menu, they decide whether what's reported is removed. A removed
+  drawing becomes a grey card for everyone.
+
 ## [0.124.0] - 2026-12-31
 
 ### Added

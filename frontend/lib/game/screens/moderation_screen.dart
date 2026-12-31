@@ -4,8 +4,10 @@ import '../game_session.dart';
 import '../rules/models.dart';
 import '../widgets/game_action.dart';
 import '../widgets/session_builder.dart';
+import 'reports_screen.dart';
 
-/// Blocking the other players of the server you're on.
+/// Blocking the other players of the server you're on. Its admin gets to
+/// the reports that wait from here ([ReportsScreen]).
 class ModerationScreen extends StatefulWidget {
   const ModerationScreen({super.key, required this.session});
 
@@ -58,6 +60,7 @@ class _ModerationScreenState extends State<ModerationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Block players')),
       body: SessionBuilder(
@@ -71,6 +74,28 @@ class _ModerationScreenState extends State<ModerationScreen> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  if (moderation.canReview) ...[
+                    Card(
+                      child: ListTile(
+                        leading: Badge(
+                          isLabelVisible: moderation.openReports > 0,
+                          child: const Icon(Icons.flag_rounded),
+                        ),
+                        title: const Text('Reports'),
+                        subtitle: Text(switch (moderation.openReports) {
+                          0 => 'Nothing waits for you. You decide as the server\'s admin.',
+                          1 => '1 waits for you to decide',
+                          final n => '$n wait for you to decide',
+                        }),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(builder: (_) => ReportsScreen(session: _session)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  Text('Players', style: textTheme.titleMedium),
                   for (final player in server.players)
                     if (!player.isYou)
                       _PlayerTile(

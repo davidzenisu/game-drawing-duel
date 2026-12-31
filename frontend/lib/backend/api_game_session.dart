@@ -122,8 +122,10 @@ abstract class _ApiSessionBase extends GameSession {
   final Map<String, Completer<Object?>> _sketchBatch = {};
   Timer? _sketchBatchTimer;
 
-  /// Blocking on the server you're on: of moderation.dart.
+  /// Reporting and blocking on the server you're on: of moderation.dart, with
+  /// the removed drawings whose placeholders are loaded.
   Moderation _moderation = const Moderation();
+  final Set<String> _removedDrawings = {};
 
   // Servers and setup: the state of servers.dart.
 
@@ -255,6 +257,9 @@ abstract class _ApiSessionBase extends GameSession {
   Future<void> _loadServer();
   Future<void> _refreshMyServersQuietly();
   Future<void> _enterServer(Object? json);
+
+  /// moderation.dart
+  Future<void> _loadModerationQuietly();
 
   /// today.dart
   Future<void> _setToday(ServerSession server, Object? json);
@@ -627,6 +632,7 @@ abstract class _ApiSessionBase extends GameSession {
     // Auth0, which may leave the page.
     _sketches.clear();
     _sketchLoads.clear();
+    _removedDrawings.clear();
     _moderation = const Moderation();
     try {
       await _sketchStore.clear();

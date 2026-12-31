@@ -32,7 +32,8 @@ enum _AccountAction {
 /// server ([ServerPicker]), with a dot while another server waits on you,
 /// changing your name, turning music and sound effects on or off ([GameSound]), what's new in the game (its release notes) and signing out or deleting your account
 /// ([DeleteAccount]; neither in the mockup, which has no account). On a server, also its feedback board ([suggestions]),
-/// blocking players ([ModerationScreen]), and
+/// blocking players ([ModerationScreen], with a dot for its admin
+/// while reports wait), and
 /// cancelling it ([canCancelServer]), and in its daily loop your Addict
 /// streak and your longest one ever ([GameSession.addictStreak]).
 class AccountMenu extends StatelessWidget {
@@ -101,9 +102,17 @@ class AccountMenu extends StatelessWidget {
   Widget _menu(BuildContext context) {
     final onServer = _onServer;
     final waiting = onServer && session.otherServerWaiting;
+    final reports = onServer ? session.moderation.openReports : 0;
     return PopupMenuButton<_AccountAction>(
-      tooltip: waiting ? 'Account: another server waits on you' : 'Account',
-      icon: Badge(isLabelVisible: waiting, child: const Icon(Icons.account_circle_rounded)),
+      tooltip: waiting
+          ? 'Account: another server waits on you'
+          : reports > 0
+          ? 'Account: reports wait on you'
+          : 'Account',
+      icon: Badge(
+        isLabelVisible: waiting || reports > 0,
+        child: const Icon(Icons.account_circle_rounded),
+      ),
       onOpened: () {
         if (onServer) unawaited(session.refreshMyServers().catchError((_) {}));
         if (_showsStreak) unawaited(session.refreshAddictStreak().catchError((_) {}));
@@ -199,12 +208,15 @@ class AccountMenu extends StatelessWidget {
             ),
           ),
         if (onServer)
-          const PopupMenuItem(
+          PopupMenuItem(
             value: _AccountAction.moderation,
             child: ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.block_rounded),
-              title: Text('Block players'),
+              leading: Badge(isLabelVisible: reports > 0, child: const Icon(Icons.block_rounded)),
+              title: const Text('Block players'),
+              subtitle: reports > 0
+                  ? Text(reports == 1 ? '1 report to decide' : '$reports reports to decide')
+                  : null,
             ),
           ),
         if (!session.isMockup) ...[

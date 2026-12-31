@@ -766,7 +766,7 @@ class MockGameSession extends GameSession {
     ];
   }
 
-  /// Who you blocked.
+  /// Who you blocked; the mockup has no admins to report to.
   Moderation _moderation = const Moderation();
 
   @override
@@ -784,6 +784,9 @@ class MockGameSession extends GameSession {
     );
     notifyListeners();
   }
+
+  @override
+  Future<void> report(ReportTarget target, {String reason = ''}) async {}
 
   @override
   Future<Suggestion> suggest({

@@ -43,7 +43,7 @@ void main() {
     expect(admin.canManageServers, isTrue);
     await tester.pumpWidget(MaterialApp(home: ServerScreen(controller: admin)));
     await tester.pump();
-    expect(await adminMenuItems(tester), ['Try the mockup', 'Send a gift', 'Drawings']);
+    expect(await adminMenuItems(tester), ['Try the mockup', 'Send a gift', 'Drawings', 'Reports']);
     await tester.pumpWidget(const SizedBox());
   });
 
