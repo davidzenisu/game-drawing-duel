@@ -205,6 +205,10 @@ class MockGameSession extends GameSession {
   Future<void> signOut() =>
       Future.error(UnsupportedError('The mockup has no account to sign out of.'));
 
+  @override
+  Future<void> deleteAccount() =>
+      Future.error(UnsupportedError('The mockup has no account to delete.'));
+
   /// The mockup shows every intro once per session.
   final Set<String> _tutorialsSeen = {};
 

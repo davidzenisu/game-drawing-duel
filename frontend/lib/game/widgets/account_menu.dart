@@ -9,6 +9,7 @@ import '../screens/fight_history_screen.dart';
 import '../screens/release_notes_screen.dart';
 import '../screens/suggestions_screen.dart';
 import 'cancel_server.dart';
+import 'delete_account.dart';
 import 'server_picker.dart';
 import 'game_action.dart';
 
@@ -20,14 +21,15 @@ enum _AccountAction {
   whatsNew,
   suggestions,
   signOut,
+  deleteAccount,
   cancelServer,
 }
 
 /// App bar menu for your account: who you're signed in as, switching to
 /// another of your servers or creating or joining another one while on a
 /// server ([ServerPicker]), with a dot while another server waits on you,
-/// changing your name, turning music and sound effects on or off ([GameSound]), what's new in the game (its release notes) and signing out (not in the mockup, which has no account to sign
-/// out of). On a server, also its feedback board ([suggestions]) and
+/// changing your name, turning music and sound effects on or off ([GameSound]), what's new in the game (its release notes) and signing out or deleting your account
+/// ([DeleteAccount]; neither in the mockup, which has no account). On a server, also its feedback board ([suggestions]) and
 /// cancelling it ([canCancelServer]), and in its daily loop your Addict
 /// streak and your longest one ever ([GameSession.addictStreak]).
 class AccountMenu extends StatelessWidget {
@@ -115,6 +117,7 @@ class AccountMenu extends StatelessWidget {
           context,
         ).push(MaterialPageRoute<void>(builder: (_) => SuggestionsScreen(session: session))),
         _AccountAction.signOut => runGameAction(context, session.signOut),
+        _AccountAction.deleteAccount => DeleteAccount.confirm(context, session),
         _AccountAction.cancelServer => CancelServer.confirm(context, session),
       },
       itemBuilder: (_) => [
@@ -189,7 +192,7 @@ class AccountMenu extends StatelessWidget {
               title: Text('Ideas & bugs'),
             ),
           ),
-        if (!session.isMockup)
+        if (!session.isMockup) ...[
           const PopupMenuItem(
             value: _AccountAction.signOut,
             child: ListTile(
@@ -198,6 +201,18 @@ class AccountMenu extends StatelessWidget {
               title: Text('Sign out'),
             ),
           ),
+          PopupMenuItem(
+            value: _AccountAction.deleteAccount,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                Icons.delete_forever_rounded,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: const Text('Delete account'),
+            ),
+          ),
+        ],
         if (canCancelServer) ...[
           const PopupMenuDivider(),
           PopupMenuItem(

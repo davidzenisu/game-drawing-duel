@@ -16,8 +16,6 @@ To settle first:
 - [ ] How long backups and server logs are kept (Supabase, Azure, Auth0).
 - [ ] Data processing agreements accepted: Microsoft Azure, Supabase, Auth0
       (Okta).
-- [ ] Deleting accounts (#55): the section below promises it, so it has to work,
-      even if by hand at first.
 
 ---
 
@@ -87,15 +85,21 @@ by [the EU-US Data Privacy Framework / standard contractual clauses].
 ## How long we keep it
 
 We keep your data for as long as you have an account. Speed mode and test games are
-deleted sooner. Once you delete your account, we delete your data within
-[30 days]; backups are overwritten after [number] days, and logs after [number]
+deleted sooner. Once you delete your account, we delete your data right
+away; backups are overwritten after [number] days, and logs after [number]
 days.
 
 ## Deleting your account
 
-Delete your account and its data in the game under [path in the app], on
-[web address], or by writing to us. [What happens to drawings that other players
-own copies of: to be decided in #55.]
+Delete your account and its data yourself: in the game, tap the account icon in
+the top right and choose **Delete account**. It works in the Android app and on the
+website; https://drawing.zeni-su.com/delete-account explains it. You can also write
+to us.
+
+This deletes your sign-in, your name, your ideas, comments and messages to other
+players, and every game nobody else plays in. Running games go on for the other
+players: your drawings, their titles and your results stay there, under the name
+"Deleted player" and without a link to you.
 
 ## Your rights
 

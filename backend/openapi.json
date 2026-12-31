@@ -5587,7 +5587,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.122.0"
+    "version": "0.123.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -6394,6 +6394,24 @@
       }
     },
     "/me": {
+      "delete": {
+        "description": "Deletes your account for good: your sign-in, your data and your\ndrawings.\n\nRunning games go on for the others: your seat becomes \"Deleted player\"\nand your drawings stay there. Servers that haven't started yet are\ncancelled, and those nobody else plays on are deleted. If the sign-in\ncan't be deleted, nothing is, so you can try again.",
+        "operationId": "delete_me_me_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Me",
+        "tags": [
+          "players"
+        ]
+      },
       "get": {
         "description": "The signed-in player. 404 until they finished signing up.",
         "operationId": "get_me_me_get",

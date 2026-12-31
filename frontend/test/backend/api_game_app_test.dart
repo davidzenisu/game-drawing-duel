@@ -4,6 +4,7 @@ import 'package:frontend/backend/api_client.dart';
 import 'package:frontend/backend/api_game_session.dart';
 import 'package:frontend/backend/auth_client.dart';
 import 'package:frontend/game/game_app.dart';
+import 'package:frontend/game/widgets/final_confirmation.dart';
 import 'package:frontend/game/rules/models.dart';
 
 import 'fakes.dart';
@@ -87,6 +88,49 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
+    expect(find.text('Sign in to play with your friends.'), findsOneWidget);
+  });
+
+  testWidgets('deleting the account asks twice, then signs out', (tester) async {
+    final backend = FakeBackend();
+    final auth = FakeAuthClient(
+      token: 'alex',
+      profile: const AuthProfile(givenName: 'Alex'),
+    );
+    backend.players['alex'] = {'id': 'player-uuid-1', 'first_name': 'Alex'};
+    final session = ApiGameSession(
+      api: ApiClient(baseUrl: 'https://api.example', auth: auth, httpClient: backend.client),
+    );
+    await tester.pumpWidget(GameApp(session: session, splash: false));
+    await tester.runAsync(session.start);
+    await tester.pumpAndSettle();
+
+    Future<void> ask() async {
+      await tester.tap(find.byTooltip('Account'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Delete account'));
+      await tester.tap(find.text('Delete account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete your account?'), findsOneWidget);
+    }
+
+    await ask();
+    await tester.tap(find.text('Keep my account'));
+    await tester.pumpAndSettle();
+    expect(backend.players, contains('alex'));
+
+    await ask();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete account'));
+    await tester.pump(const Duration(milliseconds: 500));
+    // Not before the countdown is over.
+    final confirm = find.byType(FilledButton).last;
+    expect(tester.widget<FilledButton>(confirm).enabled, isFalse);
+    await tester.pump(const Duration(seconds: FinalConfirmation.countdownSeconds));
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete for good'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(backend.players, isEmpty);
+    expect(auth.signOuts, 1);
     expect(find.text('Sign in to play with your friends.'), findsOneWidget);
   });
 

@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.123.0] - 2026-12-31
+
+### Added
+- **Delete account** in the account menu: deletes your sign-in, your name and
+  what you wrote, after asking twice. Running games go on for the others:
+  you show up as "Deleted player" there, and your drawings stay in the game.
+  Servers that haven't started yet are cancelled.
+
 ## [0.122.0] - 2026-12-31
 
 ### Added

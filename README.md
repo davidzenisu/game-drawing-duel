@@ -165,8 +165,15 @@ other players find out when they return: any other request for the server
 answers `410 Gone`, and the app shows who cancelled it, dismisses it and goes
 back to creating or joining a server.
 
+`DELETE /me` deletes your account (`app/account_deletion.py`): the Auth0 user,
+and what you wrote to others. Your seat in a running game stays taken, by an
+anonymous player record ("Deleted player"), as past days are worked out from
+the seats that were taken. Servers that haven't started are cancelled, and
+those nobody else plays on are deleted.
+
 | Endpoint | Purpose |
 | --- | --- |
+| `DELETE /me` | Delete your account for good |
 | `POST /servers` | Create a server (`"mode": "regular"` or `"speed"`); you take the first seat as admin |
 | `GET /servers/mine` | The servers you joined, newest first, including cancelled ones you haven't dismissed |
 | `GET /servers/{code}` | Roster and who joined |
@@ -560,6 +567,7 @@ The app settings are managed in the infrastructure repository. The API reads:
 | `AUTH0_DOMAIN` | Auth0 tenant domain without scheme, e.g. `your-tenant.eu.auth0.com` (same as `auth0-domain`) |
 | `AUTH0_AUDIENCE` | Identifier of the Auth0 API (same as `auth0-api-audience`) |
 | `AUTH0_DOCS_CLIENT_ID` | Optional: client id of the Auth0 application the API docs sign in with (see "Signing in to the API docs") |
+| `AUTH0_MANAGEMENT_DOMAIN`, `AUTH0_MANAGEMENT_CLIENT_ID`, `AUTH0_MANAGEMENT_CLIENT_SECRET` | The tenant's own domain (not a custom one), and a machine-to-machine client that may only delete users (`delete:users`), for deleting accounts. Without them, `DELETE /me` answers 503 and deletes nothing |
 | `STORAGE_ACCOUNT_NAME` | Storage account holding the drawings |
 | `STORAGE_CONTAINER_NAME` | Blob container for the drawings |
 | `FUNCTION_APP_CLIENT_ID` | Client id of the Function App's user-assigned managed identity, which needs **Storage Blob Data Contributor** on the container |
