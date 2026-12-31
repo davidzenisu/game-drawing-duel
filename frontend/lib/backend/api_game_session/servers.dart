@@ -3,6 +3,9 @@ part of '../api_game_session.dart';
 /// Servers and setup: your servers, entering one, joining, cancelling, and the
 /// setup drawings.
 mixin _Servers on _ApiSessionBase {
+  /// The server [moderation] was loaded for when you entered it.
+  String? _moderationLoadedFor;
+
   /// Back to the server this device was on last, else your newest one, or
   /// to creating or joining one.
   @override
@@ -110,6 +113,10 @@ mixin _Servers on _ApiSessionBase {
   /// [myServers] catch up with a server just created or joined, or one that
   /// moved on.
   void _entered(ServerPhase phase) {
+    if (_moderationLoadedFor != server.code) {
+      _moderationLoadedFor = server.code;
+      unawaited(_loadModerationQuietly());
+    }
     _returnServerCode = null;
     _localCache.write(_lastServerKey, server.code);
     final known = _myServers.where((s) => s.code == server.code).firstOrNull;
@@ -221,6 +228,8 @@ mixin _Servers on _ApiSessionBase {
   /// Forgets the server you're on and its game.
   void _clearServer() {
     _server = null;
+    _moderation = const Moderation();
+    _moderationLoadedFor = null;
     _assignments = const [];
     _setupDrawings = {};
     _pool = const [];

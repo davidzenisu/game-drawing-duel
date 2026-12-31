@@ -11,6 +11,7 @@ import '../game/rules/content.dart';
 import '../game/rules/daily_loop.dart';
 import '../game/rules/gacha.dart';
 import '../game/rules/models.dart';
+import '../game/rules/moderation.dart';
 import '../game/rules/progress.dart';
 import '../game/rules/season_recap.dart';
 import '../game/rules/setup_plan.dart';
@@ -33,6 +34,7 @@ part 'api_game_session/trading_post.dart';
 part 'api_game_session/seasons.dart';
 part 'api_game_session/progress.dart';
 part 'api_game_session/editing.dart';
+part 'api_game_session/moderation.dart';
 
 /// [GameSession] backed by the API and Auth0.
 ///
@@ -40,7 +42,17 @@ part 'api_game_session/editing.dart';
 /// [_ApiSessionBase]: the state, the requests, sign-in and loading
 /// characters and their drawings.
 class ApiGameSession extends _ApiSessionBase
-    with _Servers, _Today, _Pool, _Arena, _Campaign, _TradingPost, _Seasons, _Progress, _Editing {
+    with
+        _Servers,
+        _Today,
+        _Pool,
+        _Arena,
+        _Campaign,
+        _TradingPost,
+        _Seasons,
+        _Progress,
+        _Editing,
+        _Moderating {
   ApiGameSession({
     required super.api,
     super.signInProblem,
@@ -109,6 +121,11 @@ abstract class _ApiSessionBase extends GameSession {
   /// the timer that sends them ([_downloadSketch]).
   final Map<String, Completer<Object?>> _sketchBatch = {};
   Timer? _sketchBatchTimer;
+
+  /// Reporting and blocking on the server you're on: of moderation.dart, with
+  /// the removed drawings whose placeholders are loaded.
+  Moderation _moderation = const Moderation();
+  final Set<String> _removedDrawings = {};
 
   // Servers and setup: the state of servers.dart.
 
@@ -240,6 +257,9 @@ abstract class _ApiSessionBase extends GameSession {
   Future<void> _loadServer();
   Future<void> _refreshMyServersQuietly();
   Future<void> _enterServer(Object? json);
+
+  /// moderation.dart
+  Future<void> _loadModerationQuietly();
 
   /// today.dart
   Future<void> _setToday(ServerSession server, Object? json);
@@ -612,6 +632,8 @@ abstract class _ApiSessionBase extends GameSession {
     // Auth0, which may leave the page.
     _sketches.clear();
     _sketchLoads.clear();
+    _removedDrawings.clear();
+    _moderation = const Moderation();
     try {
       await _sketchStore.clear();
       _localCache.clear();

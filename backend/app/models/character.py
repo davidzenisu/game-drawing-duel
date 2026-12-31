@@ -65,6 +65,9 @@ class Character(Base):
     prompt_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("challenger_prompt.id", ondelete="SET NULL"), index=True
     )
+    # When an admin removed the drawing: a placeholder is in its place
+    # (`app.moderation`).
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

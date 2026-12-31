@@ -6,6 +6,7 @@ import '../game_session.dart';
 import '../sound.dart';
 import '../rules/daily_loop.dart';
 import '../screens/fight_history_screen.dart';
+import '../screens/moderation_screen.dart';
 import '../screens/release_notes_screen.dart';
 import '../screens/suggestions_screen.dart';
 import 'cancel_server.dart';
@@ -20,6 +21,7 @@ enum _AccountAction {
   effects,
   whatsNew,
   suggestions,
+  moderation,
   signOut,
   deleteAccount,
   cancelServer,
@@ -29,7 +31,9 @@ enum _AccountAction {
 /// another of your servers or creating or joining another one while on a
 /// server ([ServerPicker]), with a dot while another server waits on you,
 /// changing your name, turning music and sound effects on or off ([GameSound]), what's new in the game (its release notes) and signing out or deleting your account
-/// ([DeleteAccount]; neither in the mockup, which has no account). On a server, also its feedback board ([suggestions]) and
+/// ([DeleteAccount]; neither in the mockup, which has no account). On a server, also its feedback board ([suggestions]),
+/// reporting and blocking ([ModerationScreen], with a dot for its admin
+/// while reports wait), and
 /// cancelling it ([canCancelServer]), and in its daily loop your Addict
 /// streak and your longest one ever ([GameSession.addictStreak]).
 class AccountMenu extends StatelessWidget {
@@ -98,9 +102,17 @@ class AccountMenu extends StatelessWidget {
   Widget _menu(BuildContext context) {
     final onServer = _onServer;
     final waiting = onServer && session.otherServerWaiting;
+    final reports = onServer ? session.moderation.openReports : 0;
     return PopupMenuButton<_AccountAction>(
-      tooltip: waiting ? 'Account: another server waits on you' : 'Account',
-      icon: Badge(isLabelVisible: waiting, child: const Icon(Icons.account_circle_rounded)),
+      tooltip: waiting
+          ? 'Account: another server waits on you'
+          : reports > 0
+          ? 'Account: reports wait on you'
+          : 'Account',
+      icon: Badge(
+        isLabelVisible: waiting || reports > 0,
+        child: const Icon(Icons.account_circle_rounded),
+      ),
       onOpened: () {
         if (onServer) unawaited(session.refreshMyServers().catchError((_) {}));
         if (_showsStreak) unawaited(session.refreshAddictStreak().catchError((_) {}));
@@ -116,6 +128,9 @@ class AccountMenu extends StatelessWidget {
         _AccountAction.suggestions => Navigator.of(
           context,
         ).push(MaterialPageRoute<void>(builder: (_) => SuggestionsScreen(session: session))),
+        _AccountAction.moderation => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => ModerationScreen(session: session))),
         _AccountAction.signOut => runGameAction(context, session.signOut),
         _AccountAction.deleteAccount => DeleteAccount.confirm(context, session),
         _AccountAction.cancelServer => CancelServer.confirm(context, session),
@@ -190,6 +205,18 @@ class AccountMenu extends StatelessWidget {
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.lightbulb_outline_rounded),
               title: Text('Ideas & bugs'),
+            ),
+          ),
+        if (onServer)
+          PopupMenuItem(
+            value: _AccountAction.moderation,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Badge(isLabelVisible: reports > 0, child: const Icon(Icons.flag_outlined)),
+              title: const Text('Report or block'),
+              subtitle: reports > 0
+                  ? Text(reports == 1 ? '1 report to decide' : '$reports reports to decide')
+                  : null,
             ),
           ),
         if (!session.isMockup) ...[

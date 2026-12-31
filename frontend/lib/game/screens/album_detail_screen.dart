@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../rules/daily_loop.dart';
 import '../rules/trading_post.dart';
 import '../widgets/collectible_card.dart';
+import '../widgets/report.dart';
 import 'ranking_detail_screen.dart' show DetailLine;
 
 /// The album's entries you have, one at a time, starting at [initial]:
@@ -66,6 +67,7 @@ class _AlbumDetailScreenState extends State<AlbumDetailScreen> {
           appBar: AppBar(
             title: Text('${entry.label} · ${entry.card?.subject ?? entry.subject ?? ''}'),
             actions: [
+              if (entry.card case final card?) ReportDrawingButton(card),
               IconButton(
                 icon: const Icon(Icons.chevron_left_rounded),
                 tooltip: 'Previous card',

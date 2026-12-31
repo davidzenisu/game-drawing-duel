@@ -105,7 +105,7 @@ class DrawingUploadTests(SetupTestCase):
         response = self.sketch(character["id"])
         self.assertEqual(response.status_code, 200, response.text)
         self.assertEqual(response.json(), SKETCH)
-        self.assertIn("immutable", response.headers["cache-control"])
+        self.assertIn("max-age=3600", response.headers["cache-control"])
 
         self.sign_up("auth0|stranger", "Pat")
         response = self.sketch(character["id"], "auth0|stranger")

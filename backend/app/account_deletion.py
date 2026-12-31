@@ -12,6 +12,7 @@ import uuid
 from sqlalchemy import delete, exists, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
+from app import moderation
 from app.game_data import cancel, delete_game_data
 from app.models import (
     Gift,
@@ -75,6 +76,7 @@ def delete_account(session: Session, player: Player) -> list[uuid.UUID]:
     session.execute(
         update(Gift).where(Gift.sender_id == player.id).values(sender_id=None)
     )
+    moderation.forget_player(session, player)
     # Kept only as long as a seat needs it: on servers others play on.
     player.auth0_id = f"{_DELETED_PREFIX}{player.id}"
     player.first_name = DELETED_NAME
@@ -105,19 +107,8 @@ def _others(session: Session, server: Server, player: Player) -> list[ServerSeat
     )
 
 
-def _free_name(server: Server) -> str:
-    """ "Deleted player", numbered from the second one on the server on."""
-    taken = {s.name for s in server.seats}
-    name, number = DELETED_NAME, 2
-    while name in taken:
-        name = f"{DELETED_NAME} {number}"
-        number += 1
-    return name
-
-
 def _empty_seat(session: Session, server: Server, seat: ServerSeat) -> None:
     """Takes the player's name off `seat`, and what they wrote to others."""
-    old, new = seat.name, _free_name(server)
     for statement in (
         delete(SuggestionVote).where(SuggestionVote.seat_id == seat.id),
         delete(SuggestionComment).where(SuggestionComment.author_seat_id == seat.id),
@@ -129,18 +120,5 @@ def _empty_seat(session: Session, server: Server, seat: ServerSeat) -> None:
         .values(status=TradeStatus.WITHDRAWN.value),
     ):
         session.execute(statement)
-    # The thanks for a supporting hero (`app.campaign_support.thank`).
-    for gift in session.scalars(
-        select(Gift).where(
-            Gift.server_id == server.id,
-            Gift.sender_id.is_(None),
-            Gift.message.contains(" cleared world ", autoescape=True),
-        )
-    ):
-        if gift.message.startswith(f"{old} cleared world "):
-            gift.message = new + gift.message.removeprefix(old)
-        if gift.message.endswith(f" with your {old}!"):
-            gift.message = f"{gift.message.removesuffix(f'{old}!')}{new}!"
-    if server.cancelled_by == old:
-        server.cancelled_by = new
-    seat.name = new
+    moderation.forget_seats(session, [seat.id])
+    moderation.rename_seat(session, server, seat, DELETED_NAME)

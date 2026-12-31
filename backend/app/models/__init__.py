@@ -8,6 +8,7 @@ from app.models.finale import BusyStreakDay, Trophy, WeeklyHero
 from app.models.gacha import Pull, PullGrant, StandardRateUp, StarGrant
 from app.models.gift import Gift, GiftDelivery
 from app.models.hurry import Hurry
+from app.models.moderation import PlayerBlock, Report
 from app.models.player import Player, TutorialSeen
 from app.models.server import Server, ServerSeat
 from app.models.setup import SetupAssignment, SetupHint
@@ -38,9 +39,11 @@ __all__ = [
     "HintAssignment",
     "Hurry",
     "Player",
+    "PlayerBlock",
     "Pull",
     "PullGrant",
     "Recruit",
+    "Report",
     "Server",
     "ServerSeat",
     "SetupAssignment",

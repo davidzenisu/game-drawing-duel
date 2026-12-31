@@ -41,7 +41,7 @@ and which tutorials you have seen.
 
 **What you do in the game.** Your drawings (the picture and its strokes), titles,
 prompts, votes, fights, summons, trades, messages to other players, ideas, bug
-reports and comments.
+reports and comments. If you report something or block a player, we store that too.
 
 **Technical data.** Our hosting providers process your IP address to answer your
 requests. When something fails, we log the error and the address of the request.
@@ -65,8 +65,10 @@ you to stay in the game, write to us.
 
 - **The players on your server** see your name there, your drawings and what you
   do in the game.
-- **The game's administrators** can see and download a server's drawings, to help
-  with problems.
+- **The player who created your server** sees what players report there, but not who
+  reported it, and decides whether it's removed.
+- **The game's administrators** can see and download a server's drawings, and see
+  reports, to help with problems.
 - **Our service providers**, who process data for us:
 
 | Provider | What for | Where |

@@ -10,6 +10,7 @@ import 'rules/achievements.dart';
 import 'rules/daily_loop.dart';
 import 'rules/gacha.dart';
 import 'rules/models.dart';
+import 'rules/moderation.dart';
 import 'rules/progress.dart';
 import 'rules/season_recap.dart';
 import 'rules/seasons.dart';
@@ -1252,6 +1253,37 @@ abstract class GameSession extends ChangeNotifier {
   /// it's done, and you get a pull as a gift to accept. Completes with it
   /// updated.
   Future<Suggestion> confirmFixed(Suggestion suggestion);
+
+  /// Reporting and blocking on the server you're on, as last loaded: with the
+  /// server, and by [refreshModeration].
+  Moderation get moderation;
+
+  Future<void> refreshModeration();
+
+  /// Hides what [player] writes from you, on every server you share, or
+  /// shows it again. The game itself goes on as before.
+  Future<void> setBlocked(Player player, {required bool blocked});
+
+  /// Reports something another player made or wrote to the admins, who can
+  /// remove it.
+  Future<void> report(ReportTarget target, {String reason = ''});
+
+  /// What waits for you to decide as the server's admin
+  /// ([Moderation.canReview]), newest first; with [everywhere], the latest
+  /// reports of all servers, decided ones too, see [canManageServers].
+  Future<List<ReportedContent>> reports({bool everywhere = false}) =>
+      Future.error(UnsupportedError('Only admins see reports.'));
+
+  /// Removes what was reported for everyone, or keeps it.
+  Future<void> decideReport(
+    ReportedContent content, {
+    required bool remove,
+    bool everywhere = false,
+  }) => Future.error(UnsupportedError('Only admins decide about reports.'));
+
+  /// The drawing of a reported character, as it is now.
+  Future<Sketch> reportedSketch(ReportedContent content, {bool everywhere = false}) =>
+      Future.error(UnsupportedError('Only admins see reports.'));
 
   /// The servers a gift can go to, see [canManageServers].
   Future<List<GiftServer>> giftServers() =>

@@ -242,5 +242,5 @@ def get_any_sketch(
     return Response(
         data,
         media_type="application/json",
-        headers={"Cache-Control": "private, max-age=31536000, immutable"},
+        headers={"Cache-Control": "private, max-age=3600"},
     )
