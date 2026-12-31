@@ -9,6 +9,17 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.126.0] - 2026-12-31
+
+### Added
+- **Report** drawings, messages, ideas, comments and players: tap the flag
+  next to them. The server's admin decides whether it's removed, and nobody
+  sees who reported it.
+
+### Changed
+- **Block players** in the account menu is now **Report or block**, and lists
+  the messages other players sent you in the last 7 days.
+
 ## [0.125.0] - 2026-12-31
 
 ### Added

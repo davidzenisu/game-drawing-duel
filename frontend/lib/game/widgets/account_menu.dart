@@ -32,7 +32,7 @@ enum _AccountAction {
 /// server ([ServerPicker]), with a dot while another server waits on you,
 /// changing your name, turning music and sound effects on or off ([GameSound]), what's new in the game (its release notes) and signing out or deleting your account
 /// ([DeleteAccount]; neither in the mockup, which has no account). On a server, also its feedback board ([suggestions]),
-/// blocking players ([ModerationScreen], with a dot for its admin
+/// reporting and blocking ([ModerationScreen], with a dot for its admin
 /// while reports wait), and
 /// cancelling it ([canCancelServer]), and in its daily loop your Addict
 /// streak and your longest one ever ([GameSession.addictStreak]).
@@ -212,8 +212,8 @@ class AccountMenu extends StatelessWidget {
             value: _AccountAction.moderation,
             child: ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Badge(isLabelVisible: reports > 0, child: const Icon(Icons.block_rounded)),
-              title: const Text('Block players'),
+              leading: Badge(isLabelVisible: reports > 0, child: const Icon(Icons.flag_outlined)),
+              title: const Text('Report or block'),
               subtitle: reports > 0
                   ? Text(reports == 1 ? '1 report to decide' : '$reports reports to decide')
                   : null,

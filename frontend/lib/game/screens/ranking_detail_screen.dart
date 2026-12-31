@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../rules/daily_loop.dart';
 import '../rules/models.dart';
 import '../widgets/card_art.dart';
+import '../widgets/report.dart';
 import '../widgets/sketch_canvas.dart';
 
 /// A challenger of the week ranking: its drawing, big (tap it for full
@@ -30,6 +31,7 @@ class RankingDetailScreen extends StatelessWidget {
           final place? => '#$place · ${card.subject}',
           null => card.subject,
         }),
+        actions: [ReportDrawingButton(card)],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -161,6 +163,7 @@ class ArenaDetailScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(entry.qualified ? '#${entry.place} · ${card.subject}' : card.subject),
+        actions: [ReportDrawingButton(card)],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -338,6 +341,7 @@ class FullScreenDrawing extends StatelessWidget {
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         title: Text(card.title, overflow: TextOverflow.ellipsis),
+        actions: [ReportDrawingButton(card)],
       ),
       body: GestureDetector(
         onTap: () => Navigator.of(context).pop(),

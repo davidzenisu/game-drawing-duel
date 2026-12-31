@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../game_session.dart';
+import '../rules/moderation.dart';
 import '../widgets/game_action.dart';
+import '../widgets/report.dart';
 
 /// The feedback board of the server you're on: ideas and bug reports its
 /// players posted, most upvoted first. Post your own, open one for its
@@ -199,6 +201,9 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
     return runGameAction(context, () => widget.session.removeComment(suggestion, comment));
   }
 
+  Future<void> _report(ReportTarget target, String what) =>
+      reportContent(context, widget.session, target, what: what);
+
   Future<void> _open(Suggestion suggestion) => showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -214,6 +219,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       onComment: _comment,
       onRemoveComment: _removeComment,
       onChanged: _replace,
+      onReport: _report,
     ),
   );
 
@@ -505,6 +511,7 @@ class _SuggestionDetails extends StatefulWidget {
     required this.onComment,
     required this.onRemoveComment,
     required this.onChanged,
+    required this.onReport,
   });
 
   final Suggestion suggestion;
@@ -527,6 +534,9 @@ class _SuggestionDetails extends StatefulWidget {
 
   /// Shows the suggestion, with its new comment count, on the board.
   final void Function(Suggestion) onChanged;
+
+  /// Asks why first.
+  final Future<void> Function(ReportTarget target, String what) onReport;
 
   @override
   State<_SuggestionDetails> createState() => _SuggestionDetailsState();
@@ -662,6 +672,12 @@ class _SuggestionDetailsState extends State<_SuggestionDetails> {
                   key: ValueKey(comment.id),
                   comment: comment,
                   onRemove: comment.removable ? () => _removeComment(comment) : null,
+                  onReport: comment.yours
+                      ? null
+                      : () => widget.onReport(
+                          ReportTarget(ReportKind.comment, comment.id),
+                          "${comment.author}'s comment",
+                        ),
                 ),
             ],
           ),
@@ -769,15 +785,28 @@ class _SuggestionDetailsState extends State<_SuggestionDetails> {
                     ),
             const SizedBox(height: 24),
             _commentsSection(context),
-            if (s.removable) ...[
-              const SizedBox(height: 16),
-              TextButton.icon(
-                onPressed: _remove,
-                style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
-                icon: const Icon(Icons.delete_outline_rounded),
-                label: const Text('Remove'),
-              ),
-            ],
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              children: [
+                if (s.removable)
+                  TextButton.icon(
+                    onPressed: _remove,
+                    style: TextButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                    ),
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    label: const Text('Remove'),
+                  ),
+                if (!s.yours)
+                  TextButton.icon(
+                    onPressed: () =>
+                        widget.onReport(ReportTarget(ReportKind.suggestion, s.id), '"${s.title}"'),
+                    icon: const Icon(Icons.flag_outlined),
+                    label: const Text('Report'),
+                  ),
+              ],
+            ),
           ],
         ),
       ),
@@ -788,10 +817,11 @@ class _SuggestionDetailsState extends State<_SuggestionDetails> {
 /// A comment: who wrote it, when, and its text; a button to remove it, if
 /// you can.
 class _CommentTile extends StatelessWidget {
-  const _CommentTile({super.key, required this.comment, this.onRemove});
+  const _CommentTile({super.key, required this.comment, this.onRemove, this.onReport});
 
   final SuggestionComment comment;
   final VoidCallback? onRemove;
+  final VoidCallback? onReport;
 
   @override
   Widget build(BuildContext context) {
@@ -814,6 +844,13 @@ class _CommentTile extends StatelessWidget {
               ],
             ),
           ),
+          if (onReport != null)
+            IconButton(
+              onPressed: onReport,
+              tooltip: 'Report comment',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.flag_outlined),
+            ),
           if (onRemove != null)
             IconButton(
               onPressed: onRemove,

@@ -16,6 +16,7 @@ import 'widgets/above_navigation_bar.dart';
 import 'widgets/game_action.dart';
 import 'widgets/reload_on_new_day.dart';
 import 'widgets/session_builder.dart';
+import 'widgets/session_scope.dart';
 import 'widgets/update_needed.dart';
 import 'widgets/upright_on_phones.dart';
 import 'widgets/key_controls.dart';
@@ -108,15 +109,18 @@ class _GameAppState extends State<GameApp> {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       navigatorKey: _navigator,
-      builder: (context, child) => AboveNavigationBar(
-        child: UprightOnPhones(
-          child: UpdateNeeded(
-            session: widget.session,
-            child: ReloadOnNewDay(
-              key: _newDay,
-              reload: widget.reload,
-              child: GameBusyBarrier(
-                child: EscapeGoesBack(navigator: _navigator, child: child!),
+      builder: (context, child) => SessionScope(
+        session: widget.session,
+        child: AboveNavigationBar(
+          child: UprightOnPhones(
+            child: UpdateNeeded(
+              session: widget.session,
+              child: ReloadOnNewDay(
+                key: _newDay,
+                reload: widget.reload,
+                child: GameBusyBarrier(
+                  child: EscapeGoesBack(navigator: _navigator, child: child!),
+                ),
               ),
             ),
           ),

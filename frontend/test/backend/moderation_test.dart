@@ -5,8 +5,11 @@ import 'package:frontend/backend/api_game_session.dart';
 import 'package:frontend/backend/auth_client.dart';
 import 'package:frontend/game/game_session.dart';
 import 'package:frontend/game/rules/moderation.dart';
+import 'package:frontend/game/screens/moderation_screen.dart';
+import 'package:frontend/game/screens/ranking_detail_screen.dart';
 import 'package:frontend/game/screens/reports_screen.dart';
 import 'package:frontend/game/widgets/account_menu.dart';
+import 'package:frontend/game/widgets/session_scope.dart';
 
 import '../helpers.dart';
 import 'fakes.dart';
@@ -128,37 +131,60 @@ void main() {
     });
   });
 
-  Future<void> show(WidgetTester tester, Widget screen) async {
+  Future<void> show(WidgetTester tester, GameSession session, Widget screen) async {
     tester.view.physicalSize = const Size(500, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(home: screen));
+    await tester.pumpWidget(
+      SessionScope(
+        session: session,
+        child: MaterialApp(home: screen),
+      ),
+    );
     await _settle(tester);
   }
 
-  testWidgets('blocking from the account menu, once confirmed', (tester) async {
+  testWidgets('reporting a drawing, a message and a player, and blocking them', (tester) async {
     await tester.runAsync(launch);
+    backend.messages[sam.server.code] = [(id: 'hurry-1', to: 1, by: 0, day: 1, text: 'Quick!')];
     await show(
       tester,
-      Scaffold(
-        appBar: AppBar(actions: [AccountMenu(session: alex)]),
-      ),
+      sam,
+      FullScreenDrawing(card: sam.pool.firstWhere((c) => c.artist == 'Alex')),
     );
-    await tester.tap(find.byTooltip('Account'));
+    await tester.tap(find.byTooltip('Report drawing'));
     await _settle(tester);
-    await tester.tap(find.text('Block players'));
+    await tester.enterText(find.byType(TextField), 'Rude');
+    await tester.tap(find.widgetWithText(FilledButton, 'Report'));
     await _settle(tester);
-    expect(find.text('Block'), findsOneWidget, reason: 'only Sam joined');
-    await tester.tap(find.text('Block'));
+    expect(backend.reported.single.content.reasons, ['Rude']);
+    expect(find.textContaining('Thank you for the report'), findsOneWidget);
+
+    // Not your own.
+    await show(tester, sam, FullScreenDrawing(card: sam.pool.firstWhere((c) => c.artist == 'Sam')));
+    expect(find.byTooltip('Report drawing'), findsNothing);
+
+    await show(tester, sam, ModerationScreen(session: sam));
+    expect(find.text('Reports'), findsNothing, reason: 'only for the admin');
+    expect(find.text('Quick!'), findsOneWidget);
+    for (final button in ['Report message', 'Report Alex']) {
+      await tester.tap(find.byTooltip(button));
+      await _settle(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Report'));
+      await _settle(tester);
+    }
+    expect([for (final r in backend.reported) r.content.kind], ['drawing', 'message', 'player']);
+
+    await tester.tap(find.text('Block').first);
     await _settle(tester);
-    expect(find.text('Block Sam?'), findsOneWidget);
-    expect(alex.moderation.blocked, isEmpty);
+    expect(find.text('Block Alex?'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Block'));
     await _settle(tester);
     expect(find.text('Blocked'), findsOneWidget);
+    expect(find.text('Quick!'), findsNothing);
     await tester.tap(find.text('Unblock'));
     await _settle(tester);
-    expect(find.text('Blocked'), findsNothing);
+    expect(find.text('Quick!'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -172,6 +198,7 @@ void main() {
     });
     await show(
       tester,
+      alex,
       Scaffold(
         appBar: AppBar(actions: [AccountMenu(session: alex)]),
       ),
@@ -179,7 +206,7 @@ void main() {
     await tester.tap(find.byTooltip('Account: reports wait on you'));
     await _settle(tester);
     expect(find.text('2 reports to decide'), findsOneWidget);
-    await tester.tap(find.text('Block players'));
+    await tester.tap(find.text('Report or block'));
     await _settle(tester);
     await tester.tap(find.text('2 wait for you to decide'));
     await _settle(tester);

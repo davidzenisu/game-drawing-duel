@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../game/game_app.dart';
+import '../game/widgets/session_scope.dart';
 import '../theme/palette.dart';
 import 'mock_game_session.dart';
 
@@ -67,10 +68,13 @@ class _MockupShellState extends State<MockupShell> {
               removeTop: true,
               child: NavigatorPopHandler<Object?>(
                 onPopWithResult: (_) => _navigator.currentState?.maybePop(),
-                child: Navigator(
-                  key: _navigator,
-                  onGenerateRoute: (_) =>
-                      MaterialPageRoute<void>(builder: (_) => GameRoot(session: _session)),
+                child: SessionScope(
+                  session: _session,
+                  child: Navigator(
+                    key: _navigator,
+                    onGenerateRoute: (_) =>
+                        MaterialPageRoute<void>(builder: (_) => GameRoot(session: _session)),
+                  ),
                 ),
               ),
             ),

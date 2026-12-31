@@ -8,6 +8,7 @@ import '../rules/models.dart';
 import '../rules/upgrades.dart';
 import '../widgets/session_builder.dart';
 import '../widgets/download_drawing_button.dart';
+import '../widgets/report.dart';
 import '../widgets/card_art.dart';
 import '../widgets/game_action.dart';
 import '../widgets/rest_badge.dart';
@@ -424,7 +425,10 @@ class _CharacterDetailScreenState extends State<CharacterDetailScreen> {
     return SessionBuilder(
       listenable: widget.controller,
       builder: (context) => Scaffold(
-        appBar: AppBar(title: Text(card.subject), actions: [DownloadDrawingButton.card(card)]),
+        appBar: AppBar(
+          title: Text(card.subject),
+          actions: [ReportDrawingButton(card), DownloadDrawingButton.card(card)],
+        ),
         body: ListView(
           controller: _scroll,
           padding: const EdgeInsets.all(24),
