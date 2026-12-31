@@ -8,8 +8,7 @@ sign-in), linked in the Play Console and in the app.
 
 To settle first:
 
-- [ ] Who is responsible: name, postal address and email address. They will be
-      public.
+- [ ] The postal address of who is responsible. It will be public.
 - [ ] The region of the Auth0 tenant.
 - [ ] Whether players can also sign up with an email address and password, next to
       Google and GitHub.
@@ -28,7 +27,7 @@ https://drawing.zeni-su.com and as an Android app (`com.luvdav.drawing`).
 
 ## Who is responsible
 
-[Name], [postal address], [email address]. Write to this email address with any
+David Zeni-Su, [postal address], office@zeni-su.com. Write to this email address with any
 question about your data.
 
 ## What we store, and why
@@ -107,7 +106,7 @@ players: your drawings, their titles and your results stay there, under the name
 
 You can ask us for a copy of your data, to correct it, delete it, limit how we use
 it or hand it over to you, and you can object to our use of it. Write to
-[email address]. You can also complain to a data protection authority, in Austria
+office@zeni-su.com. You can also complain to a data protection authority, in Austria
 the Österreichische Datenschutzbehörde (https://www.dsb.gv.at).
 
 ## Age
