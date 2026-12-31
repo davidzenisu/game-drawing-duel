@@ -389,6 +389,10 @@ abstract class GameSession extends ChangeNotifier {
   /// connection. The sign-in itself is kept: [retryLoading] tries again.
   String? get loadProblem;
 
+  /// Whether the installed app is too old for the game to go on. Once it is,
+  /// it stays so until the app is updated.
+  bool get updateNeeded => false;
+
   /// First name to prefill on signup, e.g. from the social login.
   String get suggestedFirstName;
 

@@ -16,6 +16,7 @@ import 'widgets/above_navigation_bar.dart';
 import 'widgets/game_action.dart';
 import 'widgets/reload_on_new_day.dart';
 import 'widgets/session_builder.dart';
+import 'widgets/update_needed.dart';
 import 'widgets/upright_on_phones.dart';
 import 'widgets/key_controls.dart';
 
@@ -27,7 +28,8 @@ import 'widgets/key_controls.dart';
 /// sideways, it asks to turn the phone upright ([UprightOnPhones]). Once
 /// the date has changed since it was loaded, it asks to reload
 /// ([ReloadOnNewDay]). On Android, it stays above the navigation bar
-/// ([AboveNavigationBar]).
+/// ([AboveNavigationBar]), and asks to update an app that's too old
+/// ([UpdateNeeded]).
 class GameApp extends StatefulWidget {
   const GameApp({
     super.key,
@@ -108,11 +110,14 @@ class _GameAppState extends State<GameApp> {
       navigatorKey: _navigator,
       builder: (context, child) => AboveNavigationBar(
         child: UprightOnPhones(
-          child: ReloadOnNewDay(
-            key: _newDay,
-            reload: widget.reload,
-            child: GameBusyBarrier(
-              child: EscapeGoesBack(navigator: _navigator, child: child!),
+          child: UpdateNeeded(
+            session: widget.session,
+            child: ReloadOnNewDay(
+              key: _newDay,
+              reload: widget.reload,
+              child: GameBusyBarrier(
+                child: EscapeGoesBack(navigator: _navigator, child: child!),
+              ),
             ),
           ),
         ),

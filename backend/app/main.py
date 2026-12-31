@@ -12,6 +12,7 @@ from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 from sqlalchemy.orm import Session
 
+from app.app_version import configure_app_versions
 from app.auth import get_auth0_subject
 from app.database import get_db
 from app.docs_login import configure_docs_login
@@ -36,7 +37,7 @@ from app.routers import (
 )
 
 # The docs page is served by `configure_docs_page`, with the game's logo.
-app = FastAPI(title="Game Drawing Duel API", version="0.121.0", docs_url=None)
+app = FastAPI(title="Game Drawing Duel API", version="0.122.0", docs_url=None)
 
 # The backend deployment writes the commit it deploys into this file; local
 # runs and tests have none.
@@ -100,6 +101,7 @@ def configure_frontend_cors(application: FastAPI) -> None:
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 # Error handling next: middleware added later wraps it.
 configure_error_handling(app)
+configure_app_versions(app)
 configure_frontend_cors(app)
 
 

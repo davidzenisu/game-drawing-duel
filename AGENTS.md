@@ -49,6 +49,24 @@ one unformatted. Format what you change before committing:
   the files you changed. If it touches others, leave them out of the
   commit and say so.
 
+## Changing the API
+
+The web app is deployed together with the backend, but an installed Android
+app stays on its version until the player updates it. So a change to the API
+must not break the apps already out there:
+
+- Fine: new paths, new optional parameters or body fields, new fields in an
+  answer.
+- Breaking: removing or renaming a path, a parameter or a field in an answer,
+  changing its type or meaning, making something required, or answering with a
+  value older apps can't read (e.g. a new phase or kind they match on).
+- Prefer adding the new next to the old, and leave the old in place.
+- If a change has to break older apps, raise `LOWEST_SUPPORTED` in
+  `backend/app/app_version.py` to the version of that pull request, and say so
+  in it: older apps then only show "Update the game". Once the game is on
+  Google Play, ask the user first, as the new version has to be available there
+  before the backend goes live.
+
 ## Backend tests
 
 Most of the backend tests' time goes into playing the game's days through

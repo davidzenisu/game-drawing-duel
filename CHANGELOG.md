@@ -9,6 +9,13 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.122.0] - 2026-12-31
+
+### Added
+- **Android app**: when your installed version is too old for the game, it
+  says so and takes you to Google Play to update it, instead of running into
+  errors.
+
 ## [0.121.0] - 2026-12-30
 
 ### Removed

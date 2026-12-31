@@ -93,6 +93,8 @@ abstract class _ApiSessionBase extends GameSession {
 
   String? _loadProblem;
 
+  bool _updateNeeded = false;
+
   Set<String> _tutorialsSeen = {};
 
   bool _canEditContent = false;
@@ -345,6 +347,10 @@ abstract class _ApiSessionBase extends GameSession {
       // Shown like other errors, with a way to sign out: you stay where you are.
       throw SignInRejected(error.message, signOut: signOut);
     } on ApiException catch (error) {
+      if (error.updateNeeded && !_updateNeeded) {
+        _updateNeeded = true;
+        notifyListeners();
+      }
       // Someone cancelled the server while you were in it.
       if (error.statusCode == 410 && _server != null) {
         await _enterServer(await _get('/servers/${_server!.code}'));
@@ -572,6 +578,9 @@ abstract class _ApiSessionBase extends GameSession {
 
   @override
   String? get loadProblem => _loadProblem;
+
+  @override
+  bool get updateNeeded => _updateNeeded;
 
   @override
   String get suggestedFirstName => _suggestedFirstName;
