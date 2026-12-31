@@ -11,7 +11,7 @@ from app.auth import ADMIN_PERMISSION, CurrentPlayer, TokenClaims
 from app.database import utc_now
 from app.day_flow import waiting_on
 from app.deps import Code, DbSession, load_server, require_not_launched, your_seat
-from app.game_data import delete_game_data
+from app.game_data import cancel
 from app.models import Server, ServerSeat
 from app.responses import server_response
 from app.rules import MAX_SERVERS, SERVER_CODE_LENGTH
@@ -197,11 +197,8 @@ def cancel_server(
     session.refresh(server)
     if server.cancelled_at is not None:
         raise HTTPException(status.HTTP_410_GONE, detail="The server was cancelled")
-    character_ids = delete_game_data(session, server)
-    now = utc_now()
-    server.cancelled_at = now
-    server.cancelled_by = seat.name
-    seat.dismissed_at = now
+    character_ids = cancel(session, server, by=seat.name)
+    seat.dismissed_at = server.cancelled_at
     session.commit()
     delete_many_quietly(files, [str(i) for i in character_ids])
 

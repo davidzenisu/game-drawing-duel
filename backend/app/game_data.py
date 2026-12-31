@@ -5,6 +5,7 @@ import uuid
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.database import utc_now
 from app.models import (
     ArenaResult,
     Boost,
@@ -59,4 +60,14 @@ def delete_game_data(session: Session, server: Server) -> list[uuid.UUID]:
     server.boosts_completed_through = None
     server.fights_completed_through = None
     server.settled_through_day = None
+    return character_ids
+
+
+def cancel(session: Session, server: Server, by: str) -> list[uuid.UUID]:
+    """Cancels `server` for everyone and deletes everything played on it; the
+    server and its seats stay, so the others find out `by` whom. Returns the
+    ids of the deleted characters, whose drawings to delete."""
+    character_ids = delete_game_data(session, server)
+    server.cancelled_at = utc_now()
+    server.cancelled_by = by
     return character_ids

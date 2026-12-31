@@ -11,7 +11,7 @@ import 'package:frontend/game/rules/setup_plan.dart';
 import 'package:frontend/game/screens/collection_screen.dart';
 import 'package:frontend/game/screens/prompt_screen.dart';
 import 'package:frontend/game/screens/setup_screen.dart';
-import 'package:frontend/game/widgets/cancel_server.dart';
+import 'package:frontend/game/widgets/final_confirmation.dart';
 import 'package:frontend/game/widgets/sketch_canvas.dart';
 import 'package:frontend/theme/palette.dart';
 
@@ -207,7 +207,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Cancel server'));
     await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: CancelServer.countdownSeconds));
+    await tester.pump(const Duration(seconds: FinalConfirmation.countdownSeconds));
     await tester.tap(find.widgetWithText(FilledButton, 'Cancel for everyone'));
     await tester.pumpAndSettle();
   }

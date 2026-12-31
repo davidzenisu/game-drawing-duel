@@ -490,6 +490,10 @@ class FakeBackend {
       tutorialsSeen: [...?tutorialsSeen[token]],
     );
     if (request.url.path == '/me') {
+      if (request.method == 'DELETE') {
+        players.remove(token);
+        return http.Response('', 204);
+      }
       if (request.method == 'PUT') {
         players[token] = {
           'id': me?['id'] ?? 'player-uuid-${players.length + 1}',

@@ -640,6 +640,12 @@ abstract class _ApiSessionBase extends GameSession {
   }
 
   @override
+  Future<void> deleteAccount() async {
+    await _delete('/me');
+    await signOut();
+  }
+
+  @override
   Future<void> signUp(String firstName) async {
     _setAccount(await _put('/me', {'first_name': firstName.trim()}));
     await _loadServer();

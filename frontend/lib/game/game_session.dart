@@ -1031,8 +1031,13 @@ abstract class GameSession extends ChangeNotifier {
 
   /// Signs out of the account. Not available in the mockup, see [isMockup].
   ///
-  /// The only way the sign-in ends: errors never sign you out.
+  /// Besides [deleteAccount], the only way the sign-in ends: errors never
+  /// sign you out.
   Future<void> signOut();
+
+  /// Deletes your account for good, and signs you out. Running games go on
+  /// for the others. Not available in the mockup, see [isMockup].
+  Future<void> deleteAccount();
 
   /// Loads the player again after [GamePhase.loadFailed].
   Future<void> retryLoading();
