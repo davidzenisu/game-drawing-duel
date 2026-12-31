@@ -26,8 +26,8 @@ def get_sketch(
 ) -> Response:
     """The strokes of a character, for the players of its server.
 
-    A character never changes (redrawing creates a new one), so it can be
-    cached for good.
+    A character never changes (redrawing creates a new one), unless an admin
+    removes it, so it's cached for an hour only.
     """
     character = session.scalar(
         select(Character)
@@ -49,7 +49,7 @@ def get_sketch(
     return Response(
         data,
         media_type="application/json",
-        headers={"Cache-Control": "private, max-age=31536000, immutable"},
+        headers={"Cache-Control": "private, max-age=3600"},
     )
 
 

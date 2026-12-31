@@ -8,11 +8,31 @@
 part of '../api.dart';
 
 class ModerationResponse {
-  ModerationResponse({this.blockedPositions = const []});
+  ModerationResponse({
+    this.blockedPositions = const [],
+    required this.canReview,
+    this.messages = const [],
+    required this.openReports,
+    this.removedDrawings = const [],
+  });
 
   List<int> blockedPositions;
 
-  Map<String, dynamic> toJson() => <String, dynamic>{r'blocked_positions': blockedPositions};
+  bool canReview;
+
+  List<ReceivedMessage> messages;
+
+  int openReports;
+
+  List<String> removedDrawings;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    r'blocked_positions': blockedPositions,
+    r'can_review': canReview,
+    r'messages': messages,
+    r'open_reports': openReports,
+    r'removed_drawings': removedDrawings,
+  };
 
   /// Returns a new [ModerationResponse] read from [value] if it's a [Map], null
   /// otherwise.
@@ -26,6 +46,12 @@ class ModerationResponse {
       blockedPositions: json[r'blocked_positions'] is Iterable
           ? (json[r'blocked_positions'] as Iterable).cast<int>().toList(growable: false)
           : const [],
+      canReview: mapValueOfType<bool>(json, r'can_review')!,
+      messages: ReceivedMessage.listFromJson(json[r'messages']),
+      openReports: mapValueOfType<int>(json, r'open_reports')!,
+      removedDrawings: json[r'removed_drawings'] is Iterable
+          ? (json[r'removed_drawings'] as Iterable).cast<String>().toList(growable: false)
+          : const [],
     );
   }
 
@@ -36,5 +62,11 @@ class ModerationResponse {
       ].toList(growable: growable);
 
   /// The keys a JSON object must have.
-  static const requiredKeys = <String>{'blocked_positions'};
+  static const requiredKeys = <String>{
+    'blocked_positions',
+    'can_review',
+    'messages',
+    'open_reports',
+    'removed_drawings',
+  };
 }

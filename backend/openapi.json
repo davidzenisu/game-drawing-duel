@@ -3035,7 +3035,7 @@
         "type": "object"
       },
       "ModerationResponse": {
-        "description": "What the app needs for blocking players on a server.",
+        "description": "What the app needs for reporting and blocking on a server.",
         "properties": {
           "blocked_positions": {
             "items": {
@@ -3043,10 +3043,37 @@
             },
             "title": "Blocked Positions",
             "type": "array"
+          },
+          "can_review": {
+            "title": "Can Review",
+            "type": "boolean"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ReceivedMessage"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "open_reports": {
+            "title": "Open Reports",
+            "type": "integer"
+          },
+          "removed_drawings": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Removed Drawings",
+            "type": "array"
           }
         },
         "required": [
-          "blocked_positions"
+          "blocked_positions",
+          "messages",
+          "removed_drawings",
+          "can_review",
+          "open_reports"
         ],
         "title": "ModerationResponse",
         "type": "object"
@@ -4025,6 +4052,172 @@
           "sender_position"
         ],
         "title": "ReceivedHurry",
+        "type": "object"
+      },
+      "ReceivedMessage": {
+        "description": "A message another player sent you with a hurry lately.",
+        "properties": {
+          "by_position": {
+            "title": "By Position",
+            "type": "integer"
+          },
+          "day": {
+            "title": "Day",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "by_position",
+          "day",
+          "text"
+        ],
+        "title": "ReceivedMessage",
+        "type": "object"
+      },
+      "ReportDecision": {
+        "description": "Whether to remove what was reported, or keep it.",
+        "properties": {
+          "remove": {
+            "title": "Remove",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "remove"
+        ],
+        "title": "ReportDecision",
+        "type": "object"
+      },
+      "ReportSubmit": {
+        "description": "A report of something another player of your server made or wrote.",
+        "properties": {
+          "content_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Id"
+          },
+          "kind": {
+            "enum": [
+              "drawing",
+              "message",
+              "suggestion",
+              "comment",
+              "player"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "ReportSubmit",
+        "type": "object"
+      },
+      "ReportedContent": {
+        "description": "Something reported, with all its reports, for the admins.",
+        "properties": {
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "content_id": {
+            "format": "uuid",
+            "title": "Content Id",
+            "type": "string"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "reported_at": {
+            "format": "date-time",
+            "title": "Reported At",
+            "type": "string"
+          },
+          "reports": {
+            "title": "Reports",
+            "type": "integer"
+          },
+          "server_code": {
+            "title": "Server Code",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "server_code",
+          "kind",
+          "content_id",
+          "author",
+          "text",
+          "reports",
+          "reasons",
+          "reported_at",
+          "decision"
+        ],
+        "title": "ReportedContent",
         "type": "object"
       },
       "SeasonRecapResponse": {
@@ -5653,7 +5846,7 @@
     },
     "/characters/{character_id}/sketch": {
       "get": {
-        "description": "The strokes of a character, for the players of its server.\n\nA character never changes (redrawing creates a new one), so it can be\ncached for good.",
+        "description": "The strokes of a character, for the players of its server.\n\nA character never changes (redrawing creates a new one), unless an admin\nremoves it, so it's cached for an hour only.",
         "operationId": "get_sketch_characters__character_id__sketch_get",
         "parameters": [
           {
@@ -6189,6 +6382,89 @@
           }
         ],
         "summary": "Send Gift",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/manage/reports": {
+      "get": {
+        "description": "The latest reports of every server, newest first, with what was\ndecided.",
+        "operationId": "get_all_reports_manage_reports_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReportedContent"
+                  },
+                  "title": "Response Get All Reports Manage Reports Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get All Reports",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/manage/reports/{report_id}/decision": {
+      "put": {
+        "description": "Removes what was reported on any server, or keeps it: also if the\nserver's admin kept it.",
+        "operationId": "decide_any_report_manage_reports__report_id__decision_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide Any Report",
         "tags": [
           "admin"
         ]
@@ -8273,7 +8549,7 @@
     },
     "/servers/{code}/moderation": {
       "get": {
-        "description": "Who you blocked.",
+        "description": "Who you blocked, the messages you got lately, which drawings were\nremoved, and for the server's admin how many reports wait.",
         "operationId": "get_moderation_servers__code__moderation_get",
         "parameters": [
           {
@@ -8789,6 +9065,171 @@
         "summary": "Get Ranking",
         "tags": [
           "today"
+        ]
+      }
+    },
+    "/servers/{code}/reports": {
+      "get": {
+        "description": "What waits for the decision of the server's admin, newest first. What\nthe admin made themselves is left out: only the game's admins see it.",
+        "operationId": "get_reports_servers__code__reports_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReportedContent"
+                  },
+                  "title": "Response Get Reports Servers  Code  Reports Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Reports",
+        "tags": [
+          "moderation"
+        ]
+      },
+      "post": {
+        "description": "Reports a drawing, a message to you, a suggestion, a comment or a\nplayer to the admins. Nobody sees who reported it.",
+        "operationId": "report_servers__code__reports_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportSubmit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Report",
+        "tags": [
+          "moderation"
+        ]
+      }
+    },
+    "/servers/{code}/reports/{report_id}/decision": {
+      "put": {
+        "description": "Removes what was reported, or keeps it, for the server's admin. A\nremoved drawing can't be brought back.",
+        "operationId": "decide_report_servers__code__reports__report_id__decision_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Report Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Decide Report",
+        "tags": [
+          "moderation"
         ]
       }
     },
