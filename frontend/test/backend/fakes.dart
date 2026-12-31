@@ -434,6 +434,9 @@ class FakeBackend {
   int sketchesDownloaded = 0;
   int sketchesStartedLate = 0;
 
+  /// The players, by token, who haven't accepted the terms of use yet.
+  final Set<String> termsPending = {};
+
   /// Who blocked whom, by server code and seats: the blocker first.
   final Set<(String, int, int)> blocks = {};
 
@@ -529,6 +532,7 @@ class FakeBackend {
       createdAt: DateTime.utc(2026, 10, 9, 10),
       canEditContent: canEditContent,
       canManageServers: serverManagers.contains(token),
+      termsAccepted: !termsPending.contains(token),
       tutorialsSeen: [...?tutorialsSeen[token]],
     );
     if (request.url.path == '/me') {
@@ -537,9 +541,10 @@ class FakeBackend {
         return http.Response('', 204);
       }
       if (request.method == 'PUT') {
+        if (body!['accept_terms'] == true) termsPending.remove(token);
         players[token] = {
           'id': me?['id'] ?? 'player-uuid-${players.length + 1}',
-          'first_name': body!['first_name'],
+          'first_name': body['first_name'],
         };
         return _json(200, meJson());
       }

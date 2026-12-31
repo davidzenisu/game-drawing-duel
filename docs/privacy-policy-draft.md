@@ -35,8 +35,8 @@ question about your data.
 **Your account.** You sign in through Auth0 with Google or GitHub [or an account you
 create there]. Auth0 receives your email address, name, nickname and profile
 picture from the service you choose, and logs sign-ins with your IP address. The
-game itself only stores an account id, the first name you pick, when you signed up
-and which tutorials you have seen.
+game itself only stores an account id, the first name you pick, when you signed up,
+which tutorials you have seen, and when you accepted the terms of use.
 
 **What you do in the game.** Your drawings (the picture and its strokes), titles,
 prompts, votes, fights, summons, trades, messages to other players, ideas, bug

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../game_session.dart';
 import '../rules/themes.dart';
 import '../widgets/game_action.dart';
+import '../widgets/terms.dart';
 import '../widgets/themed_background.dart';
 
 /// Account creation: sign up and pick a first name.
@@ -17,6 +18,9 @@ class SignupScreen extends StatefulWidget {
 
 class _SignupScreenState extends State<SignupScreen> {
   final _name = TextEditingController();
+
+  /// The mockup has no account to accept anything for.
+  late bool _termsAccepted = widget.controller.isMockup;
 
   @override
   void initState() {
@@ -39,7 +43,7 @@ class _SignupScreenState extends State<SignupScreen> {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final canContinue = _name.text.trim().isNotEmpty;
+    final canContinue = _name.text.trim().isNotEmpty && _termsAccepted;
     return Scaffold(
       body: ThemedBackground(
         theme: DailyTheme.forest,
@@ -95,6 +99,13 @@ class _SignupScreenState extends State<SignupScreen> {
                             ? runGameAction(context, () => widget.controller.signUp(_name.text))
                             : null,
                       ),
+                      if (!widget.controller.isMockup) ...[
+                        const SizedBox(height: 16),
+                        AcceptTerms(
+                          accepted: _termsAccepted,
+                          onChanged: (accepted) => setState(() => _termsAccepted = accepted),
+                        ),
+                      ],
                       const SizedBox(height: 24),
                       BusyButton(
                         onPressed: canContinue

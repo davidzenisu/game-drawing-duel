@@ -14,6 +14,7 @@ class MeResponse {
     required this.createdAt,
     required this.firstName,
     required this.id,
+    this.termsAccepted = true,
     this.tutorialsSeen = const [],
   });
 
@@ -27,6 +28,8 @@ class MeResponse {
 
   String id;
 
+  bool termsAccepted;
+
   List<String> tutorialsSeen;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -35,6 +38,7 @@ class MeResponse {
     r'created_at': createdAt.toUtc().toIso8601String(),
     r'first_name': firstName,
     r'id': id,
+    r'terms_accepted': termsAccepted,
     r'tutorials_seen': tutorialsSeen,
   };
 
@@ -52,6 +56,7 @@ class MeResponse {
       createdAt: mapDateTime(json, r'created_at')!,
       firstName: mapValueOfType<String>(json, r'first_name')!,
       id: mapValueOfType<String>(json, r'id')!,
+      termsAccepted: mapValueOfType<bool>(json, r'terms_accepted') ?? true,
       tutorialsSeen: json[r'tutorials_seen'] is Iterable
           ? (json[r'tutorials_seen'] as Iterable).cast<String>().toList(growable: false)
           : const [],

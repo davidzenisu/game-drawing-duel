@@ -11,6 +11,7 @@ import 'screens/server_screen.dart';
 import 'screens/setup_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'screens/splash_screen.dart';
+import 'screens/terms_screen.dart';
 import 'screens/signup_screen.dart';
 import 'widgets/above_navigation_bar.dart';
 import 'widgets/game_action.dart';
@@ -220,6 +221,7 @@ class _GameRootState extends State<GameRoot> {
     GamePhase.loadFailed => LoadFailedScreen(controller: session),
     GamePhase.signIn => SignInScreen(controller: session),
     GamePhase.signup => SignupScreen(controller: session),
+    GamePhase.terms => TermsScreen(controller: session),
     GamePhase.server => ServerScreen(controller: session),
     GamePhase.lobby => LobbyScreen(controller: session),
     GamePhase.setup => SetupScreen(controller: session),

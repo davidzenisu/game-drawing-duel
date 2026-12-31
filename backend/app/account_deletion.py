@@ -80,6 +80,7 @@ def delete_account(session: Session, player: Player) -> list[uuid.UUID]:
     # Kept only as long as a seat needs it: on servers others play on.
     player.auth0_id = f"{_DELETED_PREFIX}{player.id}"
     player.first_name = DELETED_NAME
+    player.terms_version = player.terms_accepted_at = None
     session.flush()
     session.execute(
         delete(Player).where(

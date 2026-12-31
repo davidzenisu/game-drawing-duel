@@ -27,6 +27,10 @@ enum GamePhase {
   loadFailed,
   signIn,
   signup,
+
+  /// Signed up, but the terms of use are new or changed: see
+  /// [GameSession.acceptTerms].
+  terms,
   server,
   lobby,
   setup,
@@ -1043,8 +1047,12 @@ abstract class GameSession extends ChangeNotifier {
   /// Loads the player again after [GamePhase.loadFailed].
   Future<void> retryLoading();
 
-  /// Finishes the account by picking a first name.
+  /// Finishes the account by picking a first name, and accepts the terms of
+  /// use.
   Future<void> signUp(String firstName);
+
+  /// Accepts the terms of use in [GamePhase.terms], and goes on to the game.
+  Future<void> acceptTerms();
 
   /// Changes your account's first name. Your name on servers you already
   /// joined stays as it is.
