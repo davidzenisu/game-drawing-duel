@@ -9,15 +9,30 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
-## [0.124.0] - 2026-12-31
+## [0.126.0] - 2026-12-31
 
 ### Added
 - **Report** drawings, messages, ideas, comments and players: tap the flag
   next to them. The server's admin decides whether it's removed, and nobody
-  sees who reported it. A removed drawing becomes a grey card.
-- **Report or block** in the account menu: block a player, and you no longer
-  see their messages, ideas and comments. They aren't told, and the game goes
-  on as before.
+  sees who reported it.
+
+### Changed
+- **Block players** in the account menu is now **Report or block**, and lists
+  the messages other players sent you in the last 7 days.
+
+## [0.125.0] - 2026-12-31
+
+### Added
+- **Reports**, for the player who created a server: under **Block players** in
+  the account menu, they decide whether what's reported is removed. A removed
+  drawing becomes a grey card for everyone.
+
+## [0.124.0] - 2026-12-31
+
+### Added
+- **Block players** in the account menu: you no longer see a blocked player's
+  messages, ideas and comments. They aren't told, and the game goes on as
+  before.
 
 ## [0.123.0] - 2026-12-31
 
