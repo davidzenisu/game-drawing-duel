@@ -3034,6 +3034,23 @@
         "title": "MeResponse",
         "type": "object"
       },
+      "ModerationResponse": {
+        "description": "What the app needs for blocking players on a server.",
+        "properties": {
+          "blocked_positions": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Blocked Positions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "blocked_positions"
+        ],
+        "title": "ModerationResponse",
+        "type": "object"
+      },
       "OutcomeResponse": {
         "description": "The stars decide: the fighters win with more than the challenger,\neach side with its win rate extra stars.",
         "properties": {
@@ -5587,7 +5604,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.123.0"
+    "version": "0.124.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -8254,6 +8271,55 @@
         ]
       }
     },
+    "/servers/{code}/moderation": {
+      "get": {
+        "description": "Who you blocked.",
+        "operationId": "get_moderation_servers__code__moderation_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Moderation",
+        "tags": [
+          "moderation"
+        ]
+      }
+    },
     "/servers/{code}/player-stats": {
       "get": {
         "description": "Every player's stats, each a ranking of all players with their\ntrophies so far, and who the week's challengers portray: in the ongoing\nweek (up to today; the secret ones without values) or the latest\nfinished week (null before the first is over). The ongoing week comes\nwith the boost balance of the stars given today: this week's, on Sunday\nnext week's. Speed mode sessions have none.\n\nWith `reveal`, for accounts with the admin permission, the ongoing\nweek's secret stats show like the others, for debugging.",
@@ -8442,6 +8508,108 @@
         "summary": "Get Streak",
         "tags": [
           "player stats"
+        ]
+      }
+    },
+    "/servers/{code}/players/{position}/block": {
+      "delete": {
+        "description": "Shows what a player writes again.",
+        "operationId": "unblock_servers__code__players__position__block_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "position",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Position",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unblock",
+        "tags": [
+          "moderation"
+        ]
+      },
+      "put": {
+        "description": "Hides the messages, suggestions and comments of a player from you, on\nevery server you share. They aren't told, and the game goes on.",
+        "operationId": "block_servers__code__players__position__block_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{6}$",
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "position",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Position",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Block",
+        "tags": [
+          "moderation"
         ]
       }
     },

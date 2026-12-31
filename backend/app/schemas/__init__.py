@@ -88,6 +88,7 @@ from app.schemas.gift import (
     GiftSend,
     GiftSent,
 )
+from app.schemas.moderation import ModerationResponse
 from app.schemas.player import MeResponse, PlayerResponse, PlayerUpdate
 from app.schemas.player_stats import (
     PlacedPlayer,
@@ -205,6 +206,7 @@ __all__ = [
     "HurrySubmit",
     "IncomingHurry",
     "MeResponse",
+    "ModerationResponse",
     "OutcomeResponse",
     "OwnedCharacterResponse",
     "PlacedPlayer",

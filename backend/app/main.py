@@ -26,6 +26,7 @@ from app.routers import (
     content,
     gifts,
     me,
+    moderation,
     player_stats,
     pool,
     seasons,
@@ -37,7 +38,7 @@ from app.routers import (
 )
 
 # The docs page is served by `configure_docs_page`, with the game's logo.
-app = FastAPI(title="Game Drawing Duel API", version="0.123.0", docs_url=None)
+app = FastAPI(title="Game Drawing Duel API", version="0.124.0", docs_url=None)
 
 # The backend deployment writes the commit it deploys into this file; local
 # runs and tests have none.
@@ -136,6 +137,7 @@ app.include_router(campaign.router, dependencies=_authenticated)
 app.include_router(trading_post.router, dependencies=_authenticated)
 app.include_router(gifts.router, dependencies=_authenticated)
 app.include_router(suggestions.router, dependencies=_authenticated)
+app.include_router(moderation.router, dependencies=_authenticated)
 app.include_router(achievements.router, dependencies=_authenticated)
 app.include_router(player_stats.router, dependencies=_authenticated)
 app.include_router(seasons.router, dependencies=_authenticated)

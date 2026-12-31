@@ -10,6 +10,7 @@ import '../game/rules/content_csv.dart';
 import '../game/rules/daily_loop.dart';
 import '../game/rules/gacha.dart';
 import '../game/rules/models.dart';
+import '../game/rules/moderation.dart';
 import '../game/rules/progress.dart';
 import '../game/rules/season_recap.dart';
 import '../game/rules/seasons.dart';
@@ -755,7 +756,33 @@ class MockGameSession extends GameSession {
         final votes = b.voters.length.compareTo(a.voters.length);
         return votes != 0 ? votes : b.createdAt.compareTo(a.createdAt);
       });
-    return [for (final s in board) _suggestion(s)];
+    final hidden = {
+      for (final p in server.players)
+        if (_moderation.blocked.contains(p.id)) p.name,
+    };
+    return [
+      for (final s in board)
+        if (!hidden.contains(s.author)) _suggestion(s),
+    ];
+  }
+
+  /// Who you blocked.
+  Moderation _moderation = const Moderation();
+
+  @override
+  Moderation get moderation => _moderation;
+
+  @override
+  Future<void> refreshModeration() async {}
+
+  @override
+  Future<void> setBlocked(Player player, {required bool blocked}) async {
+    _moderation = Moderation(
+      blocked: blocked
+          ? {..._moderation.blocked, player.id}
+          : _moderation.blocked.difference({player.id}),
+    );
+    notifyListeners();
   }
 
   @override

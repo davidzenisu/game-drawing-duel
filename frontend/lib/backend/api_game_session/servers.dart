@@ -221,6 +221,7 @@ mixin _Servers on _ApiSessionBase {
   /// Forgets the server you're on and its game.
   void _clearServer() {
     _server = null;
+    _moderation = const Moderation();
     _assignments = const [];
     _setupDrawings = {};
     _pool = const [];

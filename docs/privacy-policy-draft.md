@@ -41,7 +41,7 @@ and which tutorials you have seen.
 
 **What you do in the game.** Your drawings (the picture and its strokes), titles,
 prompts, votes, fights, summons, trades, messages to other players, ideas, bug
-reports and comments.
+reports and comments. If you block a player, we store that too.
 
 **Technical data.** Our hosting providers process your IP address to answer your
 requests. When something fails, we log the error and the address of the request.

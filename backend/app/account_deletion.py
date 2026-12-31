@@ -12,6 +12,7 @@ import uuid
 from sqlalchemy import delete, exists, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
+from app import moderation
 from app.game_data import cancel, delete_game_data
 from app.models import (
     Gift,
@@ -75,6 +76,7 @@ def delete_account(session: Session, player: Player) -> list[uuid.UUID]:
     session.execute(
         update(Gift).where(Gift.sender_id == player.id).values(sender_id=None)
     )
+    moderation.forget_player(session, player)
     # Kept only as long as a seat needs it: on servers others play on.
     player.auth0_id = f"{_DELETED_PREFIX}{player.id}"
     player.first_name = DELETED_NAME
