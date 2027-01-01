@@ -16,8 +16,8 @@ If a player writes no challenger title, a premade one stands in: the premade tit
 The drawing has no stand-in. Its prompt can only be drawn on its own day; once the day is over, that challenger is never drawn. Only a drawing started before midnight may arrive a little late: on a regular server it still counts for its own day and prompt, with that day's pull and stars, until 10 minutes after midnight UTC. Drawing it again for stars ends with the day.
 - The player misses the pull a drawing earns, and has no challenger in that week's ranking (or the race to become one of the weekly heroes).
 - The player can't boost the next day: the boost step is greyed out, saying why, and chance doesn't spread their stars either.
-- The next day, the boosts and fights of the challengers go round that day's shuffled order without the players who drew none, so every challenger that was drawn is still boosted by as many players as each other one and fought once by the players who drew one.
-- The day after, the player who drew none still fights: the next challenger in that day's shuffled order, so that one gets two fights.
+- The next day, the challengers are handed out to boost and fight among the players who drew one first, so every challenger that was drawn is still boosted by as many players as each other one and fought once by the players who drew one.
+- The day after, the player who drew none still fights: one of that day's challengers picked by chance, not one from a prompt they wrote where possible, so that one gets two fights. If several drew none, they fight different ones as far as there are enough.
 - Hurries sent against that drawing do nothing.
 - The other players aren't told; only the ranking shows that a challenger is missing.
 
