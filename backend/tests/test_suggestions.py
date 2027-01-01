@@ -306,3 +306,90 @@ class SuggestionTests(ServerTestCase):
         self.assertEqual(self.remove(idea["id"], ADMIN).status_code, 204)
         with self.session_factory() as session:
             self.assertEqual(session.query(SuggestionComment).count(), 0)
+
+    def test_server_admins_work_on_the_board_of_a_server_without_a_seat(self) -> None:
+        idea = self.suggest(SAM).json()
+        admin = bearer(make_token(KIM, permissions=["read:api", "manage:servers"]))
+        board = f"/servers/{self.code}/suggestions"
+        path = f"{board}/{idea['id']}"
+
+        [listed] = self.client.get(board, headers=admin).json()
+        self.assertEqual(
+            (listed["author"], listed["yours"], listed["voted"], listed["removable"]),
+            ("Sam", False, False, True),
+        )
+        changed = self.client.put(
+            f"{path}/status", json={"status": "in_progress"}, headers=admin
+        )
+        self.assertEqual(changed.status_code, 200, changed.text)
+        self.assertEqual(self.board(SAM).json()[0]["status"], "in_progress")
+
+        posted = self.client.post(
+            f"{path}/comments", json={"text": "On it."}, headers=admin
+        )
+        self.assertEqual(posted.status_code, 201, posted.text)
+        keys = ("author", "yours", "removable", "by_admin", "reportable")
+        self.assertEqual(
+            [posted.json()[k] for k in keys], ["Kim", True, True, True, False]
+        )
+        [seen] = self.comments(idea["id"], SAM).json()
+        self.assertEqual([seen[k] for k in keys], ["Kim", False, False, True, False])
+        self.assertEqual(self.board(SAM).json()[0]["comments"], 1)
+        report = self.client.post(
+            f"/servers/{self.code}/reports",
+            json={"kind": "comment", "content_id": seen["id"]},
+            headers=bearer(make_token(SAM)),
+        )
+        self.assertEqual(report.status_code, 422, report.text)
+
+        # Taking part as a player still needs a seat.
+        for method, url, body in (
+            ("POST", board, {"kind": "idea", "title": "x", "description": "x"}),
+            ("PUT", f"{path}/vote", None),
+            ("DELETE", f"{path}/vote", None),
+            ("POST", f"{path}/fixed", None),
+        ):
+            answer = self.client.request(method, url, json=body, headers=admin)
+            self.assertEqual(answer.status_code, 403, f"{method} {url}")
+
+        self.assertEqual(
+            self.client.delete(
+                f"{path}/comments/{seen['id']}", headers=admin
+            ).status_code,
+            204,
+        )
+        self.assertEqual(self.client.delete(path, headers=admin).status_code, 204)
+        self.assertEqual(self.board(SAM).json(), [])
+
+    def test_comments_of_server_admins_who_play_there_are_marked_too(self) -> None:
+        idea = self.suggest().json()
+        self.comment(idea["id"], "As a player")
+        self.client.post(
+            f"/servers/{self.code}/suggestions/{idea['id']}/comments",
+            json={"text": "As an admin"},
+            headers=bearer(make_token(SAM, permissions=["read:api", "manage:servers"])),
+        )
+        self.assertEqual(
+            [
+                (c["author"], c["text"], c["by_admin"], c["reportable"])
+                for c in self.comments(idea["id"]).json()
+            ],
+            [("Sam", "As a player", False, True), ("Sam", "As an admin", True, True)],
+        )
+
+    def test_deleting_an_admins_account_deletes_their_comments_elsewhere(self) -> None:
+        from app.account_deletion import delete_account
+        from app.models import Player
+
+        idea = self.suggest().json()
+        self.client.post(
+            f"/servers/{self.code}/suggestions/{idea['id']}/comments",
+            json={"text": "On it."},
+            headers=bearer(make_token(KIM, permissions=["read:api", "manage:servers"])),
+        )
+        # Someone else plays on Kim's server, so the player record stays.
+        self.assertEqual(self.claim(self.other, 1, SAM).status_code, 200)
+        with self.session_factory() as session:
+            delete_account(session, session.query(Player).filter_by(auth0_id=KIM).one())
+            session.commit()
+        self.assertEqual(self.comments(idea["id"]).json(), [])

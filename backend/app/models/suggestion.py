@@ -2,23 +2,26 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     DateTime,
     ForeignKey,
     String,
     Text,
     UniqueConstraint,
     Uuid,
+    false,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base, utc_now
+from app.models.player import Player
 from app.randomness import new_id
 
 
 class Suggestion(Base):
     """An idea or a bug report a player posted on their server's feedback
-    board. Only the players of the same server see it, and upvote it."""
+    board. Only its players upvote it; they and server admins see it."""
 
     __tablename__ = "suggestion"
 
@@ -80,7 +83,8 @@ class SuggestionVote(Base):
 
 class SuggestionComment(Base):
     """A player's comment on a suggestion, to add to it: plain text, never
-    edited, removed by its author or a server admin."""
+    edited, removed by its author or a server admin. Its author is a seat, or
+    a server admin without one."""
 
     __tablename__ = "suggestion_comment"
 
@@ -88,8 +92,17 @@ class SuggestionComment(Base):
     suggestion_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("suggestion.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    author_seat_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("server_seat.id", ondelete="CASCADE"), nullable=False, index=True
+    author_seat_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("server_seat.id", ondelete="CASCADE"), index=True
+    )
+    # The server admin who wrote it, if they have no seat on the server.
+    author_player_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("player.id", ondelete="CASCADE"), index=True
+    )
+    # Whether its author had the admin permission when they wrote it: the
+    # permission is only known from their own token.
+    by_admin: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
     )
     text: Mapped[str] = mapped_column(String(500), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
@@ -100,3 +113,4 @@ class SuggestionComment(Base):
     )
 
     suggestion: Mapped[Suggestion] = relationship(back_populates="comments")
+    author_player: Mapped[Player | None] = relationship()

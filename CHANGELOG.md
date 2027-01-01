@@ -9,6 +9,14 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.129.0] - 2027-01-01
+
+### Added
+- **Admin** tag on comments under **Ideas & bugs**, so you see right away when
+  one of the game's admins answers.
+- The game's admins can now read and answer the ideas and bug reports of every
+  server, also those they don't play on.
+
 ## [0.128.0] - 2026-12-31
 
 ### Added

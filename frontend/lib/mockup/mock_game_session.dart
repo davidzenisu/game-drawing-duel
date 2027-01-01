@@ -656,15 +656,37 @@ class MockGameSession extends GameSession {
   /// upvote, one they upvoted already and commented on.
   final Map<String, List<_MockSuggestion>> _boards = {};
 
-  List<_MockSuggestion> get _board => _boards.putIfAbsent(server.code, () {
-    final friends = [
-      for (final p in server.players)
-        if (!p.isYou) p.name,
-    ];
+  List<_MockSuggestion> get _board => _boardOf(server.code);
+
+  /// Another server, which you're not on, to try a server admin's view of its
+  /// feedback board ([boardServers]).
+  static const _otherServer = GiftServer(
+    code: 'DEMO',
+    speed: false,
+    launched: true,
+    players: [
+      (position: 0, name: 'Nora', joined: true),
+      (position: 1, name: 'Ben', joined: true),
+      (position: 2, name: 'Lia', joined: true),
+      (position: 3, name: 'Theo', joined: true),
+      (position: 4, name: 'Ida', joined: true),
+    ],
+  );
+
+  @override
+  Future<List<GiftServer>> boardServers() async => [...await giftServers(), _otherServer];
+
+  List<_MockSuggestion> _boardOf(String code) => _boards.putIfAbsent(code, () {
+    final friends = code == _otherServer.code
+        ? [for (final p in _otherServer.players) p.name]
+        : [
+            for (final p in server.players)
+              if (!p.isYou) p.name,
+          ];
     final now = DateTime.now();
     return [
       _MockSuggestion(
-        id: '${server.code}-suggestion-1',
+        id: '$code-suggestion-1',
         kind: SuggestionKind.idea,
         title: 'A dark mode for the canvas',
         description:
@@ -674,7 +696,7 @@ class MockGameSession extends GameSession {
         voters: {friends.last},
         comments: [
           _MockComment(
-            id: '${server.code}-comment-1',
+            id: '$code-comment-1',
             author: friends.last,
             text: 'Yes please! Maybe the colors could stay the same, just on a dark background.',
             createdAt: now.subtract(const Duration(days: 1)),
@@ -682,7 +704,7 @@ class MockGameSession extends GameSession {
         ],
       ),
       _MockSuggestion(
-        id: '${server.code}-suggestion-2',
+        id: '$code-suggestion-2',
         kind: SuggestionKind.bug,
         title: 'Undo removes two strokes',
         description: 'Sometimes one tap on undo takes away the last two strokes instead of one.',
@@ -692,8 +714,13 @@ class MockGameSession extends GameSession {
     ];
   });
 
-  Suggestion _suggestion(_MockSuggestion s) => Suggestion(
+  /// [suggestion] on its board.
+  _MockSuggestion _find(Suggestion suggestion) =>
+      _boardOf(suggestion.serverCode).firstWhere((s) => s.id == suggestion.id);
+
+  Suggestion _suggestion(_MockSuggestion s, String serverCode) => Suggestion(
     id: s.id,
+    serverCode: serverCode,
     kind: s.kind,
     title: s.title,
     description: s.description,
@@ -716,6 +743,8 @@ class MockGameSession extends GameSession {
     yours: c.author == _yourName,
     // Like a server admin's, see [canManageServers].
     removable: c.author == _yourName || canManageServers,
+    byAdmin: c.byAdmin,
+    reportable: c.author != _yourName,
   );
 
   /// The comments made in this session, numbered for their ids.
@@ -723,12 +752,12 @@ class MockGameSession extends GameSession {
 
   @override
   Future<List<SuggestionComment>> suggestionComments(Suggestion suggestion) async => [
-    for (final c in _board.firstWhere((s) => s.id == suggestion.id).comments) _comment(c),
+    for (final c in _find(suggestion).comments) _comment(c),
   ];
 
   @override
   Future<SuggestionComment> commentOn(Suggestion suggestion, String text) async {
-    final s = _board.firstWhere((s) => s.id == suggestion.id);
+    final s = _find(suggestion);
     if (text.trim().isEmpty) throw ArgumentError('A comment needs some text.');
     if (!s.status.active) throw StateError('This suggestion takes no more comments.');
     final comment = _MockComment(
@@ -736,6 +765,7 @@ class MockGameSession extends GameSession {
       author: _yourName,
       text: text.trim(),
       createdAt: DateTime.now(),
+      byAdmin: canManageServers,
     );
     s.comments.add(comment);
     return _comment(comment);
@@ -743,7 +773,7 @@ class MockGameSession extends GameSession {
 
   @override
   Future<void> removeComment(Suggestion suggestion, SuggestionComment comment) async {
-    final s = _board.firstWhere((s) => s.id == suggestion.id);
+    final s = _find(suggestion);
     final c = s.comments.firstWhere((c) => c.id == comment.id);
     if (!_comment(c).removable) {
       throw ArgumentError('Only its author or a server admin can remove it.');
@@ -755,8 +785,9 @@ class MockGameSession extends GameSession {
   String get _yourName => server.players.firstWhere((p) => p.isYou).name;
 
   @override
-  Future<List<Suggestion>> suggestions() async {
-    final board = [..._board]
+  Future<List<Suggestion>> suggestions({String? serverCode}) async {
+    final code = serverCode ?? server.code;
+    final board = [..._boardOf(code)]
       ..sort((a, b) {
         final votes = b.voters.length.compareTo(a.voters.length);
         return votes != 0 ? votes : b.createdAt.compareTo(a.createdAt);
@@ -767,7 +798,7 @@ class MockGameSession extends GameSession {
     };
     return [
       for (final s in board)
-        if (!hidden.contains(s.author)) _suggestion(s),
+        if (code != server.code || !hidden.contains(s.author)) _suggestion(s, code),
     ];
   }
 
@@ -811,34 +842,36 @@ class MockGameSession extends GameSession {
       createdAt: DateTime.now(),
     );
     _board.add(suggestion);
-    return _suggestion(suggestion);
+    return _suggestion(suggestion, server.code);
   }
 
   @override
   Future<void> removeSuggestion(Suggestion suggestion) async {
-    final s = _board.firstWhere((s) => s.id == suggestion.id);
-    if (!_suggestion(s).removable) {
+    final s = _find(suggestion);
+    if (!_suggestion(s, suggestion.serverCode).removable) {
       throw ArgumentError('Only its author or a server admin can remove it.');
     }
-    _board.remove(s);
+    _boardOf(suggestion.serverCode).remove(s);
   }
 
   @override
   Future<Suggestion> setSuggestionStatus(Suggestion suggestion, SuggestionStatus status) async {
-    final s = _board.firstWhere((s) => s.id == suggestion.id);
+    final s = _find(suggestion);
     if (!SuggestionStatus.settable.contains(status)) {
       throw ArgumentError('Done is up to its author.');
     }
     if (s.status == SuggestionStatus.done) throw StateError('This suggestion is done already.');
     s.status = status;
-    return _suggestion(s);
+    return _suggestion(s, suggestion.serverCode);
   }
 
   /// Like the backend: done, and its author gets a pull as a gift.
   @override
   Future<Suggestion> confirmFixed(Suggestion suggestion) async {
-    final s = _board.firstWhere((s) => s.id == suggestion.id);
-    if (!_suggestion(s).confirmable) throw StateError("This suggestion isn't yours in review.");
+    final s = _find(suggestion);
+    if (!_suggestion(s, suggestion.serverCode).confirmable) {
+      throw StateError("This suggestion isn't yours in review.");
+    }
     s.status = SuggestionStatus.done;
     _gifts.add(
       Gift(
@@ -849,15 +882,15 @@ class MockGameSession extends GameSession {
       ),
     );
     notifyListeners();
-    return _suggestion(s);
+    return _suggestion(s, suggestion.serverCode);
   }
 
   @override
   Future<Suggestion> voteOn(Suggestion suggestion, {required bool up}) async {
-    final s = _board.firstWhere((s) => s.id == suggestion.id);
+    final s = _find(suggestion);
     if (up && s.author == _yourName) throw ArgumentError("You can't upvote your own suggestion.");
     up ? s.voters.add(_yourName) : s.voters.remove(_yourName);
-    return _suggestion(s);
+    return _suggestion(s, suggestion.serverCode);
   }
 
   /// The mockup has no accounts, so you can try the gift form: it lists
@@ -4269,12 +4302,16 @@ class _MockComment {
     required this.author,
     required this.text,
     required this.createdAt,
+    this.byAdmin = false,
   });
 
   final String id;
   final String author;
   final String text;
   final DateTime createdAt;
+
+  /// Whether you wrote it as a server admin.
+  final bool byAdmin;
 }
 
 /// A trade put up in the mockup ([MockGameSession.trades]).

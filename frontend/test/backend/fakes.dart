@@ -359,21 +359,34 @@ class FakeBackend {
   final Map<String, String> suggestionStatuses = {};
 
   /// The suggestions' comments by suggestion id, oldest first, each with
-  /// its author's seat.
-  final Map<String, List<({String id, int author, String text})>> suggestionComments = {};
+  /// its author's seat, or a server admin's account and name if they have no
+  /// seat (-1).
+  final Map<
+    String,
+    List<({String id, int author, String? account, String name, bool byAdmin, String text})>
+  >
+  suggestionComments = {};
+
+  bool _wrote(
+    ({String id, int author, String? account, String name, bool byAdmin, String text}) c,
+    int yours,
+    String account,
+  ) => c.author < 0 ? c.account == account : c.author == yours;
 
   api.SuggestionCommentResponse _commentJson(
-    String code,
     int yours,
+    String account,
     bool admin,
-    ({String id, int author, String text}) c,
+    ({String id, int author, String? account, String name, bool byAdmin, String text}) c,
   ) => api.SuggestionCommentResponse(
     id: c.id,
-    author: servers[code]!.seats[c.author]['name'] as String,
+    author: c.name,
     text: c.text,
     createdAt: DateTime.utc(2026, 11, 14, 10),
-    yours: c.author == yours,
-    removable: c.author == yours || admin,
+    yours: _wrote(c, yours, account),
+    removable: _wrote(c, yours, account) || admin,
+    byAdmin: c.byAdmin,
+    reportable: c.author >= 0 && c.author != yours,
   );
 
   api.SuggestionResponse _suggestionJson(
@@ -1224,7 +1237,13 @@ class FakeBackend {
       }
       if (path.length >= 3 && path[2] == 'suggestions') {
         final yours = servers[code]!.seats.indexWhere((s) => s['player'] == myId);
-        if (yours < 0) return _json(403, {'detail': "You haven't joined this server"});
+        // Server admins need no seat, but to take part as a player.
+        final asPlayer =
+            request.method == 'POST' && path.length == 3 ||
+            path.length == 5 && const ['vote', 'fixed'].contains(path[4]);
+        if (yours < 0 && (asPlayer || !serverManagers.contains(token))) {
+          return _json(403, {'detail': "You haven't joined this server"});
+        }
         final board = suggestions.putIfAbsent(code, () => []);
         if (request.method == 'GET' && path.length == 3) {
           final ranked = [...board.reversed]
@@ -1303,7 +1322,7 @@ class FakeBackend {
           final admin = serverManagers.contains(token);
           final comments = suggestionComments.putIfAbsent(suggestion.id, () => []);
           if (request.method == 'GET' && path.length == 5) {
-            return _json(200, [for (final c in comments) _commentJson(code, yours, admin, c)]);
+            return _json(200, [for (final c in comments) _commentJson(yours, myId, admin, c)]);
           }
           if (request.method == 'POST' && path.length == 5) {
             final status = suggestionStatuses[suggestion.id] ?? 'open';
@@ -1313,15 +1332,20 @@ class FakeBackend {
             final comment = (
               id: 'comment-${comments.length + 1}',
               author: yours,
+              account: yours < 0 ? myId : null,
+              name: yours < 0
+                  ? me['first_name'] as String
+                  : servers[code]!.seats[yours]['name'] as String,
+              byAdmin: admin,
               text: body!['text'] as String,
             );
             comments.add(comment);
-            return _json(201, _commentJson(code, yours, admin, comment));
+            return _json(201, _commentJson(yours, myId, admin, comment));
           }
           if (request.method == 'DELETE' && path.length == 6) {
             final comment = comments.where((c) => c.id == path[5]).firstOrNull;
             if (comment == null) return _json(404, {'detail': 'No such comment'});
-            if (comment.author != yours && !admin) {
+            if (!_wrote(comment, yours, myId) && !admin) {
               return _json(403, {
                 'detail': 'Only its author or a server admin can remove a comment',
               });

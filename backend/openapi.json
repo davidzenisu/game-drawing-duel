@@ -4738,6 +4738,10 @@
             "title": "Author",
             "type": "string"
           },
+          "by_admin": {
+            "title": "By Admin",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -4750,6 +4754,10 @@
           },
           "removable": {
             "title": "Removable",
+            "type": "boolean"
+          },
+          "reportable": {
+            "title": "Reportable",
             "type": "boolean"
           },
           "text": {
@@ -4767,7 +4775,9 @@
           "text",
           "created_at",
           "yours",
-          "removable"
+          "removable",
+          "by_admin",
+          "reportable"
         ],
         "title": "SuggestionCommentResponse",
         "type": "object"
@@ -5807,7 +5817,7 @@
   },
   "info": {
     "title": "Game Drawing Duel API",
-    "version": "0.128.0"
+    "version": "0.129.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -9875,7 +9885,7 @@
         ]
       },
       "post": {
-        "description": "Comments on a suggestion, while it's open, in progress or in review.",
+        "description": "Comments on a suggestion, while it's open, in progress or in review.\nA server admin without a seat comments with their account's first name.",
         "operationId": "post_comment_servers__code__suggestions__suggestion_id__comments_post",
         "parameters": [
           {

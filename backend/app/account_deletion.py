@@ -76,6 +76,10 @@ def delete_account(session: Session, player: Player) -> list[uuid.UUID]:
     session.execute(
         update(Gift).where(Gift.sender_id == player.id).values(sender_id=None)
     )
+    # Written as a server admin, on servers they have no seat on.
+    session.execute(
+        delete(SuggestionComment).where(SuggestionComment.author_player_id == player.id)
+    )
     moderation.forget_player(session, player)
     # Kept only as long as a seat needs it: on servers others play on.
     player.auth0_id = f"{_DELETED_PREFIX}{player.id}"

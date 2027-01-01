@@ -11,6 +11,10 @@ import '../widgets/report.dart';
 /// Open, in progress and in review ones show; a toggle shows them all.
 /// Server admins set their status; their authors confirm them fixed.
 /// Players comment on the open, in progress and in review ones.
+///
+/// Server admins pick any server to work on its board: on another one than
+/// the one they're on, they read it, set statuses, comment and remove; the
+/// rest is up to its players.
 class SuggestionsScreen extends StatefulWidget {
   const SuggestionsScreen({super.key, required this.session});
 
@@ -28,11 +32,38 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
   /// Whether rejected and done ones show too.
   bool _showAll = false;
 
+  /// The servers a server admin can pick, once loaded.
+  List<GiftServer> _servers = const [];
+
+  /// The server whose board shows.
+  late String _serverCode = widget.session.server.code;
+
+  /// Whether it's another server than the one you're on: you're there as a
+  /// server admin, not as a player.
+  bool get _elsewhere => _serverCode != widget.session.server.code;
+
   @override
   void initState() {
     super.initState();
     // Once built: errors show in a snack bar of the screen.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _load();
+      if (widget.session.canManageServers) _loadServers();
+    });
+  }
+
+  Future<void> _loadServers() async {
+    final servers = await runGameQuery(context, widget.session.boardServers);
+    if (servers != null && mounted) setState(() => _servers = servers);
+  }
+
+  void _pickServer(String? code) {
+    if (code == null || code == _serverCode) return;
+    setState(() {
+      _serverCode = code;
+      _suggestions = null;
+    });
+    _load();
   }
 
   Future<void> _load() async {
@@ -40,8 +71,13 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
       _loading = true;
       _failed = false;
     });
-    final suggestions = await runGameQuery(context, widget.session.suggestions);
-    if (!mounted) return;
+    final code = _serverCode;
+    final suggestions = await runGameQuery(
+      context,
+      () => widget.session.suggestions(serverCode: code),
+    );
+    // Another server was picked meanwhile.
+    if (!mounted || code != _serverCode) return;
     setState(() {
       _loading = false;
       _failed = suggestions == null && _suggestions == null;
@@ -211,6 +247,7 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
     builder: (_) => _SuggestionDetails(
       suggestion: suggestion,
       canSetStatus: widget.session.canManageServers,
+      elsewhere: _elsewhere,
       onVote: _vote,
       onRemove: _remove,
       onSetStatus: _setStatus,
@@ -246,71 +283,138 @@ class _SuggestionsScreenState extends State<SuggestionsScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: suggestions == null ? null : _suggest,
-        icon: const Icon(Icons.add_comment_rounded),
-        label: const Text('Suggest'),
-      ),
+      floatingActionButton: _elsewhere
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: suggestions == null ? null : _suggest,
+              icon: const Icon(Icons.add_comment_rounded),
+              label: const Text('Suggest'),
+            ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
-          child: switch (suggestions) {
-            null when _failed => _Message(
-              icon: Icons.cloud_off_rounded,
-              text: "The board didn't load.",
-              action: FilledButton.tonal(onPressed: _load, child: const Text('Try again')),
-            ),
-            null => const CircularProgressIndicator(),
-            [] => const _Message(
-              icon: Icons.lightbulb_outline_rounded,
-              text:
-                  'No ideas or bug reports yet. Got an idea for the game, or did something go wrong? '
-                  'Post it here: the players of this server see it and upvote what matters most.',
-            ),
-            _ => ListView(
-              // Room for the button at the bottom.
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
-              children: [
+          child: Column(
+            children: [
+              if (widget.session.canManageServers)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Only the players of this server see these. Upvote what you\'d like to see done.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      FilterChip(
-                        label: const Text('Show all'),
-                        tooltip: 'Also show rejected and done ones',
-                        selected: _showAll,
-                        onSelected: (showAll) => setState(() => _showAll = showAll),
-                      ),
-                    ],
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                  child: _ServerField(
+                    servers: _servers,
+                    current: widget.session.server.code,
+                    picked: _serverCode,
+                    onPick: _pickServer,
                   ),
                 ),
-                if (shown.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      'Nothing open, in progress or in review. "Show all" shows the rejected and done ones.',
-                      textAlign: TextAlign.center,
+              Expanded(
+                child: Center(
+                  child: switch (suggestions) {
+                    null when _failed => _Message(
+                      icon: Icons.cloud_off_rounded,
+                      text: "The board didn't load.",
+                      action: FilledButton.tonal(onPressed: _load, child: const Text('Try again')),
                     ),
-                  ),
-                for (final suggestion in shown)
-                  _SuggestionTile(
-                    key: ValueKey(suggestion.id),
-                    suggestion: suggestion,
-                    onTap: () => _open(suggestion),
-                    onVote: () => _vote(suggestion),
-                  ),
-              ],
-            ),
-          },
+                    null => const CircularProgressIndicator(),
+                    [] when _elsewhere => const _Message(
+                      icon: Icons.lightbulb_outline_rounded,
+                      text: 'No ideas or bug reports on this server yet.',
+                    ),
+                    [] => const _Message(
+                      icon: Icons.lightbulb_outline_rounded,
+                      text:
+                          'No ideas or bug reports yet. Got an idea for the game, or did something go wrong? '
+                          'Post it here: the players of this server see it and upvote what matters most.',
+                    ),
+                    _ => ListView(
+                      // Room for the button at the bottom.
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  _elsewhere
+                                      ? "You're not playing here: as an admin, you can set statuses, comment and remove."
+                                      : "Only this server's players and the game's admins see these. Upvote what you'd like to see done.",
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              FilterChip(
+                                label: const Text('Show all'),
+                                tooltip: 'Also show rejected and done ones',
+                                selected: _showAll,
+                                onSelected: (showAll) => setState(() => _showAll = showAll),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (shown.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Text(
+                              'Nothing open, in progress or in review. "Show all" shows the rejected and done ones.',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        for (final suggestion in shown)
+                          _SuggestionTile(
+                            key: ValueKey(suggestion.id),
+                            suggestion: suggestion,
+                            onTap: () => _open(suggestion),
+                            onVote: _elsewhere ? null : () => _vote(suggestion),
+                          ),
+                      ],
+                    ),
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// The server whose board shows, for server admins to pick another.
+class _ServerField extends StatelessWidget {
+  const _ServerField({
+    required this.servers,
+    required this.current,
+    required this.picked,
+    required this.onPick,
+  });
+
+  /// Empty until they're loaded.
+  final List<GiftServer> servers;
+
+  /// The server you're on.
+  final String current;
+  final String picked;
+  final ValueChanged<String?> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return DropdownButtonFormField<String>(
+      key: ValueKey(servers.isEmpty),
+      initialValue: picked,
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: 'Server', border: OutlineInputBorder()),
+      items: [
+        if (servers.every((s) => s.code != current))
+          DropdownMenuItem(value: current, child: Text("$current (you're here)")),
+        for (final s in servers)
+          DropdownMenuItem(
+            value: s.code,
+            child: Text(
+              '${s.code}${s.code == current ? " (you're here)" : ''}${s.speed ? ' (speed)' : ''} · ${s.players.map((p) => p.name).join(', ')}',
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      onChanged: onPick,
     );
   }
 }
@@ -371,12 +475,25 @@ class _StatusBadge extends StatelessWidget {
       SuggestionStatus.rejected => (colors.errorContainer, colors.onErrorContainer),
       SuggestionStatus.done => (colors.primaryContainer, colors.onPrimaryContainer),
     };
+    return _Badge(status.label, background: background, foreground: foreground);
+  }
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge(this.label, {required this.background, required this.foreground});
+
+  final String label;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(8)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         child: Text(
-          status.label,
+          label,
           style: Theme.of(
             context,
           ).textTheme.labelSmall?.copyWith(color: foreground, fontWeight: FontWeight.bold),
@@ -407,7 +524,9 @@ class _SuggestionTile extends StatelessWidget {
 
   final Suggestion suggestion;
   final VoidCallback onTap;
-  final VoidCallback onVote;
+
+  /// Null if you can't upvote: you don't play on its server.
+  final VoidCallback? onVote;
 
   @override
   Widget build(BuildContext context) {
@@ -460,14 +579,16 @@ class _VoteButton extends StatelessWidget {
   const _VoteButton({required this.suggestion, required this.onVote});
 
   final Suggestion suggestion;
-  final VoidCallback onVote;
+
+  /// Null if you can't upvote: you don't play on its server.
+  final VoidCallback? onVote;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final color = suggestion.voted ? colors.primary : colors.onSurfaceVariant;
     return Tooltip(
-      message: suggestion.yours
+      message: suggestion.yours || onVote == null
           ? 'Upvotes'
           : suggestion.voted
           ? 'Take back your upvote'
@@ -503,6 +624,7 @@ class _SuggestionDetails extends StatefulWidget {
   const _SuggestionDetails({
     required this.suggestion,
     required this.canSetStatus,
+    required this.elsewhere,
     required this.onVote,
     required this.onRemove,
     required this.onSetStatus,
@@ -518,6 +640,10 @@ class _SuggestionDetails extends StatefulWidget {
 
   /// Whether you're a server admin, who sets its status.
   final bool canSetStatus;
+
+  /// Whether it's on a server you're not on: no upvoting, confirming or
+  /// reporting.
+  final bool elsewhere;
   final Future<Suggestion?> Function(Suggestion) onVote;
   final Future<Suggestion?> Function(Suggestion, SuggestionStatus) onSetStatus;
   final Future<Suggestion?> Function(Suggestion) onConfirmFixed;
@@ -672,7 +798,7 @@ class _SuggestionDetailsState extends State<_SuggestionDetails> {
                   key: ValueKey(comment.id),
                   comment: comment,
                   onRemove: comment.removable ? () => _removeComment(comment) : null,
-                  onReport: comment.yours
+                  onReport: widget.elsewhere || !comment.reportable
                       ? null
                       : () => widget.onReport(
                           ReportTarget(ReportKind.comment, comment.id),
@@ -755,7 +881,7 @@ class _SuggestionDetailsState extends State<_SuggestionDetails> {
             const SizedBox(height: 16),
             SelectableText(s.description, style: textTheme.bodyLarge),
             const SizedBox(height: 24),
-            if (s.confirmable) ...[
+            if (s.confirmable && !widget.elsewhere) ...[
               Text(
                 'It\'s ready for your review. Once it works for you, confirm it: '
                 'you get a pull as a thank you. Something still wrong? Tell a server admin.',
@@ -769,7 +895,7 @@ class _SuggestionDetailsState extends State<_SuggestionDetails> {
               ),
               const SizedBox(height: 16),
             ],
-            if (s.yours)
+            if (s.yours || widget.elsewhere)
               Text(votes, style: textTheme.titleMedium)
             else
               s.voted
@@ -798,7 +924,7 @@ class _SuggestionDetailsState extends State<_SuggestionDetails> {
                     icon: const Icon(Icons.delete_outline_rounded),
                     label: const Text('Remove'),
                   ),
-                if (!s.yours)
+                if (!s.yours && !widget.elsewhere)
                   TextButton.icon(
                     onPressed: () =>
                         widget.onReport(ReportTarget(ReportKind.suggestion, s.id), '"${s.title}"'),
@@ -814,8 +940,8 @@ class _SuggestionDetailsState extends State<_SuggestionDetails> {
   }
 }
 
-/// A comment: who wrote it, when, and its text; a button to remove it, if
-/// you can.
+/// A comment: who wrote it, tagged if they're a server admin, when, and its
+/// text; a button to remove it, if you can.
 class _CommentTile extends StatelessWidget {
   const _CommentTile({super.key, required this.comment, this.onRemove, this.onReport});
 
@@ -826,6 +952,7 @@ class _CommentTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
@@ -835,9 +962,17 @@ class _CommentTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${comment.yours ? 'You' : comment.author} · ${_ago(comment.createdAt)}',
-                  style: textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold),
+                Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      '${comment.yours ? 'You' : comment.author} · ${_ago(comment.createdAt)}',
+                      style: textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    if (comment.byAdmin)
+                      _Badge('Admin', background: colors.primary, foreground: colors.onPrimary),
+                  ],
                 ),
                 const SizedBox(height: 2),
                 SelectableText(comment.text, style: textTheme.bodyMedium),

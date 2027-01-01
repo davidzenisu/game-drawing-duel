@@ -64,7 +64,8 @@ class SuggestionCommentResponse(BaseModel):
     """A comment on a suggestion, as you see it."""
 
     id: uuid.UUID
-    # The author's name on the server.
+    # The author's name on the server; the first name of a server admin
+    # without a seat there.
     author: str
     text: str
     created_at: datetime
@@ -72,3 +73,8 @@ class SuggestionCommentResponse(BaseModel):
     yours: bool
     # Whether you can remove it: your own, or any for server admins.
     removable: bool
+    # Whether its author was a server admin when they wrote it.
+    by_admin: bool
+    # Whether you can report it: another player's, not one of a server admin
+    # without a seat.
+    reportable: bool

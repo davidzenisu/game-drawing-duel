@@ -217,4 +217,71 @@ void main() {
     expect(find.text("It's rejected: it takes no more comments."), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets("admins open another server's board, set a status and comment, tagged as admin", (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = await launchedGame();
+    await game.suggest(kind: SuggestionKind.idea, title: 'Only here', description: 'Mine.');
+    await tester.pumpWidget(MaterialApp(home: SuggestionsScreen(session: game)));
+    await tester.pumpAndSettle();
+    expect(find.text('Only here'), findsOneWidget);
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('DEMO').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Only here'), findsNothing);
+    expect(find.textContaining('by Nora'), findsOneWidget);
+    expect(find.text('Suggest'), findsNothing, reason: 'up to its players');
+    expect(find.byTooltip('Upvote'), findsNothing);
+
+    await tester.tap(find.text('Undo removes two strokes'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Upvote · '), findsNothing);
+    expect(find.text('Report'), findsNothing);
+    await tester.tap(find.byType(DropdownMenu<SuggestionStatus>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('In review').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Add a comment'), 'Fixed, please check.');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Send'));
+    await tester.pumpAndSettle();
+    expect(find.text('Admin'), findsOneWidget);
+    final theirs = (await game.suggestions(
+      serverCode: 'DEMO',
+    )).firstWhere((s) => s.title == 'Undo removes two strokes');
+    expect((theirs.status, theirs.comments), (SuggestionStatus.inReview, 1));
+    await tester.tapAt(const Offset(195, 20));
+    await tester.pumpAndSettle();
+
+    // Back on your own: untouched.
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining("you're here").last);
+    await tester.pumpAndSettle();
+    expect(find.text('Only here'), findsOneWidget);
+    expect(find.text('Suggest'), findsOneWidget);
+    expect(find.text('In review'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('players get no server picker, and no tag on their comments', (tester) async {
+    final game = await launchedGame();
+    game.admin = false;
+    final idea = (await game.suggestions()).first;
+    await game.commentOn(idea, 'As a player.');
+    await tester.pumpWidget(MaterialApp(home: SuggestionsScreen(session: game)));
+    await tester.pumpAndSettle();
+    expect(find.byType(DropdownButtonFormField<String>), findsNothing);
+    await tester.tap(find.text(idea.title));
+    await tester.pumpAndSettle();
+    expect(find.text('As a player.'), findsOneWidget);
+    expect(find.text('Admin'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }
