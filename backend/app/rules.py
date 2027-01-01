@@ -444,6 +444,11 @@ REST_DAYS = {
 BOOST_CHALLENGERS = 3
 BOOST_STARS = 3
 
+# The first day whose challengers aren't boosted or fought by who wrote their
+# prompt, where possible (#726). The ones drawn before keep the order they
+# had, so nobody's boosts or fight change halfway through.
+UNSEEN_CHALLENGERS_FROM = date(2027, 1, 4)
+
 # The boost balance starts with the week of this Monday (UTC): the weeks
 # before kept `BOOST_STARS` a day, and it stacks from there.
 BOOST_BALANCE_FROM = date(2026, 11, 23)

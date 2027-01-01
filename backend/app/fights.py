@@ -23,7 +23,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, load_only, selectinload
 from sqlalchemy.orm.attributes import set_committed_value
 
-from app import boost_balance, days, pulls, rules, speed, stars, upgrades, win_rates
+from app import (
+    boost_balance,
+    days,
+    handout,
+    pulls,
+    rules,
+    speed,
+    stars,
+    upgrades,
+    win_rates,
+)
 from app.models import (
     Boost,
     Character,
@@ -71,6 +81,32 @@ def _drawn(session: Session, server: Server, day: int) -> dict[uuid.UUID, Charac
     return dict(cached(session, ("drawn", server.id, day), load))
 
 
+def _handout(
+    session: Session, server: Server, drawn_day: int
+) -> handout.Handout | None:
+    """Who fights and boosts the challengers drawn on `drawn_day`
+    (`handout.hand_out`): at random, but the same every time it's asked.
+    None for a day before `rules.UNSEEN_CHALLENGERS_FROM`, whose challengers
+    still go round the day's circle (`_circle_of`). Kept for the request
+    (`app.request_cache`)."""
+    if days.calendar_date(server, drawn_day) < rules.UNSEEN_CHALLENGERS_FROM:
+        return None
+
+    def load() -> handout.Handout:
+        drawn = _drawn(session, server, drawn_day)
+        seats = [s.id for s in days.active_seats(server)]
+        authors = days.written_prompt_authors(session, server, drawn_day, drawn_day)
+        return handout.hand_out(
+            seats,
+            [s for s in seats if s in drawn],
+            {artist_id: author_id for (artist_id, _), author_id in authors.items()},
+            BOOST_CHALLENGERS,
+            _rng(server.id, drawn_day, "handout"),
+        )
+
+    return cached(session, ("handout", server.id, drawn_day), load)
+
+
 def _fight_offset(server: Server, day: int, players: int) -> int:
     return _rng(server.id, day, "fight-offset").randint(1, players - 1)
 
@@ -104,13 +140,17 @@ def fight_challenger(
     session: Session, server: Server, day: int, seat: ServerSeat
 ) -> Character | None:
     """The challenger `seat` picks fighters against on `day`, one drawn two
-    days before: the one of the player `offset` seats on round their circle
-    of players (`_circle_of`: the drawers' if they drew one), `offset` being
-    picked per server, day and circle size. So every challenger has exactly
-    one fight from the players who drew one, and nobody fights their own.
-    Those who drew none go round the whole circle, where the next player on
-    who drew one stands in for one who didn't. Kept for the request
-    (`app.request_cache`)."""
+    days before: never their own, and one from a prompt they wrote only if
+    there's no other (`_handout`).
+
+    One drawn before `rules.UNSEEN_CHALLENGERS_FROM` is the one of the
+    player `offset` seats on round their circle of players (`_circle_of`:
+    the drawers' if they drew one), `offset` being picked per server, day
+    and circle size. Those who drew none go round the whole circle, where
+    the next player on who drew one stands in for one who didn't.
+
+    Either way, every challenger has exactly one fight from the players who
+    drew one. Kept for the request (`app.request_cache`)."""
     return cached(
         session,
         ("fight_challenger", server.id, day, seat.id),
@@ -123,6 +163,12 @@ def _fight_challenger(
 ) -> Character | None:
     if day < FIRST_FIGHT_DAY:
         return None
+    handed_out = _handout(session, server, day - 2)
+    if handed_out is not None:
+        artist_id = handed_out.fights.get(seat.id)
+        if artist_id is None:
+            return None
+        return _drawn(session, server, day - 2)[artist_id]
     seats = _circle_of(session, server, day - 2, seat)
     if len(seats) < 2 or seat not in seats:
         return None
@@ -153,17 +199,25 @@ def boost_targets(
 ) -> list[Character]:
     """The challengers `seat` may boost on `day`, in the order they see them:
     up to `rules.BOOST_CHALLENGERS` of yesterday's, never the one they drew
-    or the one they fight tomorrow. Everyone gets the challengers of the
-    players the same offsets on round their circle of players
-    (`_circle_of`: the drawers' if they drew one), offsets picked per server
-    and day, so every challenger is boosted by the same number of the
-    players who drew one and comes first for one of them, also on days some
-    drew none (#373). A seat that skipped yesterday's drawing boosts none
-    (`missed_drawing`); one that had nothing to draw goes round the whole
-    circle, where players who drew none are made up for by the next
-    offsets."""
+    or the one they fight tomorrow, and one from a prompt they wrote only if
+    there aren't enough others (`_handout`). Every challenger is boosted by
+    the same number of the players who drew one and comes first for one of
+    them, also on days some drew none (#373). A seat that skipped
+    yesterday's drawing boosts none (`missed_drawing`).
+
+    Of the ones drawn before `rules.UNSEEN_CHALLENGERS_FROM`, everyone gets
+    the challengers of the players the same offsets on round their circle of
+    players (`_circle_of`: the drawers' if they drew one), offsets picked per
+    server and day; one that had nothing to draw goes round the whole circle,
+    where players who drew none are made up for by the next offsets."""
     if day < FIRST_BOOST_DAY:
         return []
+    handed_out = _handout(session, server, day - 1)
+    if handed_out is not None:
+        if missed_drawing(session, server, day, seat):
+            return []
+        drawn = _drawn(session, server, day - 1)
+        return [drawn[artist_id] for artist_id in handed_out.boosts.get(seat.id, [])]
     seats = _circle_of(session, server, day - 1, seat)
     if len(seats) < 2 or seat not in seats:
         return []
