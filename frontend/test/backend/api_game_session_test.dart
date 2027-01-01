@@ -960,6 +960,37 @@ void main() {
       await expectLater(sam.commentOn(rejected, 'But why?'), throwsA(isA<ApiException>()));
     });
 
+    test('server admins work on the board of a server they have no seat on', () async {
+      await admin.createServer(['Sam', 'Robin', 'Kim', 'Jo']);
+      final idea = await admin.suggest(
+        kind: SuggestionKind.idea,
+        title: 'Dark mode',
+        description: 'For night owls.',
+      );
+      final sam = await signedUp('sam', 'Sam');
+      await expectLater(sam.suggestions(serverCode: '123456'), throwsA(isA<ApiException>()));
+
+      backend.serverManagers.add('sam');
+      expect((await sam.boardServers()).map((s) => s.code), ['123456']);
+      final theirs = (await sam.suggestions(serverCode: '123456')).single;
+      expect(
+        (theirs.serverCode, theirs.author, theirs.yours, theirs.removable),
+        ('123456', 'Alex', false, true),
+      );
+      final changed = await sam.setSuggestionStatus(theirs, SuggestionStatus.inProgress);
+      expect((changed.serverCode, changed.status), ('123456', SuggestionStatus.inProgress));
+      final comment = await sam.commentOn(theirs, 'On it.');
+      expect((comment.author, comment.yours, comment.byAdmin), ('Sam', true, true));
+
+      final seen = (await admin.suggestionComments(idea)).single;
+      expect((seen.author, seen.yours, seen.byAdmin, seen.reportable), ('Sam', false, true, false));
+      final own = await admin.commentOn(idea, 'Thanks!');
+      expect((own.byAdmin, own.reportable), (false, false));
+      await sam.removeComment(theirs, comment);
+      await sam.removeSuggestion(theirs);
+      expect(await admin.suggestions(), isEmpty);
+    });
+
     test(
       'server admins set a status; the author confirms it fixed and gets a pull as a gift',
       () async {

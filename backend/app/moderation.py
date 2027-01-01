@@ -184,6 +184,8 @@ def _reported(
         case "comment":
             comment = session.get(SuggestionComment, body.content_id)
             if comment is not None and comment.suggestion.server_id == server.id:
+                if comment.author_seat_id is None:
+                    raise ModerationError("A server admin wrote that")
                 found = comment.author_seat_id, comment.text
     if found is None:
         raise NothingThere("It's not there any more")

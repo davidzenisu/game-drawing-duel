@@ -10,14 +10,18 @@ part of '../api.dart';
 class SuggestionCommentResponse {
   SuggestionCommentResponse({
     required this.author,
+    required this.byAdmin,
     required this.createdAt,
     required this.id,
     required this.removable,
+    required this.reportable,
     required this.text,
     required this.yours,
   });
 
   String author;
+
+  bool byAdmin;
 
   DateTime createdAt;
 
@@ -25,15 +29,19 @@ class SuggestionCommentResponse {
 
   bool removable;
 
+  bool reportable;
+
   String text;
 
   bool yours;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     r'author': author,
+    r'by_admin': byAdmin,
     r'created_at': createdAt.toUtc().toIso8601String(),
     r'id': id,
     r'removable': removable,
+    r'reportable': reportable,
     r'text': text,
     r'yours': yours,
   };
@@ -48,9 +56,11 @@ class SuggestionCommentResponse {
     final json = value.cast<String, dynamic>();
     return SuggestionCommentResponse(
       author: mapValueOfType<String>(json, r'author')!,
+      byAdmin: mapValueOfType<bool>(json, r'by_admin')!,
       createdAt: mapDateTime(json, r'created_at')!,
       id: mapValueOfType<String>(json, r'id')!,
       removable: mapValueOfType<bool>(json, r'removable')!,
+      reportable: mapValueOfType<bool>(json, r'reportable')!,
       text: mapValueOfType<String>(json, r'text')!,
       yours: mapValueOfType<bool>(json, r'yours')!,
     );
@@ -63,5 +73,14 @@ class SuggestionCommentResponse {
       ].toList(growable: growable);
 
   /// The keys a JSON object must have.
-  static const requiredKeys = <String>{'author', 'created_at', 'id', 'removable', 'text', 'yours'};
+  static const requiredKeys = <String>{
+    'author',
+    'by_admin',
+    'created_at',
+    'id',
+    'removable',
+    'reportable',
+    'text',
+    'yours',
+  };
 }

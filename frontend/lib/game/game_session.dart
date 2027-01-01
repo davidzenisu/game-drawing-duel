@@ -198,11 +198,13 @@ enum SuggestionStatus {
   static SuggestionStatus fromApi(String name) => values.firstWhere((s) => s.apiName == name);
 }
 
-/// An idea or a bug report on the feedback board of the server you're on
-/// ([GameSession.suggestions]): only its players see it, and upvote it.
+/// An idea or a bug report on a server's feedback board
+/// ([GameSession.suggestions]): its players and server admins see it, and its
+/// players upvote it.
 class Suggestion {
   const Suggestion({
     required this.id,
+    required this.serverCode,
     required this.kind,
     required this.title,
     required this.description,
@@ -217,6 +219,9 @@ class Suggestion {
   });
 
   final String id;
+
+  /// The server whose board it's on.
+  final String serverCode;
   final SuggestionKind kind;
   final String title;
   final String description;
@@ -250,6 +255,7 @@ class Suggestion {
   /// The same suggestion, with [comments] comments.
   Suggestion withComments(int comments) => Suggestion(
     id: id,
+    serverCode: serverCode,
     kind: kind,
     title: title,
     description: description,
@@ -278,11 +284,14 @@ class SuggestionComment {
     required this.createdAt,
     required this.yours,
     this.removable = false,
+    this.byAdmin = false,
+    this.reportable = true,
   });
 
   final String id;
 
-  /// Who wrote it: their name on the server.
+  /// Who wrote it: their name on the server, or the account's first name of
+  /// a server admin who isn't on it.
   final String author;
   final String text;
   final DateTime createdAt;
@@ -293,11 +302,19 @@ class SuggestionComment {
   /// Whether you can remove it: your own, or any for server admins.
   final bool removable;
 
+  /// Whether a server admin wrote it ([GameSession.canManageServers]).
+  final bool byAdmin;
+
+  /// Whether you can report it: not your own, nor one of a server admin who
+  /// isn't on the server.
+  final bool reportable;
+
   /// The most a comment can hold, as the backend allows.
   static const maxLength = 500;
 }
 
-/// A server a gift can go to, with its players, for the admin's gift form.
+/// A server with its players, for server admins to pick: a gift's, a feedback
+/// board's.
 class GiftServer {
   const GiftServer({
     required this.code,
@@ -1222,8 +1239,14 @@ abstract class GameSession extends ChangeNotifier {
   Future<void> acceptGift(Gift gift);
 
   /// The feedback board of the server you're on: its players' ideas and bug
-  /// reports, most upvoted first, then newest first. Loaded on demand.
-  Future<List<Suggestion>> suggestions();
+  /// reports, most upvoted first, then newest first. Loaded on demand. With
+  /// [serverCode], for server admins ([canManageServers]), that of any server:
+  /// they read it, set statuses, comment and remove there.
+  Future<List<Suggestion>> suggestions({String? serverCode});
+
+  /// The servers whose feedback boards server admins can open, see
+  /// [suggestions].
+  Future<List<GiftServer>> boardServers() => giftServers();
 
   /// Posts an idea or a bug report on the board; completes with it.
   Future<Suggestion> suggest({

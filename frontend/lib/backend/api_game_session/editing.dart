@@ -108,44 +108,55 @@ mixin _Editing on _ApiSessionBase {
   }
 
   @override
-  Future<List<Suggestion>> suggestions() async => [
-    for (final suggestion in _readList(
-      'suggestion',
-      await _get('/servers/${server.code}/suggestions'),
-      api.SuggestionResponse.fromJson,
-      api.SuggestionResponse.requiredKeys,
-    ))
-      _suggestion(suggestion),
-  ];
+  Future<List<Suggestion>> suggestions({String? serverCode}) async {
+    final code = serverCode ?? server.code;
+    return [
+      for (final suggestion in _readList(
+        'suggestion',
+        await _get('/servers/$code/suggestions'),
+        api.SuggestionResponse.fromJson,
+        api.SuggestionResponse.requiredKeys,
+      ))
+        _suggestion(code, suggestion),
+    ];
+  }
 
   @override
   Future<Suggestion> suggest({
     required SuggestionKind kind,
     required String title,
     required String description,
-  }) async => _parseSuggestion(
-    await _post('/servers/${server.code}/suggestions', {
-      'kind': kind.name,
-      'title': title.trim(),
-      'description': description.trim(),
-    }),
-  );
+  }) async {
+    final code = server.code;
+    return _parseSuggestion(
+      code,
+      await _post('/servers/$code/suggestions', {
+        'kind': kind.name,
+        'title': title.trim(),
+        'description': description.trim(),
+      }),
+    );
+  }
 
   @override
   Future<Suggestion> voteOn(Suggestion suggestion, {required bool up}) async {
-    final path = '/servers/${server.code}/suggestions/${suggestion.id}/vote';
-    return _parseSuggestion(up ? await _put(path, const {}) : await _delete(path));
+    final path = '/servers/${suggestion.serverCode}/suggestions/${suggestion.id}/vote';
+    return _parseSuggestion(
+      suggestion.serverCode,
+      up ? await _put(path, const {}) : await _delete(path),
+    );
   }
 
   @override
   Future<void> removeSuggestion(Suggestion suggestion) async {
-    await _delete('/servers/${server.code}/suggestions/${suggestion.id}');
+    await _delete('/servers/${suggestion.serverCode}/suggestions/${suggestion.id}');
   }
 
   @override
   Future<Suggestion> setSuggestionStatus(Suggestion suggestion, SuggestionStatus status) async =>
       _parseSuggestion(
-        await _put('/servers/${server.code}/suggestions/${suggestion.id}/status', {
+        suggestion.serverCode,
+        await _put('/servers/${suggestion.serverCode}/suggestions/${suggestion.id}/status', {
           'status': status.apiName,
         }),
       );
@@ -154,7 +165,7 @@ mixin _Editing on _ApiSessionBase {
   Future<List<SuggestionComment>> suggestionComments(Suggestion suggestion) async => [
     for (final comment in _readList(
       'comment',
-      await _get('/servers/${server.code}/suggestions/${suggestion.id}/comments'),
+      await _get('/servers/${suggestion.serverCode}/suggestions/${suggestion.id}/comments'),
       api.SuggestionCommentResponse.fromJson,
       api.SuggestionCommentResponse.requiredKeys,
     ))
@@ -165,7 +176,7 @@ mixin _Editing on _ApiSessionBase {
   Future<SuggestionComment> commentOn(Suggestion suggestion, String text) async => _comment(
     _read(
       'comment',
-      await _post('/servers/${server.code}/suggestions/${suggestion.id}/comments', {
+      await _post('/servers/${suggestion.serverCode}/suggestions/${suggestion.id}/comments', {
         'text': text.trim(),
       }),
       api.SuggestionCommentResponse.fromJson,
@@ -175,13 +186,16 @@ mixin _Editing on _ApiSessionBase {
 
   @override
   Future<void> removeComment(Suggestion suggestion, SuggestionComment comment) async {
-    await _delete('/servers/${server.code}/suggestions/${suggestion.id}/comments/${comment.id}');
+    await _delete(
+      '/servers/${suggestion.serverCode}/suggestions/${suggestion.id}/comments/${comment.id}',
+    );
   }
 
   @override
   Future<Suggestion> confirmFixed(Suggestion suggestion) async {
-    final code = server.code;
+    final code = suggestion.serverCode;
     final confirmed = _parseSuggestion(
+      code,
       await _post('/servers/$code/suggestions/${suggestion.id}/fixed'),
     );
     // Its gift waits on the notification board, once the game runs.
@@ -284,8 +298,9 @@ SetupHintEntry _setupHintEntry(api.SetupHintItem entry) => SetupHintEntry(
 SetupPrompt _setupPrompt(String name) =>
     SetupPrompt.values.asNameMap()[name] ?? (throw FormatException('Unknown prompt $name.'));
 
-Suggestion _suggestion(api.SuggestionResponse suggestion) => Suggestion(
+Suggestion _suggestion(String serverCode, api.SuggestionResponse suggestion) => Suggestion(
   id: suggestion.id,
+  serverCode: serverCode,
   kind: SuggestionKind.values.byName(suggestion.kind.toJson()),
   title: suggestion.title,
   description: suggestion.description,
@@ -306,8 +321,11 @@ SuggestionComment _comment(api.SuggestionCommentResponse comment) => SuggestionC
   createdAt: comment.createdAt,
   yours: comment.yours,
   removable: comment.removable,
+  byAdmin: comment.byAdmin,
+  reportable: comment.reportable,
 );
 
-Suggestion _parseSuggestion(Object? json) => _suggestion(
+Suggestion _parseSuggestion(String serverCode, Object? json) => _suggestion(
+  serverCode,
   _read('suggestion', json, api.SuggestionResponse.fromJson, api.SuggestionResponse.requiredKeys),
 );
