@@ -9,6 +9,12 @@ change is a version of its own, dated the day it went live (UTC): a minor
 version when it adds or changes something, a patch when it only fixes. While
 the game is in early development (0.x), versions stay below 1.0.
 
+## [0.130.0] - 2027-01-02
+
+### Changed
+- **New logo**: the game's logo now has a pencil in front of it, on the title
+  screen and as the app's icon.
+
 ## [0.129.0] - 2027-01-01
 
 ### Changed
